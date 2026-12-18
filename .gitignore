@@ -1,0 +1,27 @@
+# Fichiers de place générés par `rojo build`
+/*.rbxl
+/*.rbxlx
+/*.rbxm
+/*.rbxmx
+
+# Verrous Roblox Studio
+*.rbxl.lock
+*.rbxlx.lock
+
+# Généré par Rojo / luau-lsp
+sourcemap.json
+
+# Dépendances Wally (réinstallées par `wally install`)
+/Packages/
+/ServerPackages/
+/DevPackages/
+
+# Définitions générées par selene
+roblox.yml
+
+# Système / éditeur
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json

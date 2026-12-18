@@ -1,0 +1,9 @@
+# Fins de ligne LF dans le repo et dans la copie de travail (cohérent avec StyLua)
+* text=auto eol=lf
+
+*.rbxl binary
+*.rbxm binary
+*.png binary
+*.jpg binary
+*.ogg binary
+*.mp3 binary
