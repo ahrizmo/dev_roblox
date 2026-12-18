@@ -11,6 +11,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
+local CaptureConfig = require(ReplicatedStorage.Shared.Config.CaptureConfig)
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local GrappleConfig = require(ReplicatedStorage.Shared.Config.GrappleConfig)
 local GrappleHud = require(script.Parent.Parent.UI.GrappleHud)
@@ -143,6 +144,22 @@ local function onGrappleEvent(kind: unknown, shooter: unknown, arg1: unknown, ar
 		local visual = visuals[shooter]
 		if visual and typeof(arg1) == "Instance" and arg1:IsA("Model") then
 			visual:hook(arg1)
+		end
+	elseif kind == "Reeled" then
+		-- Capture réussie : le monstre est attiré le long de la corde.
+		local visual = visuals[shooter]
+		visuals[shooter] = nil
+		if visual then
+			if typeof(arg1) == "Instance" and arg1:IsA("Model") then
+				visual:reel(arg1)
+			else
+				visual:destroy()
+			end
+		end
+		if isLocal then
+			task.delay(CaptureConfig.REEL_IN_DURATION, function()
+				localBusy = false
+			end)
 		end
 	elseif kind == "Missed" or kind == "Released" or kind == "Rejected" then
 		clearVisual(shooter)

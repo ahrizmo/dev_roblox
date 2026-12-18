@@ -43,8 +43,8 @@ des zones plus difficiles avec des monstres plus rares.
 | # | Étape | État |
 |---|---|---|
 | 1 | Fondations : architecture, remotes, sprint + endurance | **Validée** (testée dans Studio par le porteur du projet) |
-| 2 | Grappin : projectile, corde, détection, effets | **Validée** (testée dans Studio par le porteur du projet) |
-| 3 | Mini-jeu de capture | À faire |
+| 2 | Grappin : projectile, corde, détection, effets | **Validée** (testée dans Studio) ; ajouts visée + recharge **à tester** |
+| 3 | Mini-jeu de capture | **Codée — à tester dans Studio** |
 | 4 | Monstres : raretés, spawn configurable, comportements | À faire |
 | 5 | Monnaie et récompenses **+ base de la sauvegarde** (DataService minimal : chargement, sauvegarde régulière / à la déconnexion / `BindToClose`) | À faire |
 | 6 | Progression : améliorations, inventaire, bestiaire, zones | À faire |
@@ -61,6 +61,7 @@ Une fonctionnalité passe ici une fois testée dans Studio et validée par le po
   - Shift Lock désactivé (Shift = sprint).
   - Vitesse décidée par le serveur (léger délai réseau au démarrage de la course, accepté).
   - Animation de course et sons spécifiques reportés à l'étape 10 (animation par défaut de Roblox en attendant).
+- **Grappin** (étape 2) — validé : tir, corde, accroche, raté, portée, ligne de vue, multijoueur.
 
 Nom de l'expérience / place Roblox actuelle : **test 1** (le jeu s'appelle Hook Hunters dans le code et la doc).
 
@@ -70,9 +71,24 @@ Nom de l'expérience / place Roblox actuelle : **test 1** (le jeu s'appelle Hook
 - Trajectoire **en ligne droite**.
 - Le client affiche le tir immédiatement (prédiction) ; le serveur valide et annonce accroche / raté à tous.
 - Cibles : tout `Model` tagué `Grabbable` avec un `PrimaryPart` (mannequins de `TestTargetService` en attendant l'étape 4).
-- **Temporaire** : après 2,5 s d'accroche le grappin revient seul (`HOOK_HOLD_TIME`) ; l'étape 3 lancera le mini-jeu à la place.
-- **Décidé pour l'étape 3** : pendant le mini-jeu, le monstre reste sur place (accroché). Il n'est **tiré vers
-  le joueur qu'après une capture réussie** (animation d'attraction, puis disparition / entrée au bestiaire).
+- Une cible ne peut être accrochée que par **un seul joueur à la fois**.
+- Retour visuel (PC) : cible survolée entourée en vert si à portée, en rouge + « Hors de portée » sinon.
+  Barre de recharge près du curseur (au-dessus de la barre d'endurance en tactile). Code : `UI/GrappleHud`.
+
+### Choix de conception de l'étape 3 (mini-jeu de capture)
+- Accroche -> `CaptureService.begin()`. Le joueur est **immobilisé** (`IsCapturing`, vitesse 0 via SprintService)
+  et la cible **s'immobilise** (attribut `IsHooked` écrit par le serveur).
+- **Simulation 100 % serveur** : le client n'envoie que « appuyé / relâché » (`CaptureInput`) ; le serveur calcule
+  jauge, zone, curseur et décide capture / fuite. État envoyé au joueur 20×/s (`CaptureSnapshot`, non fiable).
+- Phase **Reel** : chaque clic remplit la jauge (`CLICK_GAIN × clickPower × fillSpeed`), le monstre la vide en continu.
+  Clics comptés plafonnés à 10/s (anti auto-clicker).
+- Phase **Struggle** (résistance, périodique) : maintenir pousse le curseur à droite, relâcher le fait retomber ;
+  dans la zone = la jauge monte, hors zone = elle baisse vite. La zone bouge, avec des sauts brusques.
+- Fin : jauge pleine = capturé ; jauge vide ou temps écoulé = fuite. Difficulté par rareté : `CaptureConfig.DIFFICULTIES`.
+- **Après une capture réussie seulement**, le monstre est attiré : une copie locale rétrécit et file le long de la
+  corde jusqu'au grappin (`Reeled`), puis la cible disparaît. Les mannequins réapparaissent après 4 s.
+- Commandes : clic gauche (PC), bouton **TIRER** (mobile / tablette), R2 (manette). Pas d'Espace (saut).
+- `CaptureService.Captured` (Signal serveur) : point d'accroche pour la réapparition (étape 4) et les récompenses (étape 5).
 
 ### Assets
 Assets autorisés uniquement : créés par nous et publiés par le compte du porteur du projet, ou gratuits
@@ -90,7 +106,8 @@ dans le Creator Store de Roblox. Pipeline prévu :
 - Remote : `https://github.com/ahrizmo/dev_roblox` (branche par défaut `main`).
 - PR #2 (fusionnée) : structure Rojo, outils, ce fichier.
 - PR #3 (fusionnée) : étape 1 (fondations, sprint) et CI GitHub Actions.
-- Étape 2 en cours sur `feature/step2-grapple` : outil Grappin, validation serveur des tirs, effets, mannequins de test.
+- `feature/step2-grapple` : étape 2 (validée) + retour de visée et indicateur de recharge.
+- `feature/step3-capture` (part de `feature/step2-grapple`) : mini-jeu de capture, raretés, effet d'attraction.
 - Protection de `main` : ruleset « main » créé par `ahrizmo` (pas de suppression, pas de force-push,
   PR obligatoire, check `StyLua, Selene, Rojo build` obligatoire) mais **désactivé** au 19/12/2026 : à passer
   en « Active » par `ahrizmo` (le compte `Lunarusss` n'a pas les droits d'administration).
@@ -138,25 +155,32 @@ dev_roblox/
     │   ├── init.server.luau            # Crée les remotes, init()/start() des services
     │   └── Services/
     │       ├── SprintService.luau      # Endurance + WalkSpeed (autorité)
+    │       ├── CaptureService.luau     # Simulation serveur du mini-jeu de capture
     │       ├── GrappleService.luau     # Outil Grappin + validation des tirs
     │       └── TestTargetService.luau  # Mannequins de test (désactivables)
     ├── client/                         # -> StarterPlayer.StarterPlayerScripts.Client
     │   ├── init.client.luau            # init()/start() des contrôleurs
     │   ├── Controllers/
     │   │   ├── SprintController.luau   # Entrées (Shift / bouton tactile / L3), FOV
-    │   │   └── GrappleController.luau  # Visée (clic / toucher / R2), prédiction, tirs des autres
+    │   │   ├── GrappleController.luau  # Visée (clic / toucher / R2), prédiction, tirs des autres
+    │   │   └── CaptureController.luau  # Entrées du mini-jeu, lissage de l'état serveur
     │   ├── Effects/
-    │   │   └── GrappleVisual.luau      # Projectile, corde, impact, surbrillance
+    │   │   └── GrappleVisual.luau      # Projectile, corde, impact, surbrillance, attraction
     │   └── UI/
-    │       └── StaminaBar.luau         # Barre d'endurance (construite en code)
+    │       ├── StaminaBar.luau         # Barre d'endurance (construite en code)
+    │       ├── GrappleHud.luau         # Surbrillance de visée + barre de recharge
+    │       └── CaptureGui.luau         # Interface du mini-jeu + bouton TIRER + bandeau de résultat
     └── shared/                         # -> ReplicatedStorage.Shared
         ├── Constants.luau              # Nom du jeu, noms d'attributs
         ├── Remotes.luau                # Déclaration centralisée des RemoteEvents
         ├── Config/
         │   ├── SprintConfig.luau       # Toutes les valeurs du sprint
-        │   └── GrappleConfig.luau      # Stats des grappins, portée, recharge, visuel
+        │   ├── GrappleConfig.luau      # Stats des grappins, portée, recharge, visuel
+        │   ├── CaptureConfig.luau      # Difficulté par rareté, curseur, réseau du mini-jeu
+        │   └── RarityConfig.luau       # Raretés : noms, couleurs, ordre
         └── Modules/
-            └── RateLimiter.luau        # Anti-spam par joueur (seau à jetons)
+            ├── RateLimiter.luau        # Anti-spam par joueur (seau à jetons)
+            └── Signal.luau             # Événements entre modules d'un même côté
 ```
 
 `StarterPlayer.EnableMouseLockOption` est à `false` (dans `default.project.json`) : Shift sert au sprint,

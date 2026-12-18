@@ -17,6 +17,7 @@ end
 
 register("SprintController", require(script.Controllers.SprintController))
 register("GrappleController", require(script.Controllers.GrappleController))
+register("CaptureController", require(script.Controllers.CaptureController))
 
 for _, name in order do
 	controllers[name].init()

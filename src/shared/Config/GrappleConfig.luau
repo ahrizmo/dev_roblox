@@ -45,10 +45,6 @@ local GrappleConfig = {
 	-- Distance max du rayon de visée côté client
 	MAX_AIM_DISTANCE = 500,
 
-	-- TEMPORAIRE (étape 2) : durée d'accroche avant le retour automatique du grappin.
-	-- Sera remplacé par le mini-jeu de capture à l'étape 3.
-	HOOK_HOLD_TIME = 2.5,
-
 	-- Anti-spam (en plus du temps de recharge)
 	FIRE_RATE_PER_SECOND = 4,
 	FIRE_BURST = 4,

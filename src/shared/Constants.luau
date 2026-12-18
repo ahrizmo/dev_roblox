@@ -17,6 +17,14 @@ local Constants = {
 		STAMINA = "Stamina",
 		IS_SPRINTING = "IsSprinting",
 		IS_EXHAUSTED = "IsExhausted",
+		IS_CAPTURING = "IsCapturing", -- vrai pendant un mini-jeu de capture (le joueur est immobilisé)
+	}),
+
+	-- Attributs des cibles attrapables (Model tagué Grabbable)
+	TARGET_ATTRIBUTES = table.freeze({
+		DISPLAY_NAME = "DisplayName", -- string : nom affiché
+		RARITY = "Rarity", -- string : identifiant de RarityConfig (Common, Rare…)
+		IS_HOOKED = "IsHooked", -- boolean (écrit par le serveur) : la cible doit s'immobiliser
 	}),
 }
 

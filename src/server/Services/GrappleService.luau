@@ -3,6 +3,8 @@
 -- Le client affiche le tir tout de suite (prédiction) et envoie (point visé, cible supposée).
 -- Le serveur vérifie : outil équipé, recharge, débit, cible taguée et existante, portée, ligne de vue.
 -- Il annonce ensuite à tous les clients le tir, puis l'accroche ou le raté.
+-- Une fois la cible accrochée, il lance le mini-jeu (CaptureService) ; une cible ne peut être
+-- accrochée que par un seul joueur à la fois.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -10,6 +12,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
+local CaptureConfig = require(ReplicatedStorage.Shared.Config.CaptureConfig)
+local CaptureService = require(script.Parent.CaptureService)
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local GrappleConfig = require(ReplicatedStorage.Shared.Config.GrappleConfig)
 local RateLimiter = require(ReplicatedStorage.Shared.Modules.RateLimiter)
@@ -136,11 +140,58 @@ local function createTool(): Tool
 	return tool
 end
 
+-- Vrai si un autre joueur a déjà accroché cette cible.
+local function isTargetTaken(target: Model, except: Player): boolean
+	for other, otherState in states do
+		local hook = otherState.hook
+		if other ~= except and hook and hook.target == target then
+			return true
+		end
+	end
+	return false
+end
+
+local function clearHook(state: PlayerState)
+	local hook = state.hook
+	if hook then
+		hook.target:SetAttribute(Constants.TARGET_ATTRIBUTES.IS_HOOKED, nil)
+	end
+	state.hook = nil
+end
+
 local function release(player: Player, state: PlayerState)
 	state.token += 1
-	state.hook = nil
+	clearHook(state)
 	state.busy = false
+	if CaptureService.isCapturing(player) then
+		CaptureService.cancel(player)
+	end
 	broadcast("Released", player)
+end
+
+-- Fin du mini-jeu : capture -> le monstre est attiré vers le joueur ; fuite -> la corde se détache.
+local function onCaptureFinished(player: Player, token: number, result: CaptureService.CaptureResult)
+	local state = states[player]
+	if state == nil or state.token ~= token or result == "Cancelled" then
+		return
+	end
+	if result == "Escaped" then
+		release(player, state)
+		return
+	end
+
+	local hook = state.hook
+	local target = hook and hook.target
+	state.token += 1
+	clearHook(state)
+	broadcast("Reeled", player, target)
+	local reelToken = state.token
+	task.delay(CaptureConfig.REEL_IN_DURATION, function()
+		local latest = states[player]
+		if latest and latest.token == reelToken then
+			latest.busy = false
+		end
+	end)
 end
 
 local function onCharacterAdded(player: Player, character: Model)
@@ -149,8 +200,11 @@ local function onCharacterAdded(player: Player, character: Model)
 		return
 	end
 	state.token += 1
-	state.hook = nil
+	clearHook(state)
 	state.busy = false
+	if CaptureService.isCapturing(player) then
+		CaptureService.cancel(player)
+	end
 
 	character:WaitForChild("Humanoid", 10)
 	-- Le Backpack est recréé à chaque apparition : il faut redonner l'outil à chaque fois.
@@ -185,6 +239,10 @@ local function onPlayerAdded(player: Player)
 end
 
 local function onPlayerRemoving(player: Player)
+	local state = states[player]
+	if state then
+		clearHook(state)
+	end
 	states[player] = nil
 	fireLimiter:remove(player)
 end
@@ -231,6 +289,7 @@ local function onRequestFire(player: Player, aimPoint: unknown, target: unknown)
 			part ~= nil
 			and isValidTarget(model)
 			and (part.Position - origin).Magnitude <= maxDistance
+			and not isTargetTaken(model, player)
 			and hasLineOfSight(origin, model, character)
 		then
 			hookTarget = model
@@ -266,6 +325,7 @@ local function onRequestFire(player: Player, aimPoint: unknown, target: unknown)
 			or part == nil
 			or currentRoot == nil
 			or not isValidTarget(hookTarget)
+			or isTargetTaken(hookTarget, player) -- un autre joueur l'a accrochée pendant le vol
 			or (part.Position - currentRoot.Position).Magnitude > maxDistance * stats.ropeStrength
 		then
 			current.busy = false
@@ -274,14 +334,11 @@ local function onRequestFire(player: Player, aimPoint: unknown, target: unknown)
 		end
 
 		current.hook = { target = hookTarget, token = token }
+		hookTarget:SetAttribute(Constants.TARGET_ATTRIBUTES.IS_HOOKED, true) -- la cible s'immobilise
 		broadcast("Hooked", player, hookTarget)
 
-		-- TEMPORAIRE (étape 2) : retour automatique. L'étape 3 lancera ici le mini-jeu de capture.
-		task.delay(GrappleConfig.HOOK_HOLD_TIME, function()
-			local latest = states[player]
-			if latest and latest.token == token and latest.hook then
-				release(player, latest)
-			end
+		CaptureService.begin(player, hookTarget, stats, function(result)
+			onCaptureFinished(player, token, result)
 		end)
 	end)
 end
