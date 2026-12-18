@@ -1,5 +1,27 @@
 --!strict
--- Point d'entrée client (StarterPlayerScripts.Client).
--- Les contrôleurs client vivent dans des ModuleScripts de ce dossier et sont initialisés ici.
+-- Point d'entrée client (StarterPlayer.StarterPlayerScripts.Client).
+-- Initialise tous les contrôleurs : init() de chacun, puis start() de chacun.
 
-print("[Client] Démarrage")
+type Controller = {
+	init: () -> (),
+	start: () -> (),
+}
+
+local controllers: { [string]: Controller } = {}
+local order: { string } = {}
+
+local function register(name: string, controller: Controller)
+	controllers[name] = controller
+	table.insert(order, name)
+end
+
+register("SprintController", require(script.Controllers.SprintController))
+
+for _, name in order do
+	controllers[name].init()
+end
+for _, name in order do
+	task.spawn(controllers[name].start)
+end
+
+print(`[Client] {#order} contrôleur(s) démarré(s)`)
