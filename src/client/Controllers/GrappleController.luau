@@ -7,11 +7,13 @@
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local GrappleConfig = require(ReplicatedStorage.Shared.Config.GrappleConfig)
+local GrappleHud = require(script.Parent.Parent.UI.GrappleHud)
 local GrappleVisual = require(script.Parent.Parent.Effects.GrappleVisual)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 
@@ -80,6 +82,13 @@ local function startVisual(shooter: Player, targetPoint: Vector3, target: Model?
 	visuals[shooter] = GrappleVisual.new(attachment, getStats(), targetPoint, target, travelTime)
 end
 
+local function castAimRay(ray: Ray, character: Model): RaycastResult?
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { character }
+	return Workspace:Raycast(ray.Origin, ray.Direction.Unit * GrappleConfig.MAX_AIM_DISTANCE, params)
+end
+
 local function fireAt(ray: Ray)
 	local stats = getStats()
 	local root = getRoot()
@@ -91,10 +100,7 @@ local function fireAt(ray: Ray)
 		return
 	end
 
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = { character }
-	local result = Workspace:Raycast(ray.Origin, ray.Direction.Unit * GrappleConfig.MAX_AIM_DISTANCE, params)
+	local result = castAimRay(ray, character)
 	local aimPoint = if result
 		then result.Position
 		else ray.Origin + ray.Direction.Unit * GrappleConfig.MAX_AIM_DISTANCE
@@ -178,14 +184,49 @@ local function onTouchTap(position: Vector2, processedByUI: boolean)
 	end
 end
 
+-- Chaque image : surbrillance de la cible survolée (souris uniquement) et barre de recharge.
+local function updateHud()
+	local character = player.Character
+	local root = getRoot()
+	local camera = Workspace.CurrentCamera
+	if character == nil or root == nil or camera == nil or not isToolEquipped() then
+		GrappleHud.setAimTarget(nil, false)
+		GrappleHud.setCooldown(1, nil)
+		return
+	end
+
+	local stats = getStats()
+	local usesMouse = UserInputService.MouseEnabled
+	local mouse = if usesMouse then UserInputService:GetMouseLocation() else nil
+
+	-- Pas de survol au tactile ; pas de surbrillance pendant un tir / une capture.
+	if mouse and not localBusy then
+		local result = castAimRay(camera:ViewportPointToRay(mouse.X, mouse.Y), character)
+		local target = if result then findGrabbable(result.Instance) else nil
+		local part = target and target.PrimaryPart
+		if target and part then
+			GrappleHud.setAimTarget(target, (part.Position - root.Position).Magnitude <= stats.range)
+		else
+			GrappleHud.setAimTarget(nil, false)
+		end
+	else
+		GrappleHud.setAimTarget(nil, false)
+	end
+
+	local readyRatio = if stats.cooldown > 0 then (os.clock() - lastFireTime) / stats.cooldown else 1
+	GrappleHud.setCooldown(readyRatio, mouse)
+end
+
 function GrappleController.init()
 	requestFire = Remotes.getEvent("RequestGrappleFire")
+	GrappleHud.mount(player:WaitForChild("PlayerGui") :: PlayerGui)
 end
 
 function GrappleController.start()
 	Remotes.getEvent("GrappleEvent").OnClientEvent:Connect(onGrappleEvent)
 	UserInputService.InputBegan:Connect(onInputBegan)
 	UserInputService.TouchTapInWorld:Connect(onTouchTap)
+	RunService.RenderStepped:Connect(updateHud)
 
 	player.CharacterAdded:Connect(function()
 		localBusy = false
