@@ -33,7 +33,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.rokit
-          key: rokit-${{ runner.os }}-${{ env.ROKIT_VERSION }}-${{ hashFiles('rokit.toml') }}
+          key: rokit-v2-${{ runner.os }}-${{ env.ROKIT_VERSION }}-${{ hashFiles('rokit.toml') }}
 
       # Installation depuis la release officielle rojo-rbx/rokit, version figée.
       - name: Installer Rokit
@@ -52,6 +52,8 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           # Le jeton évite la limite de requêtes anonymes de l'API GitHub.
+          # Il est retiré en fin de job (dernière étape) pour ne jamais finir dans le cache.
+          rokit authenticate github --remove > /dev/null 2>&1 || true
           rokit authenticate github --token "$GITHUB_TOKEN" || echo "::warning::Authentification Rokit impossible, poursuite en anonyme"
           rokit install --no-trust-check
           rojo --version
@@ -66,3 +68,8 @@ jobs:
 
       - name: Build (Rojo)
         run: rojo build default.project.json -o build.rbxlx
+
+      # S'exécute même en cas d'échec, avant la sauvegarde du cache (étape "post" d'actions/cache).
+      - name: Retirer le jeton de Rokit
+        if: always()
+        run: rokit authenticate github --remove || true
