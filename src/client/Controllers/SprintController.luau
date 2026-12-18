@@ -15,7 +15,7 @@ local SprintConfig = require(ReplicatedStorage.Shared.Config.SprintConfig)
 local StaminaBar = require(script.Parent.Parent.UI.StaminaBar)
 
 local ATTR = Constants.ATTRIBUTES
-local ACTION_NAME = "MonsterGrab_Sprint"
+local ACTION_NAME = "HookHunters_Sprint"
 local FOV_TWEEN_INFO = TweenInfo.new(SprintConfig.FOV_TWEEN_TIME, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 
 local SprintController = {}

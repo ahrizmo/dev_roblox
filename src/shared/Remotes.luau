@@ -8,10 +8,23 @@ local RunService = game:GetService("RunService")
 
 local FOLDER_NAME = "Remotes"
 
-export type EventName = "RequestSprint" -- client -> serveur : (wantsSprint: boolean)
+export type EventName =
+	"RequestSprint" -- client -> serveur : (wantsSprint: boolean)
+	| "RequestGrappleFire" -- client -> serveur : (aimPoint: Vector3, target: Model?)
+	| "GrappleEvent" -- serveur -> clients : (kind: GrappleEventKind, shooter: Player, ...)
+
+-- Types d'événements envoyés par "GrappleEvent"
+export type GrappleEventKind =
+	"Fired" -- (shooter, targetPoint: Vector3, target: Model?, travelTime: number)
+	| "Hooked" -- (shooter, target: Model)
+	| "Missed" -- (shooter)
+	| "Released" -- (shooter)
+	| "Rejected" -- (shooter) envoyé seulement au tireur : tir refusé par le serveur
 
 local EVENT_NAMES: { EventName } = {
 	"RequestSprint",
+	"RequestGrappleFire",
+	"GrappleEvent",
 }
 
 local Remotes = {}

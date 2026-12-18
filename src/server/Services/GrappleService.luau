@@ -1,0 +1,326 @@
+--!strict
+-- GrappleService : donne l'outil Grappin aux joueurs et valide chaque tir.
+-- Le client affiche le tir tout de suite (prédiction) et envoie (point visé, cible supposée).
+-- Le serveur vérifie : outil équipé, recharge, débit, cible taguée et existante, portée, ligne de vue.
+-- Il annonce ensuite à tous les clients le tir, puis l'accroche ou le raté.
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local Constants = require(ReplicatedStorage.Shared.Constants)
+local GrappleConfig = require(ReplicatedStorage.Shared.Config.GrappleConfig)
+local RateLimiter = require(ReplicatedStorage.Shared.Modules.RateLimiter)
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
+
+type GrappleEventKind = Remotes.GrappleEventKind
+
+type HookState = {
+	target: Model,
+	-- Incrémenté à chaque nouveau tir / relâchement : invalide les tâches différées obsolètes.
+	token: number,
+}
+
+type PlayerState = {
+	grappleId: string,
+	lastFireTime: number,
+	busy: boolean, -- un tir est en vol ou un monstre est accroché
+	hook: HookState?,
+	token: number,
+}
+
+local GrappleService = {}
+
+local states: { [Player]: PlayerState } = {}
+local fireLimiter = RateLimiter.new(GrappleConfig.FIRE_RATE_PER_SECOND, GrappleConfig.FIRE_BURST)
+local grappleEvent: RemoteEvent
+
+local function broadcast(kind: GrappleEventKind, shooter: Player, ...: any)
+	grappleEvent:FireAllClients(kind, shooter, ...)
+end
+
+local function isFiniteVector(v: Vector3): boolean
+	return v.X == v.X
+		and v.Y == v.Y
+		and v.Z == v.Z
+		and math.abs(v.X) < 1e6
+		and math.abs(v.Y) < 1e6
+		and math.abs(v.Z) < 1e6
+end
+
+local function getRoot(player: Player): BasePart?
+	local character = player.Character
+	if character == nil then
+		return nil
+	end
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local root = character:FindFirstChild("HumanoidRootPart")
+	if humanoid == nil or humanoid.Health <= 0 or root == nil or not root:IsA("BasePart") then
+		return nil
+	end
+	return root
+end
+
+local function isGrappleEquipped(player: Player): boolean
+	local character = player.Character
+	local tool = character and character:FindFirstChild(GrappleConfig.TOOL_NAME)
+	return tool ~= nil and tool:IsA("Tool")
+end
+
+local function isValidTarget(target: Model): boolean
+	return target:IsDescendantOf(Workspace)
+		and CollectionService:HasTag(target, Constants.TAGS.GRABBABLE)
+		and target.PrimaryPart ~= nil
+end
+
+-- Vrai si rien ne bloque la ligne entre origin et la cible (le tireur et la cible sont ignorés).
+local function hasLineOfSight(origin: Vector3, target: Model, shooter: Model): boolean
+	local targetPart = target.PrimaryPart
+	if targetPart == nil then
+		return false
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local ignore: { Instance } = { shooter, target }
+	for _, other in Players:GetPlayers() do
+		if other.Character then
+			table.insert(ignore, other.Character)
+		end
+	end
+	params.FilterDescendantsInstances = ignore
+	local result = Workspace:Raycast(origin, targetPart.Position - origin, params)
+	return result == nil
+end
+
+local function createTool(): Tool
+	local tool = Instance.new("Tool")
+	tool.Name = GrappleConfig.TOOL_NAME
+	tool.ToolTip = "Clique ou touche une cible pour lancer le grappin"
+	tool.CanBeDropped = false
+	tool.ManualActivationOnly = true -- le tir est géré par GrappleController, pas par Tool.Activated
+	tool.Grip = CFrame.new(0, 0, -0.4)
+
+	local handle = Instance.new("Part")
+	handle.Name = "Handle"
+	handle.Size = Vector3.new(0.4, 0.4, 1.8)
+	handle.Color = Color3.fromRGB(70, 75, 95)
+	handle.Material = Enum.Material.Metal
+	handle.CanCollide = false
+	handle.Massless = true
+	handle.Parent = tool
+
+	local tip = Instance.new("Part")
+	tip.Name = "Tip"
+	tip.Shape = Enum.PartType.Ball
+	tip.Size = Vector3.new(0.55, 0.55, 0.55)
+	tip.Color = Color3.fromRGB(120, 200, 255)
+	tip.Material = Enum.Material.Neon
+	tip.CanCollide = false
+	tip.Massless = true
+	tip.CFrame = handle.CFrame * CFrame.new(0, 0, -0.95)
+	tip.Parent = tool
+
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = handle
+	weld.Part1 = tip
+	weld.Parent = handle
+
+	-- Point de départ de la corde, utilisé par les effets client
+	local attachment = Instance.new("Attachment")
+	attachment.Name = "RopeAttachment"
+	attachment.Position = Vector3.new(0, 0, -1.1)
+	attachment.Parent = handle
+
+	return tool
+end
+
+local function release(player: Player, state: PlayerState)
+	state.token += 1
+	state.hook = nil
+	state.busy = false
+	broadcast("Released", player)
+end
+
+local function onCharacterAdded(player: Player, character: Model)
+	local state = states[player]
+	if state == nil then
+		return
+	end
+	state.token += 1
+	state.hook = nil
+	state.busy = false
+
+	character:WaitForChild("Humanoid", 10)
+	-- Le Backpack est recréé à chaque apparition : il faut redonner l'outil à chaque fois.
+	local backpack = player:WaitForChild("Backpack", 10)
+	if backpack and backpack:FindFirstChild(GrappleConfig.TOOL_NAME) == nil then
+		local tool = createTool()
+		tool.Parent = backpack
+		-- Ranger l'outil coupe le grappin en cours
+		tool.Unequipped:Connect(function()
+			local current = states[player]
+			if current and current.busy then
+				release(player, current)
+			end
+		end)
+	end
+end
+
+local function onPlayerAdded(player: Player)
+	states[player] = {
+		grappleId = GrappleConfig.DEFAULT_GRAPPLE, -- étape 6 : grappin équipé lu depuis l'inventaire
+		lastFireTime = -math.huge,
+		busy = false,
+		hook = nil,
+		token = 0,
+	}
+	player.CharacterAdded:Connect(function(character)
+		onCharacterAdded(player, character)
+	end)
+	if player.Character then
+		task.spawn(onCharacterAdded, player, player.Character)
+	end
+end
+
+local function onPlayerRemoving(player: Player)
+	states[player] = nil
+	fireLimiter:remove(player)
+end
+
+local function onRequestFire(player: Player, aimPoint: unknown, target: unknown)
+	-- 1. Types (ne jamais faire confiance au client)
+	if typeof(aimPoint) ~= "Vector3" or not isFiniteVector(aimPoint) then
+		return
+	end
+	if target ~= nil and (typeof(target) ~= "Instance" or not target:IsA("Model")) then
+		return
+	end
+	if not fireLimiter:allow(player) then
+		return
+	end
+
+	local state = states[player]
+	local root = getRoot(player)
+	local character = player.Character
+	local function reject()
+		grappleEvent:FireClient(player, "Rejected", player)
+	end
+	if state == nil or root == nil or character == nil then
+		return reject()
+	end
+
+	-- 2. État : outil en main, pas de tir en cours, recharge écoulée
+	local stats = GrappleConfig.getStats(state.grappleId)
+	local now = os.clock()
+	if not isGrappleEquipped(player) or state.busy or now - state.lastFireTime < stats.cooldown then
+		return reject()
+	end
+
+	local origin = root.Position
+	local maxDistance = stats.range + GrappleConfig.RANGE_TOLERANCE
+
+	-- 3. Cible : taguée, existante, à portée, visible
+	local hookTarget: Model? = nil
+	local targetPoint: Vector3
+	if target ~= nil then
+		local model = target :: Model
+		local part = model.PrimaryPart
+		if
+			part ~= nil
+			and isValidTarget(model)
+			and (part.Position - origin).Magnitude <= maxDistance
+			and hasLineOfSight(origin, model, character)
+		then
+			hookTarget = model
+			targetPoint = part.Position
+		end
+	end
+	if hookTarget == nil then
+		-- Raté : le grappin part vers le point visé, limité à la portée.
+		local direction = aimPoint - origin
+		if direction.Magnitude < 0.01 then
+			return reject()
+		end
+		targetPoint = origin + direction.Unit * math.min(direction.Magnitude, stats.range)
+	end
+
+	state.lastFireTime = now
+	state.busy = true
+	state.token += 1
+	local token = state.token
+	local travelTime = (targetPoint - origin).Magnitude / stats.projectileSpeed
+	broadcast("Fired", player, targetPoint, hookTarget, travelTime)
+
+	task.delay(travelTime, function()
+		local current = states[player]
+		if current == nil or current.token ~= token then
+			return
+		end
+		-- Revalider à l'arrivée : la cible a pu disparaître ou s'éloigner pendant le vol.
+		local currentRoot = getRoot(player)
+		local part = hookTarget and hookTarget.PrimaryPart
+		if
+			hookTarget == nil
+			or part == nil
+			or currentRoot == nil
+			or not isValidTarget(hookTarget)
+			or (part.Position - currentRoot.Position).Magnitude > maxDistance * stats.ropeStrength
+		then
+			current.busy = false
+			broadcast("Missed", player)
+			return
+		end
+
+		current.hook = { target = hookTarget, token = token }
+		broadcast("Hooked", player, hookTarget)
+
+		-- TEMPORAIRE (étape 2) : retour automatique. L'étape 3 lancera ici le mini-jeu de capture.
+		task.delay(GrappleConfig.HOOK_HOLD_TIME, function()
+			local latest = states[player]
+			if latest and latest.token == token and latest.hook then
+				release(player, latest)
+			end
+		end)
+	end)
+end
+
+-- Casse la corde si la cible disparaît ou s'éloigne trop, ou si le joueur meurt.
+local function checkHooks()
+	for player, state in states do
+		local hook = state.hook
+		if hook then
+			local stats = GrappleConfig.getStats(state.grappleId)
+			local root = getRoot(player)
+			local part = hook.target.PrimaryPart
+			local breakDistance = (stats.range + GrappleConfig.RANGE_TOLERANCE) * stats.ropeStrength
+			if
+				root == nil
+				or part == nil
+				or not isValidTarget(hook.target)
+				or (part.Position - root.Position).Magnitude > breakDistance
+			then
+				release(player, state)
+			end
+		end
+	end
+end
+
+function GrappleService.init()
+	grappleEvent = Remotes.getEvent("GrappleEvent")
+end
+
+function GrappleService.start()
+	Remotes.getEvent("RequestGrappleFire").OnServerEvent:Connect(onRequestFire)
+
+	Players.PlayerAdded:Connect(onPlayerAdded)
+	Players.PlayerRemoving:Connect(onPlayerRemoving)
+	for _, player in Players:GetPlayers() do
+		task.spawn(onPlayerAdded, player)
+	end
+
+	RunService.Heartbeat:Connect(checkHooks)
+end
+
+return GrappleService

@@ -16,6 +16,7 @@ local function register(name: string, controller: Controller)
 end
 
 register("SprintController", require(script.Controllers.SprintController))
+register("GrappleController", require(script.Controllers.GrappleController))
 
 for _, name in order do
 	controllers[name].init()

@@ -7,7 +7,10 @@ Langue de travail : **français** (code et identifiants en anglais, commentaires
 
 ---
 
-## 1. Présentation du jeu — **Monster Grab**
+## 1. Présentation du jeu — **Hook Hunters**
+
+> Nom choisi le 19/12/2026 (« Monster Grab », le nom initial, était déjà pris sur Roblox).
+> Le nom affiché vient de `Constants.GAME_NAME`. Vérifier sa disponibilité sur Roblox avant publication.
 
 Jeu de collection : le joueur **capture des monstres à distance avec un grappin magique**, puis
 réussit un **mini-jeu de capture façon pêche** (jauge à remplir en cliquant pendant que le monstre résiste).
@@ -40,14 +43,14 @@ des zones plus difficiles avec des monstres plus rares.
 | # | Étape | État |
 |---|---|---|
 | 1 | Fondations : architecture, remotes, sprint + endurance | **Validée** (testée dans Studio par le porteur du projet) |
-| 2 | Grappin : projectile, corde, détection, effets | À faire |
+| 2 | Grappin : projectile, corde, détection, effets | **Validée** (testée dans Studio par le porteur du projet) |
 | 3 | Mini-jeu de capture | À faire |
 | 4 | Monstres : raretés, spawn configurable, comportements | À faire |
-| 5 | Monnaie et récompenses | À faire |
+| 5 | Monnaie et récompenses **+ base de la sauvegarde** (DataService minimal : chargement, sauvegarde régulière / à la déconnexion / `BindToClose`) | À faire |
 | 6 | Progression : améliorations, inventaire, bestiaire, zones | À faire |
-| 7 | Gacha gratuit : tirages, doublons, fragments, pity | À faire |
-| 8 | Gacha Premium : Developer Products, ProcessReceipt, probabilités, PolicyService | À faire |
-| 9 | Sauvegarde (DataStore) et sécurité | À faire |
+| 7 | Gacha gratuit : tirages, doublons, fragments, pity **+ tests automatiques des probabilités dans la CI** | À faire |
+| 8 | Gacha Premium : Developer Products, ProcessReceipt, probabilités, PolicyService **+ tests des probabilités affichées = réelles** | À faire |
+| 9 | Sauvegarde complète (verrou de session, migration, reçus) et sécurité | À faire |
 | 10 | Interface, finitions, sons, optimisation mobile | À faire |
 | 11 | Tests et publication | À faire |
 
@@ -59,7 +62,26 @@ Une fonctionnalité passe ici une fois testée dans Studio et validée par le po
   - Vitesse décidée par le serveur (léger délai réseau au démarrage de la course, accepté).
   - Animation de course et sons spécifiques reportés à l'étape 10 (animation par défaut de Roblox en attendant).
 
-Nom de l'expérience / place Roblox actuelle : **test 1** (le jeu s'appelle Monster Grab dans le code et la doc).
+Nom de l'expérience / place Roblox actuelle : **test 1** (le jeu s'appelle Hook Hunters dans le code et la doc).
+
+### Choix de conception de l'étape 2 (grappin)
+- Le grappin est un **Tool** Roblox classique (barre d'inventaire), donné par `GrappleService` à chaque apparition.
+- Visée : **clic sur la cible** (PC), **toucher la cible** (mobile / tablette), R2 = centre de l'écran (manette).
+- Trajectoire **en ligne droite**.
+- Le client affiche le tir immédiatement (prédiction) ; le serveur valide et annonce accroche / raté à tous.
+- Cibles : tout `Model` tagué `Grabbable` avec un `PrimaryPart` (mannequins de `TestTargetService` en attendant l'étape 4).
+- **Temporaire** : après 2,5 s d'accroche le grappin revient seul (`HOOK_HOLD_TIME`) ; l'étape 3 lancera le mini-jeu à la place.
+- **Décidé pour l'étape 3** : pendant le mini-jeu, le monstre reste sur place (accroché). Il n'est **tiré vers
+  le joueur qu'après une capture réussie** (animation d'attraction, puis disparition / entrée au bestiaire).
+
+### Assets
+Assets autorisés uniquement : créés par nous et publiés par le compte du porteur du projet, ou gratuits
+dans le Creator Store de Roblox. Pipeline prévu :
+- **Animations de monstres** : procédurales en code (pas d'upload nécessaire).
+- **Animations du joueur** : KeyframeSequence générée, puis publiée par le porteur du projet via l'Animation Editor.
+- **Modèles 3D** : low-poly générés par script (Blender en Python) ou assemblés en Parts, exportés en `.rbxm` / `.fbx`.
+- **Effets sonores** : synthétisés par script, puis importés via l'Asset Manager. Musique : Creator Store (licence Roblox).
+- **Images d'interface** : SVG -> PNG générés, importés en Decal / Image.
 
 ---
 
@@ -67,8 +89,11 @@ Nom de l'expérience / place Roblox actuelle : **test 1** (le jeu s'appelle Mons
 
 - Remote : `https://github.com/ahrizmo/dev_roblox` (branche par défaut `main`).
 - PR #2 (fusionnée) : structure Rojo, outils, ce fichier.
-- Étape 1 en cours sur `feature/step1-foundations` : chargeurs serveur/client, remotes centralisés,
-  limiteur de débit, sprint avec endurance (serveur autoritaire), barre d'endurance, effet de FOV.
+- PR #3 (fusionnée) : étape 1 (fondations, sprint) et CI GitHub Actions.
+- Étape 2 en cours sur `feature/step2-grapple` : outil Grappin, validation serveur des tirs, effets, mannequins de test.
+- Protection de `main` : ruleset « main » créé par `ahrizmo` (pas de suppression, pas de force-push,
+  PR obligatoire, check `StyLua, Selene, Rojo build` obligatoire) mais **désactivé** au 19/12/2026 : à passer
+  en « Active » par `ahrizmo` (le compte `Lunarusss` n'a pas les droits d'administration).
 
 ### Mode de travail avec Studio
 Le code vit dans ce repo et est synchronisé dans Studio par **Rojo** : pas de copier-coller de scripts.
@@ -112,18 +137,24 @@ dev_roblox/
     ├── server/                         # -> ServerScriptService.Server
     │   ├── init.server.luau            # Crée les remotes, init()/start() des services
     │   └── Services/
-    │       └── SprintService.luau      # Endurance + WalkSpeed (autorité)
+    │       ├── SprintService.luau      # Endurance + WalkSpeed (autorité)
+    │       ├── GrappleService.luau     # Outil Grappin + validation des tirs
+    │       └── TestTargetService.luau  # Mannequins de test (désactivables)
     ├── client/                         # -> StarterPlayer.StarterPlayerScripts.Client
     │   ├── init.client.luau            # init()/start() des contrôleurs
     │   ├── Controllers/
-    │   │   └── SprintController.luau   # Entrées (Shift / bouton tactile / L3), FOV
+    │   │   ├── SprintController.luau   # Entrées (Shift / bouton tactile / L3), FOV
+    │   │   └── GrappleController.luau  # Visée (clic / toucher / R2), prédiction, tirs des autres
+    │   ├── Effects/
+    │   │   └── GrappleVisual.luau      # Projectile, corde, impact, surbrillance
     │   └── UI/
     │       └── StaminaBar.luau         # Barre d'endurance (construite en code)
     └── shared/                         # -> ReplicatedStorage.Shared
         ├── Constants.luau              # Nom du jeu, noms d'attributs
         ├── Remotes.luau                # Déclaration centralisée des RemoteEvents
         ├── Config/
-        │   └── SprintConfig.luau       # Toutes les valeurs du sprint
+        │   ├── SprintConfig.luau       # Toutes les valeurs du sprint
+        │   └── GrappleConfig.luau      # Stats des grappins, portée, recharge, visuel
         └── Modules/
             └── RateLimiter.luau        # Anti-spam par joueur (seau à jetons)
 ```
@@ -332,4 +363,6 @@ Pour **chaque** handler `OnServerEvent` / `OnServerInvoke` :
 - Le porteur du projet définit les besoins ; l'assistant propose et réalise la partie technique.
 - En cas d'ambiguïté ou de choix technique important : poser la question, présenter les options avec leurs avantages et inconvénients.
 - Valider chaque fonctionnalité avant de passer à la suivante.
+- **Toujours proposer des suggestions** d'amélioration (gameplay, technique, organisation) quand c'est possible,
+  à chaque réponse ; le porteur du projet choisit lesquelles retenir.
 - Mettre à jour ce fichier quand l'architecture ou les conventions évoluent.
