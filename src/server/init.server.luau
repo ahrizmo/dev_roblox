@@ -1,5 +1,35 @@
 --!strict
 -- Point d'entrée serveur (ServerScriptService.Server).
--- Les systèmes serveur vivent dans des ModuleScripts de ce dossier et sont initialisés ici.
+-- Crée les remotes, puis initialise tous les services : init() de chacun (préparation, sans
+-- dépendre des autres), puis start() de chacun (connexions aux événements, boucles).
 
-print("[Server] Démarrage")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
+
+type Service = {
+	init: () -> (),
+	start: () -> (),
+}
+
+Remotes.setup()
+
+-- Ordre explicite : un service listé avant un autre est initialisé avant lui.
+local services: { [string]: Service } = {}
+local order: { string } = {}
+
+local function register(name: string, service: Service)
+	services[name] = service
+	table.insert(order, name)
+end
+
+register("SprintService", require(script.Services.SprintService))
+
+for _, name in order do
+	services[name].init()
+end
+for _, name in order do
+	task.spawn(services[name].start)
+end
+
+print(`[Server] {#order} service(s) démarré(s)`)

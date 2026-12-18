@@ -7,29 +7,74 @@ Langue de travail : **français** (code et identifiants en anglais, commentaires
 
 ---
 
-## 1. Présentation du jeu
+## 1. Présentation du jeu — **Monster Grab**
 
-> **À définir avec le porteur du projet.** Aucune mécanique n'est encore décidée.
-> Ne développer aucune fonctionnalité de gameplay sans validation explicite.
+Jeu de collection : le joueur **capture des monstres à distance avec un grappin magique**, puis
+réussit un **mini-jeu de capture façon pêche** (jauge à remplir en cliquant pendant que le monstre résiste).
 
-Points à fixer (puis à consigner ici) :
-- Genre, univers, objectif du joueur, boucle de jeu principale.
-- Solo / multijoueur, taille des serveurs.
-- Progression (niveaux, monnaie, inventaire…) et ce qui doit être sauvegardé.
-- Interface principale, plateformes visées (PC, mobile, console).
-- Monétisation éventuelle (Game Passes, Developer Products).
+Boucle principale : explorer une zone → viser et accrocher un monstre → mini-jeu → récompense en
+monnaie + entrée au bestiaire → améliorer / obtenir de meilleurs grappins (gacha gratuit) → débloquer
+des zones plus difficiles avec des monstres plus rares.
+
+- **Raretés des monstres** : Commun, Peu commun, Rare, Épique, Légendaire, Mythique, Secret.
+- **Raretés des grappins** : Commun, Peu commun, Rare, Épique, Légendaire, Mythique, Divin.
+- **Stats de grappin** : portée, vitesse du projectile, puissance d'attraction, efficacité au mini-jeu
+  (puissance des clics, vitesse de remplissage), résistance de la corde, temps de recharge.
+- **Zones** (exemples) : Forêt enchantée, Désert mystérieux, Montagnes glacées, Volcan, Monde céleste, Dimension mystérieuse.
+- **Économie** : monnaie gagnée par les captures ; gacha gratuit de grappins (doublons → fragments, pity transparent) ;
+  gacha Premium en Robux distinct, surtout cosmétique, **sans avantage décisif** sur les joueurs gratuits.
+- **Plateformes** : PC, mobile, tablette (commandes adaptées à chacun). Avatars R6 et R15.
+- **Multijoueur** : serveurs publics classiques (taille à fixer).
+- Monstres, noms, modèles, sons : **originaux uniquement**, aucun élément d'une autre franchise.
+
+### Exigences non négociables
+- **Serveur autoritaire** sur captures, récompenses, monnaie, gacha, stats, zones, achats, sauvegarde.
+- **Conformité Roblox** des objets aléatoires payants : probabilités exactes par objet affichées avant achat,
+  `PolicyService:GetPolicyInfoForPlayerAsync` (`ArePaidRandomItemsRestricted`, `IsPaidItemTradingAllowed`),
+  alternative non aléatoire pour les joueurs restreints, achats via `ProcessReceipt` idempotent (jamais
+  `PromptProductPurchaseFinished` comme preuve). **Revérifier la documentation officielle à jour avant l'étape 8.**
+- Pas de fausse urgence, de faux comptes à rebours, ni d'incitation agressive à l'achat.
+- Toutes les valeurs (prix, probabilités, stats, récompenses) dans des modules de config.
+
+### Feuille de route (une étape n'est commencée qu'après validation de la précédente)
+| # | Étape | État |
+|---|---|---|
+| 1 | Fondations : architecture, remotes, sprint + endurance | **Validée** (testée dans Studio par le porteur du projet) |
+| 2 | Grappin : projectile, corde, détection, effets | À faire |
+| 3 | Mini-jeu de capture | À faire |
+| 4 | Monstres : raretés, spawn configurable, comportements | À faire |
+| 5 | Monnaie et récompenses | À faire |
+| 6 | Progression : améliorations, inventaire, bestiaire, zones | À faire |
+| 7 | Gacha gratuit : tirages, doublons, fragments, pity | À faire |
+| 8 | Gacha Premium : Developer Products, ProcessReceipt, probabilités, PolicyService | À faire |
+| 9 | Sauvegarde (DataStore) et sécurité | À faire |
+| 10 | Interface, finitions, sons, optimisation mobile | À faire |
+| 11 | Tests et publication | À faire |
 
 ### Fonctionnalités validées
-_(vide pour l'instant — lister ici chaque fonctionnalité une fois validée, avec son état)_
+Une fonctionnalité passe ici une fois testée dans Studio et validée par le porteur du projet.
+
+- **Sprint + endurance** (étape 1) — validé. Choix confirmés :
+  - Shift Lock désactivé (Shift = sprint).
+  - Vitesse décidée par le serveur (léger délai réseau au démarrage de la course, accepté).
+  - Animation de course et sons spécifiques reportés à l'étape 10 (animation par défaut de Roblox en attendant).
+
+Nom de l'expérience / place Roblox actuelle : **test 1** (le jeu s'appelle Monster Grab dans le code et la doc).
 
 ---
 
 ## 2. État actuel du repository
 
 - Remote : `https://github.com/ahrizmo/dev_roblox` (branche par défaut `main`).
-- Historique avant mise en place : uniquement un `README.md` (4 commits, branche `test` fusionnée via la PR #1).
-- Mise en place de l'environnement : branche `chore/project-setup` (structure Rojo, outils, ce fichier).
-- Aucun code de gameplay. Les scripts `init.*.luau` ne font qu'afficher un message de démarrage.
+- PR #2 (fusionnée) : structure Rojo, outils, ce fichier.
+- Étape 1 en cours sur `feature/step1-foundations` : chargeurs serveur/client, remotes centralisés,
+  limiteur de débit, sprint avec endurance (serveur autoritaire), barre d'endurance, effet de FOV.
+
+### Mode de travail avec Studio
+Le code vit dans ce repo et est synchronisé dans Studio par **Rojo** : pas de copier-coller de scripts.
+Chaque étape indique quand même dans quel service Roblox atterrit chaque script (voir section 4).
+Ce qui se construit à la main dans Studio (maps, modèles 3D de monstres) devra être exporté en `.rbxm`
+dans un dossier `assets/` mappé par Rojo (à décider à l'étape 4).
 
 ---
 
@@ -64,13 +109,32 @@ dev_roblox/
 ├── .luaurc                 # Mode strict de Luau pour tout le projet
 ├── .vscode/                # Réglages + extensions recommandées (versionnés)
 └── src/
-    ├── server/             # -> ServerScriptService.Server
-    │   └── init.server.luau
-    ├── client/             # -> StarterPlayer.StarterPlayerScripts.Client
-    │   └── init.client.luau
-    └── shared/             # -> ReplicatedStorage.Shared
-        └── Constants.luau
+    ├── server/                         # -> ServerScriptService.Server
+    │   ├── init.server.luau            # Crée les remotes, init()/start() des services
+    │   └── Services/
+    │       └── SprintService.luau      # Endurance + WalkSpeed (autorité)
+    ├── client/                         # -> StarterPlayer.StarterPlayerScripts.Client
+    │   ├── init.client.luau            # init()/start() des contrôleurs
+    │   ├── Controllers/
+    │   │   └── SprintController.luau   # Entrées (Shift / bouton tactile / L3), FOV
+    │   └── UI/
+    │       └── StaminaBar.luau         # Barre d'endurance (construite en code)
+    └── shared/                         # -> ReplicatedStorage.Shared
+        ├── Constants.luau              # Nom du jeu, noms d'attributs
+        ├── Remotes.luau                # Déclaration centralisée des RemoteEvents
+        ├── Config/
+        │   └── SprintConfig.luau       # Toutes les valeurs du sprint
+        └── Modules/
+            └── RateLimiter.luau        # Anti-spam par joueur (seau à jetons)
 ```
+
+`StarterPlayer.EnableMouseLockOption` est à `false` (dans `default.project.json`) : Shift sert au sprint,
+il ne doit pas aussi basculer le Shift Lock.
+
+### Flux du sprint (modèle à suivre pour les systèmes suivants)
+Client (`SprintController`) → `RequestSprint(boolean)` → serveur (`SprintService`) valide le type, limite le débit,
+décide s'il court (mouvement réel, endurance, épuisement), règle `Humanoid.WalkSpeed` → réplique l'état via
+les attributs du `Player` (`Stamina`, `IsSprinting`, `IsExhausted`) → le client affiche (barre, FOV).
 
 ### Correspondance Rojo
 | Dossier | Instance Roblox | Visible par le client ? |
@@ -84,16 +148,33 @@ Règles de nommage des fichiers pour Rojo :
 - `init.server.luau` / `init.client.luau` / `init.luau` : le dossier devient lui-même le script ; ses fichiers en sont les enfants.
 - Le `Baseplate` de `Workspace` est défini dans `default.project.json`. Les maps et assets créés dans Studio restent dans Studio (ou en `.rbxm` versionné si besoin, à décider).
 
-### Organisation cible (à créer au fur et à mesure)
+### Architecture cible complète (créée étape par étape)
 ```
-src/server/Services/     # Un ModuleScript par système serveur (DataService, CombatService…)
-src/client/Controllers/  # Un ModuleScript par système client (UIController, InputController…)
-src/client/UI/           # Construction / logique de l'interface
-src/shared/Modules/      # Utilitaires purs partagés
-src/shared/Remotes.luau  # Déclaration centralisée des RemoteEvents / RemoteFunctions
-src/shared/Types.luau    # Types Luau partagés
+src/server/Services/
+  SprintService        (1)  endurance, vitesse
+  GrappleService       (2)  validation des tirs : recharge, portée, ligne de vue, cible existante
+  CaptureService       (3)  état des captures en cours, simulation de la résistance, issue décidée serveur
+  MonsterService       (4)  spawn pondéré par zone, IA simple, réapparition
+  CurrencyService      (5)  solde, gains (uniquement appelé par d'autres services)
+  InventoryService     (6)  grappins possédés / équipé, améliorations, fragments
+  BestiaryService      (6)  monstres découverts, compteurs, récompenses de collection
+  ZoneService          (6)  conditions de déblocage, accès aux zones
+  GachaService         (7)  tirages gratuits, doublons, pity (RNG serveur)
+  PremiumGachaService  (8)  tirages Robux, vérif PolicyService
+  PurchaseService      (8)  ProcessReceipt idempotent
+  DataService          (9)  profils DataStore : chargement, sauvegarde, verrou de session, migration
+src/client/Controllers/     SprintController, GrappleController, CaptureController, MonsterVisualsController,
+                            HudController, MenuController, GachaController, SettingsController
+src/client/UI/              composants d'interface construits en code (barres, fenêtres, cartes de résultat)
+src/shared/Config/          SprintConfig, GrappleConfig, MonsterConfig, RarityConfig, ZoneConfig,
+                            GachaConfig, PremiumConfig (IDs de produits à renseigner), EconomyConfig
+src/shared/Modules/         utilitaires purs (RateLimiter, WeightedRandom, Signal…)
+src/shared/Types.luau       types partagés (PlayerData, MonsterDef, GrappleDef…)
+ServerStorage (assets/)     modèles de monstres et de grappins (.rbxm), clonés par le serveur
 ```
-Chaque point d'entrée (`init.server.luau`, `init.client.luau`) charge ses modules puis appelle leur `init()` puis leur `start()`. Un seul `Script` serveur et un seul `LocalScript` client : tout le reste est en ModuleScripts.
+Chaque point d'entrée (`init.server.luau`, `init.client.luau`) enregistre ses modules **explicitement**
+(pas de `require` dynamique, pour garder le typage strict) puis appelle `init()` sur tous, puis `start()`.
+Un seul `Script` serveur et un seul `LocalScript` client : tout le reste est en ModuleScripts.
 
 ---
 
@@ -122,9 +203,11 @@ rojo build -o dev_roblox.rbxl
 stylua src
 selene src
 rojo sourcemap default.project.json -o sourcemap.json
-luau-lsp analyze --sourcemap=sourcemap.json src
+luau-lsp analyze --platform=roblox --definitions=<globalTypes.d.luau> --sourcemap=sourcemap.json src
 ```
-- `luau-lsp analyze` en ligne de commande ne télécharge pas les types Roblox : il vérifie la syntaxe et le mode strict, mais pas l'API Roblox. L'extension VS Code, elle, charge ces types automatiquement : se fier à l'onglet « Problèmes ».
+- `luau-lsp analyze` ne télécharge pas seul les types de l'API Roblox : lui passer le fichier
+  `globalTypes.None.d.luau` publié dans le repo luau-lsp (`scripts/`). Sans ce fichier, il ne vérifie que
+  la syntaxe et le mode strict. L'extension VS Code charge ces types automatiquement (onglet « Problèmes »).
 - Ne jamais affirmer qu'une fonctionnalité est testée sans l'avoir réellement lancée dans Studio.
 
 ---
@@ -224,6 +307,10 @@ Pour **chaque** handler `OnServerEvent` / `OnServerInvoke` :
 - Messages de commit courts, à l'impératif (anglais ou français, mais cohérent).
 - Avant chaque commit : StyLua, Selene, vérification des types (section 5).
 - Fusion dans `main` via Pull Request sur GitHub.
+- **CI** ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)), sur chaque PR et chaque push sur `main` :
+  installe Rokit 1.2.0 (release officielle) puis les outils de `rokit.toml`, et lance
+  `stylua --check src`, `selene src`, `rojo build -o build.rbxlx`. Aucune publication sur Roblox.
+  Changer une version d'outil = modifier `rokit.toml` (la CI suit automatiquement).
 - Ne pas versionner : fichiers de place générés, `sourcemap.json`, dossiers Wally, secrets.
 
 ---
