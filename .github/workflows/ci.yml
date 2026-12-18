@@ -1,0 +1,68 @@
+# CI : formatage, lint et build Rojo. Ne publie rien sur Roblox.
+# Les versions des outils viennent de rokit.toml (une seule source de vérité avec le poste local).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  ROKIT_VERSION: "1.2.0"
+  # Dossiers de code, d'après les "$path" de default.project.json (src/shared, src/server, src/client)
+  CODE_DIRS: src
+
+jobs:
+  checks:
+    name: StyLua, Selene, Rojo build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Cache des outils Rokit
+        uses: actions/cache@v4
+        with:
+          path: ~/.rokit
+          key: rokit-${{ runner.os }}-${{ env.ROKIT_VERSION }}-${{ hashFiles('rokit.toml') }}
+
+      # Installation depuis la release officielle rojo-rbx/rokit, version figée.
+      - name: Installer Rokit
+        run: |
+          if [ ! -x "$HOME/.rokit/bin/rokit" ]; then
+            curl -sSfL -o "$RUNNER_TEMP/rokit.zip" \
+              "https://github.com/rojo-rbx/rokit/releases/download/v${ROKIT_VERSION}/rokit-${ROKIT_VERSION}-linux-x86_64.zip"
+            unzip -q -o "$RUNNER_TEMP/rokit.zip" -d "$RUNNER_TEMP/rokit"
+            chmod +x "$RUNNER_TEMP/rokit/rokit"
+            "$RUNNER_TEMP/rokit/rokit" self-install
+          fi
+          echo "$HOME/.rokit/bin" >> "$GITHUB_PATH"
+
+      - name: Installer les outils (rokit.toml)
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # Le jeton évite la limite de requêtes anonymes de l'API GitHub.
+          rokit authenticate github --token "$GITHUB_TOKEN" || echo "::warning::Authentification Rokit impossible, poursuite en anonyme"
+          rokit install --no-trust-check
+          rojo --version
+          stylua --version
+          selene --version
+
+      - name: Formatage (StyLua)
+        run: stylua --check $CODE_DIRS
+
+      - name: Lint (Selene)
+        run: selene $CODE_DIRS
+
+      - name: Build (Rojo)
+        run: rojo build default.project.json -o build.rbxlx
