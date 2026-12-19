@@ -1,0 +1,173 @@
+"""Génère les effets sonores originaux du jeu (synthèse, bibliothèque standard uniquement).
+
+Usage : py -I tools/generate_sounds.py assets/sounds
+Produit des .wav mono 16 bits 44,1 kHz, à importer dans Roblox (Asset Manager > Import),
+puis à référencer dans src/shared/Config/SoundConfig.luau.
+"""
+
+import math
+import random
+import struct
+import sys
+import wave
+from pathlib import Path
+
+RATE = 44100
+random.seed(7)  # sons reproductibles
+
+
+def tone(freq_start, freq_end, duration, wave_shape="sine"):
+    """Oscillateur avec balayage de fréquence linéaire."""
+    samples = []
+    phase = 0.0
+    count = int(duration * RATE)
+    for i in range(count):
+        t = i / count
+        freq = freq_start + (freq_end - freq_start) * t
+        phase += 2 * math.pi * freq / RATE
+        if wave_shape == "sine":
+            value = math.sin(phase)
+        elif wave_shape == "square":
+            value = 1.0 if math.sin(phase) >= 0 else -1.0
+        elif wave_shape == "triangle":
+            value = 2 / math.pi * math.asin(math.sin(phase))
+        else:
+            raise ValueError(wave_shape)
+        samples.append(value)
+    return samples
+
+
+def noise(duration, smoothing=0.0):
+    """Bruit blanc, éventuellement adouci (filtre passe-bas à un pôle)."""
+    samples = []
+    previous = 0.0
+    for _ in range(int(duration * RATE)):
+        value = random.uniform(-1, 1)
+        previous = previous * smoothing + value * (1 - smoothing)
+        samples.append(previous)
+    return samples
+
+
+def envelope(samples, attack=0.005, decay_rate=0.0, release=0.01):
+    """Attaque, décroissance exponentielle et relâchement (évite les clics)."""
+    count = len(samples)
+    out = []
+    for i, value in enumerate(samples):
+        t = i / RATE
+        gain = min(1.0, t / attack) if attack > 0 else 1.0
+        if decay_rate > 0:
+            gain *= math.exp(-decay_rate * t)
+        remaining = (count - i) / RATE
+        if remaining < release:
+            gain *= remaining / release
+        out.append(value * gain)
+    return out
+
+
+def mix(*tracks):
+    length = max(len(track) for track in tracks)
+    return [sum(track[i] for track in tracks if i < len(track)) for i in range(length)]
+
+
+def concat(*parts):
+    out = []
+    for part in parts:
+        out.extend(part)
+    return out
+
+
+def silence(duration):
+    return [0.0] * int(duration * RATE)
+
+
+def scale(samples, factor):
+    return [value * factor for value in samples]
+
+
+def save(samples, path, peak=0.85):
+    top = max(abs(value) for value in samples) or 1.0
+    with wave.open(str(path), "wb") as file:
+        file.setnchannels(1)
+        file.setsampwidth(2)
+        file.setframerate(RATE)
+        frames = b"".join(
+            struct.pack("<h", int(max(-1.0, min(1.0, value / top * peak)) * 32767)) for value in samples
+        )
+        file.writeframes(frames)
+
+
+def grapple_launch():
+    # Souffle qui monte : bruit adouci + balayage aigu
+    whoosh = envelope(noise(0.35, smoothing=0.85), attack=0.12, release=0.15)
+    zip_tone = envelope(scale(tone(300, 1100, 0.3, "sine"), 0.35), attack=0.02, decay_rate=6)
+    return mix(whoosh, zip_tone)
+
+
+def grapple_hit():
+    # Impact sourd + claquement
+    thump = envelope(tone(140, 70, 0.25, "sine"), attack=0.002, decay_rate=14)
+    snap = envelope(scale(noise(0.05), 0.6), attack=0.001, decay_rate=60)
+    return mix(thump, snap)
+
+
+def capture_click():
+    return envelope(tone(1700, 1500, 0.04, "sine"), attack=0.001, decay_rate=90)
+
+
+def qte_prompt():
+    beep1 = envelope(scale(tone(880, 880, 0.08, "square"), 0.5), release=0.01)
+    beep2 = envelope(scale(tone(1320, 1320, 0.1, "square"), 0.5), release=0.02)
+    return concat(beep1, silence(0.04), beep2)
+
+
+def qte_success():
+    return envelope(
+        mix(tone(1046, 1046, 0.35), scale(tone(1568, 1568, 0.35), 0.5)), attack=0.002, decay_rate=9
+    )
+
+
+def qte_fail():
+    return envelope(scale(tone(160, 110, 0.3, "square"), 0.6), attack=0.005, release=0.05)
+
+
+def capture_success():
+    notes = [523.25, 659.25, 783.99]
+    parts = [envelope(tone(f, f, 0.1, "triangle"), attack=0.003, decay_rate=8, release=0.01) for f in notes]
+    final = envelope(
+        mix(tone(1046.5, 1046.5, 0.5, "triangle"), scale(tone(1568, 1568, 0.5, "sine"), 0.3)),
+        attack=0.003,
+        decay_rate=4,
+        release=0.08,
+    )
+    return concat(*parts, final)
+
+
+def capture_escape():
+    sweep = tone(600, 150, 0.6, "triangle")
+    tremolo = [value * (0.6 + 0.4 * math.sin(2 * math.pi * 12 * i / RATE)) for i, value in enumerate(sweep)]
+    return envelope(tremolo, attack=0.01, release=0.15)
+
+
+SOUNDS = {
+    "grapple_launch.wav": grapple_launch,
+    "grapple_hit.wav": grapple_hit,
+    "capture_click.wav": capture_click,
+    "qte_prompt.wav": qte_prompt,
+    "qte_success.wav": qte_success,
+    "qte_fail.wav": qte_fail,
+    "capture_success.wav": capture_success,
+    "capture_escape.wav": capture_escape,
+}
+
+
+def main():
+    out_dir = Path(sys.argv[1] if len(sys.argv) > 1 else "assets/sounds")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for name, build in SOUNDS.items():
+        samples = build()
+        save(samples, out_dir / name)
+        print(f"{name}: {len(samples) / RATE:.2f} s")
+
+
+if __name__ == "__main__":
+    main()

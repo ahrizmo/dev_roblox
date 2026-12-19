@@ -17,6 +17,7 @@ local GrappleConfig = require(ReplicatedStorage.Shared.Config.GrappleConfig)
 local GrappleHud = require(script.Parent.Parent.UI.GrappleHud)
 local GrappleVisual = require(script.Parent.Parent.Effects.GrappleVisual)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local SoundPlayer = require(script.Parent.Parent.Effects.SoundPlayer)
 
 type GrappleVisual = GrappleVisual.GrappleVisual
 
@@ -81,6 +82,8 @@ local function startVisual(shooter: Player, targetPoint: Vector3, target: Model?
 		previous:destroy()
 	end
 	visuals[shooter] = GrappleVisual.new(attachment, getStats(), targetPoint, target, travelTime)
+	local handle = attachment.Parent
+	SoundPlayer.play("GrappleLaunch", if handle and handle:IsA("BasePart") then handle else nil)
 end
 
 local function castAimRay(ray: Ray, character: Model): RaycastResult?
@@ -144,6 +147,7 @@ local function onGrappleEvent(kind: unknown, shooter: unknown, arg1: unknown, ar
 		local visual = visuals[shooter]
 		if visual and typeof(arg1) == "Instance" and arg1:IsA("Model") then
 			visual:hook(arg1)
+			SoundPlayer.play("GrappleHit", arg1.PrimaryPart)
 		end
 	elseif kind == "Reeled" then
 		-- Capture réussie : le monstre est attiré le long de la corde.

@@ -1,0 +1,36 @@
+--!strict
+-- Effets sonores (ReplicatedStorage.Shared.Config.SoundConfig).
+-- Les fichiers sources sont dans assets/sounds/ (générés par tools/generate_sounds.py).
+-- Pour les activer : les importer dans Roblox (Asset Manager > Import), puis coller ici chaque
+-- identifiant sous la forme "rbxassetid://123456". Tant qu'un id est vide, le son est simplement muet.
+
+export type SoundName =
+	"GrappleLaunch"
+	| "GrappleHit"
+	| "CaptureClick"
+	| "QtePrompt"
+	| "QteSuccess"
+	| "QteFail"
+	| "CaptureSuccess"
+	| "CaptureEscape"
+
+export type SoundDef = {
+	id: string, -- "rbxassetid://..." ou "" (muet)
+	volume: number,
+	file: string, -- fichier source dans assets/sounds/
+}
+
+local SOUNDS: { [SoundName]: SoundDef } = {
+	GrappleLaunch = { id = "", volume = 0.6, file = "grapple_launch.wav" },
+	GrappleHit = { id = "", volume = 0.7, file = "grapple_hit.wav" },
+	CaptureClick = { id = "", volume = 0.35, file = "capture_click.wav" },
+	QtePrompt = { id = "", volume = 0.6, file = "qte_prompt.wav" },
+	QteSuccess = { id = "", volume = 0.6, file = "qte_success.wav" },
+	QteFail = { id = "", volume = 0.6, file = "qte_fail.wav" },
+	CaptureSuccess = { id = "", volume = 0.7, file = "capture_success.wav" },
+	CaptureEscape = { id = "", volume = 0.6, file = "capture_escape.wav" },
+}
+
+return table.freeze({
+	SOUNDS = table.freeze(SOUNDS),
+})

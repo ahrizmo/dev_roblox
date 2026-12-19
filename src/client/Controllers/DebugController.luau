@@ -1,0 +1,138 @@
+--!strict
+-- DebugController : panneau « Réglages » pour équilibrer la capture en direct, DANS STUDIO UNIQUEMENT.
+-- Choisir une rareté, modifier une valeur, valider (Entrée ou clic ailleurs) : le serveur
+-- (DebugTuningService) l'applique dès la prochaine capture. Rien n'est sauvegardé : reporter
+-- les bonnes valeurs dans src/shared/Config/CaptureConfig.luau.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local CaptureConfig = require(ReplicatedStorage.Shared.Config.CaptureConfig)
+local RarityConfig = require(ReplicatedStorage.Shared.Config.RarityConfig)
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
+
+local DebugController = {}
+
+-- Valeurs affichées par rareté (copie locale des réglages envoyés au serveur)
+local values: { [string]: { [string]: number } } = {}
+local rarityIndex = 1
+
+local function currentRarity(): string
+	return RarityConfig.MONSTER_RARITIES[rarityIndex]
+end
+
+local function getValue(rarity: string, field: string): number
+	local rarityValues = values[rarity]
+	if rarityValues and rarityValues[field] then
+		return rarityValues[field]
+	end
+	return (CaptureConfig.getBaseDifficulty(rarity) :: any)[field]
+end
+
+local function build(playerGui: PlayerGui, debugTune: RemoteEvent)
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "DebugPanel"
+	gui.ResetOnSpawn = false
+	gui.DisplayOrder = 50
+
+	local toggle = Instance.new("TextButton")
+	toggle.Name = "Toggle"
+	toggle.Position = UDim2.fromOffset(10, 10)
+	toggle.Size = UDim2.fromOffset(110, 30)
+	toggle.BackgroundColor3 = Color3.fromRGB(60, 40, 90)
+	toggle.TextColor3 = Color3.new(1, 1, 1)
+	toggle.Font = Enum.Font.GothamBold
+	toggle.TextSize = 14
+	toggle.Text = "⚙ Réglages"
+	toggle.Parent = gui
+
+	local window = Instance.new("Frame")
+	window.Name = "Window"
+	window.Position = UDim2.fromOffset(10, 46)
+	window.Size = UDim2.fromOffset(280, 44 + #CaptureConfig.DIFFICULTY_FIELDS * 30)
+	window.BackgroundColor3 = Color3.fromRGB(20, 20, 30)
+	window.BackgroundTransparency = 0.1
+	window.Visible = false
+	window.Parent = gui
+
+	local rarityButton = Instance.new("TextButton")
+	rarityButton.Position = UDim2.fromOffset(8, 8)
+	rarityButton.Size = UDim2.new(1, -16, 0, 28)
+	rarityButton.BackgroundColor3 = Color3.fromRGB(45, 45, 65)
+	rarityButton.Font = Enum.Font.GothamBold
+	rarityButton.TextSize = 14
+	rarityButton.Parent = window
+
+	local boxes: { [string]: TextBox } = {}
+
+	local function refresh()
+		local rarity = currentRarity()
+		local info = RarityConfig.get(rarity)
+		rarityButton.Text = `◀ {info.displayName} ▶`
+		rarityButton.TextColor3 = if rarity == "Secret" then Color3.new(1, 1, 1) else info.color
+		for field, box in boxes do
+			box.Text = tostring(getValue(rarity, field))
+		end
+	end
+
+	for index, field in CaptureConfig.DIFFICULTY_FIELDS do
+		local y = 40 + (index - 1) * 30
+		local nameLabel = Instance.new("TextLabel")
+		nameLabel.Position = UDim2.fromOffset(8, y)
+		nameLabel.Size = UDim2.new(0.6, -8, 0, 26)
+		nameLabel.BackgroundTransparency = 1
+		nameLabel.TextColor3 = Color3.fromRGB(220, 220, 230)
+		nameLabel.Font = Enum.Font.Code
+		nameLabel.TextSize = 14
+		nameLabel.TextXAlignment = Enum.TextXAlignment.Left
+		nameLabel.Text = field
+		nameLabel.Parent = window
+
+		local box = Instance.new("TextBox")
+		box.Position = UDim2.new(0.6, 0, 0, y)
+		box.Size = UDim2.new(0.4, -8, 0, 26)
+		box.BackgroundColor3 = Color3.fromRGB(40, 40, 55)
+		box.TextColor3 = Color3.new(1, 1, 1)
+		box.Font = Enum.Font.Code
+		box.TextSize = 14
+		box.ClearTextOnFocus = false
+		box.Parent = window
+		boxes[field] = box
+
+		box.FocusLost:Connect(function()
+			local rarity = currentRarity()
+			local number = tonumber(box.Text)
+			if number == nil or number < 0 then
+				box.Text = tostring(getValue(rarity, field))
+				return
+			end
+			values[rarity] = values[rarity] or {}
+			values[rarity][field] = number
+			debugTune:FireServer(rarity, field, number)
+		end)
+	end
+
+	rarityButton.Activated:Connect(function()
+		rarityIndex = rarityIndex % #RarityConfig.MONSTER_RARITIES + 1
+		refresh()
+	end)
+	toggle.Activated:Connect(function()
+		window.Visible = not window.Visible
+	end)
+
+	refresh()
+	gui.Parent = playerGui
+end
+
+function DebugController.init() end
+
+function DebugController.start()
+	if not RunService:IsStudio() then
+		return
+	end
+	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui") :: PlayerGui
+	build(playerGui, Remotes.getEvent("DebugTune"))
+end
+
+return DebugController

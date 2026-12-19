@@ -3,22 +3,41 @@
 --
 -- Déroulement : la jauge part de START_GAUGE.
 -- - Phase « Reel » : chaque clic ajoute de la jauge ; le monstre la fait baisser en continu (decayPerSecond).
--- - Phase « Struggle » (résistance) : une zone bouge sur une barre ; maintenir le clic pousse le curseur
---   vers la droite, relâcher le laisse retomber. Curseur dans la zone : la jauge monte un peu ;
---   en dehors : elle baisse vite. Les clics ne remplissent plus la jauge pendant cette phase.
+-- - Phase « Qte » (résistance), déclenchée toutes les reelDuration secondes : la jauge ET le chrono sont
+--   en PAUSE. Une série de qtePrompts touches apparaît, une par une ; il faut appuyer sur la bonne touche
+--   (ou toucher la bulle sur mobile) avant la fin du temps qteWindow. Réussite : petit bonus.
+--   Raté (trop lent ou mauvaise touche) : la jauge perd qteMissPenalty. Puis retour en phase Reel.
 -- Jauge à 1 = capturé. Jauge à 0 ou temps écoulé = le monstre s'échappe.
--- Toute la simulation tourne sur le serveur ; le client n'envoie que « appuyé / relâché ».
+-- Toute la logique tourne sur le serveur ; le client n'envoie que ses clics et ses réponses au QTE.
 
 export type Difficulty = {
 	decayPerSecond: number, -- perte de jauge en phase Reel
-	reelDuration: number, -- durée d'une phase Reel avant une résistance (s)
-	struggleDuration: number, -- durée d'une phase de résistance (s)
-	zoneWidth: number, -- largeur de la zone (0..1 de la barre)
-	zoneSpeed: number, -- vitesse de déplacement de la zone (barre/s)
-	jumpChancePerSecond: number, -- probabilité de mouvement brusque par seconde
-	insideGainPerSecond: number, -- gain de jauge quand le curseur est dans la zone
-	outsideLossPerSecond: number, -- perte de jauge quand le curseur est hors de la zone
-	maxDuration: number, -- au-delà, le monstre s'échappe (s)
+	reelDuration: number, -- temps de phase Reel entre deux QTE (s)
+	qtePrompts: number, -- nombre de touches par QTE
+	qteWindow: number, -- temps pour répondre à chaque touche (s)
+	qteMissPenalty: number, -- perte de jauge par touche ratée
+	qteSuccessBonus: number, -- gain de jauge par touche réussie
+	maxDuration: number, -- temps de phase Reel cumulé au-delà duquel le monstre s'échappe (s)
+}
+
+export type DifficultyField =
+	"decayPerSecond"
+	| "reelDuration"
+	| "qtePrompts"
+	| "qteWindow"
+	| "qteMissPenalty"
+	| "qteSuccessBonus"
+	| "maxDuration"
+
+-- Ordre d'affichage des champs (panneau de réglage Studio).
+local DIFFICULTY_FIELDS: { DifficultyField } = {
+	"decayPerSecond",
+	"reelDuration",
+	"qtePrompts",
+	"qteWindow",
+	"qteMissPenalty",
+	"qteSuccessBonus",
+	"maxDuration",
 }
 
 -- Difficulté par rareté de monstre (à équilibrer en jeu).
@@ -26,97 +45,99 @@ local DIFFICULTIES: { [string]: Difficulty } = {
 	Common = {
 		decayPerSecond = 0.06,
 		reelDuration = 6,
-		struggleDuration = 2,
-		zoneWidth = 0.36,
-		zoneSpeed = 0.3,
-		jumpChancePerSecond = 0,
-		insideGainPerSecond = 0.06,
-		outsideLossPerSecond = 0.12,
+		qtePrompts = 2,
+		qteWindow = 1.6,
+		qteMissPenalty = 0.08,
+		qteSuccessBonus = 0.04,
 		maxDuration = 30,
 	},
 	Uncommon = {
 		decayPerSecond = 0.09,
 		reelDuration = 5,
-		struggleDuration = 2.5,
-		zoneWidth = 0.32,
-		zoneSpeed = 0.4,
-		jumpChancePerSecond = 0.05,
-		insideGainPerSecond = 0.05,
-		outsideLossPerSecond = 0.16,
+		qtePrompts = 3,
+		qteWindow = 1.4,
+		qteMissPenalty = 0.1,
+		qteSuccessBonus = 0.035,
 		maxDuration = 30,
 	},
 	Rare = {
 		decayPerSecond = 0.13,
 		reelDuration = 4.5,
-		struggleDuration = 3,
-		zoneWidth = 0.28,
-		zoneSpeed = 0.5,
-		jumpChancePerSecond = 0.1,
-		insideGainPerSecond = 0.05,
-		outsideLossPerSecond = 0.2,
+		qtePrompts = 3,
+		qteWindow = 1.2,
+		qteMissPenalty = 0.12,
+		qteSuccessBonus = 0.03,
 		maxDuration = 35,
 	},
 	Epic = {
 		decayPerSecond = 0.17,
 		reelDuration = 4,
-		struggleDuration = 3.5,
-		zoneWidth = 0.24,
-		zoneSpeed = 0.6,
-		jumpChancePerSecond = 0.15,
-		insideGainPerSecond = 0.04,
-		outsideLossPerSecond = 0.24,
+		qtePrompts = 4,
+		qteWindow = 1.05,
+		qteMissPenalty = 0.14,
+		qteSuccessBonus = 0.03,
 		maxDuration = 40,
 	},
 	Legendary = {
 		decayPerSecond = 0.22,
 		reelDuration = 3.5,
-		struggleDuration = 4,
-		zoneWidth = 0.2,
-		zoneSpeed = 0.7,
-		jumpChancePerSecond = 0.2,
-		insideGainPerSecond = 0.04,
-		outsideLossPerSecond = 0.28,
+		qtePrompts = 4,
+		qteWindow = 0.9,
+		qteMissPenalty = 0.16,
+		qteSuccessBonus = 0.025,
 		maxDuration = 45,
 	},
 	Mythic = {
 		decayPerSecond = 0.27,
 		reelDuration = 3,
-		struggleDuration = 4.5,
-		zoneWidth = 0.17,
-		zoneSpeed = 0.8,
-		jumpChancePerSecond = 0.25,
-		insideGainPerSecond = 0.035,
-		outsideLossPerSecond = 0.32,
+		qtePrompts = 5,
+		qteWindow = 0.8,
+		qteMissPenalty = 0.18,
+		qteSuccessBonus = 0.02,
 		maxDuration = 50,
 	},
 	Secret = {
 		decayPerSecond = 0.33,
 		reelDuration = 2.5,
-		struggleDuration = 5,
-		zoneWidth = 0.14,
-		zoneSpeed = 0.95,
-		jumpChancePerSecond = 0.3,
-		insideGainPerSecond = 0.03,
-		outsideLossPerSecond = 0.36,
+		qtePrompts = 6,
+		qteWindow = 0.7,
+		qteMissPenalty = 0.2,
+		qteSuccessBonus = 0.02,
 		maxDuration = 60,
 	},
 }
 
+-- Touches du QTE. Index 1..4 ; le serveur tire un index, le client affiche la touche de l'appareil.
+-- Manette : pas de A (saut) ; sur mobile / à la souris, on touche / clique la bulle.
+export type QteKey = {
+	keyboard: Enum.KeyCode,
+	gamepad: Enum.KeyCode,
+	label: string, -- texte affiché au clavier
+	gamepadLabel: string,
+}
+
+local QTE_KEYS: { QteKey } = {
+	{ keyboard = Enum.KeyCode.Q, gamepad = Enum.KeyCode.ButtonX, label = "Q", gamepadLabel = "X" },
+	{ keyboard = Enum.KeyCode.E, gamepad = Enum.KeyCode.ButtonY, label = "E", gamepadLabel = "Y" },
+	{ keyboard = Enum.KeyCode.R, gamepad = Enum.KeyCode.ButtonB, label = "R", gamepadLabel = "B" },
+	{ keyboard = Enum.KeyCode.F, gamepad = Enum.KeyCode.ButtonR1, label = "F", gamepadLabel = "R1" },
+}
+
 local CaptureConfig = {
 	DIFFICULTIES = table.freeze(DIFFICULTIES),
+	DIFFICULTY_FIELDS = table.freeze(DIFFICULTY_FIELDS),
+	QTE_KEYS = table.freeze(QTE_KEYS),
 
 	START_GAUGE = 0.3,
-	CLICK_GAIN = 0.05, -- gain par clic avant multiplicateurs (grappin, rareté)
+	CLICK_GAIN = 0.05, -- gain par clic avant multiplicateurs du grappin
 	MAX_COUNTED_CLICKS_PER_SECOND = 10, -- clics au-delà ignorés (anti auto-clicker)
 
-	-- Curseur de la phase de résistance (barre de 0 à 1)
-	MARKER_HOLD_ACCELERATION = 3.2, -- maintenir : accélère vers la droite
-	MARKER_GRAVITY = 2.6, -- relâcher : retombe vers la gauche
-	MARKER_MAX_SPEED = 1.2,
-	MARKER_BOUNCE = 0.3, -- rebond sur les bords
+	QTE_GAP = 0.25, -- pause entre deux touches d'un même QTE (s)
+	QTE_LATENCY_GRACE = 0.25, -- délai accordé en plus côté serveur pour compenser la latence (s)
+	-- Les grappins améliorent le QTE : fenêtre × fillSpeed, pénalité ÷ pullPower.
 
 	-- Réseau
-	SNAPSHOT_RATE = 20, -- états envoyés au joueur par seconde
+	SNAPSHOT_RATE = 15, -- états envoyés au joueur par seconde
 	INPUT_RATE_PER_SECOND = 30, -- messages d'entrée max acceptés par seconde
 	INPUT_BURST = 40,
 
@@ -125,23 +146,8 @@ local CaptureConfig = {
 	TEST_TARGET_RESPAWN_TIME = 4, -- réapparition des mannequins de test
 }
 
-function CaptureConfig.getDifficulty(rarity: string): Difficulty
+function CaptureConfig.getBaseDifficulty(rarity: string): Difficulty
 	return DIFFICULTIES[rarity] or DIFFICULTIES.Common
-end
-
--- Simulation du curseur, partagée : le serveur fait foi, le client l'utilise pour prédire l'affichage.
-function CaptureConfig.stepMarker(position: number, velocity: number, holding: boolean, dt: number): (number, number)
-	local acceleration = if holding then CaptureConfig.MARKER_HOLD_ACCELERATION else -CaptureConfig.MARKER_GRAVITY
-	velocity = math.clamp(velocity + acceleration * dt, -CaptureConfig.MARKER_MAX_SPEED, CaptureConfig.MARKER_MAX_SPEED)
-	position += velocity * dt
-	if position < 0 then
-		position = 0
-		velocity = -velocity * CaptureConfig.MARKER_BOUNCE
-	elseif position > 1 then
-		position = 1
-		velocity = -velocity * CaptureConfig.MARKER_BOUNCE
-	end
-	return position, velocity
 end
 
 return table.freeze(CaptureConfig)

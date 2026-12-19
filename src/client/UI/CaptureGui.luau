@@ -1,7 +1,8 @@
 --!strict
 -- CaptureGui : interface du mini-jeu de capture (construite en code).
--- Affiche le nom et la rareté du monstre, la jauge, la barre de résistance (zone + curseur),
--- le temps restant, une consigne adaptée à l'appareil, un bouton tactile, et le résultat final.
+-- - Panneau : nom et rareté du monstre, jauge, temps restant, consigne, série en cours.
+-- - QTE : bulle avec la touche à presser et un cercle qui se referme ; retour réussi / raté.
+-- - Bouton TIRER (tactile, phase Reel), bandeau de résultat, bulles de tutoriel.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -11,9 +12,10 @@ local RarityConfig = require(ReplicatedStorage.Shared.Config.RarityConfig)
 local COLOR_PANEL = Color3.fromRGB(18, 20, 30)
 local COLOR_GAUGE = Color3.fromRGB(90, 220, 140)
 local COLOR_GAUGE_LOW = Color3.fromRGB(240, 90, 80)
-local COLOR_ZONE = Color3.fromRGB(90, 220, 140)
-local COLOR_STRUGGLE = Color3.fromRGB(255, 120, 70)
-local COLOR_ESCAPED = Color3.fromRGB(235, 80, 80)
+local COLOR_QTE = Color3.fromRGB(255, 200, 60)
+local COLOR_SUCCESS = Color3.fromRGB(90, 230, 120)
+local COLOR_FAIL = Color3.fromRGB(235, 80, 80)
+local BUBBLE_SIZE = 96
 
 local CaptureGui = {}
 
@@ -25,21 +27,27 @@ type Elements = {
 	nameLabel: TextLabel,
 	rarityLabel: TextLabel,
 	timerLabel: TextLabel,
+	streakLabel: TextLabel,
 	gaugeFill: Frame,
 	gaugeScale: UIScale,
-	struggleBar: Frame,
-	zone: Frame,
-	marker: Frame,
+	pausedLabel: TextLabel,
 	hintLabel: TextLabel,
 	touchButton: TextButton,
+	bubble: TextButton,
+	bubbleScale: UIScale,
+	ring: Frame,
+	ringStroke: UIStroke,
+	qteHeader: TextLabel,
 	banner: TextLabel,
 	bannerScale: UIScale,
+	tutorial: TextLabel,
 }
 
 local elements: Elements? = nil
 local isTouch = false
-local currentPhase = ""
 local bannerToken = 0
+local tutorialToken = 0
+local ringTween: Tween? = nil
 
 local function corner(parent: Instance, radius: UDim)
 	local c = Instance.new("UICorner")
@@ -67,27 +75,24 @@ function CaptureGui.mount(playerGui: PlayerGui)
 	gui.Name = "CaptureGui"
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = 10
-	gui.Enabled = true
 
 	-- Panneau principal
 	local panel = Instance.new("Frame")
 	panel.Name = "Panel"
 	panel.AnchorPoint = Vector2.new(0.5, 1)
 	panel.Position = UDim2.new(0.5, 0, 1, -70)
-	panel.Size = UDim2.new(0.42, 0, 0, 150)
+	panel.Size = UDim2.new(0.42, 0, 0, 124)
 	panel.BackgroundColor3 = COLOR_PANEL
 	panel.BackgroundTransparency = 0.15
 	panel.Visible = false
 	panel.Parent = gui
 	corner(panel, UDim.new(0, 14))
 	local sizeConstraint = Instance.new("UISizeConstraint")
-	sizeConstraint.MinSize = Vector2.new(280, 150)
-	sizeConstraint.MaxSize = Vector2.new(520, 150)
+	sizeConstraint.MinSize = Vector2.new(280, 124)
+	sizeConstraint.MaxSize = Vector2.new(520, 124)
 	sizeConstraint.Parent = panel
 	local panelStroke = Instance.new("UIStroke")
 	panelStroke.Thickness = 2
-	panelStroke.Color = Color3.new(1, 1, 1)
-	panelStroke.Transparency = 0.6
 	panelStroke.Parent = panel
 	local panelScale = Instance.new("UIScale")
 	panelScale.Parent = panel
@@ -99,19 +104,26 @@ function CaptureGui.mount(playerGui: PlayerGui)
 	padding.Parent = panel
 
 	local nameLabel = label(panel, "MonsterName", Enum.Font.GothamBlack)
-	nameLabel.Size = UDim2.new(0.7, 0, 0, 24)
+	nameLabel.Size = UDim2.new(0.65, 0, 0, 24)
 	nameLabel.TextXAlignment = Enum.TextXAlignment.Left
 
 	local rarityLabel = label(panel, "Rarity", Enum.Font.GothamBold)
 	rarityLabel.Position = UDim2.fromOffset(0, 24)
-	rarityLabel.Size = UDim2.new(0.7, 0, 0, 16)
+	rarityLabel.Size = UDim2.new(0.65, 0, 0, 16)
 	rarityLabel.TextXAlignment = Enum.TextXAlignment.Left
 
 	local timerLabel = label(panel, "Timer", Enum.Font.GothamBold)
 	timerLabel.AnchorPoint = Vector2.new(1, 0)
 	timerLabel.Position = UDim2.fromScale(1, 0)
-	timerLabel.Size = UDim2.new(0.3, 0, 0, 22)
+	timerLabel.Size = UDim2.new(0.35, 0, 0, 22)
 	timerLabel.TextXAlignment = Enum.TextXAlignment.Right
+
+	local streakLabel = label(panel, "Streak", Enum.Font.GothamBold)
+	streakLabel.AnchorPoint = Vector2.new(1, 0)
+	streakLabel.Position = UDim2.new(1, 0, 0, 24)
+	streakLabel.Size = UDim2.new(0.35, 0, 0, 16)
+	streakLabel.TextXAlignment = Enum.TextXAlignment.Right
+	streakLabel.TextColor3 = COLOR_QTE
 
 	-- Jauge de capture
 	local gauge = Instance.new("Frame")
@@ -133,39 +145,19 @@ function CaptureGui.mount(playerGui: PlayerGui)
 	gradient.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(200, 200, 200))
 	gradient.Rotation = 90
 	gradient.Parent = gaugeFill
-
-	-- Barre de résistance (visible seulement pendant la phase Struggle)
-	local struggleBar = Instance.new("Frame")
-	struggleBar.Name = "StruggleBar"
-	struggleBar.Position = UDim2.fromOffset(0, 80)
-	struggleBar.Size = UDim2.new(1, 0, 0, 22)
-	struggleBar.BackgroundColor3 = Color3.fromRGB(40, 44, 60)
-	struggleBar.Visible = false
-	struggleBar.ClipsDescendants = true
-	struggleBar.Parent = panel
-	corner(struggleBar, UDim.new(0, 6))
-	local zone = Instance.new("Frame")
-	zone.Name = "Zone"
-	zone.Size = UDim2.fromScale(0.3, 1)
-	zone.BackgroundColor3 = COLOR_ZONE
-	zone.BackgroundTransparency = 0.35
-	zone.Parent = struggleBar
-	corner(zone, UDim.new(0, 6))
-	local marker = Instance.new("Frame")
-	marker.Name = "Marker"
-	marker.AnchorPoint = Vector2.new(0.5, 0)
-	marker.Size = UDim2.new(0, 6, 1, 0)
-	marker.BackgroundColor3 = Color3.new(1, 1, 1)
-	marker.ZIndex = 2
-	marker.Parent = struggleBar
-	corner(marker, UDim.new(1, 0))
+	local pausedLabel = label(gauge, "Paused", Enum.Font.GothamBlack)
+	pausedLabel.Size = UDim2.fromScale(1, 1)
+	pausedLabel.Text = "⏸ EN PAUSE"
+	pausedLabel.TextStrokeTransparency = 0.3
+	pausedLabel.ZIndex = 2
+	pausedLabel.Visible = false
 
 	local hintLabel = label(panel, "Hint", Enum.Font.GothamMedium)
-	hintLabel.Position = UDim2.fromOffset(0, 108)
+	hintLabel.Position = UDim2.fromOffset(0, 80)
 	hintLabel.Size = UDim2.new(1, 0, 0, 20)
 	hintLabel.TextColor3 = Color3.fromRGB(220, 225, 235)
 
-	-- Bouton tactile (mobile / tablette)
+	-- Bouton tactile (mobile / tablette, phase Reel)
 	local touchButton = Instance.new("TextButton")
 	touchButton.Name = "PullButton"
 	touchButton.AnchorPoint = Vector2.new(1, 1)
@@ -176,7 +168,6 @@ function CaptureGui.mount(playerGui: PlayerGui)
 	touchButton.Font = Enum.Font.GothamBlack
 	touchButton.TextScaled = true
 	touchButton.TextColor3 = Color3.new(1, 1, 1)
-	touchButton.AutoButtonColor = true
 	touchButton.Visible = false
 	touchButton.Parent = gui
 	corner(touchButton, UDim.new(1, 0))
@@ -185,15 +176,81 @@ function CaptureGui.mount(playerGui: PlayerGui)
 	buttonPadding.PaddingRight = UDim.new(0, 18)
 	buttonPadding.Parent = touchButton
 
+	-- QTE : en-tête, bulle et cercle de temps
+	local qteHeader = label(gui, "QteHeader", Enum.Font.GothamBlack)
+	qteHeader.AnchorPoint = Vector2.new(0.5, 0)
+	qteHeader.Position = UDim2.fromScale(0.5, 0.12)
+	qteHeader.Size = UDim2.new(0.5, 0, 0, 40)
+	qteHeader.TextColor3 = COLOR_QTE
+	qteHeader.TextStrokeTransparency = 0.2
+	qteHeader.Visible = false
+
+	local bubble = Instance.new("TextButton")
+	bubble.Name = "QteBubble"
+	bubble.AnchorPoint = Vector2.new(0.5, 0.5)
+	bubble.Size = UDim2.fromOffset(BUBBLE_SIZE, BUBBLE_SIZE)
+	bubble.BackgroundColor3 = Color3.fromRGB(30, 32, 45)
+	bubble.Font = Enum.Font.GothamBlack
+	bubble.TextScaled = true
+	bubble.TextColor3 = Color3.new(1, 1, 1)
+	bubble.AutoButtonColor = false
+	bubble.Visible = false
+	bubble.Parent = gui
+	corner(bubble, UDim.new(1, 0))
+	local bubbleStroke = Instance.new("UIStroke")
+	bubbleStroke.Color = COLOR_QTE
+	bubbleStroke.Thickness = 4
+	bubbleStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	bubbleStroke.Parent = bubble
+	local bubbleScale = Instance.new("UIScale")
+	bubbleScale.Parent = bubble
+	local bubblePadding = Instance.new("UIPadding")
+	bubblePadding.PaddingTop = UDim.new(0, 20)
+	bubblePadding.PaddingBottom = UDim.new(0, 20)
+	bubblePadding.Parent = bubble
+
+	-- Cercle qui se referme autour de la bulle : quand il touche la bulle, c'est trop tard.
+	local ring = Instance.new("Frame")
+	ring.Name = "Ring"
+	ring.AnchorPoint = Vector2.new(0.5, 0.5)
+	ring.BackgroundTransparency = 1
+	ring.Visible = false
+	ring.Parent = gui
+	corner(ring, UDim.new(1, 0))
+	local ringStroke = Instance.new("UIStroke")
+	ringStroke.Color = COLOR_QTE
+	ringStroke.Thickness = 3
+	ringStroke.Parent = ring
+
 	-- Bandeau de résultat
 	local banner = label(gui, "ResultBanner", Enum.Font.GothamBlack)
 	banner.AnchorPoint = Vector2.new(0.5, 0.5)
-	banner.Position = UDim2.fromScale(0.5, 0.35)
+	banner.Position = UDim2.fromScale(0.5, 0.32)
 	banner.Size = UDim2.new(0.6, 0, 0, 70)
 	banner.TextStrokeTransparency = 0.2
 	banner.Visible = false
 	local bannerScale = Instance.new("UIScale")
 	bannerScale.Parent = banner
+
+	-- Bulle de tutoriel (première capture / premier QTE de la session)
+	local tutorial = label(gui, "Tutorial", Enum.Font.GothamBold)
+	tutorial.AnchorPoint = Vector2.new(0.5, 1)
+	tutorial.Position = UDim2.new(0.5, 0, 1, -210)
+	tutorial.Size = UDim2.new(0.5, 0, 0, 56)
+	tutorial.BackgroundColor3 = Color3.fromRGB(255, 245, 210)
+	tutorial.BackgroundTransparency = 0.05
+	tutorial.TextColor3 = Color3.fromRGB(40, 35, 20)
+	tutorial.Visible = false
+	corner(tutorial, UDim.new(0, 12))
+	local tutorialPadding = Instance.new("UIPadding")
+	tutorialPadding.PaddingLeft = UDim.new(0, 12)
+	tutorialPadding.PaddingRight = UDim.new(0, 12)
+	tutorialPadding.PaddingTop = UDim.new(0, 8)
+	tutorialPadding.PaddingBottom = UDim.new(0, 8)
+	tutorialPadding.Parent = tutorial
+	local tutorialConstraint = Instance.new("UISizeConstraint")
+	tutorialConstraint.MinSize = Vector2.new(280, 56)
+	tutorialConstraint.Parent = tutorial
 
 	gui.Parent = playerGui
 	elements = {
@@ -204,15 +261,20 @@ function CaptureGui.mount(playerGui: PlayerGui)
 		nameLabel = nameLabel,
 		rarityLabel = rarityLabel,
 		timerLabel = timerLabel,
+		streakLabel = streakLabel,
 		gaugeFill = gaugeFill,
 		gaugeScale = gaugeScale,
-		struggleBar = struggleBar,
-		zone = zone,
-		marker = marker,
+		pausedLabel = pausedLabel,
 		hintLabel = hintLabel,
 		touchButton = touchButton,
+		bubble = bubble,
+		bubbleScale = bubbleScale,
+		ring = ring,
+		ringStroke = ringStroke,
+		qteHeader = qteHeader,
 		banner = banner,
 		bannerScale = bannerScale,
+		tutorial = tutorial,
 	}
 end
 
@@ -221,37 +283,38 @@ function CaptureGui.getTouchButton(): TextButton?
 	return if e then e.touchButton else nil
 end
 
-local function setHint(phase: string)
+function CaptureGui.getBubble(): TextButton?
 	local e = elements
-	if e == nil then
-		return
-	end
-	if phase == "Struggle" then
-		e.hintLabel.Text = if isTouch
-			then "Il résiste ! Maintiens TIRER pour garder le curseur dans la zone"
-			else "Il résiste ! Maintiens le clic pour garder le curseur dans la zone"
-	else
-		e.hintLabel.Text = if isTouch then "Appuie vite sur TIRER !" else "Clique vite pour remplir la jauge !"
+	return if e then e.bubble else nil
+end
+
+local function hideQte(e: Elements)
+	e.bubble.Visible = false
+	e.ring.Visible = false
+	e.qteHeader.Visible = false
+	if ringTween then
+		ringTween:Cancel()
+		ringTween = nil
 	end
 end
 
-function CaptureGui.show(displayName: string, rarityId: string, zoneWidth: number, touch: boolean)
+function CaptureGui.show(displayName: string, rarityId: string, touch: boolean, streak: number)
 	local e = elements
 	if e == nil then
 		return
 	end
 	isTouch = touch
-	currentPhase = "Reel"
 	local rarity = RarityConfig.get(rarityId)
 	e.nameLabel.Text = displayName
 	e.rarityLabel.Text = rarity.displayName
 	e.rarityLabel.TextColor3 = rarity.color
-	e.zone.Size = UDim2.fromScale(zoneWidth, 1)
-	e.struggleBar.Visible = false
+	e.streakLabel.Text = if streak > 0 then `Série : {streak}` else ""
 	e.panelStroke.Color = rarity.color
 	e.panelStroke.Transparency = 0.2
+	e.pausedLabel.Visible = false
 	e.touchButton.Visible = touch
-	setHint("Reel")
+	e.hintLabel.Text = if touch then "Appuie vite sur TIRER !" else "Clique vite pour remplir la jauge !"
+	hideQte(e)
 
 	e.panel.Visible = true
 	e.panelScale.Scale = 0.6
@@ -260,7 +323,7 @@ function CaptureGui.show(displayName: string, rarityId: string, zoneWidth: numbe
 		:Play()
 end
 
-function CaptureGui.update(gauge: number, phase: string, zone: number, marker: number, timeLeft: number)
+function CaptureGui.update(gauge: number, phase: string, timeLeft: number)
 	local e = elements
 	if e == nil then
 		return
@@ -269,21 +332,19 @@ function CaptureGui.update(gauge: number, phase: string, zone: number, marker: n
 	e.gaugeFill.BackgroundColor3 = if gauge < 0.2 then COLOR_GAUGE_LOW else COLOR_GAUGE
 	e.timerLabel.Text = `{math.ceil(timeLeft)} s`
 
-	local width = e.zone.Size.X.Scale
-	e.zone.Position = UDim2.fromScale(math.clamp(zone - width / 2, 0, 1 - width), 0)
-	e.marker.Position = UDim2.fromScale(math.clamp(marker, 0, 1), 0)
-	local inside = math.abs(marker - zone) <= width / 2
-	e.zone.BackgroundColor3 = if inside then COLOR_ZONE else COLOR_STRUGGLE
-
-	if phase ~= currentPhase then
-		currentPhase = phase
-		local struggling = phase == "Struggle"
-		e.struggleBar.Visible = struggling
-		setHint(phase)
-		if struggling then
-			-- Effet de résistance : le panneau tressaille
+	local inQte = phase == "Qte"
+	if e.pausedLabel.Visible ~= inQte then
+		e.pausedLabel.Visible = inQte
+		e.touchButton.Visible = isTouch and not inQte
+		if inQte then
+			e.hintLabel.Text = if isTouch
+				then "Il résiste ! Touche les bulles à temps"
+				else "Il résiste ! Appuie sur les touches à temps"
 			e.panelScale.Scale = 1.08
 			TweenService:Create(e.panelScale, TweenInfo.new(0.3, Enum.EasingStyle.Elastic), { Scale = 1 }):Play()
+		else
+			hideQte(e)
+			e.hintLabel.Text = if isTouch then "Appuie vite sur TIRER !" else "Clique vite pour remplir la jauge !"
 		end
 	end
 end
@@ -298,21 +359,101 @@ function CaptureGui.pulse()
 	TweenService:Create(e.gaugeScale, TweenInfo.new(0.12), { Scale = 1 }):Play()
 end
 
-function CaptureGui.hide(result: string, displayName: string, rarityId: string)
+-- Affiche une touche du QTE. keyText : touche à afficher (« Q », « X »…) ou « ! » en tactile.
+function CaptureGui.showPrompt(x: number, y: number, window: number, keyText: string, index: number, count: number)
+	local e = elements
+	if e == nil then
+		return
+	end
+	e.qteHeader.Text = `RÉSISTANCE ! {index}/{count}`
+	e.qteHeader.Visible = true
+
+	e.bubble.Position = UDim2.fromScale(x, y)
+	e.bubble.Text = keyText
+	e.bubble.BackgroundColor3 = Color3.fromRGB(30, 32, 45)
+	e.bubble.Active = isTouch -- en tactile, on touche la bulle ; au clavier / manette, on presse la touche
+	e.bubble.Visible = true
+	e.bubbleScale.Scale = 0.4
+	TweenService
+		:Create(e.bubbleScale, TweenInfo.new(0.15, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 })
+		:Play()
+
+	if ringTween then
+		ringTween:Cancel()
+	end
+	e.ring.Position = UDim2.fromScale(x, y)
+	e.ring.Size = UDim2.fromOffset(BUBBLE_SIZE * 2.2, BUBBLE_SIZE * 2.2)
+	e.ringStroke.Color = COLOR_QTE
+	e.ring.Visible = true
+	local tween = TweenService:Create(
+		e.ring,
+		TweenInfo.new(window, Enum.EasingStyle.Linear),
+		{ Size = UDim2.fromOffset(BUBBLE_SIZE, BUBBLE_SIZE) }
+	)
+	ringTween = tween
+	tween:Play()
+end
+
+-- Retour visuel d'une touche : vert = réussie, rouge = ratée.
+function CaptureGui.promptResult(success: boolean)
+	local e = elements
+	if e == nil then
+		return
+	end
+	if ringTween then
+		ringTween:Cancel()
+		ringTween = nil
+	end
+	e.ring.Visible = false
+	e.bubble.Active = false
+	e.bubble.BackgroundColor3 = if success then COLOR_SUCCESS else COLOR_FAIL
+	e.bubble.Text = if success then "✓" else "✗"
+	e.bubbleScale.Scale = if success then 1.25 else 0.85
+	TweenService:Create(e.bubbleScale, TweenInfo.new(0.2), { Scale = 1 }):Play()
+	if not success then
+		e.panelScale.Scale = 0.95
+		TweenService:Create(e.panelScale, TweenInfo.new(0.25, Enum.EasingStyle.Elastic), { Scale = 1 }):Play()
+	end
+end
+
+function CaptureGui.showTutorial(text: string, duration: number)
+	local e = elements
+	if e == nil then
+		return
+	end
+	tutorialToken += 1
+	local token = tutorialToken
+	e.tutorial.Text = text
+	e.tutorial.Visible = true
+	task.delay(duration, function()
+		if token == tutorialToken then
+			e.tutorial.Visible = false
+		end
+	end)
+end
+
+function CaptureGui.hide(result: string, displayName: string, rarityId: string, streak: number)
 	local e = elements
 	if e == nil then
 		return
 	end
 	e.panel.Visible = false
 	e.touchButton.Visible = false
+	e.tutorial.Visible = false
+	hideQte(e)
 	if result == "Cancelled" then
 		return
 	end
 
 	local rarity = RarityConfig.get(rarityId)
 	local captured = result == "Captured"
-	e.banner.Text = if captured then `Capturé : {displayName} !` else `{displayName} s'est échappé…`
-	e.banner.TextColor3 = if captured then rarity.color else COLOR_ESCAPED
+	local text = if captured then `Capturé : {displayName} !` else `{displayName} s'est échappé…`
+	if captured and streak >= 2 then
+		text ..= `\nSérie x{streak} !`
+	end
+	e.banner.Text = text
+	e.banner.Size = UDim2.new(0.6, 0, 0, if captured and streak >= 2 then 110 else 70)
+	e.banner.TextColor3 = if captured then rarity.color else COLOR_FAIL
 	e.banner.TextTransparency = 0
 	e.banner.TextStrokeTransparency = 0.2
 	e.banner.Visible = true

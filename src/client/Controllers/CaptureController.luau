@@ -1,8 +1,10 @@
 --!strict
 -- CaptureController : entrées et affichage du mini-jeu de capture, côté client.
--- Envoie seulement « appuyé / relâché » au serveur, qui simule tout et décide du résultat.
--- Entrées : clic gauche (PC), bouton TIRER (mobile / tablette), R2 (manette).
--- Affichage : valeurs du serveur lissées ; le curseur est prédit localement pour rester réactif.
+-- Phase Reel : clic gauche (PC), bouton TIRER (tactile), R2 (manette) -> "Click".
+-- Phase QTE : touche affichée (Q/E/R/F au clavier, X/Y/B/R1 à la manette) ou toucher la bulle -> "Qte".
+-- Le serveur décide de tout ; le client lisse l'affichage et donne un retour immédiat.
+-- Tutoriel : bulles d'aide à la première capture et au premier QTE de la session
+-- (étape 5 : mémorisé dans la sauvegarde pour ne plus l'afficher).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -12,6 +14,7 @@ local UserInputService = game:GetService("UserInputService")
 local CaptureConfig = require(ReplicatedStorage.Shared.Config.CaptureConfig)
 local CaptureGui = require(script.Parent.Parent.UI.CaptureGui)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local SoundPlayer = require(script.Parent.Parent.Effects.SoundPlayer)
 
 local CaptureController = {}
 
@@ -19,35 +22,49 @@ local player = Players.LocalPlayer
 local captureInput: RemoteEvent
 
 local active = false
-local holding = false
-
--- Dernier état reçu du serveur
+local phase = "Reel"
 local serverGauge = 0
-local serverPhase = "Reel"
-local serverZone = 0.5
-local serverMarker = 0
-local serverTimeLeft = 0
-
--- Valeurs affichées
 local shownGauge = 0
-local shownZone = 0.5
-local predictedMarker = 0
-local predictedVelocity = 0
+local timeLeft = 0
 
-local function setHolding(isDown: boolean)
-	if not active or isDown == holding then
+-- Touche du QTE en cours (nil = aucune, ou déjà répondue)
+local currentPromptId: number? = nil
+local currentKeyIndex = 0
+
+local tutorialReelShown = false
+local tutorialQteShown = false
+
+local function sendClick()
+	if not active or phase ~= "Reel" then
 		return
 	end
-	holding = isDown
-	captureInput:FireServer(isDown)
-	if isDown and serverPhase == "Reel" then
-		CaptureGui.pulse()
-	end
+	captureInput:FireServer("Click")
+	CaptureGui.pulse()
+	SoundPlayer.play("CaptureClick")
 end
 
-local function isCaptureInput(input: InputObject): boolean
-	-- Pas d'Espace : la touche sert déjà au saut.
-	return input.UserInputType == Enum.UserInputType.MouseButton1 or input.KeyCode == Enum.KeyCode.ButtonR2
+local function answerQte(keyIndex: number)
+	local promptId = currentPromptId
+	if not active or phase ~= "Qte" or promptId == nil then
+		return
+	end
+	currentPromptId = nil -- une seule réponse par touche
+	captureInput:FireServer("Qte", promptId, keyIndex)
+end
+
+-- Index de la touche QTE correspondant à l'entrée, ou nil.
+local function qteKeyIndexFor(input: InputObject): number?
+	for index, key in CaptureConfig.QTE_KEYS do
+		if input.KeyCode == key.keyboard or input.KeyCode == key.gamepad then
+			return index
+		end
+	end
+	return nil
+end
+
+local function usingGamepad(): boolean
+	local last = UserInputService:GetLastInputType()
+	return last.Name:sub(1, 7) == "Gamepad"
 end
 
 local function onStarted(info: unknown)
@@ -56,30 +73,80 @@ local function onStarted(info: unknown)
 	end
 	local data = info :: Remotes.CaptureStartInfo
 	active = true
-	holding = false
+	phase = "Reel"
 	serverGauge = data.gauge
-	serverPhase = "Reel"
-	serverZone = 0.5
-	serverMarker = 0
-	serverTimeLeft = data.maxDuration
 	shownGauge = data.gauge
-	shownZone = 0.5
-	predictedMarker = 0
-	predictedVelocity = 0
-	CaptureGui.show(data.displayName, data.rarity, data.zoneWidth, UserInputService.TouchEnabled)
+	timeLeft = data.maxDuration
+	currentPromptId = nil
+	local touch = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
+	CaptureGui.show(data.displayName, data.rarity, touch, data.streak)
+
+	if not tutorialReelShown then
+		tutorialReelShown = true
+		CaptureGui.showTutorial(
+			if touch
+				then "Appuie vite sur TIRER pour remplir la jauge avant que le monstre ne s'échappe !"
+				else "Clique vite pour remplir la jauge avant que le monstre ne s'échappe !",
+			4
+		)
+	end
 end
 
-local function onEnded(result: unknown, displayName: unknown, rarity: unknown)
+local function onQtePrompt(promptData: unknown)
+	if not active or typeof(promptData) ~= "table" then
+		return
+	end
+	local prompt = promptData :: Remotes.QtePrompt
+	local key = CaptureConfig.QTE_KEYS[prompt.keyIndex]
+	if key == nil then
+		return
+	end
+	phase = "Qte"
+	currentPromptId = prompt.id
+	currentKeyIndex = prompt.keyIndex
+	local touch = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
+	local keyText = if touch then "!" elseif usingGamepad() then key.gamepadLabel else key.label
+	CaptureGui.showPrompt(prompt.x, prompt.y, prompt.window, keyText, prompt.index, prompt.count)
+	SoundPlayer.play("QtePrompt")
+
+	if not tutorialQteShown then
+		tutorialQteShown = true
+		CaptureGui.showTutorial(
+			if touch
+				then "Il résiste ! Touche la bulle avant que le cercle ne se referme. La jauge est en pause."
+				else "Il résiste ! Appuie sur la touche affichée avant que le cercle ne se referme. La jauge est en pause.",
+			5
+		)
+	end
+end
+
+local function onQteResult(_promptId: unknown, success: unknown)
+	if not active then
+		return
+	end
+	currentPromptId = nil
+	CaptureGui.promptResult(success == true)
+	SoundPlayer.play(if success == true then "QteSuccess" else "QteFail")
+end
+
+local function onEnded(result: unknown, displayName: unknown, rarity: unknown, streak: unknown)
 	if not active then
 		return
 	end
 	active = false
-	holding = false
+	currentPromptId = nil
+	local resultText = if typeof(result) == "string" then result else "Cancelled"
 	CaptureGui.hide(
-		if typeof(result) == "string" then result else "Cancelled",
+		resultText,
 		if typeof(displayName) == "string" then displayName else "",
-		if typeof(rarity) == "string" then rarity else "Common"
+		if typeof(rarity) == "string" then rarity else "Common",
+		if typeof(streak) == "number" then streak else 0
 	)
+	if resultText == "Captured" then
+		SoundPlayer.play("CaptureSuccess")
+	elseif resultText == "Escaped" then
+		SoundPlayer.play("CaptureEscape")
+	end
 end
 
 local function onSnapshot(snapshot: unknown)
@@ -87,34 +154,41 @@ local function onSnapshot(snapshot: unknown)
 		return
 	end
 	local data = snapshot :: Remotes.CaptureSnapshot
-	if data.phase ~= serverPhase and data.phase == "Struggle" then
-		-- Nouvelle phase de résistance : le curseur repart de la gauche, comme sur le serveur.
-		predictedMarker = 0
-		predictedVelocity = 0
-		shownZone = data.zone
-	end
 	serverGauge = data.gauge
-	serverPhase = data.phase
-	serverZone = data.zone
-	serverMarker = data.marker
-	serverTimeLeft = data.timeLeft
+	timeLeft = data.timeLeft
+	if data.phase ~= phase then
+		phase = data.phase
+		if phase == "Reel" then
+			currentPromptId = nil
+		end
+	end
 end
 
 local function onRenderStep(dt: number)
 	if not active then
 		return
 	end
-	local smoothing = 1 - math.exp(-15 * dt)
-	shownGauge += (serverGauge - shownGauge) * smoothing
-	shownZone += (serverZone - shownZone) * smoothing
-
-	if serverPhase == "Struggle" then
-		predictedMarker, predictedVelocity = CaptureConfig.stepMarker(predictedMarker, predictedVelocity, holding, dt)
-		-- Correction douce vers la position du serveur (qui fait foi)
-		predictedMarker += (serverMarker - predictedMarker) * (1 - math.exp(-4 * dt))
+	shownGauge += (serverGauge - shownGauge) * (1 - math.exp(-15 * dt))
+	if phase == "Reel" then
+		timeLeft = math.max(0, timeLeft - dt)
 	end
-	serverTimeLeft = math.max(0, serverTimeLeft - dt)
-	CaptureGui.update(shownGauge, serverPhase, shownZone, predictedMarker, serverTimeLeft)
+	CaptureGui.update(shownGauge, phase, timeLeft)
+end
+
+local function onInputBegan(input: InputObject, gameProcessed: boolean)
+	if not active or gameProcessed then
+		return
+	end
+	if phase == "Reel" then
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.KeyCode == Enum.KeyCode.ButtonR2 then
+			sendClick()
+		end
+	else
+		local keyIndex = qteKeyIndexFor(input)
+		if keyIndex then
+			answerQte(keyIndex) -- mauvaise touche = touche ratée (le serveur vérifie)
+		end
+	end
 end
 
 function CaptureController.init()
@@ -126,34 +200,27 @@ function CaptureController.start()
 	Remotes.getEvent("CaptureEvent").OnClientEvent:Connect(function(kind: unknown, ...: unknown)
 		if kind == "Started" then
 			onStarted(...)
+		elseif kind == "QtePrompt" then
+			onQtePrompt(...)
+		elseif kind == "QteResult" then
+			onQteResult(...)
 		elseif kind == "Ended" then
 			onEnded(...)
 		end
 	end)
 	Remotes.getUnreliableEvent("CaptureSnapshot").OnClientEvent:Connect(onSnapshot)
-
-	UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: boolean)
-		if active and not gameProcessed and isCaptureInput(input) then
-			setHolding(true)
-		end
-	end)
-	UserInputService.InputEnded:Connect(function(input: InputObject)
-		if active and isCaptureInput(input) then
-			setHolding(false)
-		end
-	end)
+	UserInputService.InputBegan:Connect(onInputBegan)
 
 	local button = CaptureGui.getTouchButton()
 	if button then
-		button.InputBegan:Connect(function(input: InputObject)
-			if input.UserInputType == Enum.UserInputType.Touch then
-				setHolding(true)
-			end
-		end)
-		button.InputEnded:Connect(function(input: InputObject)
-			if input.UserInputType == Enum.UserInputType.Touch then
-				setHolding(false)
-			end
+		button.Activated:Connect(sendClick)
+	end
+	-- En tactile, toucher la bulle = bonne réponse (la bulle n'est active qu'en tactile).
+	local bubble = CaptureGui.getBubble()
+	if bubble then
+		bubble.Activated:Connect(function()
+			-- La bulle représente la touche demandée ; le serveur revérifie l'identifiant et le délai.
+			answerQte(currentKeyIndex)
 		end)
 	end
 

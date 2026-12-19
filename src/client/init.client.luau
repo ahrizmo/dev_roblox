@@ -18,6 +18,7 @@ end
 register("SprintController", require(script.Controllers.SprintController))
 register("GrappleController", require(script.Controllers.GrappleController))
 register("CaptureController", require(script.Controllers.CaptureController))
+register("DebugController", require(script.Controllers.DebugController)) -- actif dans Studio uniquement
 
 for _, name in order do
 	controllers[name].init()

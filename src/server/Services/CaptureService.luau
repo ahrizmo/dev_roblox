@@ -1,7 +1,8 @@
 --!strict
--- CaptureService : simulation autoritaire du mini-jeu de capture.
--- Le client n'envoie que « appuyé / relâché » (CaptureInput). Le serveur calcule la jauge, la zone,
--- le curseur, et décide seul de la capture ou de la fuite. Il envoie l'état au joueur ~20 fois/s.
+-- CaptureService : logique autoritaire du mini-jeu de capture.
+-- Le client n'envoie que ses clics et ses réponses au QTE (CaptureInput). Le serveur calcule la jauge,
+-- tire les touches du QTE, vérifie les délais et décide seul de la capture ou de la fuite.
+-- Pendant un QTE, la jauge et le chrono sont en pause.
 -- Utilisé par GrappleService : begin() quand un monstre est accroché, cancel() si la corde casse.
 
 local Players = game:GetService("Players")
@@ -10,6 +11,7 @@ local RunService = game:GetService("RunService")
 
 local CaptureConfig = require(ReplicatedStorage.Shared.Config.CaptureConfig)
 local Constants = require(ReplicatedStorage.Shared.Constants)
+local DebugTuningService = require(script.Parent.DebugTuningService)
 local GrappleConfig = require(ReplicatedStorage.Shared.Config.GrappleConfig)
 local RarityConfig = require(ReplicatedStorage.Shared.Config.RarityConfig)
 local RateLimiter = require(ReplicatedStorage.Shared.Modules.RateLimiter)
@@ -19,7 +21,13 @@ local Signal = require(ReplicatedStorage.Shared.Modules.Signal)
 type GrappleStats = GrappleConfig.GrappleStats
 type Difficulty = CaptureConfig.Difficulty
 export type CaptureResult = "Captured" | "Escaped" | "Cancelled"
-type Phase = "Reel" | "Struggle"
+type Phase = "Reel" | "Qte"
+
+type ActivePrompt = {
+	id: number,
+	keyIndex: number,
+	deadline: number,
+}
 
 type Session = {
 	target: Model,
@@ -31,15 +39,12 @@ type Session = {
 
 	gauge: number,
 	phase: Phase,
-	phaseTime: number,
-	elapsed: number,
+	reelTime: number, -- temps passé dans la phase Reel en cours
+	elapsed: number, -- temps de phase Reel cumulé (le chrono s'arrête pendant les QTE)
 
-	zone: number,
-	zoneTarget: number,
-	zoneSpeedMultiplier: number,
-	marker: number,
-	markerVelocity: number,
-	holding: boolean,
+	prompt: ActivePrompt?,
+	promptsShown: number,
+	nextPromptAt: number, -- os.clock() de la prochaine touche (pause entre deux touches)
 
 	clickWindowStart: number,
 	clicksInWindow: number,
@@ -49,10 +54,13 @@ type Session = {
 
 local CaptureService = {}
 
--- Déclenché après chaque capture réussie : (joueur, cible). Étape 4 : réapparition ; étape 5 : récompense.
-CaptureService.Captured = Signal.new() :: Signal.Signal<Player, Model>
+-- Déclenché après chaque capture réussie : (joueur, cible, série). Étape 4 : réapparition ; étape 5 : récompense.
+CaptureService.Captured = Signal.new() :: Signal.Signal<Player, Model, number>
 
 local sessions: { [Player]: Session } = {}
+-- Captures réussies d'affilée (remise à zéro quand un monstre s'échappe). Étape 5 : bonus de série.
+local streaks: { [Player]: number } = {}
+local nextPromptId = 0
 local inputLimiter = RateLimiter.new(CaptureConfig.INPUT_RATE_PER_SECOND, CaptureConfig.INPUT_BURST)
 local captureEvent: RemoteEvent
 local snapshotEvent: UnreliableRemoteEvent
@@ -68,16 +76,9 @@ local function sendSnapshot(player: Player, session: Session)
 	local snapshot: Remotes.CaptureSnapshot = {
 		gauge = session.gauge,
 		phase = session.phase,
-		zone = session.zone,
-		marker = session.marker,
 		timeLeft = math.max(0, session.difficulty.maxDuration - session.elapsed),
 	}
 	snapshotEvent:FireClient(player, snapshot)
-end
-
-local function pickZoneTarget(session: Session): number
-	local half = session.difficulty.zoneWidth / 2
-	return session.rng:NextNumber(half, 1 - half)
 end
 
 local function finish(player: Player, result: CaptureResult)
@@ -87,13 +88,78 @@ local function finish(player: Player, result: CaptureResult)
 	end
 	sessions[player] = nil
 	player:SetAttribute(Constants.ATTRIBUTES.IS_CAPTURING, false)
+
+	if result == "Captured" then
+		streaks[player] = (streaks[player] or 0) + 1
+	elseif result == "Escaped" then
+		streaks[player] = 0
+	end
+	local streak = streaks[player] or 0
+
 	if result ~= "Cancelled" then
 		sendSnapshot(player, session)
 	end
-	captureEvent:FireClient(player, "Ended", result, session.displayName, session.rarity)
+	captureEvent:FireClient(player, "Ended", result, session.displayName, session.rarity, streak)
 	session.onFinished(result)
 	if result == "Captured" then
-		CaptureService.Captured:Fire(player, session.target)
+		CaptureService.Captured:Fire(player, session.target, streak)
+	end
+end
+
+-- Fenêtre de réponse au QTE, élargie par un meilleur grappin.
+local function promptWindow(session: Session): number
+	return session.difficulty.qteWindow * session.stats.fillSpeed
+end
+
+local function showNextPrompt(player: Player, session: Session)
+	nextPromptId += 1
+	session.promptsShown += 1
+	local window = promptWindow(session)
+	local keyIndex = session.rng:NextInteger(1, #CaptureConfig.QTE_KEYS)
+	session.prompt = {
+		id = nextPromptId,
+		keyIndex = keyIndex,
+		deadline = os.clock() + window + CaptureConfig.QTE_LATENCY_GRACE,
+	}
+	local prompt: Remotes.QtePrompt = {
+		id = nextPromptId,
+		keyIndex = keyIndex,
+		x = session.rng:NextNumber(0.25, 0.75),
+		y = session.rng:NextNumber(0.25, 0.55),
+		window = window,
+		index = session.promptsShown,
+		count = session.difficulty.qtePrompts,
+	}
+	captureEvent:FireClient(player, "QtePrompt", prompt)
+end
+
+local function startQte(session: Session)
+	session.phase = "Qte"
+	session.prompt = nil
+	session.promptsShown = 0
+	session.nextPromptAt = os.clock() + CaptureConfig.QTE_GAP
+end
+
+-- Résout la touche en cours (réussie ou ratée) et prépare la suivante ou la fin du QTE.
+local function resolvePrompt(player: Player, session: Session, success: boolean)
+	local prompt = session.prompt
+	if prompt == nil then
+		return
+	end
+	session.prompt = nil
+	if success then
+		session.gauge += session.difficulty.qteSuccessBonus
+	else
+		session.gauge -= session.difficulty.qteMissPenalty / session.stats.pullPower
+	end
+	session.gauge = math.clamp(session.gauge, 0, 1)
+	captureEvent:FireClient(player, "QteResult", prompt.id, success)
+
+	if session.promptsShown >= session.difficulty.qtePrompts then
+		session.phase = "Reel"
+		session.reelTime = 0
+	else
+		session.nextPromptAt = os.clock() + CaptureConfig.QTE_GAP
 	end
 end
 
@@ -107,7 +173,8 @@ function CaptureService.begin(player: Player, target: Model, stats: GrappleStats
 		finish(player, "Cancelled")
 	end
 	local displayName, rarity = readTargetInfo(target)
-	local difficulty = CaptureConfig.getDifficulty(rarity)
+	local difficulty = DebugTuningService.getDifficulty(rarity)
+	local now = os.clock()
 	local session: Session = {
 		target = target,
 		stats = stats,
@@ -117,15 +184,12 @@ function CaptureService.begin(player: Player, target: Model, stats: GrappleStats
 		onFinished = onFinished,
 		gauge = CaptureConfig.START_GAUGE,
 		phase = "Reel",
-		phaseTime = 0,
+		reelTime = 0,
 		elapsed = 0,
-		zone = 0.5,
-		zoneTarget = 0.5,
-		zoneSpeedMultiplier = 1,
-		marker = 0,
-		markerVelocity = 0,
-		holding = false,
-		clickWindowStart = os.clock(),
+		prompt = nil,
+		promptsShown = 0,
+		nextPromptAt = now,
+		clickWindowStart = now,
 		clicksInWindow = 0,
 		snapshotTimer = 0,
 		rng = Random.new(),
@@ -138,98 +202,82 @@ function CaptureService.begin(player: Player, target: Model, stats: GrappleStats
 		rarity = rarity,
 		gauge = session.gauge,
 		maxDuration = difficulty.maxDuration,
-		zoneWidth = difficulty.zoneWidth,
+		streak = streaks[player] or 0,
 	}
 	captureEvent:FireClient(player, "Started", info)
 end
 
--- Arrête le mini-jeu sans résultat (corde cassée, outil rangé, joueur parti…).
+-- Arrête le mini-jeu sans résultat (corde cassée, outil rangé, joueur parti…). Ne casse pas la série.
 function CaptureService.cancel(player: Player)
 	finish(player, "Cancelled")
 end
 
-local function onCaptureInput(player: Player, isDown: unknown)
-	if typeof(isDown) ~= "boolean" or not inputLimiter:allow(player) then
+local function onClick(session: Session)
+	if session.phase ~= "Reel" then
+		return
+	end
+	-- Plafond de clics comptés par seconde : un auto-clicker ne va pas plus vite qu'un bon joueur.
+	local now = os.clock()
+	if now - session.clickWindowStart >= 1 then
+		session.clickWindowStart = now
+		session.clicksInWindow = 0
+	end
+	if session.clicksInWindow < CaptureConfig.MAX_COUNTED_CLICKS_PER_SECOND then
+		session.clicksInWindow += 1
+		session.gauge = math.min(1, session.gauge + CaptureConfig.CLICK_GAIN * session.stats.clickPower)
+	end
+end
+
+local function onQteAnswer(player: Player, session: Session, promptId: unknown, keyIndex: unknown)
+	local prompt = session.prompt
+	if session.phase ~= "Qte" or prompt == nil then
+		return
+	end
+	if typeof(promptId) ~= "number" or typeof(keyIndex) ~= "number" or promptId ~= prompt.id then
+		return -- réponse à une ancienne touche : ignorée
+	end
+	local inTime = os.clock() <= prompt.deadline
+	resolvePrompt(player, session, inTime and keyIndex == prompt.keyIndex)
+end
+
+local function onCaptureInput(player: Player, kind: unknown, promptId: unknown, keyIndex: unknown)
+	if not inputLimiter:allow(player) then
 		return
 	end
 	local session = sessions[player]
 	if session == nil then
 		return
 	end
-
-	local isNewPress = isDown and not session.holding
-	session.holding = isDown
-
-	if isNewPress and session.phase == "Reel" then
-		-- Plafond de clics comptés par seconde : un auto-clicker ne va pas plus vite qu'un bon joueur.
-		local now = os.clock()
-		if now - session.clickWindowStart >= 1 then
-			session.clickWindowStart = now
-			session.clicksInWindow = 0
-		end
-		if session.clicksInWindow < CaptureConfig.MAX_COUNTED_CLICKS_PER_SECOND then
-			session.clicksInWindow += 1
-			session.gauge += CaptureConfig.CLICK_GAIN * session.stats.clickPower * session.stats.fillSpeed
-		end
+	if kind == "Click" then
+		onClick(session)
+	elseif kind == "Qte" then
+		onQteAnswer(player, session, promptId, keyIndex)
 	end
 end
 
-local function stepSession(session: Session, dt: number)
-	local difficulty = session.difficulty
-	local stats = session.stats
-	session.elapsed += dt
-	session.phaseTime += dt
-
+local function stepSession(player: Player, session: Session, dt: number)
 	if session.phase == "Reel" then
-		session.gauge -= difficulty.decayPerSecond / stats.pullPower * dt
-		if session.phaseTime >= difficulty.reelDuration then
-			-- Début d'une phase de résistance
-			session.phase = "Struggle"
-			session.phaseTime = 0
-			session.marker = 0
-			session.markerVelocity = 0
-			session.zone = pickZoneTarget(session)
-			session.zoneTarget = pickZoneTarget(session)
-			session.zoneSpeedMultiplier = 1
+		session.elapsed += dt
+		session.reelTime += dt
+		session.gauge = math.max(0, session.gauge - session.difficulty.decayPerSecond / session.stats.pullPower * dt)
+		if session.reelTime >= session.difficulty.reelDuration and session.difficulty.qtePrompts > 0 then
+			startQte(session)
 		end
 	else
-		session.marker, session.markerVelocity =
-			CaptureConfig.stepMarker(session.marker, session.markerVelocity, session.holding, dt)
-
-		-- Mouvement de la zone, avec des mouvements brusques aléatoires
-		if session.rng:NextNumber() < difficulty.jumpChancePerSecond * dt then
-			session.zoneTarget = pickZoneTarget(session)
-			session.zoneSpeedMultiplier = 3
-		end
-		local delta = session.zoneTarget - session.zone
-		local step = difficulty.zoneSpeed * session.zoneSpeedMultiplier * dt
-		if math.abs(delta) <= step then
-			session.zone = session.zoneTarget
-			session.zoneTarget = pickZoneTarget(session)
-			session.zoneSpeedMultiplier = 1
-		else
-			session.zone += math.sign(delta) * step
-		end
-
-		local inside = math.abs(session.marker - session.zone) <= difficulty.zoneWidth / 2
-		if inside then
-			session.gauge += difficulty.insideGainPerSecond * stats.fillSpeed * dt
-		else
-			session.gauge -= difficulty.outsideLossPerSecond / stats.pullPower * dt
-		end
-
-		if session.phaseTime >= difficulty.struggleDuration then
-			session.phase = "Reel"
-			session.phaseTime = 0
+		-- Phase QTE : jauge et chrono en pause, seules les touches comptent.
+		local now = os.clock()
+		local prompt = session.prompt
+		if prompt and now > prompt.deadline then
+			resolvePrompt(player, session, false) -- trop lent
+		elseif prompt == nil and now >= session.nextPromptAt then
+			showNextPrompt(player, session)
 		end
 	end
-
-	session.gauge = math.clamp(session.gauge, 0, 1)
 end
 
 local function onHeartbeat(dt: number)
 	for player, session in sessions do
-		stepSession(session, dt)
+		stepSession(player, session, dt)
 		if session.gauge >= 1 then
 			finish(player, "Captured")
 		elseif session.gauge <= 0 or session.elapsed >= session.difficulty.maxDuration then
@@ -253,6 +301,7 @@ function CaptureService.start()
 	Remotes.getEvent("CaptureInput").OnServerEvent:Connect(onCaptureInput)
 	Players.PlayerRemoving:Connect(function(player: Player)
 		sessions[player] = nil
+		streaks[player] = nil
 		inputLimiter:remove(player)
 	end)
 	RunService.Heartbeat:Connect(onHeartbeat)

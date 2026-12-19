@@ -78,17 +78,29 @@ Nom de l'expérience / place Roblox actuelle : **test 1** (le jeu s'appelle Hook
 ### Choix de conception de l'étape 3 (mini-jeu de capture)
 - Accroche -> `CaptureService.begin()`. Le joueur est **immobilisé** (`IsCapturing`, vitesse 0 via SprintService)
   et la cible **s'immobilise** (attribut `IsHooked` écrit par le serveur).
-- **Simulation 100 % serveur** : le client n'envoie que « appuyé / relâché » (`CaptureInput`) ; le serveur calcule
-  jauge, zone, curseur et décide capture / fuite. État envoyé au joueur 20×/s (`CaptureSnapshot`, non fiable).
-- Phase **Reel** : chaque clic remplit la jauge (`CLICK_GAIN × clickPower × fillSpeed`), le monstre la vide en continu.
+- **Simulation 100 % serveur** : le client n'envoie que ses intentions (`CaptureInput` : `"Click"` ou
+  `"Qte", promptId, keyIndex`) ; le serveur calcule la jauge, tire les touches, vérifie les délais et décide
+  capture / fuite. État envoyé au joueur 15×/s (`CaptureSnapshot`, non fiable).
+- Phase **Reel** : chaque clic remplit la jauge (`CLICK_GAIN × clickPower`), le monstre la vide en continu.
   Clics comptés plafonnés à 10/s (anti auto-clicker).
-- Phase **Struggle** (résistance, périodique) : maintenir pousse le curseur à droite, relâcher le fait retomber ;
-  dans la zone = la jauge monte, hors zone = elle baisse vite. La zone bouge, avec des sauts brusques.
+- Phase **QTE** (résistance, toutes les `reelDuration` s) : **la jauge et le chrono sont en pause**. Une série de
+  touches apparaît une par une (bulle + cercle qui se referme) : Q/E/R/F au clavier, X/Y/B/R1 à la manette,
+  toucher la bulle en tactile. Bonne touche à temps = petit bonus ; trop lent ou mauvaise touche = pénalité.
+  Le serveur accorde `QTE_LATENCY_GRACE` (0,25 s) de plus pour la latence. Grappin : fenêtre × `fillSpeed`,
+  pénalité ÷ `pullPower`.
 - Fin : jauge pleine = capturé ; jauge vide ou temps écoulé = fuite. Difficulté par rareté : `CaptureConfig.DIFFICULTIES`.
+- **Série** : captures réussies d'affilée comptées par le serveur (remise à zéro sur une fuite, pas sur une annulation),
+  affichées dans le panneau et le bandeau. Le bonus de monnaie viendra à l'étape 5.
+- **Tutoriel** : bulles d'aide à la première capture et au premier QTE de chaque session (à mémoriser dans la
+  sauvegarde à l'étape 5).
+- **Réglage en direct (Studio uniquement)** : bouton « ⚙ Réglages » en haut à gauche ; `DebugTuningService` ignore
+  tout hors de Studio (`RunService:IsStudio()`). Rien n'est sauvegardé : reporter les valeurs dans `CaptureConfig`.
+- **Sons** : `tools/generate_sounds.py` (Python, bibliothèque standard) génère `assets/sounds/*.wav` ;
+  le porteur du projet les importe (Asset Manager) et colle les ids dans `SoundConfig`. Id vide = muet.
 - **Après une capture réussie seulement**, le monstre est attiré : une copie locale rétrécit et file le long de la
   corde jusqu'au grappin (`Reeled`), puis la cible disparaît. Les mannequins réapparaissent après 4 s.
-- Commandes : clic gauche (PC), bouton **TIRER** (mobile / tablette), R2 (manette). Pas d'Espace (saut).
-- `CaptureService.Captured` (Signal serveur) : point d'accroche pour la réapparition (étape 4) et les récompenses (étape 5).
+- Commandes (phase Reel) : clic gauche (PC), bouton **TIRER** (mobile / tablette), R2 (manette). Pas d'Espace (saut).
+- `CaptureService.Captured` (Signal serveur : joueur, cible, série) : point d'accroche pour la réapparition (étape 4) et les récompenses (étape 5).
 
 ### Assets
 Assets autorisés uniquement : créés par nous et publiés par le compte du porteur du projet, ou gratuits
@@ -133,6 +145,7 @@ dans un dossier `assets/` mappé par Rojo (à décider à l'étape 4).
 | Wally | 0.3.2 | Dépendances Luau (pas encore utilisé) |
 | VS Code | — | Éditeur (extensions recommandées dans `.vscode/extensions.json`) |
 | Git + GitHub CLI | — | Versionnement |
+| Python | 3.10+ (déjà installé, lanceur `py`) | Scripts de génération d'assets dans `tools/` (bibliothèque standard uniquement) |
 
 Les versions sont figées dans [`rokit.toml`](rokit.toml). Pour installer exactement les mêmes : `rokit install`.
 
@@ -150,12 +163,16 @@ dev_roblox/
 ├── selene.toml             # Règles de lint (std = roblox)
 ├── .luaurc                 # Mode strict de Luau pour tout le projet
 ├── .vscode/                # Réglages + extensions recommandées (versionnés)
+├── assets/sounds/          # Effets sonores générés (.wav), à importer dans Roblox
+├── tools/
+│   └── generate_sounds.py  # Synthèse des effets sonores : py tools/generate_sounds.py assets/sounds
 └── src/
     ├── server/                         # -> ServerScriptService.Server
     │   ├── init.server.luau            # Crée les remotes, init()/start() des services
     │   └── Services/
     │       ├── SprintService.luau      # Endurance + WalkSpeed (autorité)
-    │       ├── CaptureService.luau     # Simulation serveur du mini-jeu de capture
+    │       ├── CaptureService.luau     # Simulation serveur du mini-jeu de capture (clics + QTE)
+    │       ├── DebugTuningService.luau # Réglage de la difficulté en direct (Studio uniquement)
     │       ├── GrappleService.luau     # Outil Grappin + validation des tirs
     │       └── TestTargetService.luau  # Mannequins de test (désactivables)
     ├── client/                         # -> StarterPlayer.StarterPlayerScripts.Client
@@ -163,9 +180,11 @@ dev_roblox/
     │   ├── Controllers/
     │   │   ├── SprintController.luau   # Entrées (Shift / bouton tactile / L3), FOV
     │   │   ├── GrappleController.luau  # Visée (clic / toucher / R2), prédiction, tirs des autres
-    │   │   └── CaptureController.luau  # Entrées du mini-jeu, lissage de l'état serveur
+    │   │   ├── CaptureController.luau  # Entrées du mini-jeu (clics, touches QTE), tutoriel, sons
+    │   │   └── DebugController.luau    # Panneau « Réglages » (Studio uniquement)
     │   ├── Effects/
-    │   │   └── GrappleVisual.luau      # Projectile, corde, impact, surbrillance, attraction
+    │   │   ├── GrappleVisual.luau      # Projectile, corde, impact, surbrillance, attraction
+    │   │   └── SoundPlayer.luau        # Lecture des effets sonores de SoundConfig
     │   └── UI/
     │       ├── StaminaBar.luau         # Barre d'endurance (construite en code)
     │       ├── GrappleHud.luau         # Surbrillance de visée + barre de recharge
@@ -176,8 +195,9 @@ dev_roblox/
         ├── Config/
         │   ├── SprintConfig.luau       # Toutes les valeurs du sprint
         │   ├── GrappleConfig.luau      # Stats des grappins, portée, recharge, visuel
-        │   ├── CaptureConfig.luau      # Difficulté par rareté, curseur, réseau du mini-jeu
-        │   └── RarityConfig.luau       # Raretés : noms, couleurs, ordre
+        │   ├── CaptureConfig.luau      # Difficulté par rareté, touches du QTE, réseau du mini-jeu
+        │   ├── RarityConfig.luau       # Raretés : noms, couleurs, ordre
+        │   └── SoundConfig.luau        # Ids des effets sonores (à remplir après import)
         └── Modules/
             ├── RateLimiter.luau        # Anti-spam par joueur (seau à jetons)
             └── Signal.luau             # Événements entre modules d'un même côté

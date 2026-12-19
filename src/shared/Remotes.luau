@@ -14,8 +14,9 @@ export type EventName =
 	"RequestSprint" -- client -> serveur : (wantsSprint: boolean)
 	| "RequestGrappleFire" -- client -> serveur : (aimPoint: Vector3, target: Model?)
 	| "GrappleEvent" -- serveur -> clients : (kind: GrappleEventKind, shooter: Player, ...)
-	| "CaptureInput" -- client -> serveur : (isDown: boolean) appui / relâchement pendant le mini-jeu
+	| "CaptureInput" -- client -> serveur : ("Click") ou ("Qte", promptId: number, keyIndex: number)
 	| "CaptureEvent" -- serveur -> joueur : (kind: CaptureEventKind, ...)
+	| "DebugTune" -- client -> serveur, STUDIO UNIQUEMENT : (rarity: string, field: string, value: number)
 
 -- UnreliableRemoteEvents (messages fréquents, perte acceptable : seul le dernier compte)
 export type UnreliableEventName = "CaptureSnapshot" -- serveur -> joueur : (snapshot: CaptureSnapshot)
@@ -32,22 +33,32 @@ export type GrappleEventKind =
 -- Types d'événements envoyés par "CaptureEvent"
 export type CaptureEventKind =
 	"Started" -- (info: CaptureStartInfo)
-	| "Ended" -- (result: "Captured" | "Escaped" | "Cancelled", displayName: string, rarity: string)
+	| "QtePrompt" -- (prompt: QtePrompt) nouvelle touche à presser
+	| "QteResult" -- (promptId: number, success: boolean)
+	| "Ended" -- (result: "Captured" | "Escaped" | "Cancelled", displayName: string, rarity: string, streak: number)
 
 export type CaptureStartInfo = {
 	displayName: string,
 	rarity: string,
 	gauge: number,
 	maxDuration: number,
-	zoneWidth: number,
+	streak: number, -- captures réussies d'affilée avant celle-ci
+}
+
+export type QtePrompt = {
+	id: number,
+	keyIndex: number, -- index dans CaptureConfig.QTE_KEYS
+	x: number, -- position de la bulle à l'écran (0..1)
+	y: number,
+	window: number, -- secondes pour répondre
+	index: number, -- numéro de la touche dans ce QTE (1..count)
+	count: number,
 }
 
 export type CaptureSnapshot = {
 	gauge: number, -- 0..1
-	phase: string, -- "Reel" | "Struggle"
-	zone: number, -- centre de la zone (0..1)
-	marker: number, -- position du curseur (0..1)
-	timeLeft: number, -- secondes avant que le monstre ne s'échappe
+	phase: string, -- "Reel" | "Qte"
+	timeLeft: number, -- secondes de phase Reel avant que le monstre ne s'échappe
 }
 
 local EVENT_NAMES: { EventName } = {
@@ -56,6 +67,7 @@ local EVENT_NAMES: { EventName } = {
 	"GrappleEvent",
 	"CaptureInput",
 	"CaptureEvent",
+	"DebugTune",
 }
 
 local UNRELIABLE_EVENT_NAMES: { UnreliableEventName } = {

@@ -24,6 +24,7 @@ local function register(name: string, service: Service)
 end
 
 register("SprintService", require(script.Services.SprintService))
+register("DebugTuningService", require(script.Services.DebugTuningService))
 register("CaptureService", require(script.Services.CaptureService))
 register("GrappleService", require(script.Services.GrappleService))
 register("TestTargetService", require(script.Services.TestTargetService))
