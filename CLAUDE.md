@@ -204,7 +204,9 @@ Nom de l'expérience / place Roblox actuelle : **Hook Hunters** (placeId 1247727
   lu par `GrappleController`). Aucun effet sur les stats.
 - `PurchaseService` : reçu accordé -> `PurchaseId` enregistré dans `processedReceipts` -> **sauvegarde immédiate**
   (`DataService.saveNow`) -> `PurchaseGranted`. Échec de sauvegarde : annulation en mémoire et `NotProcessedYet`.
-  Studio sans accès aux API : accordé sans sauvegarde (achats de test). Limite : pas de verrou de session (étape 9).
+  Studio sans accès aux API : accordé sans sauvegarde (achats de test). Un reçu représenté pendant sa propre
+  sauvegarde répond `NotProcessedYet` (`Modules/ReceiptLedger`, testé) ; les dépenses d'Étoiles attendent la fin de
+  l'enregistrement d'un achat (`PurchaseService.isPending`).
 - `PremiumGachaService` : politique lue par joueur (`GetPolicyInfoForPlayerAsync`, 3 essais, pcall). Politique
   illisible ou champ absent = **restreint** par prudence. Bannière « Invocation étoilée » (100 Étoiles, 900 les 10,
   pity au 40e tirage), vérifiée côté serveur à chaque tirage ; doublon remboursé en Étoiles ; achat direct de chaque
@@ -218,7 +220,7 @@ Nom de l'expérience / place Roblox actuelle : **Hook Hunters** (placeId 1247727
   (`PlayerData_v1`, clé `u_<UserId>`). L'ancien format (PlayerData brut) est converti au chargement, sans perte.
 - **Verrou de session** : le chargement prend le verrou dans la même `UpdateAsync` (identifiant unique par serveur,
   `HttpService:GenerateGUID`). Profil tenu par un autre serveur : 6 essais espacés de 5 s (le temps qu'il le libère),
-  puis expulsion avec message. Verrou non renouvelé depuis 10 min (serveur planté) : repris. Chaque écriture vérifie
+  puis expulsion avec message. Verrou non renouvelé depuis 5 min (serveur planté, dernière sauvegarde ratée) : repris. Chaque écriture vérifie
   qu'on détient le verrou, sinon **rien n'est écrit** et le joueur est expulsé. Sauvegarde toutes les 120 s même sans
   changement (renouvelle le verrou) ; départ et `BindToClose` libèrent le verrou.
 - **Migrations** : `DATA_VERSION` + table `MIGRATIONS` (v -> v + 1, ne jamais modifier une migration publiée). Donnée
@@ -441,6 +443,7 @@ dev_roblox/
             ├── Signal.luau             # Événements entre modules d'un même côté
             ├── GachaLogic.luau         # Règles du tirage : pool, probabilités exactes, pity (pur, testé)
             ├── SaveLogic.luau          # Règles de sauvegarde : format, verrou, migrations (pur, testé)
+            ├── ReceiptLedger.luau      # Reçus Robux en cours de traitement (pur, testé)
             └── WeightedRandom.luau     # Tirage pondéré + probabilités exactes (spawn, gachas)
 ```
 
@@ -453,6 +456,11 @@ dev_roblox/
 | `rng-odds-change` | Modifier poids, pity, bannières, poids d'apparition (probabilités affichées = réelles) |
 | `studio-smoke-test` | Test rapide dans Studio via le MCP (ne remplace pas la validation du porteur du projet) |
 | `repo-skill-advisor` | Analyser le projet et proposer de nouveaux skills (rien n'est créé sans validation) |
+| `roblox-audit` | Audit sécurité / monétisation / sauvegarde / API avant publication (rapport d'abord) — tiers, MIT |
+| `roblox-gamepasses` | Developer Products, `ProcessReceipt`, `PolicyService` — tiers, MIT |
+| `roblox-mcp` | Installation et usage du MCP Roblox Studio — tiers, MIT |
+
+Skills tiers : source et version dans `.claude/skills/THIRD_PARTY.md` ; en cas de conflit, ce fichier prévaut.
 
 `StarterPlayer.EnableMouseLockOption` est à `false` (dans `default.project.json`) : Shift sert au sprint,
 il ne doit pas aussi basculer le Shift Lock.

@@ -14,6 +14,7 @@ local RunService = game:GetService("RunService")
 
 local DataService = require(script.Parent.DataService)
 local PremiumConfig = require(ReplicatedStorage.Shared.Config.PremiumConfig)
+local ReceiptLedger = require(ReplicatedStorage.Shared.Modules.ReceiptLedger)
 local Signal = require(ReplicatedStorage.Shared.Modules.Signal)
 local Types = require(ReplicatedStorage.Shared.Types)
 
@@ -21,6 +22,14 @@ local PurchaseService = {}
 
 -- (player, product) après un achat accordé et sauvegardé
 PurchaseService.Granted = Signal.new()
+
+-- Reçus en cours de traitement (sauvegarde en attente) : un reçu représenté pendant ce temps attend
+local ledger = ReceiptLedger.new()
+
+-- Vrai si un achat de ce joueur est en cours d'enregistrement (les dépenses d'Étoiles doivent attendre).
+function PurchaseService.isPending(player: Player): boolean
+	return ReceiptLedger.hasPending(ledger, player.UserId)
+end
 
 -- Garde les reçus les plus récents si la liste devient trop longue (taille du profil DataStore).
 local function trimReceipts(data: Types.PlayerData)
@@ -53,13 +62,16 @@ local function processReceipt(receiptInfo: { [string]: any }): Enum.ProductPurch
 		return Enum.ProductPurchaseDecision.NotProcessedYet -- reviendra quand le joueur sera chargé
 	end
 	local receiptKey = tostring(purchaseId)
-	if data.processedReceipts[receiptKey] then
-		return Enum.ProductPurchaseDecision.PurchaseGranted -- déjà accordé (reçu représenté par Roblox)
-	end
 	local product = PremiumConfig.getProductById(productId)
-	if product == nil then
+	if product == nil and data.processedReceipts[receiptKey] == nil then
 		warn(`[PurchaseService] Produit inconnu {productId} (reçu {receiptKey}) : à déclarer dans PremiumConfig`)
 		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	local decision = ReceiptLedger.check(ledger, data.processedReceipts, playerId, receiptKey)
+	if decision == "pending" then
+		return Enum.ProductPurchaseDecision.NotProcessedYet -- même reçu déjà en cours : sa sauvegarde peut échouer
+	elseif decision == "granted" or product == nil then
+		return Enum.ProductPurchaseDecision.PurchaseGranted -- déjà accordé et sauvegardé (reçu représenté)
 	end
 
 	-- Accorder + enregistrer le reçu, puis sauvegarder tout de suite
@@ -68,6 +80,7 @@ local function processReceipt(receiptInfo: { [string]: any }): Enum.ProductPurch
 	trimReceipts(data)
 	DataService.markDirty(player)
 	local saved = DataService.saveNow(player)
+	ReceiptLedger.finish(ledger, receiptKey)
 	-- Studio sans accès aux API : achats de test gratuits, rien à sauvegarder
 	if not saved and RunService:IsStudio() and not DataService.canSave(player) then
 		saved = true

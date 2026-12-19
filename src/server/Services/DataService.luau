@@ -34,7 +34,9 @@ local LOCK_RETRY_DELAY = 5
 local SAVE_ATTEMPTS = 3
 local RETRY_DELAY = 2
 local AUTOSAVE_INTERVAL = 120 -- renouvelle aussi le verrou
-local STALE_LOCK = 600 -- verrou non renouvelé depuis 10 min : serveur planté, le profil peut être repris
+-- Verrou non renouvelé depuis 5 min (renouvelé toutes les 120 s) : serveur planté ou dernière sauvegarde ratée,
+-- le profil peut être repris. Plus court = joueur bloqué moins longtemps ; garder une marge sur AUTOSAVE_INTERVAL.
+local STALE_LOCK = 300
 local SHUTDOWN_TIMEOUT = 25
 local BUDGET_WAIT = 5 -- secondes max d'attente du quota DataStore avant une requête
 
@@ -226,7 +228,7 @@ local function saveProfile(player: Player, profile: Profile, release: boolean?):
 end
 
 local KICK_MESSAGES: { [LoadStatus]: string } = {
-	locked = "Ta partie est encore ouverte sur un autre serveur. Réessaie dans une minute.",
+	locked = "Ta partie est encore ouverte sur un autre serveur. Réessaie dans quelques minutes.",
 	newer = "Le jeu vient d'être mis à jour : rejoins un nouveau serveur pour retrouver ta progression.",
 	invalid = "Ta progression n'a pas pu être lue. Réessaie plus tard (elle n'a pas été modifiée).",
 	error = "Impossible de charger ta progression pour le moment. Réessaie dans quelques instants.",
