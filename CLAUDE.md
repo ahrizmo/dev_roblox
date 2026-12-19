@@ -186,6 +186,23 @@ Nom de l'expérience / place Roblox actuelle : **test 1** (le jeu s'appelle Hook
   200 000 tirages = probabilités affichées (5 écarts-types), garantie du pity au 60e tirage, probabilités pendant le pity,
   remise à zéro du compteur. Lancés par la CI (étape « Tests (Lune) ») et en local : `lune run tests/run`.
 
+### Lobby de spawn : le camp des chasseurs (hors feuille de route, demandé le 19/12/2026)
+- Choix du porteur du projet : style **camp de chasseurs** ; portails vers les zones, autel d'invocation, tableau des
+  meilleurs, zone sûre ; branche `feature/spawn-lobby` (partie de `feature/step7-gacha`).
+- Place ronde (`LobbyConfig` : centre `(0, 0.2, 48)`, rayon 34) au sud de la forêt, construite en Parts par
+  `World/LobbyBuilder` : palissade avec deux ouvertures (chemins vers la forêt et le désert), tentes, lanternes, feu de
+  camp, caisses, **statue du grappin** au centre, `SpawnLocation` « CampSpawn » (seul point d'apparition : tout autre
+  SpawnLocation de la place est désactivé au démarrage, sans être supprimé).
+- **Portails** (`ProximityPrompt`, traités côté serveur par `LobbyService`, aucun remote) : un par zone. Zone verrouillée :
+  le portail propose « Débloquer » (mêmes conditions que le panneau, via `ZoneService.tryUnlock`), puis fait voyager.
+  Arrivée juste à l'intérieur du bord de la zone le plus proche du camp ; un portail **« Retour au camp »** y est posé.
+  Le panneau de déblocage du désert est maintenant placé du côté du camp.
+- **Zone sûre** : les monstres restent dans leur zone ; dans le camp, attribut `InLobby` (serveur), grappin rangé
+  (`UnequipTools`) et tirs refusés par `GrappleService`. Notification côté client à l'entrée.
+- **Autel d'invocation** : ouvre la fenêtre Invocation (client) ; le tirage reste décidé par `GachaService`.
+- **Tableau des meilleurs du serveur** (`SurfaceGui`) : captures totales et meilleure série, top 5, mis à jour toutes
+  les 10 s (noms affichés = `DisplayName`, aucun texte libre).
+
 ### Import des modèles Blender dans Studio (porteur du projet)
 1. Régénérer si besoin (racine du repo) :
    `& "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" --background --factory-startup --python tools\blender\generate_monsters.py -- assets\monsters src\server\World\MonsterModelStyle.luau`
@@ -216,7 +233,8 @@ dans le Creator Store de Roblox. Pipeline prévu :
 - `feature/step4-monsters` (part de `feature/step3-capture`) : monstres, spawn pondéré, IA, décor de la forêt, modèles Blender.
 - `feature/step5-economy` (part de `feature/step4-monsters`) : pièces, récompenses, sauvegarde minimale.
 - `feature/step6-progression` (part de `feature/step5-economy`) : grappins, améliorations, bestiaire, zones.
-- `feature/step7-gacha` (part de `feature/step6-progression`) : gacha gratuit, fragments, pity, tests Lune dans la CI.
+- `feature/step7-gacha` (part de `feature/step6-progression`) : gacha gratuit, fragments, pity, tests Lune dans la CI. PR #4.
+- `feature/spawn-lobby` (part de `feature/step7-gacha`) : camp des chasseurs (lobby de spawn).
 - Protection de `main` : ruleset « main » créé par `ahrizmo` (pas de suppression, pas de force-push,
   PR obligatoire, check `StyLua, Selene, Rojo build` obligatoire) mais **désactivé** au 19/12/2026 : à passer
   en « Active » par `ahrizmo` (le compte `Lunarusss` n'a pas les droits d'administration).
@@ -275,6 +293,7 @@ dev_roblox/
     ├── server/                         # -> ServerScriptService.Server
     │   ├── init.server.luau            # Crée les remotes, init()/start() des services
     │   ├── World/
+    │   │   ├── LobbyBuilder.luau       # Camp des chasseurs (lobby de spawn) et portails de retour
     │   │   ├── MonsterBuilder.luau     # Construit le Model d'un monstre (modèle Blender importé ou Parts)
     │   │   ├── MonsterModelStyle.luau  # GÉNÉRÉ par le script Blender : couleurs / rôles des morceaux
     │   │   └── ZoneBuilder.luau        # Sol et décor généré d'une zone
@@ -287,6 +306,7 @@ dev_roblox/
     │       ├── BestiaryService.luau    # Bestiaire, récompenses de collection
     │       ├── ZoneService.luau        # Déblocage des zones, barrières, contrôle d'accès
     │       ├── GachaService.luau       # Gacha gratuit : tirages, pity, doublons -> fragments, échange
+    │       ├── LobbyService.luau       # Camp : portails, zone sûre, tableau des meilleurs
     │       ├── CaptureService.luau     # Simulation serveur du mini-jeu de capture (clics + QTE)
     │       ├── DebugTuningService.luau # Réglage de la difficulté en direct (Studio uniquement)
     │       ├── GrappleService.luau     # Outil Grappin + validation des tirs
@@ -298,6 +318,7 @@ dev_roblox/
     │   │   ├── HudController.luau      # Compteur de pièces, gains / dépenses
     │   │   ├── MenuController.luau     # Barre de menus, fenêtres, notifications, barrières locales
     │   │   ├── GachaController.luau    # Menu Invocation, demandes de tirage, révélation
+    │   │   ├── LobbyController.luau    # Panneaux des portails, autel, indicateur de zone sûre
     │   │   ├── SprintController.luau   # Entrées (Shift / bouton tactile / L3), FOV
     │   │   ├── GrappleController.luau  # Visée (clic / toucher / R2), prédiction, tirs des autres
     │   │   ├── CaptureController.luau  # Entrées du mini-jeu (clics, touches QTE), tutoriel, sons
@@ -323,6 +344,7 @@ dev_roblox/
         │   ├── SprintConfig.luau       # Toutes les valeurs du sprint
         │   ├── EconomyConfig.luau      # Monnaie, récompenses de capture, bonus de série
         │   ├── GachaConfig.luau        # Bannières, poids, pity, fragments (module pur, testé)
+        │   ├── LobbyConfig.luau        # Camp : position, portails, autel, tableau, zone sûre
         │   ├── GrappleConfig.luau      # Stats des grappins, portée, recharge, visuel
         │   ├── CaptureConfig.luau      # Difficulté par rareté, touches du QTE, réseau du mini-jeu
         │   ├── MonsterConfig.luau      # Monstres : rareté, poids, comportement, modèle en Parts

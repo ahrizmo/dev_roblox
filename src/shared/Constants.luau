@@ -12,7 +12,11 @@ local Constants = {
 		GRABBABLE = "Grabbable",
 		MONSTER = "Monster", -- monstre géré par MonsterService (animé par MonsterVisualsController)
 		ZONE_BARRIER = "ZoneBarrier", -- mur d'une zone verrouillée (attribut ZoneId ; rendu traversable localement)
+		LOBBY_PORTAL = "LobbyPortal", -- portail du camp vers une zone (attribut ZoneId ; panneau mis à jour localement)
 	}),
+
+	-- Attribut des ProximityPrompt du camp : ce que fait le prompt ("Portal", "Return", "Gacha")
+	LOBBY_ACTION = "LobbyAction",
 
 	-- Noms des attributs répliqués sur l'objet Player (écrits uniquement par le serveur).
 	ATTRIBUTES = table.freeze({
@@ -25,6 +29,7 @@ local Constants = {
 		DATA_LOADED = "DataLoaded", -- boolean : données du joueur chargées
 		EQUIPPED_GRAPPLE = "EquippedGrapple", -- string : identifiant du grappin équipé (GrappleConfig)
 		GRAPPLE_LEVEL = "GrappleLevel", -- number : niveau d'amélioration du grappin équipé
+		IN_LOBBY = "InLobby", -- boolean : le joueur est dans le camp (zone sûre, grappin rangé)
 	}),
 
 	-- Attributs des cibles attrapables (Model tagué Grabbable)

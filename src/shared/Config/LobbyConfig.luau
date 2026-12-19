@@ -1,0 +1,62 @@
+--!strict
+-- Lobby de spawn : le « camp des chasseurs » (ReplicatedStorage.Shared.Config.LobbyConfig).
+-- Place ronde où les joueurs apparaissent : portails vers les zones, autel d'invocation, tableau des meilleurs.
+-- C'est une ZONE SÛRE : aucun monstre (ils restent dans leur zone), le grappin y est rangé et ne peut pas tirer.
+
+local ZoneConfig = require(script.Parent.ZoneConfig)
+
+export type PortalDef = {
+	zoneId: string,
+	angle: number, -- position sur le cercle des portails, en degrés (0 = nord, vers -Z ; 90 = est, vers +X)
+}
+
+local LobbyConfig = {
+	CENTER = Vector3.new(0, 0.2, 48), -- centre du sol du camp
+	RADIUS = 34, -- rayon de la place (et de la zone sûre)
+	PORTAL_RING = 24, -- distance des portails au centre
+	SPAWN_OFFSET = Vector3.new(0, 0, 14), -- point d'apparition, relatif au centre (au sud, face au nord)
+
+	PORTALS = {
+		{ zoneId = "EnchantedForest", angle = -25 },
+		{ zoneId = "DesertMystery", angle = 30 },
+	} :: { PortalDef },
+
+	ALTAR_OFFSET = Vector3.new(-17, 0, 6), -- autel d'invocation (gacha)
+	BOARD_OFFSET = Vector3.new(19, 0, 10), -- tableau des meilleurs
+
+	LEADERBOARD_SIZE = 5, -- joueurs affichés par colonne
+	LEADERBOARD_REFRESH = 10, -- secondes entre deux mises à jour
+	TRAVEL_COOLDOWN = 2, -- secondes entre deux voyages par portail
+	ZONE_ENTRY_INSET = 12, -- l'arrivée dans une zone se fait à cette distance du bord le plus proche du camp
+}
+
+-- Vrai si la position est sur la place du camp (zone sûre).
+function LobbyConfig.isInside(position: Vector3): boolean
+	local flat = Vector3.new(position.X - LobbyConfig.CENTER.X, 0, position.Z - LobbyConfig.CENTER.Z)
+	return flat.Magnitude <= LobbyConfig.RADIUS and position.Y < LobbyConfig.CENTER.Y + 40
+end
+
+-- Position d'un portail du camp (au sol), d'après son angle.
+function LobbyConfig.getPortalPosition(portal: PortalDef): Vector3
+	local radians = math.rad(portal.angle)
+	return LobbyConfig.CENTER + Vector3.new(math.sin(radians), 0, -math.cos(radians)) * LobbyConfig.PORTAL_RING
+end
+
+-- Entrée d'une zone, côté camp : point d'arrivée (au sol) et emplacement du portail de retour,
+-- tous deux juste à l'intérieur du bord de la zone le plus proche du camp.
+function LobbyConfig.getZoneEntry(zone: ZoneConfig.ZoneDef): (Vector3, Vector3)
+	local halfX, halfZ = zone.size.X / 2, zone.size.Y / 2
+	local inset = LobbyConfig.ZONE_ENTRY_INSET
+	local function clampInside(position: Vector3, margin: number): Vector3
+		return Vector3.new(
+			math.clamp(position.X, zone.center.X - halfX + margin, zone.center.X + halfX - margin),
+			zone.center.Y,
+			math.clamp(position.Z, zone.center.Z - halfZ + margin, zone.center.Z + halfZ - margin)
+		)
+	end
+	local returnPortal = clampInside(LobbyConfig.CENTER, 5)
+	local arrival = clampInside(LobbyConfig.CENTER, inset)
+	return arrival, returnPortal
+end
+
+return table.freeze(LobbyConfig)

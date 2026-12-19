@@ -1,0 +1,83 @@
+--!strict
+-- LobbyController : côté client du camp des chasseurs.
+-- - Panneaux et prompts des portails mis à jour localement (« Voyager » si la zone est débloquée, sinon prix).
+-- - Autel d'invocation : ouvre la fenêtre Invocation (le tirage reste décidé par GachaService).
+-- - Indicateur « zone sûre » quand le joueur entre dans le camp (attribut InLobby écrit par le serveur).
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ProximityPromptService = game:GetService("ProximityPromptService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Constants = require(ReplicatedStorage.Shared.Constants)
+local EconomyConfig = require(ReplicatedStorage.Shared.Config.EconomyConfig)
+local MenuController = require(script.Parent.MenuController)
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local Window = require(script.Parent.Parent.UI.Window)
+local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
+
+local LobbyController = {}
+
+local player = Players.LocalPlayer
+local unlockedZones: { [string]: boolean } = {}
+local lastSafeToast = -math.huge
+
+local function updatePortal(surface: Instance)
+	local zoneId = surface:GetAttribute(Constants.TARGET_ATTRIBUTES.ZONE_ID)
+	local zone = if typeof(zoneId) == "string" then ZoneConfig.get(zoneId) else nil
+	if zone == nil then
+		return
+	end
+	local unlock = zone.unlock
+	local open = unlock == nil or unlockedZones[zone.id] == true
+	local sign = surface:FindFirstChild("PortalSign")
+	local label = sign and sign:FindFirstChildOfClass("TextLabel")
+	if label then
+		label.Text = if open or unlock == nil
+			then `➜ {zone.displayName}`
+			else `🔒 {zone.displayName}\n{unlock.cost} {EconomyConfig.CURRENCY_ICON} · {unlock.requiredCaptures} captures`
+	end
+	local prompt = surface:FindFirstChildOfClass("ProximityPrompt")
+	if prompt then
+		prompt.ActionText = if open then "Voyager" else "Débloquer"
+	end
+end
+
+local function updateAllPortals()
+	for _, surface in CollectionService:GetTagged(Constants.TAGS.LOBBY_PORTAL) do
+		updatePortal(surface)
+	end
+end
+
+local function onSafeChanged()
+	if player:GetAttribute(Constants.ATTRIBUTES.IN_LOBBY) ~= true then
+		return
+	end
+	local now = os.clock()
+	if now - lastSafeToast > 30 then -- pas de notification à chaque aller-retour
+		lastSafeToast = now
+		Window.toast("🏕 Camp des chasseurs : zone sûre, grappin rangé", Color3.fromRGB(255, 210, 140), 3)
+	end
+end
+
+function LobbyController.init() end
+
+function LobbyController.start()
+	CollectionService:GetInstanceAddedSignal(Constants.TAGS.LOBBY_PORTAL):Connect(updatePortal)
+	updateAllPortals()
+	Remotes.getEvent("ProgressUpdated").OnClientEvent:Connect(function(section: unknown, state: unknown)
+		if section == "Zones" and typeof(state) == "table" then
+			local unlocked = (state :: any).unlocked
+			unlockedZones = if typeof(unlocked) == "table" then unlocked else {}
+			updateAllPortals()
+		end
+	end)
+	ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt, who: Player)
+		if who == player and prompt:GetAttribute(Constants.LOBBY_ACTION) == "Gacha" then
+			MenuController.open("gacha")
+		end
+	end)
+	player:GetAttributeChangedSignal(Constants.ATTRIBUTES.IN_LOBBY):Connect(onSafeChanged)
+end
+
+return LobbyController

@@ -15,6 +15,7 @@ local Constants = require(ReplicatedStorage.Shared.Constants)
 local CurrencyService = require(script.Parent.CurrencyService)
 local DataService = require(script.Parent.DataService)
 local EconomyConfig = require(ReplicatedStorage.Shared.Config.EconomyConfig)
+local LobbyConfig = require(ReplicatedStorage.Shared.Config.LobbyConfig)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Types = require(ReplicatedStorage.Shared.Types)
 local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
@@ -52,27 +53,32 @@ function ZoneService.isUnlocked(player: Player, zoneId: string): boolean
 	return data ~= nil and data.unlockedZones[zoneId] == true
 end
 
-local function tryUnlock(player: Player, zone: ZoneDef)
+-- Tente de débloquer la zone (panneau, ou portail du camp). Renvoie vrai si la zone est ouverte au joueur.
+function ZoneService.tryUnlock(player: Player, zone: ZoneDef): boolean
 	local unlock = zone.unlock
 	local data = DataService.get(player)
-	if unlock == nil or data == nil or data.unlockedZones[zone.id] then
-		return
+	if data == nil then
+		return false
+	end
+	if unlock == nil or data.unlockedZones[zone.id] then
+		return true
 	end
 	if data.totalCaptures < unlock.requiredCaptures then
 		notice(
 			player,
 			`Il te faut {unlock.requiredCaptures} captures pour {zone.displayName} ({data.totalCaptures}/{unlock.requiredCaptures}).`
 		)
-		return
+		return false
 	end
 	if not CurrencyService.spend(player, unlock.cost, `Déblocage : {zone.displayName}`) then
 		notice(player, `Il te faut {unlock.cost} {EconomyConfig.CURRENCY_NAME} pour débloquer {zone.displayName}.`)
-		return
+		return false
 	end
 	data.unlockedZones[zone.id] = true
 	DataService.markDirty(player)
 	publish(player, data)
 	progressEvent:FireClient(player, "ZoneUnlocked", zone.id)
+	return true
 end
 
 local function newPart(parent: Instance, name: string, size: Vector3, cframe: CFrame): Part
@@ -117,13 +123,17 @@ local function buildGate(zone: ZoneDef, parent: Instance)
 		CollectionService:AddTag(part, Constants.TAGS.ZONE_BARRIER)
 	end
 
-	-- Panneau : sur le mur le plus proche de l'origine (point d'apparition)
-	local toOrigin = -zone.center
-	local onX = math.abs(toOrigin.X) / halfX > math.abs(toOrigin.Z) / halfZ
-	local outward = if onX then Vector3.new(math.sign(toOrigin.X), 0, 0) else Vector3.new(0, 0, math.sign(toOrigin.Z))
-	local edge = zone.center + outward * (if onX then halfX else halfZ)
+	-- Panneau : juste devant le point de la barrière le plus proche du camp (là où arrive le chemin)
+	local lobby = LobbyConfig.CENTER
+	local edge = Vector3.new(
+		math.clamp(lobby.X, zone.center.X - halfX, zone.center.X + halfX),
+		zone.center.Y,
+		math.clamp(lobby.Z, zone.center.Z - halfZ, zone.center.Z + halfZ)
+	)
+	local toLobby = Vector3.new(lobby.X - edge.X, 0, lobby.Z - edge.Z)
+	local outward = if toLobby.Magnitude > 0 then toLobby.Unit else Vector3.new(0, 0, 1)
 	local pedestal =
-		newPart(folder, "UnlockPanel", Vector3.new(3, 4, 3), CFrame.new(edge + outward * 4 + Vector3.new(0, 2, 0)))
+		newPart(folder, "UnlockPanel", Vector3.new(3, 4, 3), CFrame.new(edge + outward * 5 + Vector3.new(0, 2, 0)))
 	pedestal.Color = Color3.fromRGB(80, 60, 120)
 	pedestal.Material = Enum.Material.Marble
 	pedestal:SetAttribute(Constants.TARGET_ATTRIBUTES.ZONE_ID, zone.id)
@@ -153,7 +163,7 @@ local function buildGate(zone: ZoneDef, parent: Instance)
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = pedestal
 	prompt.Triggered:Connect(function(player)
-		tryUnlock(player, zone)
+		ZoneService.tryUnlock(player, zone)
 	end)
 end
 
