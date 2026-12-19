@@ -146,7 +146,17 @@ local function loadData(player: Player): (PlayerData?, LoadStatus)
 		end
 		if not ok then
 			warn(`[DataService] Chargement de {player.Name} : essai {attempt} échoué ({err})`)
-			if string.find(tostring(err), "StudioAccessToApisNotAllowed", 1, true) then
+			-- Le message reçu est « 403: Cannot write to DataStore from studio if API access is not enabled. » :
+			-- le code d'erreur StudioAccessToApisNotAllowed n'apparaît que dans le log du moteur.
+			local message = tostring(err)
+			if
+				RunService:IsStudio()
+				and (
+					string.find(message, "StudioAccessToApisNotAllowed", 1, true)
+					or string.find(message, "API access is not enabled", 1, true)
+					or string.find(message, "^403")
+				)
+			then
 				warn(
 					"[DataService] Active Game Settings > Security > Studio Access to API Services pour tester la sauvegarde"
 				)

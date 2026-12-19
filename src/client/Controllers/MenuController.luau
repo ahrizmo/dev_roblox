@@ -198,7 +198,7 @@ function MenuController.start()
 	local requestUpgrade = Remotes.getEvent("RequestUpgradeGrapple")
 	MenuController.addEntry({
 		id = "grapples",
-		label = "🪝 Grappins",
+		label = "🎣 Grappins",
 		title = "Mes grappins",
 		order = 1,
 		render = function(container)

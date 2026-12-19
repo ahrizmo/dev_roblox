@@ -437,7 +437,7 @@ end
 function LobbyBuilder.portalText(zone: ZoneConfig.ZoneDef, unlocked: boolean): string
 	local unlock = zone.unlock
 	if unlock == nil or unlocked then
-		return `➜ {zone.displayName}`
+		return `🌀 {zone.displayName}`
 	end
 	return `🔒 {zone.displayName}\n{unlock.cost} {EconomyConfig.CURRENCY_ICON} · {unlock.requiredCaptures} captures`
 end
@@ -456,7 +456,7 @@ local function buildPortals(parent: Instance)
 			)
 			surface:SetAttribute(Constants.TARGET_ATTRIBUTES.ZONE_ID, zone.id)
 			CollectionService:AddTag(surface, Constants.TAGS.LOBBY_PORTAL)
-			addSign(surface, "PortalSign", LobbyBuilder.portalText(zone, false), 7)
+			addSign(surface, "PortalSign", LobbyBuilder.portalText(zone, false), 9.5) -- au-dessus du linteau
 			local prompt = addPrompt(surface, "Portal", "Voyager", zone.displayName)
 			prompt:SetAttribute(Constants.TARGET_ATTRIBUTES.ZONE_ID, zone.id)
 		end
@@ -467,7 +467,7 @@ local function buildReturnPortals(parent: Instance)
 	for _, zone in ZoneConfig.ZONES do
 		local arrival, position = LobbyConfig.getZoneEntry(zone)
 		local surface = buildArch(parent, `Return_{zone.id}`, position, arrival, Color3.fromRGB(255, 200, 120), 0.8)
-		addSign(surface, "ReturnSign", "🏕 Retour au camp", 6)
+		addSign(surface, "ReturnSign", "🏕 Retour au camp", 8) -- au-dessus du linteau
 		addPrompt(surface, "Return", "Retour au camp", zone.displayName)
 	end
 end
