@@ -28,9 +28,12 @@ Règles communes (voir `CLAUDE.md`, section 1) :
 2. **Difficulté et récompense** viennent de la rareté : `CaptureConfig.DIFFICULTIES[rarity]` (repli silencieux sur
    Common si absente) et la récompense par rareté dans `EconomyConfig`. Les 7 raretés y sont déjà (Secret compris) ;
    n'y toucher que si l'utilisateur veut rééquilibrer.
-3. **Modèle Blender** (facultatif, prioritaire sur les Parts) : ajouter le monstre dans `MONSTERS` de
-   `tools/blender/generate_monsters.py` (lisse et détaillé, pas de low-poly, ~2 000 triangles max par morceau,
-   marqueurs `MarkerOrigin/Front/Up`), puis régénérer avec la commande de `CLAUDE.md` (« Import des modèles Blender »).
+3. **Modèle** : le style retenu est le **voxel** (19/12/2026). Deux façons :
+   - blocs écrits dans `MonsterConfig` avec `vox` / `voxPair` / `voxLegs` / `voxEyes` (positions depuis le sol,
+     `grounded(rootHeight, ...)`), un `pivot` pour les pattes, bras et tête ;
+   - modèle voxel fait dans Blender (blocs enfants de groupes `<Nom>_Grp`) : exporter avec
+     `tools/blender/export_voxel_model.py` vers `Config/VoxelModels/<Id>.luau`, puis `voxelModel(...)` (voir Lycanforge).
+   L'ancien pipeline lisse (`generate_monsters.py`, import FBX) ne sert plus aux nouveaux monstres.
    Ne **jamais** éditer `src/server/World/MonsterModelStyle.luau` à la main : il est généré. Vérifier le rendu dans
    `assets/monsters/previews/`. L'import dans Studio et le `.rbxm` sont faits par le porteur du projet.
 4. **Bestiaire** : rien à coder (lu depuis `MonsterConfig`). La récompense de collection de la zone se déclenche quand

@@ -29,13 +29,16 @@ local SHAPES: { [MonsterConfig.PartShape]: Enum.PartType } = {
 
 local MonsterBuilder = {}
 
-local function addJoint(root: BasePart, part: BasePart, offset: CFrame, role: string)
+local function addJoint(root: BasePart, part: BasePart, offset: CFrame, role: string, pivot: Vector3?)
 	local motor = Instance.new("Motor6D")
 	motor.Name = part.Name
 	motor.Part0 = root
 	motor.Part1 = part
 	motor.C0 = offset
 	motor:SetAttribute("Role", role)
+	if pivot then
+		motor:SetAttribute("Pivot", pivot) -- articulation (repère du Root) : voir PartDef.pivot
+	end
 	motor.Parent = root
 end
 
@@ -73,7 +76,7 @@ local function buildPart(def: MonsterConfig.PartDef, root: BasePart, parent: Ins
 	if light then
 		addLight(p, light)
 	end
-	addJoint(root, p, def.offset, def.role)
+	addJoint(root, p, def.offset, def.role, def.pivot)
 	return 1
 end
 
