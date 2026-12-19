@@ -238,6 +238,12 @@ Nom de l'expérience / place Roblox actuelle : **test 1** (le jeu s'appelle Hook
 - **Interface mobile** : tout le menu (`Window`, barre, notifications) est mis à l'échelle selon la taille de l'écran
   (`UIScale`, entre 70 % et 100 %) ; barre de menus à largeur automatique (5 menus).
 - **Écran de chargement** (`UI/LoadingScreen`) jusqu'à l'attribut `DataLoaded` (20 s maximum).
+- **Menu « 🧪 Test » (Studio uniquement)** : `DebugCheatsService` + `DebugController` : +1 000 pièces, +1 000 Étoiles,
+  +10 captures, débloquer les zones, tirage gratuit disponible. Ignoré hors de Studio. Attention : avec l'accès aux API,
+  Studio utilise le vrai DataStore de l'expérience (les bonus sont sauvegardés).
+- **Monstres et décor** : `MonsterService` relève les obstacles du décor (troncs, rochers, cactus, dunes) en cercles au sol ;
+  les monstres les contournent (déviation de ±40° à ±120°), n'apparaissent pas et ne se téléportent pas dedans.
+- **Styles Premium rares** (Or royal, Nébuleuse) : traînée lumineuse derrière le projectile (`trail`), purement visuelle.
 - Reste à faire (étape 10) : importer les sons et renseigner leurs ids (`SoundConfig`), musique, animations du joueur,
   retours visuels après tests dans Studio.
 
@@ -293,7 +299,8 @@ dans le Creator Store de Roblox. Pipeline prévu :
 - PR #4 et #5 fusionnées dans `main` le 19/12/2026.
 - `feature/step8-premium` (part de `main`) : Étoiles, styles cosmétiques, bannière Premium, ProcessReceipt. PR #6 (fusionnée).
 - `feature/step9-save` (part de `main`) : verrou de session, migrations, sécurité du déplacement. PR #7.
-- `feature/step10-polish` (part de `feature/step9-save`) : options, effets réduits, interface mobile, écran de chargement.
+- `feature/step10-polish` (part de `feature/step9-save`) : options, effets réduits, interface mobile, écran de chargement. PR #8.
+- `feature/improvements` (part de `feature/step10-polish`) : menu Test Studio, contournement des obstacles, traînées des styles rares.
 - Protection de `main` : ruleset « main » créé par `ahrizmo` (pas de suppression, pas de force-push,
   PR obligatoire, check `StyLua, Selene, Rojo build` obligatoire) mais **désactivé** au 19/12/2026 : à passer
   en « Active » par `ahrizmo` (le compte `Lunarusss` n'a pas les droits d'administration).
@@ -372,6 +379,7 @@ dev_roblox/
     │       ├── SettingsService.luau    # Options du joueur (validées, sauvegardées)
     │       ├── CaptureService.luau     # Simulation serveur du mini-jeu de capture (clics + QTE)
     │       ├── DebugTuningService.luau # Réglage de la difficulté en direct (Studio uniquement)
+    │       ├── DebugCheatsService.luau # Menu Test : pièces, Étoiles, captures, zones (Studio uniquement)
     │       ├── GrappleService.luau     # Outil Grappin + validation des tirs
     │       ├── MonsterService.luau     # Apparition pondérée, IA (promenade / fuite / téléportation)
     │       └── TestTargetService.luau  # Mannequins de test (désactivables)

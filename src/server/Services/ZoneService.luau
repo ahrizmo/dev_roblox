@@ -46,6 +46,14 @@ local function notice(player: Player, text: string)
 	progressEvent:FireClient(player, "Notice", text)
 end
 
+-- Renvoie l'état des zones au joueur (après une modification par un autre service).
+function ZoneService.refresh(player: Player)
+	local data = DataService.get(player)
+	if data then
+		publish(player, data)
+	end
+end
+
 function ZoneService.isUnlocked(player: Player, zoneId: string): boolean
 	local zone = ZoneConfig.get(zoneId)
 	if zone == nil or zone.unlock == nil then

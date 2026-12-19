@@ -59,6 +59,14 @@ local function publish(player: Player, data: Types.PlayerData)
 	})
 end
 
+-- Renvoie l'état Premium au joueur (après une modification par un autre service).
+function PremiumGachaService.refresh(player: Player)
+	local data = DataService.get(player)
+	if data then
+		publish(player, data)
+	end
+end
+
 local function loadPolicy(player: Player)
 	for attempt = 1, POLICY_ATTEMPTS do
 		local ok, info = pcall(function()

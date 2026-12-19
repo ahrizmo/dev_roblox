@@ -32,6 +32,14 @@ local function publish(player: Player, data: Types.PlayerData)
 	})
 end
 
+-- Renvoie l'état du gacha au joueur (après une modification par un autre service).
+function GachaService.refresh(player: Player)
+	local data = DataService.get(player)
+	if data then
+		publish(player, data)
+	end
+end
+
 local function onPull(player: Player, bannerId: unknown, count: unknown, free: unknown)
 	if not limiter:allow(player) then
 		return

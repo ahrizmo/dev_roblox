@@ -39,6 +39,7 @@ register("GachaService", require(script.Services.GachaService))
 register("PurchaseService", require(script.Services.PurchaseService))
 register("PremiumGachaService", require(script.Services.PremiumGachaService))
 register("SettingsService", require(script.Services.SettingsService))
+register("DebugCheatsService", require(script.Services.DebugCheatsService))
 register("MonsterService", require(script.Services.MonsterService))
 register("TestTargetService", require(script.Services.TestTargetService))
 

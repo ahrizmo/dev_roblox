@@ -139,7 +139,12 @@ function ShopPanel.render(container: Instance, state: PremiumState, prices: { [n
 			anyRounded = anyRounded or rounded
 			oddsText = ` · <b>{text}</b>`
 		end
-		Window.label(card, `{rarity.displayName}{oddsText}`, 14, rarity.color)
+		Window.label(
+			card,
+			`{rarity.displayName}{oddsText}{if style.trail then " · ✨ traînée" else ""}`,
+			14,
+			rarity.color
+		)
 		if owned then
 			local equipped = state.equippedStyle == styleId
 			Window.button(card, {
