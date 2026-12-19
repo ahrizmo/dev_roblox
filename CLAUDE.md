@@ -264,7 +264,7 @@ Nom de l'expérience / place Roblox actuelle : **Hook Hunters** (placeId 1247727
   identique. `Workspace.FallenPartsDestroyHeight = -80` : tomber dans le vide fait réapparaître au camp.
 - Les anciens arbres et champignons ronds de la forêt sont retirés de `ZoneBuilder` ; les 6 monstres restent (à refaire en voxel).
 
-### Zone industrielle : la Fonderie abandonnée (`RustFoundry`, branche `feature/industrial-zone`) — à tester
+### Zone industrielle : la Fonderie abandonnée (`RustFoundry`, branche `feature/industrial-zone`) — **retirée pour l'instant** (19/12/2026, nouvelle map) : zone, portail, chemin et 7 monstres supprimés de la config, ainsi que les aides voxel de `MonsterConfig` devenues inutilisées (`vox`, `voxPair`, `voxelModel`… : à récupérer dans l'historique Git, commit 94945c0). Restent dans le repo : `VoxelModels/Lycanforge.luau`, le décor `Industrial` de `ZoneBuilder`, `wolf-golem/`. La section ci-dessous décrit l'état avant retrait.
 - Validée sur proposition le 19/12/2026. Ouest de la forêt, centre `(-175, 0.2, -100)`, 130 × 120 ; déblocage
   2 000 pièces + 60 captures ; collection 6 000 pièces ; portail du camp à -60° (ouverture de palissade et chemin).
 - Décor `Industrial` (`ZoneBuilder`, voxel) : machines, cheminées (fumée une sur deux), lampadaires, grilles lumineuses,
@@ -296,6 +296,41 @@ Nom de l'expérience / place Roblox actuelle : **Hook Hunters** (placeId 1247727
 - **Autel d'invocation** : ouvre la fenêtre Invocation (client) ; le tirage reste décidé par `GachaService`.
 - **Tableau des meilleurs du serveur** (`SurfaceGui`) : captures totales et meilleure série, top 5, mis à jour toutes
   les 10 s (noms affichés = `DisplayName`, aucun texte libre).
+
+### Nouvelle map : chantier « Map » (plan général validé le 19/12/2026)
+Remplace à terme le camp, l'île flottante et les zones actuelles. Hors des 11 étapes : seuls les **décors** sont construits
+(aucun système de combat, de boss, de boutique ou de mission pendant ce chantier).
+- **Décisions du porteur du projet** : style **voxel** ; construction **à la main dans Studio, guidée** (l'assistant donne
+  dimensions, positions, propriétés, emplacements dans l'Explorer) ; **Fonderie abandonnée retirée pour l'instant** ;
+  monstres de la Forêt et du Désert **remplacés** par les nouvelles listes (noms originaux à trouver).
+- Étapes du chantier : 1 plan (validé) → 2 hub → 3 champ de bataille → 4 portails → 5 mondes (Forêt d'abord) →
+  6 boutiques + arène des boss → 7 optimisation. Une étape n'est commencée qu'après validation de la précédente.
+- **Repères** : avant = nord = −Z (le joueur regarde vers −Z à l'apparition), sol à Y = 0.2.
+- **Hub** : place Ø 110 centrée en (0, 0.2, 0), `SpawnLocation` au centre (tournée vers −Z), statue Hook Hunters en (0, 0.2, 20),
+  12 lampadaires sur un cercle de rayon 50, avenues est / ouest (X ±55 à ±108, Z −9 à 9 ; l'ouest est réservé).
+- **Champ de bataille** (nord) : X −105 à 105, Z −330 à −62 ; terrasse spectateurs Z −62 à −78 (+3 studs) ; 6 voies de
+  28 × 240, centres X = −85, −51, −17, 17, 51, 85, séparateurs de 6. Par voie (Z) : base −80 à −100 (ligne d'arrivée −100),
+  6 emplacements de monstres −100 à −140 (Z −112 / −128, X centre −8 / 0 / +8), route −140 à −300, apparition −300 à −320.
+  Ennemis en continu (pas de vagues), monstres placés immortels.
+- **Portails** (sud, arc de rayon 110, tournés vers le spawn) : Forêt (84, 71) 50°, Désert des anciens (55, 95) 30°,
+  Montagnes glacées (19, 108) 10°, Volcan maudit (−19, 108) −10°, Îles célestes (−55, 95) −30°, Dimension oubliée (−84, 71) −50°.
+- **Boutiques** 24 × 18, X = ±96, Z = −40 / −18 / 18 / 40, façade vers la place. Ouest : améliorations, cosmétiques, gacha
+  gratuit, gacha Premium. Est : classements, missions, événements, inventaire + bestiaire.
+- **Arène des boss** (est) : chaussée X 108 à 165 ; entrée monumentale X 165 ; plateforme Ø 90 en (225, 2.2, 0) ;
+  gradins rayon 45 à 60 ; scène d'apparition du boss en (262, 6, 0).
+- **Mondes** : 400 × 400 chacun, centres X = −5 000, −3 000, −1 000, 1 000, 3 000, 5 000 en Z = −3 000 (Îles célestes à Y 200) ;
+  entrée + portail de retour, zones débutante / intermédiaire / avancée, zone secrète, lieu remarquable ; forme propre à chaque monde.
+- Explorer : `Workspace.Map` → `Hub`, `BattleArena` (`Lane1`…`Lane6`), `BossArena`, `Portals`, `Shops`, `Worlds`.
+  Repères utiles aux systèmes futurs (emplacements, apparitions, lignes de défense) à taguer (`CollectionService`).
+- **La map construite à la main vit dans le fichier de place** (pas dans Rojo) : sauvegarder la place souvent et exporter
+  `Workspace.Map` en `.rbxm` de secours dans `assets/map-backups/` (dossier **non** mappé par Rojo).
+- **Bascule automatique** (`World/MapMode`, testée dans Studio le 19/12/2026) : si la place contient `Workspace.Map` au
+  démarrage du serveur, l'ancien camp, les anciennes zones (décor, barrières, contrôle d'accès) et les monstres ne sont
+  **pas** construits ; seuls les `SpawnLocation` rangés dans `Workspace.Map` restent actifs ; la zone sûre devient toute
+  l'emprise du hub (`LobbyConfig.HUB_AREA`, X −120 à 300, Z −340 à 140). Sans `Workspace.Map` : ancien jeu inchangé.
+  Pendant le chantier, il n'y a donc aucun monstre dans la nouvelle map : ils reviendront avec les mondes (étape 5).
+- StreamingEnabled à activer ; budgets indicatifs : hub ≤ 2 500 parts, champ de bataille ≤ 2 000, portail ≤ 150,
+  boutique ≤ 200, arène ≤ 1 500, monde ≤ 7 000.
 
 ### Import des modèles Blender dans Studio (porteur du projet)
 1. Régénérer si besoin (racine du repo) :
@@ -400,6 +435,7 @@ dev_roblox/
     │   ├── init.server.luau            # Crée les remotes, init()/start() des services
     │   ├── World/
     │   │   ├── LobbyBuilder.luau       # Camp des chasseurs (lobby de spawn) et portails de retour
+│   │   ├── MapMode.luau            # Bascule ancienne map (code) / nouvelle map (Workspace.Map faite à la main)
     │   │   ├── MonsterBuilder.luau     # Construit le Model d'un monstre (modèle Blender importé ou Parts)
     │   │   ├── MonsterModelStyle.luau  # GÉNÉRÉ par le script Blender : couleurs / rôles des morceaux
     │   │   ├── IslandBuilder.luau      # Île flottante voxel de la Forêt enchantée (sol, arbre géant, ruines, pont)

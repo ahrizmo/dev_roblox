@@ -100,7 +100,7 @@ local function polar(angleDegrees: number, radius: number): Vector3
 end
 
 -- Vrai si l'angle (degrés) tombe dans une ouverture de la palissade (chemins vers les zones).
-local OPENINGS = { { -12, 12 }, { 40, 62 }, { -62, -40 } } -- forêt, désert, fonderie
+local OPENINGS = { { -12, 12 }, { 40, 62 } } -- forêt, désert
 local function isOpening(angle: number): boolean
 	for _, range in OPENINGS do
 		if angle >= range[1] and angle <= range[2] then
@@ -165,7 +165,6 @@ local function buildGround(parent: Instance)
 		)
 	end
 	diagonalPath("DesertMystery", 51, "PathDesert", Color3.fromRGB(150, 120, 84))
-	diagonalPath("RustFoundry", -51, "PathFoundry", Color3.fromRGB(96, 92, 90))
 end
 
 local function buildPalisade(parent: Instance)

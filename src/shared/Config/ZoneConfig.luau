@@ -68,27 +68,6 @@ local ZONES: { [string]: ZoneDef } = {
 			rocks = 12,
 		},
 	},
-	-- Zone industrielle, à l'ouest de la forêt (symétrique du désert). Monstres voxel, dont le Secret Lycanforge.
-	RustFoundry = {
-		id = "RustFoundry",
-		displayName = "Fonderie abandonnée",
-		center = Vector3.new(-175, 0.2, -100),
-		size = Vector2.new(130, 120),
-		maxMonsters = 7,
-		spawnInterval = 3,
-		minSpawnDistance = 18,
-		order = 3,
-		unlock = { cost = 2000, requiredCaptures = 60 },
-		collectionReward = 6000,
-		decor = {
-			style = "Industrial",
-			seed = 19,
-			groundColor = Color3.fromRGB(104, 104, 108),
-			trees = 12,
-			mushrooms = 12,
-			rocks = 14,
-		},
-	},
 }
 
 local ZoneConfig = {

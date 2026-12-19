@@ -11,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 local CaptureConfig = require(ReplicatedStorage.Shared.Config.CaptureConfig)
 local CaptureService = require(script.Parent.CaptureService)
 local Constants = require(ReplicatedStorage.Shared.Constants)
+local MapMode = require(script.Parent.Parent.World.MapMode)
 local MonsterBuilder = require(script.Parent.Parent.World.MonsterBuilder)
 local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
 local WeightedRandom = require(ReplicatedStorage.Shared.Modules.WeightedRandom)
@@ -383,6 +384,9 @@ end
 -- Menu Test (Studio) : fait apparaître ce monstre près du joueur, dans sa zone (au bord de la zone la plus proche
 -- si le joueur est ailleurs). Renvoie un message pour l'Output.
 function MonsterService.debugSpawn(player: Player, def: MonsterDef): string
+	if MapMode.isNewMap() then
+		return `{def.id} : aucune zone de monstres dans la nouvelle map pour l'instant (mondes à venir)`
+	end
 	local zone = ZoneConfig.get(def.zone)
 	local character = player.Character
 	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
@@ -409,6 +413,11 @@ end
 function MonsterService.start()
 	CaptureService.Captured:Connect(onCaptured)
 	RunService.Heartbeat:Connect(onHeartbeat)
+	if MapMode.isNewMap() then
+		-- Les anciennes zones occupent l'emplacement du hub de la nouvelle map : elles reviendront avec les mondes.
+		print("[MonsterService] Nouvelle map : anciennes zones et monstres désactivés")
+		return
+	end
 	for _, zone in ZoneConfig.ZONES do
 		task.spawn(runZone, zone)
 	end

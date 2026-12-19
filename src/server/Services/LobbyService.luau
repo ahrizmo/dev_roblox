@@ -16,6 +16,7 @@ local DataService = require(script.Parent.DataService)
 local GrappleConfig = require(ReplicatedStorage.Shared.Config.GrappleConfig)
 local LobbyBuilder = require(script.Parent.Parent.World.LobbyBuilder)
 local LobbyConfig = require(ReplicatedStorage.Shared.Config.LobbyConfig)
+local MapMode = require(script.Parent.Parent.World.MapMode)
 local SecurityService = require(script.Parent.SecurityService)
 local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 local ZoneService = require(script.Parent.ZoneService)
@@ -121,7 +122,7 @@ end
 local function updateSafeZone()
 	for _, player in Players:GetPlayers() do
 		local root = getRoot(player)
-		local inside = root ~= nil and LobbyConfig.isInside(root.Position)
+		local inside = root ~= nil and MapMode.isInSafeZone(root.Position)
 		if player:GetAttribute(Constants.ATTRIBUTES.IN_LOBBY) ~= inside then
 			player:SetAttribute(Constants.ATTRIBUTES.IN_LOBBY, inside)
 		end
@@ -174,14 +175,30 @@ local function refreshBoard()
 end
 
 function LobbyService.init()
-	board = LobbyBuilder.build()
+	-- Nouvelle map (Workspace.Map, construite à la main) : l'ancien camp n'est pas construit (même emplacement) ;
+	-- seuls les SpawnLocation rangés dans Workspace.Map restent actifs.
+	local mapFolder = MapMode.getMapFolder()
+	if mapFolder == nil then
+		board = LobbyBuilder.build()
+	else
+		print("[LobbyService] Nouvelle map détectée (Workspace.Map) : ancien camp non construit")
+	end
 	-- Une place peut contenir un SpawnLocation du modèle de départ de Studio : on le désactive (sans le supprimer)
-	-- pour que tout le monde apparaisse au camp.
+	-- pour que tout le monde apparaisse au camp (ou au spawn de la nouvelle map).
+	local keptSpawns = 0
 	for _, instance in Workspace:GetDescendants() do
-		if instance:IsA("SpawnLocation") and instance.Name ~= "CampSpawn" and instance.Enabled then
-			instance.Enabled = false
-			warn(`[LobbyService] SpawnLocation désactivé (hors du camp) : {instance:GetFullName()}`)
+		if instance:IsA("SpawnLocation") then
+			local kept = if mapFolder then instance:IsDescendantOf(mapFolder) else instance.Name == "CampSpawn"
+			if kept then
+				keptSpawns += if instance.Enabled then 1 else 0
+			elseif instance.Enabled then
+				instance.Enabled = false
+				warn(`[LobbyService] SpawnLocation désactivé (hors du spawn du jeu) : {instance:GetFullName()}`)
+			end
 		end
+	end
+	if mapFolder and keptSpawns == 0 then
+		warn("[LobbyService] Aucun SpawnLocation actif dans Workspace.Map : les joueurs apparaîtront au hasard")
 	end
 end
 
