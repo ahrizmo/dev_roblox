@@ -1,0 +1,32 @@
+{
+ "_assets": {
+  "Amber": "135366892088772",
+  "Vine": "114553390645097",
+  "Ember": "98889755546134"
+ },
+ "Desert_Bands": "117671037656094",
+ "Desert_ClawL": "137969597816600",
+ "Desert_Body": "128448660971437",
+ "Desert_Medal": "72604281864584",
+ "Desert_ClawR": "113251683183949",
+ "Desert_Plate": "75572204955507",
+ "Desert_MedalInner": "84767287303853",
+ "Forest_ClawL": "111410690514427",
+ "Forest_Core": "100240505258361",
+ "Forest_ClawR": "109500462165401",
+ "Forest_Leaves": "120513604035940",
+ "Forest_Gem": "72305045043078",
+ "Forest_VinesDark": "126198816398491",
+ "Forest_Vines": "115648556732706",
+ "Industrial_Brass": "116352385885827",
+ "Industrial_ClawCapR": "108044215379250",
+ "Industrial_ClawCapL": "116538508406722",
+ "Industrial_ClawM": "77141836992435",
+ "Industrial_ClawL": "99602089872982",
+ "Industrial_Iron": "137061779655809",
+ "Industrial_ClawR": "88882424229134",
+ "Industrial_Lights": "82107885787321",
+ "Industrial_Lamp": "87679503886366",
+ "Industrial_Rope": "117597030907287",
+ "Industrial_Loop": "103647346466916"
+}

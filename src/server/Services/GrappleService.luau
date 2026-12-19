@@ -16,6 +16,7 @@ local CaptureConfig = require(ReplicatedStorage.Shared.Config.CaptureConfig)
 local CaptureService = require(script.Parent.CaptureService)
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local GrappleConfig = require(ReplicatedStorage.Shared.Config.GrappleConfig)
+local GrappleModelBuilder = require(script.Parent.Parent.World.GrappleModelBuilder)
 local MapMode = require(script.Parent.Parent.World.MapMode)
 local RateLimiter = require(ReplicatedStorage.Shared.Modules.RateLimiter)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
@@ -34,6 +35,7 @@ type PlayerState = {
 	busy: boolean, -- un tir est en vol ou un monstre est accroché
 	hook: HookState?,
 	token: number,
+	toolToken: number, -- incrémenté à chaque construction d'outil (évite les doublons si le grappin change vite)
 }
 
 local GrappleService = {}
@@ -109,14 +111,8 @@ local function hasLineOfSight(origin: Vector3, target: Model, shooter: Model): b
 	return result == nil
 end
 
-local function createTool(): Tool
-	local tool = Instance.new("Tool")
-	tool.Name = GrappleConfig.TOOL_NAME
-	tool.ToolTip = "Clique ou touche une cible pour lancer le grappin"
-	tool.CanBeDropped = false
-	tool.ManualActivationOnly = true -- le tir est géré par GrappleController, pas par Tool.Activated
-	tool.Grip = CFrame.new(0, 0, -0.4)
-
+-- Outil par défaut (grappin sans modèle 3D, ou modèle indisponible) : poignée + boule lumineuse.
+local function buildDefaultParts(tool: Tool)
 	local handle = Instance.new("Part")
 	handle.Name = "Handle"
 	handle.Size = Vector3.new(0.4, 0.4, 1.8)
@@ -147,8 +143,25 @@ local function createTool(): Tool
 	attachment.Name = "RopeAttachment"
 	attachment.Position = Vector3.new(0, 0, -1.1)
 	attachment.Parent = handle
+end
 
+-- Outil Grappin à l'apparence du grappin équipé (modèle 3D si disponible). Peut attendre (chargement des meshes).
+local function createTool(grappleId: string): Tool
+	local tool = Instance.new("Tool")
+	tool.Name = GrappleConfig.TOOL_NAME
+	tool.ToolTip = "Clique ou touche une cible pour lancer le grappin"
+	tool.CanBeDropped = false
+	tool.ManualActivationOnly = true -- le tir est géré par GrappleController, pas par Tool.Activated
+	tool.Grip = CFrame.new(0, 0, -0.4)
+	if not GrappleModelBuilder.build(tool, grappleId) then
+		buildDefaultParts(tool)
+	end
 	return tool
+end
+
+local function getEquippedId(player: Player): string
+	local id = player:GetAttribute(Constants.ATTRIBUTES.EQUIPPED_GRAPPLE)
+	return if typeof(id) == "string" then id else GrappleConfig.DEFAULT_GRAPPLE
 end
 
 -- Vrai si la cible appartient à une zone que le joueur n'a pas encore débloquée.
@@ -211,6 +224,46 @@ local function onCaptureFinished(player: Player, token: number, result: CaptureS
 	end)
 end
 
+-- Donne (ou remplace) l'outil Grappin. Le Backpack est recréé à chaque apparition : appelé à chaque fois,
+-- et quand le grappin équipé change (nouvelle apparence ; l'outil reste en main s'il l'était).
+local function giveTool(player: Player)
+	local state = states[player]
+	local backpack = player:WaitForChild("Backpack", 10)
+	if state == nil or backpack == nil then
+		return
+	end
+	state.toolToken += 1
+	local token = state.toolToken
+	local tool = createTool(getEquippedId(player))
+	if states[player] ~= state or state.toolToken ~= token or backpack.Parent ~= player then
+		tool:Destroy() -- un appel plus récent a pris le relais, ou le joueur est parti
+		return
+	end
+
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local wasEquipped = false
+	for _, container in { backpack :: Instance, character :: Instance? } do
+		local old = container and container:FindFirstChild(GrappleConfig.TOOL_NAME)
+		if old then
+			wasEquipped = wasEquipped or old.Parent == character
+			old:Destroy()
+		end
+	end
+
+	tool.Parent = backpack
+	-- Ranger l'outil coupe le grappin en cours
+	tool.Unequipped:Connect(function()
+		local current = states[player]
+		if current and current.busy then
+			release(player, current)
+		end
+	end)
+	if wasEquipped and humanoid and not player:GetAttribute(Constants.ATTRIBUTES.IN_LOBBY) then
+		humanoid:EquipTool(tool)
+	end
+end
+
 local function onCharacterAdded(player: Player, character: Model)
 	local state = states[player]
 	if state == nil then
@@ -224,19 +277,7 @@ local function onCharacterAdded(player: Player, character: Model)
 	end
 
 	character:WaitForChild("Humanoid", 10)
-	-- Le Backpack est recréé à chaque apparition : il faut redonner l'outil à chaque fois.
-	local backpack = player:WaitForChild("Backpack", 10)
-	if backpack and backpack:FindFirstChild(GrappleConfig.TOOL_NAME) == nil then
-		local tool = createTool()
-		tool.Parent = backpack
-		-- Ranger l'outil coupe le grappin en cours
-		tool.Unequipped:Connect(function()
-			local current = states[player]
-			if current and current.busy then
-				release(player, current)
-			end
-		end)
-	end
+	giveTool(player)
 end
 
 local function onPlayerAdded(player: Player)
@@ -245,7 +286,13 @@ local function onPlayerAdded(player: Player)
 		busy = false,
 		hook = nil,
 		token = 0,
+		toolToken = 0,
 	}
+	player:GetAttributeChangedSignal(Constants.ATTRIBUTES.EQUIPPED_GRAPPLE):Connect(function()
+		if player.Character then
+			giveTool(player)
+		end
+	end)
 	player.CharacterAdded:Connect(function(character)
 		onCharacterAdded(player, character)
 	end)
@@ -390,6 +437,7 @@ end
 
 function GrappleService.start()
 	Remotes.getEvent("RequestGrappleFire").OnServerEvent:Connect(onRequestFire)
+	task.spawn(GrappleModelBuilder.preload)
 
 	Players.PlayerAdded:Connect(onPlayerAdded)
 	Players.PlayerRemoving:Connect(onPlayerRemoving)

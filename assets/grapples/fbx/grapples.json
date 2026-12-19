@@ -1,0 +1,567 @@
+{
+ "Amber": {
+  "zone": "Desert",
+  "parts": [
+   {
+    "name": "Desert_Body",
+    "role": "Body",
+    "color": "#8E5C2E",
+    "material": "SmoothPlastic",
+    "center": [
+     0.0,
+     1.7148,
+     0.0051
+    ],
+    "size": [
+     0.6234,
+     1.4269,
+     0.5935
+    ],
+    "hinge": [
+     0.0,
+     0.0,
+     -0.0
+    ],
+    "triangles": 244
+   },
+   {
+    "name": "Desert_Medal",
+    "role": "Body",
+    "color": "#6B4420",
+    "material": "SmoothPlastic",
+    "center": [
+     -0.0024,
+     1.4146,
+     0.1378
+    ],
+    "size": [
+     0.341,
+     1.1797,
+     0.4864
+    ],
+    "hinge": [
+     0.0,
+     0.0,
+     -0.0
+    ],
+    "triangles": 68
+   },
+   {
+    "name": "Desert_MedalInner",
+    "role": "Body",
+    "color": "#E2AE5C",
+    "material": "Metal",
+    "center": [
+     -0.0006,
+     1.6398,
+     0.3848
+    ],
+    "size": [
+     0.197,
+     0.6062,
+     0.0573
+    ],
+    "hinge": [
+     0.0,
+     0.0,
+     -0.0
+    ],
+    "triangles": 40
+   },
+   {
+    "name": "Desert_Plate",
+    "role": "Body",
+    "color": "#C8914B",
+    "material": "SmoothPlastic",
+    "center": [
+     0.0075,
+     1.8809,
+     0.0652
+    ],
+    "size": [
+     0.7423,
+     1.2338,
+     0.5507
+    ],
+    "hinge": [
+     0.0,
+     0.0,
+     -0.0
+    ],
+    "triangles": 176
+   },
+   {
+    "name": "Desert_ClawL",
+    "role": "ClawL",
+    "color": "#B5834A",
+    "material": "Wood",
+    "center": [
+     -0.4161,
+     0.605,
+     0.0012
+    ],
+    "size": [
+     0.5171,
+     1.1389,
+     0.1985
+    ],
+    "hinge": [
+     -0.2,
+     1.06,
+     -0.0
+    ],
+    "triangles": 124
+   },
+   {
+    "name": "Desert_ClawR",
+    "role": "ClawR",
+    "color": "#B5834A",
+    "material": "Wood",
+    "center": [
+     0.4154,
+     0.6079,
+     0.0026
+    ],
+    "size": [
+     0.5241,
+     1.1451,
+     0.1983
+    ],
+    "hinge": [
+     0.2,
+     1.06,
+     -0.0
+    ],
+    "triangles": 124
+   },
+   {
+    "name": "Desert_Bands",
+    "role": "Body",
+    "color": "#3FD2FF",
+    "material": "Neon",
+    "center": [
+     0.0,
+     1.64,
+     -0.0
+    ],
+    "size": [
+     0.92,
+     0.6559,
+     0.9131
+    ],
+    "hinge": [
+     0.0,
+     0.0,
+     -0.0
+    ],
+    "triangles": 384
+   }
+  ]
+ },
+ "Vine": {
+  "zone": "Forest",
+  "parts": [
+   {
+    "name": "Forest_Core",
+    "role": "Body",
+    "color": "#3B3E38",
+    "material": "SmoothPlastic",
+    "center": [
+     -0.0091,
+     1.4098,
+     0.0027
+    ],
+    "size": [
+     0.5885,
+     1.4048,
+     0.6179
+    ],
+    "hinge": [
+     0.0,
+     0.0,
+     -0.0
+    ],
+    "triangles": 652
+   },
+   {
+    "name": "Forest_Leaves",
+    "role": "Body",
+    "color": "#5E7E2C",
+    "material": "Grass",
+    "center": [
+     -0.0009,
+     1.7668,
+     0.0012
+    ],
+    "size": [
+     1.2408,
+     1.0728,
+     0.0556
+    ],
+    "hinge": [
+     0.0,
+     0.0,
+     -0.0
+    ],
+    "triangles": 176
+   },
+   {
+    "name": "Forest_Vines",
+    "role": "Body",
+    "color": "#5E7E2C",
+    "material": "Grass",
+    "center": [
+     0.0173,
+     1.7699,
+     -0.0498
+    ],
+    "size": [
+     0.6755,
+     1.4814,
+     0.9009
+    ],
+    "hinge": [
+     0.0,
+     0.0,
+     -0.0
+    ],
+    "triangles": 568
+   },
+   {
+    "name": "Forest_VinesDark",
+    "role": "Body",
+    "color": "#42601E",
+    "material": "Grass",
+    "center": [
+     -0.107,
+     1.6651,
+     -0.006
+    ],
+    "size": [
+     0.8194,
+     1.2586,
+     0.6702
+    ],
+    "hinge": [
+     0.0,
+     0.0,
+     -0.0
+    ],
+    "triangles": 212
+   },
+   {
+    "name": "Forest_ClawL",
+    "role": "ClawL",
+    "color": "#8C6A3B",
+    "material": "Wood",
+    "center": [
+     -0.3716,
+     0.5582,
+     0.0046
+    ],
+    "size": [
+     0.6877,
+     1.0576,
+     0.181
+    ],
+    "hinge": [
+     -0.22,
+     0.98,
+     -0.0
+    ],
+    "triangles": 144
+   },
+   {
+    "name": "Forest_ClawR",
+    "role": "ClawR",
+    "color": "#8C6A3B",
+    "material": "Wood",
+    "center": [
+     0.367,
+     0.559,
+     -0.0055
+    ],
+    "size": [
+     0.6813,
+     1.0589,
+     0.1948
+    ],
+    "hinge": [
+     0.22,
+     0.98,
+     -0.0
+    ],
+    "triangles": 144
+   },
+   {
+    "name": "Forest_Gem",
+    "role": "Body",
+    "color": "#2EE86A",
+    "material": "Neon",
+    "center": [
+     0.0,
+     1.515,
+     0.1451
+    ],
+    "size": [
+     0.6226,
+     0.5,
+     0.5098
+    ],
+    "hinge": [
+     0.0,
+     0.0,
+     -0.0
+    ],
+    "triangles": 140
+   }
+  ]
+ },
+ "Ember": {
+  "zone": "Industrial",
+  "parts": [
+   {
+    "name": "Industrial_Brass",
+    "role": "Body",
+    "color": "#B07A3C",
+    "material": "Metal",
+    "center": [
+     0.0011,
+     1.4537,
+     0.0124
+    ],
+    "size": [
+     0.7624,
+     1.0825,
+     0.7464
+    ],
+    "hinge": [
+     0.0,
+     0.0,
+     -0.0
+    ],
+    "triangles": 1040
+   },
+   {
+    "name": "Industrial_Iron",
+    "role": "Body",
+    "color": "#4A4038",
+    "material": "Metal",
+    "center": [
+     -0.0007,
+     1.3136,
+     -0.004
+    ],
+    "size": [
+     0.6641,
+     1.1094,
+     0.6687
+    ],
+    "hinge": [
+     0.0,
+     0.0,
+     -0.0
+    ],
+    "triangles": 208
+   },
+   {
+    "name": "Industrial_Loop",
+    "role": "Body",
+    "color": "#5A4330",
+    "material": "Metal",
+    "center": [
+     0.0,
+     2.3612,
+     0.0001
+    ],
+    "size": [
+     0.5156,
+     0.5265,
+     0.1517
+    ],
+    "hinge": [
+     0.0,
+     0.0,
+     -0.0
+    ],
+    "triangles": 168
+   },
+   {
+    "name": "Industrial_Rope",
+    "role": "Body",
+    "color": "#C8B086",
+    "material": "Fabric",
+    "center": [
+     -0.002,
+     2.0584,
+     -0.0003
+    ],
+    "size": [
+     0.3309,
+     0.3324,
+     0.3319
+    ],
+    "hinge": [
+     0.0,
+     0.0,
+     -0.0
+    ],
+    "triangles": 396
+   },
+   {
+    "name": "Industrial_ClawCapL",
+    "role": "ClawL",
+    "color": "#B07A3C",
+    "material": "Metal",
+    "center": [
+     -0.3577,
+     0.9296,
+     -0.0002
+    ],
+    "size": [
+     0.2203,
+     0.2269,
+     0.271
+    ],
+    "hinge": [
+     -0.26,
+     0.98,
+     -0.0
+    ],
+    "triangles": 28
+   },
+   {
+    "name": "Industrial_ClawCapR",
+    "role": "ClawR",
+    "color": "#B07A3C",
+    "material": "Metal",
+    "center": [
+     0.3602,
+     0.9311,
+     0.0001
+    ],
+    "size": [
+     0.2308,
+     0.219,
+     0.271
+    ],
+    "hinge": [
+     0.26,
+     0.98,
+     -0.0
+    ],
+    "triangles": 28
+   },
+   {
+    "name": "Industrial_ClawL",
+    "role": "ClawL",
+    "color": "#4A4038",
+    "material": "Metal",
+    "center": [
+     -0.4886,
+     0.5518,
+     0.0051
+    ],
+    "size": [
+     0.5648,
+     1.1208,
+     0.2204
+    ],
+    "hinge": [
+     -0.26,
+     0.98,
+     -0.0
+    ],
+    "triangles": 92
+   },
+   {
+    "name": "Industrial_ClawM",
+    "role": "ClawM",
+    "color": "#4A4038",
+    "material": "Metal",
+    "center": [
+     -0.002,
+     0.5289,
+     0.0089
+    ],
+    "size": [
+     0.2072,
+     0.8029,
+     0.1464
+    ],
+    "hinge": [
+     0.0,
+     0.9,
+     -0.0
+    ],
+    "triangles": 60
+   },
+   {
+    "name": "Industrial_ClawR",
+    "role": "ClawR",
+    "color": "#4A4038",
+    "material": "Metal",
+    "center": [
+     0.4917,
+     0.5586,
+     -0.0008
+    ],
+    "size": [
+     0.5729,
+     1.1107,
+     0.2374
+    ],
+    "hinge": [
+     0.26,
+     0.98,
+     -0.0
+    ],
+    "triangles": 92
+   },
+   {
+    "name": "Industrial_Lamp",
+    "role": "Body",
+    "color": "#FF7A1A",
+    "material": "Neon",
+    "center": [
+     0.0,
+     1.53,
+     0.1605
+    ],
+    "size": [
+     0.8073,
+     0.3,
+     0.5431
+    ],
+    "hinge": [
+     0.0,
+     0.0,
+     -0.0
+    ],
+    "triangles": 60
+   },
+   {
+    "name": "Industrial_Lights",
+    "role": "Body",
+    "color": "#4FE08A",
+    "material": "Neon",
+    "center": [
+     0.0,
+     1.34,
+     -0.06
+    ],
+    "size": [
+     0.7537,
+     0.18,
+     0.051
+    ],
+    "hinge": [
+     0.0,
+     0.0,
+     -0.0
+    ],
+    "triangles": 80
+   }
+  ]
+ }
+}
