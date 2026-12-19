@@ -13,6 +13,7 @@ local Constants = require(ReplicatedStorage.Shared.Constants)
 local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
 local QualityManager = require(script.Parent.Parent.Effects.QualityManager)
 local RarityConfig = require(ReplicatedStorage.Shared.Config.RarityConfig)
+local Theme = require(script.Parent.Parent.UI.Theme)
 
 type Joint = {
 	motor: Motor6D,
@@ -81,8 +82,8 @@ local function createNameTag(root: BasePart, def: MonsterConfig.MonsterDef)
 	label.RichText = true
 	label.Text = `{def.displayName}\n<font color="#{rarity.color:ToHex()}">{rarity.displayName}</font>`
 	label.TextColor3 = Color3.new(1, 1, 1)
-	label.TextStrokeTransparency = 0.4
-	label.Font = Enum.Font.GothamBold
+	Theme.textOutline(label, 0.1)
+	label.Font = Theme.FONT_BOLD
 	label.TextScaled = true
 	label.Parent = billboard
 	billboard.Parent = root

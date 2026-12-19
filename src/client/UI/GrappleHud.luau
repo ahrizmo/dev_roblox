@@ -5,6 +5,8 @@
 
 local Workspace = game:GetService("Workspace")
 
+local Theme = require(script.Parent.Theme)
+
 local COLOR_IN_RANGE = Color3.fromRGB(90, 230, 120)
 local COLOR_OUT_OF_RANGE = Color3.fromRGB(235, 80, 80)
 local CURSOR_OFFSET = Vector2.new(0, 26)
@@ -41,8 +43,8 @@ function GrappleHud.mount(playerGui: PlayerGui)
 	label.BackgroundTransparency = 1
 	label.Text = "Hors de portée"
 	label.TextColor3 = COLOR_OUT_OF_RANGE
-	label.TextStrokeTransparency = 0.3
-	label.Font = Enum.Font.GothamBold
+	Theme.textOutline(label)
+	label.Font = Theme.FONT_BOLD
 	label.TextScaled = true
 	label.Parent = billboard
 	billboard.Parent = playerGui
@@ -57,15 +59,12 @@ function GrappleHud.mount(playerGui: PlayerGui)
 	local frame = Instance.new("Frame")
 	frame.Name = "Cooldown"
 	frame.AnchorPoint = Vector2.new(0.5, 0)
-	frame.Size = UDim2.fromOffset(54, 6)
-	frame.BackgroundColor3 = Color3.fromRGB(20, 22, 30)
-	frame.BackgroundTransparency = 0.3
+	frame.Size = UDim2.fromOffset(56, 8)
+	frame.BackgroundColor3 = Theme.COLORS.PANEL_DARK
 	frame.BorderSizePixel = 0
 	frame.Visible = false
 	frame.Parent = gui
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(1, 0)
-	corner.Parent = frame
+	Theme.outline(frame, nil, 2)
 
 	local fill = Instance.new("Frame")
 	fill.Name = "Fill"
@@ -73,9 +72,6 @@ function GrappleHud.mount(playerGui: PlayerGui)
 	fill.BackgroundColor3 = Color3.fromRGB(120, 200, 255)
 	fill.BorderSizePixel = 0
 	fill.Parent = frame
-	local fillCorner = Instance.new("UICorner")
-	fillCorner.CornerRadius = UDim.new(1, 0)
-	fillCorner.Parent = fill
 
 	gui.Parent = playerGui
 	cooldownFrame = frame
