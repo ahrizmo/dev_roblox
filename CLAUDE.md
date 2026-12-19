@@ -48,7 +48,7 @@ des zones plus difficiles avec des monstres plus rares.
 | 4 | Monstres : raretés, spawn configurable, comportements | **Codée — à tester dans Studio** |
 | 5 | Monnaie et récompenses **+ base de la sauvegarde** (DataService minimal : chargement, sauvegarde régulière / à la déconnexion / `BindToClose`) | **Codée — à tester dans Studio** |
 | 6 | Progression : améliorations, inventaire, bestiaire, zones | **Codée — à tester dans Studio** |
-| 7 | Gacha gratuit : tirages, doublons, fragments, pity **+ tests automatiques des probabilités dans la CI** | À faire |
+| 7 | Gacha gratuit : tirages, doublons, fragments, pity **+ tests automatiques des probabilités dans la CI** | **Codée — à tester dans Studio** (tests Lune OK) |
 | 8 | Gacha Premium : Developer Products, ProcessReceipt, probabilités, PolicyService **+ tests des probabilités affichées = réelles** | À faire |
 | 9 | Sauvegarde complète (verrou de session, migration, reçus) et sécurité | À faire |
 | 10 | Interface, finitions, sons, optimisation mobile | À faire |
@@ -168,6 +168,24 @@ Nom de l'expérience / place Roblox actuelle : **test 1** (le jeu s'appelle Hook
   `UI/GrapplesPanel`, `UI/BestiaryPanel`), notifications (`Window.toast`). Remotes : `ProgressUpdated` (état complet
   par section), `ProgressEvent` (notifications).
 
+### Choix de conception de l'étape 7 (gacha gratuit)
+- **Payé uniquement en pièces gagnées en jeu** (300 le tirage, 2 700 les 10) + **1 tirage gratuit par jour** (vrai délai
+  de 24 h, aucun faux compte à rebours). Aucun Robux : le gacha Premium sera séparé (étape 8).
+- Bannière `Standard` (`GachaConfig`) : 6 grappins, poids sur 1 000 (Peu commun 45 %, Rare 30 %, Épique 15 %,
+  Légendaire 7 %, Mythique 2,5 %, Divin 0,5 %). Le grappin de départ n'est pas dans la bannière.
+- **Pity transparent** : après 59 tirages sans Légendaire ou mieux, le 60e est garanti dans ces raretés (tirage pondéré
+  parmi elles, probabilités affichées). Compteur par bannière sauvegardé (`gachaPity`) et affiché.
+- **Doublon** -> fragments selon la rareté ; **échange de fragments** contre le grappin de son choix (sans hasard).
+- `Modules/GachaLogic` (pur, sans API Roblox) : `poolFor`, `odds`, `draw`, `nextPity`. Le serveur tire avec `draw`
+  (RNG serveur `Random.new()`), la fenêtre affiche `odds` : **même code = probabilités affichées exactes**.
+- `GachaService` : paiement vérifié AVANT le tirage, débit limité, garde-fous au démarrage (objets et raretés cohérents
+  avec `GrappleConfig`). Remotes : `RequestGachaPull`, `RequestFragmentExchange`, `GachaResult`.
+- Interface : menu « ✨ Invocation » (`GachaController`, `UI/GachaPanel`) : probabilités exactes par objet, compteur de
+  pity, boutons ×1 / ×10 / gratuit, échange de fragments, écran de résultats.
+- **Tests automatiques** (`tests/run.luau`, Lune) : probabilités affichées = poids / somme, fréquences réelles sur
+  200 000 tirages = probabilités affichées (5 écarts-types), garantie du pity au 60e tirage, probabilités pendant le pity,
+  remise à zéro du compteur. Lancés par la CI (étape « Tests (Lune) ») et en local : `lune run tests/run`.
+
 ### Import des modèles Blender dans Studio (porteur du projet)
 1. Régénérer si besoin (racine du repo) :
    `& "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" --background --factory-startup --python tools\blender\generate_monsters.py -- assets\monsters src\server\World\MonsterModelStyle.luau`
@@ -198,6 +216,7 @@ dans le Creator Store de Roblox. Pipeline prévu :
 - `feature/step4-monsters` (part de `feature/step3-capture`) : monstres, spawn pondéré, IA, décor de la forêt, modèles Blender.
 - `feature/step5-economy` (part de `feature/step4-monsters`) : pièces, récompenses, sauvegarde minimale.
 - `feature/step6-progression` (part de `feature/step5-economy`) : grappins, améliorations, bestiaire, zones.
+- `feature/step7-gacha` (part de `feature/step6-progression`) : gacha gratuit, fragments, pity, tests Lune dans la CI.
 - Protection de `main` : ruleset « main » créé par `ahrizmo` (pas de suppression, pas de force-push,
   PR obligatoire, check `StyLua, Selene, Rojo build` obligatoire) mais **désactivé** au 19/12/2026 : à passer
   en « Active » par `ahrizmo` (le compte `Lunarusss` n'a pas les droits d'administration).
@@ -221,6 +240,7 @@ dans un dossier `assets/` mappé par Rojo (à décider à l'étape 4).
 | Selene | 0.33.0 | Analyse statique (lint) |
 | luau-lsp | 1.71.0 | Autocomplétion, vérification des types |
 | Wally | 0.3.2 | Dépendances Luau (pas encore utilisé) |
+| Lune | 0.11.2 | Exécute les tests de la logique pure hors de Roblox (`lune run tests/run`), en local et dans la CI |
 | VS Code | — | Éditeur (extensions recommandées dans `.vscode/extensions.json`) |
 | Git + GitHub CLI | — | Versionnement |
 | Blender | 5.3.1 (winget `BlenderFoundation.Blender`) | Modèles 3D des monstres générés par script (`tools/blender/`) |
@@ -250,6 +270,7 @@ dev_roblox/
 ├── tools/
 │   ├── generate_sounds.py  # Synthèse des effets sonores : py tools/generate_sounds.py assets/sounds
 │   └── blender/generate_monsters.py # Modèles lisses des monstres (Blender en ligne de commande)
+├── tests/run.luau          # Tests de la logique pure (Lune) : probabilités du gacha, pity, tirage pondéré
 └── src/
     ├── server/                         # -> ServerScriptService.Server
     │   ├── init.server.luau            # Crée les remotes, init()/start() des services
@@ -265,6 +286,7 @@ dev_roblox/
     │       ├── InventoryService.luau   # Grappins possédés / équipé, améliorations, fragments
     │       ├── BestiaryService.luau    # Bestiaire, récompenses de collection
     │       ├── ZoneService.luau        # Déblocage des zones, barrières, contrôle d'accès
+    │       ├── GachaService.luau       # Gacha gratuit : tirages, pity, doublons -> fragments, échange
     │       ├── CaptureService.luau     # Simulation serveur du mini-jeu de capture (clics + QTE)
     │       ├── DebugTuningService.luau # Réglage de la difficulté en direct (Studio uniquement)
     │       ├── GrappleService.luau     # Outil Grappin + validation des tirs
@@ -275,6 +297,7 @@ dev_roblox/
     │   ├── Controllers/
     │   │   ├── HudController.luau      # Compteur de pièces, gains / dépenses
     │   │   ├── MenuController.luau     # Barre de menus, fenêtres, notifications, barrières locales
+    │   │   ├── GachaController.luau    # Menu Invocation, demandes de tirage, révélation
     │   │   ├── SprintController.luau   # Entrées (Shift / bouton tactile / L3), FOV
     │   │   ├── GrappleController.luau  # Visée (clic / toucher / R2), prédiction, tirs des autres
     │   │   ├── CaptureController.luau  # Entrées du mini-jeu (clics, touches QTE), tutoriel, sons
@@ -288,6 +311,7 @@ dev_roblox/
     │       ├── Window.luau             # Boîte à outils : fenêtre modale, cartes, boutons, notifications
     │       ├── GrapplesPanel.luau      # Fenêtre Grappins (équiper, améliorer)
     │       ├── BestiaryPanel.luau      # Fenêtre Bestiaire (découvertes, chances d'apparition)
+    │       ├── GachaPanel.luau         # Fenêtre Invocation (probabilités exactes, pity, résultats)
     │       ├── StaminaBar.luau         # Barre d'endurance (construite en code)
     │       ├── GrappleHud.luau         # Surbrillance de visée + barre de recharge
     │       └── CaptureGui.luau         # Interface du mini-jeu + bouton TIRER + bandeau de résultat
@@ -298,6 +322,7 @@ dev_roblox/
         ├── Config/
         │   ├── SprintConfig.luau       # Toutes les valeurs du sprint
         │   ├── EconomyConfig.luau      # Monnaie, récompenses de capture, bonus de série
+        │   ├── GachaConfig.luau        # Bannières, poids, pity, fragments (module pur, testé)
         │   ├── GrappleConfig.luau      # Stats des grappins, portée, recharge, visuel
         │   ├── CaptureConfig.luau      # Difficulté par rareté, touches du QTE, réseau du mini-jeu
         │   ├── MonsterConfig.luau      # Monstres : rareté, poids, comportement, modèle en Parts
@@ -307,6 +332,7 @@ dev_roblox/
         └── Modules/
             ├── RateLimiter.luau        # Anti-spam par joueur (seau à jetons)
             ├── Signal.luau             # Événements entre modules d'un même côté
+            ├── GachaLogic.luau         # Règles du tirage : pool, probabilités exactes, pity (pur, testé)
             └── WeightedRandom.luau     # Tirage pondéré + probabilités exactes (spawn, gachas)
 ```
 
@@ -382,8 +408,9 @@ rojo build -o dev_roblox.rbxl
 
 ### Vérifications avant chaque commit
 ```powershell
-stylua src
+stylua src tests
 selene src
+lune run tests/run
 rojo sourcemap default.project.json -o sourcemap.json
 luau-lsp analyze --platform=roblox --definitions=<globalTypes.d.luau> --sourcemap=sourcemap.json src
 ```
@@ -491,7 +518,7 @@ Pour **chaque** handler `OnServerEvent` / `OnServerInvoke` :
 - Fusion dans `main` via Pull Request sur GitHub.
 - **CI** ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)), sur chaque PR et chaque push sur `main` :
   installe Rokit 1.2.0 (release officielle) puis les outils de `rokit.toml`, et lance
-  `stylua --check src`, `selene src`, `rojo build -o build.rbxlx`. Aucune publication sur Roblox.
+  `stylua --check src tests`, `selene src`, `rojo build -o build.rbxlx`, `lune run tests/run`. Aucune publication sur Roblox.
   Changer une version d'outil = modifier `rokit.toml` (la CI suit automatiquement).
 - Ne pas versionner : fichiers de place générés, `sourcemap.json`, dossiers Wally, secrets.
 
@@ -503,7 +530,8 @@ Pour **chaque** handler `OnServerEvent` / `OnServerInvoke` :
 - **Start** avec 2+ joueurs pour tester tout ce qui est réseau / réplication.
 - Tester côté serveur les cas abusifs : arguments invalides, appels répétés, joueur qui quitte en pleine action.
 - Developer Console (F9) pour les erreurs côté client en jeu publié.
-- Tests automatisés : pas encore mis en place. Option à étudier si la logique pure grossit (ex. TestEZ / Jest-Lua avec run-in-roblox).
+- Tests automatisés : `lune run tests/run` (logique pure : gacha, tirage pondéré), aussi lancés par la CI. Les modules
+  testés ne doivent utiliser aucune API Roblox (le chargeur de `tests/run.luau` ne simule que `script.Parent`).
 - Toujours signaler une erreur avec sa cause ; ne jamais déclarer une fonctionnalité testée sans l'avoir réellement exécutée.
 
 ---

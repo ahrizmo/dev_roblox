@@ -22,6 +22,9 @@ export type EventName =
 	| "ProgressEvent" -- serveur -> joueur : (kind: string, ...) notifications (Discovered, Upgraded, ZoneUnlocked…)
 	| "RequestEquipGrapple" -- client -> serveur : (grappleId: string)
 	| "RequestUpgradeGrapple" -- client -> serveur : (grappleId: string)
+	| "RequestGachaPull" -- client -> serveur : (bannerId: string, count: 1 | 10, free: boolean)
+	| "RequestFragmentExchange" -- client -> serveur : (grappleId: string)
+	| "GachaResult" -- serveur -> joueur : (results: { { id: string, isNew: boolean, fragments: number } })
 
 -- UnreliableRemoteEvents (messages fréquents, perte acceptable : seul le dernier compte)
 export type UnreliableEventName = "CaptureSnapshot" -- serveur -> joueur : (snapshot: CaptureSnapshot)
@@ -81,6 +84,9 @@ local EVENT_NAMES: { EventName } = {
 	"ProgressEvent",
 	"RequestEquipGrapple",
 	"RequestUpgradeGrapple",
+	"RequestGachaPull",
+	"RequestFragmentExchange",
+	"GachaResult",
 }
 
 local UNRELIABLE_EVENT_NAMES: { UnreliableEventName } = {

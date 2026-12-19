@@ -17,6 +17,7 @@ end
 
 register("HudController", require(script.Controllers.HudController))
 register("MenuController", require(script.Controllers.MenuController))
+register("GachaController", require(script.Controllers.GachaController))
 register("SprintController", require(script.Controllers.SprintController))
 register("GrappleController", require(script.Controllers.GrappleController))
 register("CaptureController", require(script.Controllers.CaptureController))
