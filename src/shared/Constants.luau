@@ -10,6 +10,7 @@ local Constants = {
 		-- Toute cible que le grappin peut accrocher (mannequins de test, puis monstres à l'étape 4).
 		-- Le Model tagué doit avoir un PrimaryPart.
 		GRABBABLE = "Grabbable",
+		MONSTER = "Monster", -- monstre géré par MonsterService (animé par MonsterVisualsController)
 	}),
 
 	-- Noms des attributs répliqués sur l'objet Player (écrits uniquement par le serveur).
@@ -25,6 +26,8 @@ local Constants = {
 		DISPLAY_NAME = "DisplayName", -- string : nom affiché
 		RARITY = "Rarity", -- string : identifiant de RarityConfig (Common, Rare…)
 		IS_HOOKED = "IsHooked", -- boolean (écrit par le serveur) : la cible doit s'immobiliser
+		MONSTER_ID = "MonsterId", -- string : identifiant de MonsterConfig
+		BLINK_FROM = "BlinkFrom", -- Vector3 : point de départ de la dernière téléportation (effet visuel)
 	}),
 }
 

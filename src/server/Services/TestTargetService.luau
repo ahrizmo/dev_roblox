@@ -14,7 +14,7 @@ local CaptureService = require(script.Parent.CaptureService)
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local RarityConfig = require(ReplicatedStorage.Shared.Config.RarityConfig)
 
-local ENABLED = true
+local ENABLED = false -- remplacé par les vrais monstres (MonsterService) ; repasser à true pour tester
 
 type DummyDef = {
 	name: string,

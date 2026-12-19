@@ -27,6 +27,7 @@ register("SprintService", require(script.Services.SprintService))
 register("DebugTuningService", require(script.Services.DebugTuningService))
 register("CaptureService", require(script.Services.CaptureService))
 register("GrappleService", require(script.Services.GrappleService))
+register("MonsterService", require(script.Services.MonsterService))
 register("TestTargetService", require(script.Services.TestTargetService))
 
 for _, name in order do

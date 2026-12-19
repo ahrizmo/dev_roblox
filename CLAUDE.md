@@ -43,9 +43,9 @@ des zones plus difficiles avec des monstres plus rares.
 | # | Étape | État |
 |---|---|---|
 | 1 | Fondations : architecture, remotes, sprint + endurance | **Validée** (testée dans Studio par le porteur du projet) |
-| 2 | Grappin : projectile, corde, détection, effets | **Validée** (testée dans Studio) ; ajouts visée + recharge **à tester** |
-| 3 | Mini-jeu de capture | **Codée — à tester dans Studio** |
-| 4 | Monstres : raretés, spawn configurable, comportements | À faire |
+| 2 | Grappin : projectile, corde, détection, effets | **Validée** (testée dans Studio) |
+| 3 | Mini-jeu de capture | **Validée** (testée dans Studio) |
+| 4 | Monstres : raretés, spawn configurable, comportements | **Codée — à tester dans Studio** |
 | 5 | Monnaie et récompenses **+ base de la sauvegarde** (DataService minimal : chargement, sauvegarde régulière / à la déconnexion / `BindToClose`) | À faire |
 | 6 | Progression : améliorations, inventaire, bestiaire, zones | À faire |
 | 7 | Gacha gratuit : tirages, doublons, fragments, pity **+ tests automatiques des probabilités dans la CI** | À faire |
@@ -62,6 +62,8 @@ Une fonctionnalité passe ici une fois testée dans Studio et validée par le po
   - Vitesse décidée par le serveur (léger délai réseau au démarrage de la course, accepté).
   - Animation de course et sons spécifiques reportés à l'étape 10 (animation par défaut de Roblox en attendant).
 - **Grappin** (étape 2) — validé : tir, corde, accroche, raté, portée, ligne de vue, multijoueur.
+- **Mini-jeu de capture** (étape 3) — validé : clics, QTE de résistance (pause), QTE final immédiat à jauge pleine,
+  combo, série, tutoriel, panneau de réglage Studio, sons générés (ids à renseigner après import).
 
 Nom de l'expérience / place Roblox actuelle : **test 1** (le jeu s'appelle Hook Hunters dans le code et la doc).
 
@@ -108,6 +110,25 @@ Nom de l'expérience / place Roblox actuelle : **test 1** (le jeu s'appelle Hook
 - Commandes (phase Reel) : clic gauche (PC), bouton **TIRER** (mobile / tablette), R2 (manette). Pas d'Espace (saut).
 - `CaptureService.Captured` (Signal serveur : joueur, cible, série) : point d'accroche pour la réapparition (étape 4) et les récompenses (étape 5).
 
+### Choix de conception de l'étape 4 (monstres)
+- **6 monstres originaux** dans la Forêt enchantée (un par rareté, Commun à Mythique ; le Secret viendra plus tard) :
+  Mousselin, Glandouille, Lucioline, Champignard, Cerfeuillu, Sylvaure. Tout est dans `MonsterConfig`.
+- **Modèles en Parts assemblées en code** (`World/MonsterBuilder`) : un `Root` invisible (hitbox plus grande que le
+  corps pour faciliter la visée, `PrimaryPart`, ancré, déplacé par le serveur) + des parts reliées par des `Motor6D`.
+- **Animations procédurales côté client** (`MonsterVisualsController`) : le client écrit `Motor6D.Transform` en local
+  (rebond, flottement, ailes, pattes, éclats en orbite, lumière qui pulse). Rien au-delà de 160 studs (mobile).
+- **Comportement selon la rareté** : Commun / Peu commun = promenade (`Wander`) ; Rare / Épique = fuient le joueur
+  proche (`Flee`) ; Légendaire / Mythique = se téléportent plus loin (`Blink`, avec recharge). Accroché = immobile ;
+  échappé du mini-jeu = panique (fuite rapide 3 s).
+- **Apparition pondérée** (`Modules/WeightedRandom`, réutilisé pour les gachas) : poids par monstre, 8 monstres max,
+  un nouveau toutes les 2,5 s, jamais à moins de 18 studs d'un joueur. Probabilités exactes affichées dans l'Output
+  au démarrage (`MonsterService.getZoneOdds` pour le bestiaire).
+- **Zone** (`ZoneConfig`) : sol + décor généré (`World/ZoneBuilder`, graine fixe) : arbres (bloquent la ligne de vue),
+  champignons lumineux, rochers. Provisoire, une vraie map Studio pourra le remplacer.
+- Les mannequins de test sont désactivés (`TestTargetService` : `ENABLED = false`).
+- Mouvement : le serveur fait `PivotTo` chaque frame pour les monstres qui bougent (simple, OK pour ~8 monstres par
+  zone). Si la charge réseau devient un problème : envoyer des cibles de déplacement et interpoler côté client.
+
 ### Assets
 Assets autorisés uniquement : créés par nous et publiés par le compte du porteur du projet, ou gratuits
 dans le Creator Store de Roblox. Pipeline prévu :
@@ -126,6 +147,7 @@ dans le Creator Store de Roblox. Pipeline prévu :
 - PR #3 (fusionnée) : étape 1 (fondations, sprint) et CI GitHub Actions.
 - `feature/step2-grapple` : étape 2 (validée) + retour de visée et indicateur de recharge.
 - `feature/step3-capture` (part de `feature/step2-grapple`) : mini-jeu de capture, raretés, effet d'attraction.
+- `feature/step4-monsters` (part de `feature/step3-capture`) : monstres, spawn pondéré, IA, décor de la forêt.
 - Protection de `main` : ruleset « main » créé par `ahrizmo` (pas de suppression, pas de force-push,
   PR obligatoire, check `StyLua, Selene, Rojo build` obligatoire) mais **désactivé** au 19/12/2026 : à passer
   en « Active » par `ahrizmo` (le compte `Lunarusss` n'a pas les droits d'administration).
@@ -175,11 +197,15 @@ dev_roblox/
 └── src/
     ├── server/                         # -> ServerScriptService.Server
     │   ├── init.server.luau            # Crée les remotes, init()/start() des services
+    │   ├── World/
+    │   │   ├── MonsterBuilder.luau     # Construit le Model d'un monstre (Root + parts + Motor6D)
+    │   │   └── ZoneBuilder.luau        # Sol et décor généré d'une zone
     │   └── Services/
     │       ├── SprintService.luau      # Endurance + WalkSpeed (autorité)
     │       ├── CaptureService.luau     # Simulation serveur du mini-jeu de capture (clics + QTE)
     │       ├── DebugTuningService.luau # Réglage de la difficulté en direct (Studio uniquement)
     │       ├── GrappleService.luau     # Outil Grappin + validation des tirs
+    │       ├── MonsterService.luau     # Apparition pondérée, IA (promenade / fuite / téléportation)
     │       └── TestTargetService.luau  # Mannequins de test (désactivables)
     ├── client/                         # -> StarterPlayer.StarterPlayerScripts.Client
     │   ├── init.client.luau            # init()/start() des contrôleurs
@@ -187,7 +213,8 @@ dev_roblox/
     │   │   ├── SprintController.luau   # Entrées (Shift / bouton tactile / L3), FOV
     │   │   ├── GrappleController.luau  # Visée (clic / toucher / R2), prédiction, tirs des autres
     │   │   ├── CaptureController.luau  # Entrées du mini-jeu (clics, touches QTE), tutoriel, sons
-    │   │   └── DebugController.luau    # Panneau « Réglages » (Studio uniquement)
+    │   │   ├── DebugController.luau    # Panneau « Réglages » (Studio uniquement)
+    │   │   └── MonsterVisualsController.luau # Animations procédurales, noms, effet de téléportation
     │   ├── Effects/
     │   │   ├── GrappleVisual.luau      # Projectile, corde, impact, surbrillance, attraction
     │   │   └── SoundPlayer.luau        # Lecture des effets sonores de SoundConfig
@@ -202,11 +229,14 @@ dev_roblox/
         │   ├── SprintConfig.luau       # Toutes les valeurs du sprint
         │   ├── GrappleConfig.luau      # Stats des grappins, portée, recharge, visuel
         │   ├── CaptureConfig.luau      # Difficulté par rareté, touches du QTE, réseau du mini-jeu
+        │   ├── MonsterConfig.luau      # Monstres : rareté, poids, comportement, modèle en Parts
+        │   ├── ZoneConfig.luau         # Zones : emplacement, taille, monstres max, décor
         │   ├── RarityConfig.luau       # Raretés : noms, couleurs, ordre
         │   └── SoundConfig.luau        # Ids des effets sonores (à remplir après import)
         └── Modules/
             ├── RateLimiter.luau        # Anti-spam par joueur (seau à jetons)
-            └── Signal.luau             # Événements entre modules d'un même côté
+            ├── Signal.luau             # Événements entre modules d'un même côté
+            └── WeightedRandom.luau     # Tirage pondéré + probabilités exactes (spawn, gachas)
 ```
 
 `StarterPlayer.EnableMouseLockOption` est à `false` (dans `default.project.json`) : Shift sert au sprint,

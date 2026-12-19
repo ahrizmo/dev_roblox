@@ -56,6 +56,7 @@ local function makeGhost(target: Model): Model?
 		return nil
 	end
 	CollectionService:RemoveTag(ghost, Constants.TAGS.GRABBABLE)
+	CollectionService:RemoveTag(ghost, Constants.TAGS.MONSTER) -- la copie ne doit pas être animée comme un monstre
 	for _, descendant in ghost:GetDescendants() do
 		if descendant:IsA("BasePart") then
 			descendant.Anchored = true
