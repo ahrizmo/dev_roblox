@@ -1,6 +1,8 @@
 --!strict
 -- Zones du monde (ReplicatedStorage.Shared.Config.ZoneConfig).
--- Étape 4 : une seule zone (Forêt enchantée), toujours ouverte. Déblocage des zones : étape 6.
+-- La zone par défaut est toujours ouverte. Les autres se débloquent une fois pour toutes (sauvegardé) en payant
+-- `unlock.cost` pièces, à condition d'avoir fait `unlock.requiredCaptures` captures. Tant qu'elle est verrouillée,
+-- une zone est entourée d'une barrière et le serveur renvoie dehors tout joueur qui y entrerait.
 
 export type ZoneDef = {
 	id: string,
@@ -10,7 +12,11 @@ export type ZoneDef = {
 	maxMonsters: number, -- monstres présents en même temps
 	spawnInterval: number, -- secondes entre deux apparitions tant que la zone n'est pas pleine
 	minSpawnDistance: number, -- un monstre n'apparaît pas plus près d'un joueur que ça
+	order: number, -- ordre d'affichage (bestiaire)
+	unlock: { cost: number, requiredCaptures: number }?, -- nil = ouverte d'office
+	collectionReward: number, -- pièces quand tous les monstres de la zone sont dans le bestiaire (une fois)
 	decor: {
+		style: "Forest" | "Desert",
 		seed: number, -- décor identique à chaque lancement
 		groundColor: Color3,
 		trees: number,
@@ -29,7 +35,11 @@ local ZONES: { [string]: ZoneDef } = {
 		maxMonsters = 8,
 		spawnInterval = 2.5,
 		minSpawnDistance = 18,
+		order = 1,
+		unlock = nil,
+		collectionReward = 1500,
 		decor = {
+			style = "Forest",
 			seed = 42,
 			groundColor = Color3.fromRGB(76, 140, 72),
 			trees = 26,
@@ -37,12 +47,52 @@ local ZONES: { [string]: ZoneDef } = {
 			rocks = 10,
 		},
 	},
+	DesertMystery = {
+		id = "DesertMystery",
+		displayName = "Désert mystérieux",
+		center = Vector3.new(175, 0.2, -100),
+		size = Vector2.new(130, 120),
+		maxMonsters = 7,
+		spawnInterval = 3,
+		minSpawnDistance = 18,
+		order = 2,
+		unlock = { cost = 500, requiredCaptures = 15 },
+		collectionReward = 3000,
+		decor = {
+			style = "Desert",
+			seed = 7,
+			groundColor = Color3.fromRGB(226, 196, 136),
+			trees = 16, -- cactus
+			mushrooms = 10, -- cristaux de sel lumineux
+			rocks = 12,
+		},
+	},
 }
 
 local ZoneConfig = {
 	ZONES = table.freeze(ZONES),
 	DEFAULT_ZONE = "EnchantedForest",
+	BARRIER_HEIGHT = 16,
 }
+
+-- Zones triées par ordre d'affichage.
+function ZoneConfig.getOrdered(): { ZoneDef }
+	local list: { ZoneDef } = {}
+	for _, zone in ZONES do
+		table.insert(list, zone)
+	end
+	table.sort(list, function(a: ZoneDef, b: ZoneDef)
+		return a.order < b.order
+	end)
+	return list
+end
+
+-- Vrai si la position (sol) est dans le rectangle de la zone, agrandi de `margin` studs.
+function ZoneConfig.contains(zone: ZoneDef, position: Vector3, margin: number?): boolean
+	local extra = margin or 0
+	return math.abs(position.X - zone.center.X) <= zone.size.X / 2 + extra
+		and math.abs(position.Z - zone.center.Z) <= zone.size.Y / 2 + extra
+end
 
 function ZoneConfig.get(id: string): ZoneDef?
 	return ZONES[id]

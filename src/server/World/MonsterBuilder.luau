@@ -140,6 +140,7 @@ function MonsterBuilder.build(def: MonsterConfig.MonsterDef, pivot: CFrame): Mod
 	model:SetAttribute(Constants.TARGET_ATTRIBUTES.MONSTER_ID, def.id)
 	model:SetAttribute(Constants.TARGET_ATTRIBUTES.DISPLAY_NAME, def.displayName)
 	model:SetAttribute(Constants.TARGET_ATTRIBUTES.RARITY, def.rarity)
+	model:SetAttribute(Constants.TARGET_ATTRIBUTES.ZONE_ID, def.zone)
 
 	local root = Instance.new("Part")
 	root.Name = "Root"

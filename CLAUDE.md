@@ -47,7 +47,7 @@ des zones plus difficiles avec des monstres plus rares.
 | 3 | Mini-jeu de capture | **Validée** (testée dans Studio) |
 | 4 | Monstres : raretés, spawn configurable, comportements | **Codée — à tester dans Studio** |
 | 5 | Monnaie et récompenses **+ base de la sauvegarde** (DataService minimal : chargement, sauvegarde régulière / à la déconnexion / `BindToClose`) | **Codée — à tester dans Studio** |
-| 6 | Progression : améliorations, inventaire, bestiaire, zones | À faire |
+| 6 | Progression : améliorations, inventaire, bestiaire, zones | **Codée — à tester dans Studio** |
 | 7 | Gacha gratuit : tirages, doublons, fragments, pity **+ tests automatiques des probabilités dans la CI** | À faire |
 | 8 | Gacha Premium : Developer Products, ProcessReceipt, probabilités, PolicyService **+ tests des probabilités affichées = réelles** | À faire |
 | 9 | Sauvegarde complète (verrou de session, migration, reçus) et sécurité | À faire |
@@ -149,6 +149,25 @@ Nom de l'expérience / place Roblox actuelle : **test 1** (le jeu s'appelle Hook
 - Tutoriel de capture : affiché tant que `tutorialDone` est faux (sauvegardé, attribut `TutorialDone`).
 - Interface : compteur de pièces en haut à droite (`UI/CoinsHud`), gain qui s'envole après une capture.
 
+### Choix de conception de l'étape 6 (progression)
+- **7 grappins originaux** (`GrappleConfig`, un par rareté de grappin : Grappin d'apprenti, Crochet de liane, Harpon d'ambre,
+  Grappin de givre, Croc de braise, Ancre astrale, Fil du destin). Seul celui de départ est donné ; les autres viennent
+  du gacha (étape 7).
+- **Améliorations** : niveaux 1 à 10, payés en pièces (coût par rareté × 1,6 par niveau), bonus par niveau (portée,
+  vitesse, recharge, puissance, fenêtre QTE). `GrappleConfig.getStats(id, niveau)` est la seule formule (serveur et client).
+- `InventoryService` : équiper / améliorer sur demande (`RequestEquipGrapple`, `RequestUpgradeGrapple`, débit limité),
+  vérifie possession et solde. Grappin équipé répliqué en attributs `EquippedGrapple` / `GrappleLevel`, lus par
+  `GrappleService` (attributs écrits par le serveur = fiables). `addGrapple` (doublon -> fragments) pour le gacha.
+- `BestiaryService` : découverte + compteur par monstre ; **récompense de collection** (tous les monstres d'une zone)
+  une seule fois par zone. Le bestiaire affiche les chances d'apparition exactes (même fonction que le serveur).
+- **Zones** : `DesertMystery` (4 monstres originaux en Parts : Sablotin, Cactouille, Scarabelle, Mirajou ; modèles Blender
+  à faire), déblocage définitif pour 500 pièces + 15 captures via un panneau (ProximityPrompt, traité côté serveur).
+  Zone verrouillée : barrière ForceField (`CanQuery = false`), rendue traversable localement une fois débloquée ;
+  le serveur renvoie dehors toute personne entrée sans droit et refuse d'accrocher un monstre d'une zone verrouillée.
+- Interface : barre de menus en bas à gauche (`MenuController`), fenêtres construites en code (`UI/Window`,
+  `UI/GrapplesPanel`, `UI/BestiaryPanel`), notifications (`Window.toast`). Remotes : `ProgressUpdated` (état complet
+  par section), `ProgressEvent` (notifications).
+
 ### Import des modèles Blender dans Studio (porteur du projet)
 1. Régénérer si besoin (racine du repo) :
    `& "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" --background --factory-startup --python tools\blender\generate_monsters.py -- assets\monsters src\server\World\MonsterModelStyle.luau`
@@ -178,6 +197,7 @@ dans le Creator Store de Roblox. Pipeline prévu :
 - `feature/step3-capture` (part de `feature/step2-grapple`) : mini-jeu de capture, raretés, effet d'attraction.
 - `feature/step4-monsters` (part de `feature/step3-capture`) : monstres, spawn pondéré, IA, décor de la forêt, modèles Blender.
 - `feature/step5-economy` (part de `feature/step4-monsters`) : pièces, récompenses, sauvegarde minimale.
+- `feature/step6-progression` (part de `feature/step5-economy`) : grappins, améliorations, bestiaire, zones.
 - Protection de `main` : ruleset « main » créé par `ahrizmo` (pas de suppression, pas de force-push,
   PR obligatoire, check `StyLua, Selene, Rojo build` obligatoire) mais **désactivé** au 19/12/2026 : à passer
   en « Active » par `ahrizmo` (le compte `Lunarusss` n'a pas les droits d'administration).
@@ -242,6 +262,9 @@ dev_roblox/
     │       ├── DataService.luau        # Chargement / sauvegarde des profils (DataStore)
     │       ├── CurrencyService.luau    # Solde de pièces (add / spend, serveur uniquement)
     │       ├── RewardService.luau      # Récompense des captures + statistiques
+    │       ├── InventoryService.luau   # Grappins possédés / équipé, améliorations, fragments
+    │       ├── BestiaryService.luau    # Bestiaire, récompenses de collection
+    │       ├── ZoneService.luau        # Déblocage des zones, barrières, contrôle d'accès
     │       ├── CaptureService.luau     # Simulation serveur du mini-jeu de capture (clics + QTE)
     │       ├── DebugTuningService.luau # Réglage de la difficulté en direct (Studio uniquement)
     │       ├── GrappleService.luau     # Outil Grappin + validation des tirs
@@ -251,6 +274,7 @@ dev_roblox/
     │   ├── init.client.luau            # init()/start() des contrôleurs
     │   ├── Controllers/
     │   │   ├── HudController.luau      # Compteur de pièces, gains / dépenses
+    │   │   ├── MenuController.luau     # Barre de menus, fenêtres, notifications, barrières locales
     │   │   ├── SprintController.luau   # Entrées (Shift / bouton tactile / L3), FOV
     │   │   ├── GrappleController.luau  # Visée (clic / toucher / R2), prédiction, tirs des autres
     │   │   ├── CaptureController.luau  # Entrées du mini-jeu (clics, touches QTE), tutoriel, sons
@@ -261,6 +285,9 @@ dev_roblox/
     │   │   └── SoundPlayer.luau        # Lecture des effets sonores de SoundConfig
     │   └── UI/
     │       ├── CoinsHud.luau           # Compteur de pièces + gains animés
+    │       ├── Window.luau             # Boîte à outils : fenêtre modale, cartes, boutons, notifications
+    │       ├── GrapplesPanel.luau      # Fenêtre Grappins (équiper, améliorer)
+    │       ├── BestiaryPanel.luau      # Fenêtre Bestiaire (découvertes, chances d'apparition)
     │       ├── StaminaBar.luau         # Barre d'endurance (construite en code)
     │       ├── GrappleHud.luau         # Surbrillance de visée + barre de recharge
     │       └── CaptureGui.luau         # Interface du mini-jeu + bouton TIRER + bandeau de résultat

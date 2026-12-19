@@ -18,6 +18,10 @@ export type EventName =
 	| "CaptureEvent" -- serveur -> joueur : (kind: CaptureEventKind, ...)
 	| "DebugTune" -- client -> serveur, STUDIO UNIQUEMENT : (rarity: string, field: string, value: number)
 	| "CurrencyEvent" -- serveur -> joueur : ("Gained" | "Spent", amount: number, reason: string, total: number)
+	| "ProgressUpdated" -- serveur -> joueur : (section: "Inventory" | "Bestiary" | "Zones", state: table) état complet
+	| "ProgressEvent" -- serveur -> joueur : (kind: string, ...) notifications (Discovered, Upgraded, ZoneUnlocked…)
+	| "RequestEquipGrapple" -- client -> serveur : (grappleId: string)
+	| "RequestUpgradeGrapple" -- client -> serveur : (grappleId: string)
 
 -- UnreliableRemoteEvents (messages fréquents, perte acceptable : seul le dernier compte)
 export type UnreliableEventName = "CaptureSnapshot" -- serveur -> joueur : (snapshot: CaptureSnapshot)
@@ -73,6 +77,10 @@ local EVENT_NAMES: { EventName } = {
 	"CaptureEvent",
 	"DebugTune",
 	"CurrencyEvent",
+	"ProgressUpdated",
+	"ProgressEvent",
+	"RequestEquipGrapple",
+	"RequestUpgradeGrapple",
 }
 
 local UNRELIABLE_EVENT_NAMES: { UnreliableEventName } = {

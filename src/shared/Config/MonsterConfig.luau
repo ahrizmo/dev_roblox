@@ -438,6 +438,245 @@ local MONSTERS: { MonsterDef } = {
 			),
 		}, eyes(0.2, -1.2, 0.35, 0.45)),
 	},
+	-- Désert mystérieux
+	{
+		-- Petite boule de sable curieuse, une fleur de cactus sur la tête.
+		id = "Sablotin",
+		displayName = "Sablotin",
+		rarity = "Common",
+		zone = "DesertMystery",
+		spawnWeight = 50,
+		behavior = "Wander",
+		walkSpeed = 7,
+		fleeSpeed = 13,
+		detectRadius = 0,
+		blinkDistance = NumberRange.new(0),
+		blinkCooldown = 0,
+		hitbox = Vector3.new(4, 3.6, 4),
+		rootHeight = 1.6,
+		anim = { style = "Hop", speed = 3.6, amplitude = 0.5 },
+		parts = concat({
+			part(
+				"Body",
+				"Ball",
+				Vector3.one * 3,
+				CFrame.new(0, 0, 0),
+				Color3.fromRGB(232, 200, 140),
+				Enum.Material.Sand
+			),
+			part(
+				"Flower",
+				"Ball",
+				Vector3.one * 0.9,
+				CFrame.new(0.3, 1.6, 0.2),
+				Color3.fromRGB(255, 120, 170),
+				Enum.Material.SmoothPlastic,
+				"head"
+			),
+		}, eyes(0.3, -1.3, 0.55, 0.65)),
+	},
+	{
+		-- Cactus râleur qui agite les bras en marchant.
+		id = "Cactouille",
+		displayName = "Cactouille",
+		rarity = "Uncommon",
+		zone = "DesertMystery",
+		spawnWeight = 30,
+		behavior = "Wander",
+		walkSpeed = 6,
+		fleeSpeed = 12,
+		detectRadius = 0,
+		blinkDistance = NumberRange.new(0),
+		blinkCooldown = 0,
+		hitbox = Vector3.new(4.4, 5.4, 3.4),
+		rootHeight = 2.6,
+		anim = { style = "Bob", speed = 6, amplitude = 0.2 },
+		parts = concat({
+			part(
+				"Body",
+				"Cylinder",
+				Vector3.new(4.6, 2.2, 2.2),
+				CFrame.new(0, -0.2, 0) * VERTICAL,
+				Color3.fromRGB(90, 165, 85),
+				Enum.Material.Grass
+			),
+			part(
+				"Top",
+				"Ball",
+				Vector3.one * 2.2,
+				CFrame.new(0, 2.1, 0),
+				Color3.fromRGB(90, 165, 85),
+				Enum.Material.Grass
+			),
+			part(
+				"ArmL",
+				"Cylinder",
+				Vector3.new(1.6, 0.8, 0.8),
+				CFrame.new(-1.5, 0.6, 0) * VERTICAL,
+				Color3.fromRGB(80, 150, 75),
+				Enum.Material.Grass,
+				"wingL"
+			),
+			part(
+				"ArmR",
+				"Cylinder",
+				Vector3.new(1.6, 0.8, 0.8),
+				CFrame.new(1.5, 0.2, 0) * VERTICAL,
+				Color3.fromRGB(80, 150, 75),
+				Enum.Material.Grass,
+				"wingR"
+			),
+			part(
+				"Blossom",
+				"Ball",
+				Vector3.one * 0.8,
+				CFrame.new(0, 3.2, 0),
+				Color3.fromRGB(255, 200, 60),
+				nil,
+				"head"
+			),
+		}, eyes(1.2, -1.05, 0.45, 0.55)),
+	},
+	{
+		-- Scarabée au dos de nacre qui détale dès qu'on approche.
+		id = "Scarabelle",
+		displayName = "Scarabelle",
+		rarity = "Rare",
+		zone = "DesertMystery",
+		spawnWeight = 14,
+		behavior = "Flee",
+		walkSpeed = 8,
+		fleeSpeed = 17,
+		detectRadius = 22,
+		blinkDistance = NumberRange.new(0),
+		blinkCooldown = 0,
+		hitbox = Vector3.new(3.8, 2.6, 4.6),
+		rootHeight = 1.2,
+		anim = { style = "Bob", speed = 12, amplitude = 0.08 },
+		parts = concat({
+			part(
+				"Shell",
+				"Ball",
+				Vector3.one * 3.2,
+				CFrame.new(0, 0.2, 0.3),
+				Color3.fromRGB(70, 190, 200),
+				Enum.Material.Glass
+			),
+			part("Head", "Ball", Vector3.one * 1.4, CFrame.new(0, 0, -1.6), Color3.fromRGB(40, 45, 70)),
+			part(
+				"Horn",
+				"Block",
+				Vector3.new(0.25, 1.1, 0.25),
+				CFrame.new(0, 0.7, -2) * CFrame.Angles(math.rad(-25), 0, 0),
+				Color3.fromRGB(40, 45, 70),
+				nil,
+				"head"
+			),
+			part(
+				"Leg1",
+				"Cylinder",
+				Vector3.new(0.9, 0.3, 0.3),
+				CFrame.new(-1.3, -0.7, -0.6) * VERTICAL,
+				Color3.fromRGB(40, 45, 70),
+				nil,
+				"legA"
+			),
+			part(
+				"Leg2",
+				"Cylinder",
+				Vector3.new(0.9, 0.3, 0.3),
+				CFrame.new(1.3, -0.7, -0.6) * VERTICAL,
+				Color3.fromRGB(40, 45, 70),
+				nil,
+				"legB"
+			),
+			part(
+				"Leg3",
+				"Cylinder",
+				Vector3.new(0.9, 0.3, 0.3),
+				CFrame.new(-1.3, -0.7, 0.9) * VERTICAL,
+				Color3.fromRGB(40, 45, 70),
+				nil,
+				"legB"
+			),
+			part(
+				"Leg4",
+				"Cylinder",
+				Vector3.new(0.9, 0.3, 0.3),
+				CFrame.new(1.3, -0.7, 0.9) * VERTICAL,
+				Color3.fromRGB(40, 45, 70),
+				nil,
+				"legA"
+			),
+		}, eyes(0.2, -2.15, 0.35, 0.4)),
+	},
+	{
+		-- Mirage vivant : une flamme de sable translucide entourée de grains en orbite. Fuit très vite.
+		id = "Mirajou",
+		displayName = "Mirajou",
+		rarity = "Epic",
+		zone = "DesertMystery",
+		spawnWeight = 6,
+		behavior = "Flee",
+		walkSpeed = 7,
+		fleeSpeed = 19,
+		detectRadius = 26,
+		blinkDistance = NumberRange.new(0),
+		blinkCooldown = 0,
+		hitbox = Vector3.new(3.6, 4.4, 3.6),
+		rootHeight = 3.6,
+		anim = { style = "Float", speed = 1.8, amplitude = 0.7 },
+		parts = concat({
+			part(
+				"Core",
+				"Ball",
+				Vector3.one * 2.4,
+				CFrame.new(0, 0, 0),
+				Color3.fromRGB(255, 170, 80),
+				Enum.Material.Neon,
+				"glow",
+				0.3,
+				Color3.fromRGB(255, 180, 90)
+			),
+			part(
+				"Veil",
+				"Ball",
+				Vector3.one * 3.2,
+				CFrame.new(0, 0.2, 0),
+				Color3.fromRGB(255, 230, 180),
+				Enum.Material.Glass,
+				"body",
+				0.7
+			),
+			part(
+				"Grain1",
+				"Ball",
+				Vector3.one * 0.5,
+				CFrame.new(2, 0.4, 0),
+				Color3.fromRGB(240, 210, 150),
+				Enum.Material.Sand,
+				"orbit"
+			),
+			part(
+				"Grain2",
+				"Ball",
+				Vector3.one * 0.4,
+				CFrame.new(-1, -0.3, 1.7),
+				Color3.fromRGB(240, 210, 150),
+				Enum.Material.Sand,
+				"orbit"
+			),
+			part(
+				"Grain3",
+				"Ball",
+				Vector3.one * 0.45,
+				CFrame.new(-1, 0.6, -1.7),
+				Color3.fromRGB(240, 210, 150),
+				Enum.Material.Sand,
+				"orbit"
+			),
+		}, eyes(0.3, -1.15, 0.4, 0.5)),
+	},
 }
 
 local byId: { [string]: MonsterDef } = {}

@@ -1,0 +1,223 @@
+--!strict
+-- ZoneService : déblocage des zones (pièces + nombre de captures requis, sauvegardé) et accès.
+-- - Zone verrouillée : barrière magique autour (taguée ZoneBarrier ; le client la rend traversable chez lui
+--   une fois la zone débloquée) + panneau de déblocage (ProximityPrompt, déclenché côté serveur).
+-- - Sécurité : le serveur vérifie régulièrement la position des joueurs et renvoie hors d'une zone
+--   verrouillée quiconque y entre (barrière franchie par un exploit, téléportation…).
+-- - GrappleService refuse d'accrocher un monstre d'une zone que le joueur n'a pas débloquée.
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local Constants = require(ReplicatedStorage.Shared.Constants)
+local CurrencyService = require(script.Parent.CurrencyService)
+local DataService = require(script.Parent.DataService)
+local EconomyConfig = require(ReplicatedStorage.Shared.Config.EconomyConfig)
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local Types = require(ReplicatedStorage.Shared.Types)
+local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
+
+type ZoneDef = ZoneConfig.ZoneDef
+
+local CHECK_INTERVAL = 0.5
+local NOTICE_COOLDOWN = 3
+
+local ZoneService = {}
+
+local progressUpdated: RemoteEvent
+local progressEvent: RemoteEvent
+local lastNotice: { [Player]: number } = {}
+
+local function publish(player: Player, data: Types.PlayerData)
+	progressUpdated:FireClient(player, "Zones", { unlocked = data.unlockedZones })
+end
+
+local function notice(player: Player, text: string)
+	local now = os.clock()
+	if now - (lastNotice[player] or -math.huge) < NOTICE_COOLDOWN then
+		return
+	end
+	lastNotice[player] = now
+	progressEvent:FireClient(player, "Notice", text)
+end
+
+function ZoneService.isUnlocked(player: Player, zoneId: string): boolean
+	local zone = ZoneConfig.get(zoneId)
+	if zone == nil or zone.unlock == nil then
+		return true
+	end
+	local data = DataService.get(player)
+	return data ~= nil and data.unlockedZones[zoneId] == true
+end
+
+local function tryUnlock(player: Player, zone: ZoneDef)
+	local unlock = zone.unlock
+	local data = DataService.get(player)
+	if unlock == nil or data == nil or data.unlockedZones[zone.id] then
+		return
+	end
+	if data.totalCaptures < unlock.requiredCaptures then
+		notice(
+			player,
+			`Il te faut {unlock.requiredCaptures} captures pour {zone.displayName} ({data.totalCaptures}/{unlock.requiredCaptures}).`
+		)
+		return
+	end
+	if not CurrencyService.spend(player, unlock.cost, `Déblocage : {zone.displayName}`) then
+		notice(player, `Il te faut {unlock.cost} {EconomyConfig.CURRENCY_NAME} pour débloquer {zone.displayName}.`)
+		return
+	end
+	data.unlockedZones[zone.id] = true
+	DataService.markDirty(player)
+	publish(player, data)
+	progressEvent:FireClient(player, "ZoneUnlocked", zone.id)
+end
+
+local function newPart(parent: Instance, name: string, size: Vector3, cframe: CFrame): Part
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Size = size
+	p.CFrame = cframe
+	p.Anchored = true
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Parent = parent
+	return p
+end
+
+-- Barrière (4 murs) + panneau de déblocage du côté le plus proche du point d'apparition.
+local function buildGate(zone: ZoneDef, parent: Instance)
+	local unlock = zone.unlock
+	if unlock == nil then
+		return
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = "Gate"
+	folder.Parent = parent
+
+	local height = ZoneConfig.BARRIER_HEIGHT
+	local halfX, halfZ = zone.size.X / 2, zone.size.Y / 2
+	local base = zone.center + Vector3.new(0, height / 2, 0)
+	local walls = {
+		{ Vector3.new(zone.size.X, height, 1), base + Vector3.new(0, 0, -halfZ) },
+		{ Vector3.new(zone.size.X, height, 1), base + Vector3.new(0, 0, halfZ) },
+		{ Vector3.new(1, height, zone.size.Y), base + Vector3.new(-halfX, 0, 0) },
+		{ Vector3.new(1, height, zone.size.Y), base + Vector3.new(halfX, 0, 0) },
+	}
+	for _, wall in walls do
+		local part = newPart(folder, "Barrier", wall[1], CFrame.new(wall[2]))
+		part.Material = Enum.Material.ForceField
+		part.Color = Color3.fromRGB(190, 120, 255)
+		part.Transparency = 0.3
+		part.CanQuery = false -- n'arrête ni la visée ni la ligne de vue (le serveur filtre les cibles verrouillées)
+		part.CanTouch = false
+		part:SetAttribute(Constants.TARGET_ATTRIBUTES.ZONE_ID, zone.id)
+		CollectionService:AddTag(part, Constants.TAGS.ZONE_BARRIER)
+	end
+
+	-- Panneau : sur le mur le plus proche de l'origine (point d'apparition)
+	local toOrigin = -zone.center
+	local onX = math.abs(toOrigin.X) / halfX > math.abs(toOrigin.Z) / halfZ
+	local outward = if onX then Vector3.new(math.sign(toOrigin.X), 0, 0) else Vector3.new(0, 0, math.sign(toOrigin.Z))
+	local edge = zone.center + outward * (if onX then halfX else halfZ)
+	local pedestal =
+		newPart(folder, "UnlockPanel", Vector3.new(3, 4, 3), CFrame.new(edge + outward * 4 + Vector3.new(0, 2, 0)))
+	pedestal.Color = Color3.fromRGB(80, 60, 120)
+	pedestal.Material = Enum.Material.Marble
+	pedestal:SetAttribute(Constants.TARGET_ATTRIBUTES.ZONE_ID, zone.id)
+	CollectionService:AddTag(pedestal, Constants.TAGS.ZONE_BARRIER)
+
+	local sign = Instance.new("BillboardGui")
+	sign.Size = UDim2.fromOffset(260, 70)
+	sign.StudsOffset = Vector3.new(0, 4.5, 0)
+	sign.MaxDistance = 80
+	sign.Parent = pedestal
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.GothamBold
+	label.TextScaled = true
+	label.TextColor3 = Color3.new(1, 1, 1)
+	label.TextStrokeTransparency = 0.3
+	label.Text =
+		`🔒 {zone.displayName}\n{unlock.cost} {EconomyConfig.CURRENCY_ICON} · {unlock.requiredCaptures} captures`
+	label.Parent = sign
+
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Débloquer"
+	prompt.ObjectText = zone.displayName
+	prompt.HoldDuration = 0.5
+	prompt.MaxActivationDistance = 10
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = pedestal
+	prompt.Triggered:Connect(function(player)
+		tryUnlock(player, zone)
+	end)
+end
+
+-- Renvoie le joueur juste à l'extérieur du bord le plus proche de la zone.
+local function pushOut(root: BasePart, zone: ZoneDef)
+	local offset = root.Position - zone.center
+	local halfX, halfZ = zone.size.X / 2, zone.size.Y / 2
+	local exitX = halfX - math.abs(offset.X)
+	local exitZ = halfZ - math.abs(offset.Z)
+	local target: Vector3
+	if exitX < exitZ then
+		target = Vector3.new(zone.center.X + math.sign(offset.X) * (halfX + 6), root.Position.Y, root.Position.Z)
+	else
+		target = Vector3.new(root.Position.X, root.Position.Y, zone.center.Z + math.sign(offset.Z) * (halfZ + 6))
+	end
+	root.AssemblyLinearVelocity = Vector3.zero
+	root.CFrame = CFrame.new(target + Vector3.new(0, 2, 0)) * root.CFrame.Rotation
+end
+
+local function enforceAccess()
+	for _, player in Players:GetPlayers() do
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if root and root:IsA("BasePart") then
+			for _, zone in ZoneConfig.ZONES do
+				if
+					zone.unlock
+					and not ZoneService.isUnlocked(player, zone.id)
+					and ZoneConfig.contains(zone, root.Position)
+				then
+					pushOut(root, zone)
+					notice(player, `{zone.displayName} est verrouillé : débloque-le au panneau.`)
+				end
+			end
+		end
+	end
+end
+
+function ZoneService.init()
+	progressUpdated = Remotes.getEvent("ProgressUpdated")
+	progressEvent = Remotes.getEvent("ProgressEvent")
+end
+
+function ZoneService.start()
+	DataService.onLoaded(publish)
+	Players.PlayerRemoving:Connect(function(player)
+		lastNotice[player] = nil
+	end)
+	-- Les zones sont construites par MonsterService (ZoneBuilder) : on attend leur dossier pour y poser la barrière.
+	task.spawn(function()
+		local zonesFolder = Workspace:WaitForChild("Zones", 30)
+		for _, zone in ZoneConfig.ZONES do
+			local folder = zonesFolder and zonesFolder:WaitForChild(zone.id, 30)
+			if folder then
+				buildGate(zone, folder)
+			end
+		end
+	end)
+	task.spawn(function()
+		while true do
+			task.wait(CHECK_INTERVAL)
+			enforceAccess()
+		end
+	end)
+end
+
+return ZoneService

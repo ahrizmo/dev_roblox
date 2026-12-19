@@ -29,9 +29,15 @@ local visuals: { [Player]: GrappleVisual } = {}
 local localBusy = false
 local lastFireTime = -math.huge
 
--- Étape 6 : le grappin équipé viendra de l'inventaire. En attendant, tout le monde a celui de départ.
-local function getStats(): GrappleConfig.GrappleStats
-	return GrappleConfig.getStats(GrappleConfig.DEFAULT_GRAPPLE)
+-- Stats du grappin équipé par un joueur (attributs répliqués par le serveur) : portée affichée, couleurs du tir.
+local function getStats(of: Player?): GrappleConfig.GrappleStats
+	local target = of or player
+	local id = target:GetAttribute(Constants.ATTRIBUTES.EQUIPPED_GRAPPLE)
+	local level = target:GetAttribute(Constants.ATTRIBUTES.GRAPPLE_LEVEL)
+	return GrappleConfig.getStats(
+		if typeof(id) == "string" then id else GrappleConfig.DEFAULT_GRAPPLE,
+		if typeof(level) == "number" then level else 1
+	)
 end
 
 local function getRopeAttachment(character: Model?): Attachment?
@@ -81,7 +87,7 @@ local function startVisual(shooter: Player, targetPoint: Vector3, target: Model?
 	if previous then
 		previous:destroy()
 	end
-	visuals[shooter] = GrappleVisual.new(attachment, getStats(), targetPoint, target, travelTime)
+	visuals[shooter] = GrappleVisual.new(attachment, getStats(shooter), targetPoint, target, travelTime)
 	local handle = attachment.Parent
 	SoundPlayer.play("GrappleLaunch", if handle and handle:IsA("BasePart") then handle else nil)
 end

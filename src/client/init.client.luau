@@ -16,6 +16,7 @@ local function register(name: string, controller: Controller)
 end
 
 register("HudController", require(script.Controllers.HudController))
+register("MenuController", require(script.Controllers.MenuController))
 register("SprintController", require(script.Controllers.SprintController))
 register("GrappleController", require(script.Controllers.GrappleController))
 register("CaptureController", require(script.Controllers.CaptureController))

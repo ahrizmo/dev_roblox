@@ -11,6 +11,7 @@ local Constants = {
 		-- Le Model tagué doit avoir un PrimaryPart.
 		GRABBABLE = "Grabbable",
 		MONSTER = "Monster", -- monstre géré par MonsterService (animé par MonsterVisualsController)
+		ZONE_BARRIER = "ZoneBarrier", -- mur d'une zone verrouillée (attribut ZoneId ; rendu traversable localement)
 	}),
 
 	-- Noms des attributs répliqués sur l'objet Player (écrits uniquement par le serveur).
@@ -22,6 +23,8 @@ local Constants = {
 		COINS = "Coins", -- number : solde de pièces
 		TUTORIAL_DONE = "TutorialDone", -- boolean : tutoriel de capture déjà vu (sauvegardé)
 		DATA_LOADED = "DataLoaded", -- boolean : données du joueur chargées
+		EQUIPPED_GRAPPLE = "EquippedGrapple", -- string : identifiant du grappin équipé (GrappleConfig)
+		GRAPPLE_LEVEL = "GrappleLevel", -- number : niveau d'amélioration du grappin équipé
 	}),
 
 	-- Attributs des cibles attrapables (Model tagué Grabbable)
@@ -30,6 +33,7 @@ local Constants = {
 		RARITY = "Rarity", -- string : identifiant de RarityConfig (Common, Rare…)
 		IS_HOOKED = "IsHooked", -- boolean (écrit par le serveur) : la cible doit s'immobiliser
 		MONSTER_ID = "MonsterId", -- string : identifiant de MonsterConfig
+		ZONE_ID = "ZoneId", -- string : zone du monstre (ZoneConfig)
 		BLINK_FROM = "BlinkFrom", -- Vector3 : point de départ de la dernière téléportation (effet visuel)
 	}),
 }

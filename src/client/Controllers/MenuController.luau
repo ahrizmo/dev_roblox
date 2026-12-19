@@ -1,0 +1,233 @@
+--!strict
+-- MenuController : barre de menus (bas gauche), fenêtres Grappins / Bestiaire, notifications de progression,
+-- et barrières des zones débloquées rendues traversables localement.
+-- L'état affiché vient uniquement du serveur (ProgressUpdated) ; les boutons n'envoient que des demandes.
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local BestiaryPanel = require(script.Parent.Parent.UI.BestiaryPanel)
+local Constants = require(ReplicatedStorage.Shared.Constants)
+local GrappleConfig = require(ReplicatedStorage.Shared.Config.GrappleConfig)
+local GrapplesPanel = require(script.Parent.Parent.UI.GrapplesPanel)
+local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
+local RarityConfig = require(ReplicatedStorage.Shared.Config.RarityConfig)
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local SoundPlayer = require(script.Parent.Parent.Effects.SoundPlayer)
+local Window = require(script.Parent.Parent.UI.Window)
+local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
+
+local MenuController = {}
+
+export type MenuEntry = {
+	id: string,
+	label: string,
+	title: string,
+	order: number,
+	render: (container: Instance) -> (),
+}
+
+local player = Players.LocalPlayer
+local entries: { MenuEntry } = {}
+local bar: Frame? = nil
+
+local inventory: GrapplesPanel.InventoryState = {
+	grapples = { [GrappleConfig.DEFAULT_GRAPPLE] = { level = 1 } },
+	equipped = GrappleConfig.DEFAULT_GRAPPLE,
+	fragments = 0,
+}
+local bestiary: BestiaryPanel.BestiaryState = { entries = {}, claimed = {} }
+local unlockedZones: { [string]: boolean } = {}
+
+local function coins(): number
+	local value = player:GetAttribute(Constants.ATTRIBUTES.COINS)
+	return if typeof(value) == "number" then value else 0
+end
+
+function MenuController.getInventory(): GrapplesPanel.InventoryState
+	return inventory
+end
+
+function MenuController.open(id: string)
+	for _, entry in entries do
+		if entry.id == id then
+			local container = Window.open(entry.id, entry.title)
+			if container then
+				entry.render(container)
+			end
+			return
+		end
+	end
+end
+
+-- Redessine la fenêtre si elle est ouverte (après une mise à jour de l'état).
+function MenuController.refresh(id: string)
+	if Window.isOpen(id) then
+		MenuController.open(id)
+	end
+end
+
+local function rebuildBar()
+	local frame = bar
+	if frame == nil then
+		return
+	end
+	for _, child in frame:GetChildren() do
+		if child:IsA("TextButton") then
+			child:Destroy()
+		end
+	end
+	table.sort(entries, function(a: MenuEntry, b: MenuEntry)
+		return a.order < b.order
+	end)
+	for index, entry in entries do
+		local button = Instance.new("TextButton")
+		button.LayoutOrder = index
+		button.Size = UDim2.fromOffset(130, 44)
+		button.BackgroundColor3 = Color3.fromRGB(28, 30, 46)
+		button.BackgroundTransparency = 0.1
+		button.Font = Enum.Font.GothamBold
+		button.TextSize = 16
+		button.TextColor3 = Color3.new(1, 1, 1)
+		button.Text = entry.label
+		button.Parent = frame
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0, 10)
+		corner.Parent = button
+		button.Activated:Connect(function()
+			SoundPlayer.play("UiClick")
+			if Window.isOpen(entry.id) then
+				Window.close()
+			else
+				MenuController.open(entry.id)
+			end
+		end)
+	end
+end
+
+-- Ajoute un menu à la barre (utilisé aussi par GachaController).
+function MenuController.addEntry(entry: MenuEntry)
+	table.insert(entries, entry)
+	rebuildBar()
+end
+
+local function applyBarrier(instance: Instance)
+	local zoneId = instance:GetAttribute(Constants.TARGET_ATTRIBUTES.ZONE_ID)
+	if not instance:IsA("BasePart") or typeof(zoneId) ~= "string" or not unlockedZones[zoneId] then
+		return
+	end
+	-- Zone débloquée : barrière invisible et traversable pour CE joueur (le personnage est simulé par son client)
+	instance.CanCollide = false
+	instance.LocalTransparencyModifier = 1
+	for _, child in instance:GetChildren() do
+		if child:IsA("ProximityPrompt") or child:IsA("BillboardGui") then
+			(child :: any).Enabled = false
+		end
+	end
+end
+
+local function onProgressUpdated(section: unknown, state: unknown)
+	if typeof(state) ~= "table" then
+		return
+	end
+	if section == "Inventory" then
+		inventory = state :: any
+		MenuController.refresh("grapples")
+	elseif section == "Bestiary" then
+		bestiary = state :: any
+		MenuController.refresh("bestiary")
+	elseif section == "Zones" then
+		unlockedZones = (state :: any).unlocked or {}
+		for _, barrier in CollectionService:GetTagged(Constants.TAGS.ZONE_BARRIER) do
+			applyBarrier(barrier)
+		end
+		MenuController.refresh("bestiary")
+	end
+end
+
+local function onProgressEvent(kind: unknown, a: unknown, b: unknown)
+	if kind == "Discovered" and typeof(a) == "string" then
+		local def = MonsterConfig.get(a)
+		if def then
+			Window.toast(`📖 Nouveau au bestiaire : {def.displayName} !`, RarityConfig.get(def.rarity).color)
+		end
+	elseif kind == "CollectionComplete" and typeof(a) == "string" then
+		local zone = ZoneConfig.get(a)
+		Window.toast(
+			`🏆 Collection complète : {if zone then zone.displayName else a} !`,
+			Color3.fromRGB(255, 215, 90),
+			5
+		)
+		SoundPlayer.play("GachaReveal")
+	elseif kind == "Upgraded" and typeof(a) == "string" and typeof(b) == "number" then
+		local base = GrappleConfig.GRAPPLES[a]
+		Window.toast(`⬆ {if base then base.displayName else a} : niveau {b} !`, Color3.fromRGB(255, 190, 80))
+		SoundPlayer.play("Upgrade")
+	elseif kind == "ZoneUnlocked" and typeof(a) == "string" then
+		local zone = ZoneConfig.get(a)
+		Window.toast(`🔓 {if zone then zone.displayName else a} est débloqué !`, Color3.fromRGB(170, 120, 255), 5)
+		SoundPlayer.play("GachaReveal")
+	elseif kind == "Notice" and typeof(a) == "string" then
+		Window.toast(a, Color3.fromRGB(240, 200, 120))
+	end
+end
+
+function MenuController.init()
+	local playerGui = player:WaitForChild("PlayerGui") :: PlayerGui
+	Window.mount(playerGui)
+	local screen = Window.getScreen()
+	local frame = Instance.new("Frame")
+	frame.Name = "MenuBar"
+	frame.AnchorPoint = Vector2.new(0, 1)
+	frame.Position = UDim2.new(0, 16, 1, -16)
+	frame.Size = UDim2.fromOffset(420, 44)
+	frame.BackgroundTransparency = 1
+	frame.Parent = screen
+	local layout = Instance.new("UIListLayout")
+	layout.FillDirection = Enum.FillDirection.Horizontal
+	layout.Padding = UDim.new(0, 8)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = frame
+	bar = frame
+end
+
+function MenuController.start()
+	local requestEquip = Remotes.getEvent("RequestEquipGrapple")
+	local requestUpgrade = Remotes.getEvent("RequestUpgradeGrapple")
+	MenuController.addEntry({
+		id = "grapples",
+		label = "🪝 Grappins",
+		title = "Mes grappins",
+		order = 1,
+		render = function(container)
+			GrapplesPanel.render(container, inventory, coins(), {
+				equip = function(id)
+					requestEquip:FireServer(id)
+				end,
+				upgrade = function(id)
+					requestUpgrade:FireServer(id)
+				end,
+			})
+		end,
+	})
+	MenuController.addEntry({
+		id = "bestiary",
+		label = "📖 Bestiaire",
+		title = "Bestiaire",
+		order = 2,
+		render = function(container)
+			BestiaryPanel.render(container, bestiary, unlockedZones)
+		end,
+	})
+
+	Remotes.getEvent("ProgressUpdated").OnClientEvent:Connect(onProgressUpdated)
+	Remotes.getEvent("ProgressEvent").OnClientEvent:Connect(onProgressEvent)
+	CollectionService:GetInstanceAddedSignal(Constants.TAGS.ZONE_BARRIER):Connect(applyBarrier)
+	-- Le solde change : les boutons « Améliorer » doivent se réactiver / se griser
+	player:GetAttributeChangedSignal(Constants.ATTRIBUTES.COINS):Connect(function()
+		MenuController.refresh("grapples")
+	end)
+end
+
+return MenuController

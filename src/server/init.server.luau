@@ -25,11 +25,14 @@ end
 
 register("DataService", require(script.Services.DataService))
 register("CurrencyService", require(script.Services.CurrencyService))
+register("InventoryService", require(script.Services.InventoryService))
+register("ZoneService", require(script.Services.ZoneService))
 register("SprintService", require(script.Services.SprintService))
 register("DebugTuningService", require(script.Services.DebugTuningService))
 register("CaptureService", require(script.Services.CaptureService))
 register("GrappleService", require(script.Services.GrappleService))
 register("RewardService", require(script.Services.RewardService))
+register("BestiaryService", require(script.Services.BestiaryService))
 register("MonsterService", require(script.Services.MonsterService))
 register("TestTargetService", require(script.Services.TestTargetService))
 

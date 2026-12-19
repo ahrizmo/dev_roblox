@@ -18,6 +18,7 @@ local Constants = require(ReplicatedStorage.Shared.Constants)
 local GrappleConfig = require(ReplicatedStorage.Shared.Config.GrappleConfig)
 local RateLimiter = require(ReplicatedStorage.Shared.Modules.RateLimiter)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local ZoneService = require(script.Parent.ZoneService)
 
 type GrappleEventKind = Remotes.GrappleEventKind
 
@@ -28,7 +29,6 @@ type HookState = {
 }
 
 type PlayerState = {
-	grappleId: string,
 	lastFireTime: number,
 	busy: boolean, -- un tir est en vol ou un monstre est accroché
 	hook: HookState?,
@@ -40,6 +40,16 @@ local GrappleService = {}
 local states: { [Player]: PlayerState } = {}
 local fireLimiter = RateLimiter.new(GrappleConfig.FIRE_RATE_PER_SECOND, GrappleConfig.FIRE_BURST)
 local grappleEvent: RemoteEvent
+
+-- Stats du grappin équipé : lues dans les attributs écrits par InventoryService (côté serveur, donc fiables).
+local function getPlayerStats(player: Player): GrappleConfig.GrappleStats
+	local id = player:GetAttribute(Constants.ATTRIBUTES.EQUIPPED_GRAPPLE)
+	local level = player:GetAttribute(Constants.ATTRIBUTES.GRAPPLE_LEVEL)
+	return GrappleConfig.getStats(
+		if typeof(id) == "string" then id else GrappleConfig.DEFAULT_GRAPPLE,
+		if typeof(level) == "number" then level else 1
+	)
+end
 
 local function broadcast(kind: GrappleEventKind, shooter: Player, ...: any)
 	grappleEvent:FireAllClients(kind, shooter, ...)
@@ -140,6 +150,12 @@ local function createTool(): Tool
 	return tool
 end
 
+-- Vrai si la cible appartient à une zone que le joueur n'a pas encore débloquée.
+local function isInLockedZone(target: Model, player: Player): boolean
+	local zoneId = target:GetAttribute(Constants.TARGET_ATTRIBUTES.ZONE_ID)
+	return typeof(zoneId) == "string" and not ZoneService.isUnlocked(player, zoneId)
+end
+
 -- Vrai si un autre joueur a déjà accroché cette cible.
 local function isTargetTaken(target: Model, except: Player): boolean
 	for other, otherState in states do
@@ -224,7 +240,6 @@ end
 
 local function onPlayerAdded(player: Player)
 	states[player] = {
-		grappleId = GrappleConfig.DEFAULT_GRAPPLE, -- étape 6 : grappin équipé lu depuis l'inventaire
 		lastFireTime = -math.huge,
 		busy = false,
 		hook = nil,
@@ -270,7 +285,7 @@ local function onRequestFire(player: Player, aimPoint: unknown, target: unknown)
 	end
 
 	-- 2. État : outil en main, pas de tir en cours, recharge écoulée
-	local stats = GrappleConfig.getStats(state.grappleId)
+	local stats = getPlayerStats(player)
 	local now = os.clock()
 	if not isGrappleEquipped(player) or state.busy or now - state.lastFireTime < stats.cooldown then
 		return reject()
@@ -290,6 +305,7 @@ local function onRequestFire(player: Player, aimPoint: unknown, target: unknown)
 			and isValidTarget(model)
 			and (part.Position - origin).Magnitude <= maxDistance
 			and not isTargetTaken(model, player)
+			and not isInLockedZone(model, player)
 			and hasLineOfSight(origin, model, character)
 		then
 			hookTarget = model
@@ -348,7 +364,7 @@ local function checkHooks()
 	for player, state in states do
 		local hook = state.hook
 		if hook then
-			local stats = GrappleConfig.getStats(state.grappleId)
+			local stats = getPlayerStats(player)
 			local root = getRoot(player)
 			local part = hook.target.PrimaryPart
 			local breakDistance = (stats.range + GrappleConfig.RANGE_TOLERANCE) * stats.ropeStrength
