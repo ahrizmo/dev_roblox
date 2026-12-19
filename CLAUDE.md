@@ -115,7 +115,7 @@ Nom de l'expérience / place Roblox actuelle : **test 1** (le jeu s'appelle Hook
   Mousselin, Glandouille, Lucioline, Champignard, Cerfeuillu, Sylvaure. Tout est dans `MonsterConfig`.
 - **Modèles** (`World/MonsterBuilder`) : un `Root` invisible (hitbox plus grande que le corps pour faciliter la visée,
   `PrimaryPart`, ancré, déplacé par le serveur) + des parts reliées par des `Motor6D` (attribut `Role`).
-  - **Modèles Blender (prioritaires)** : générés par `tools/blender/generate_monsters.py` (low-poly, un objet par
+  - **Modèles Blender (prioritaires)** : générés par `tools/blender/generate_monsters.py` (lisses et détaillés, **pas de low-poly** : choix du porteur du projet ; environ 2 000 triangles max par morceau ; un objet par
     morceau, marqueurs `MarkerOrigin/Front/Up` pour retrouver repère et échelle après import). Le script écrit aussi
     `World/MonsterModelStyle.luau` (couleur, matériau, rôle d'animation par morceau : ne pas éditer à la main).
   - **Repli** : tant que `ServerStorage.MonsterModels.<Id>` n'existe pas, le modèle en Parts de `MonsterConfig` est utilisé.
@@ -212,7 +212,7 @@ dev_roblox/
 │   └── models/             # .rbxm sauvés depuis Studio -> ServerStorage.MonsterModels (Rojo)
 ├── tools/
 │   ├── generate_sounds.py  # Synthèse des effets sonores : py tools/generate_sounds.py assets/sounds
-│   └── blender/generate_monsters.py # Modèles low-poly des monstres (Blender en ligne de commande)
+│   └── blender/generate_monsters.py # Modèles lisses des monstres (Blender en ligne de commande)
 └── src/
     ├── server/                         # -> ServerScriptService.Server
     │   ├── init.server.luau            # Crée les remotes, init()/start() des services

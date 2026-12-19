@@ -1,4 +1,4 @@
-"""Génère les modèles low-poly des monstres de Hook Hunters avec Blender (sans interface).
+"""Génère les modèles (lisses, détaillés) des monstres de Hook Hunters avec Blender (sans interface).
 
 Usage (depuis la racine du repo) :
     blender --background --factory-startup --python tools/blender/generate_monsters.py -- <dossier_sortie> <fichier_style_luau>
@@ -28,7 +28,8 @@ from mathutils import Euler, Matrix, Vector
 # ---------------------------------------------------------------------------------------------------------------
 # Spécification des monstres (repère Roblox)
 # part(nom, primitive, position, taille, couleur, matériau Roblox, rôle, rotation en degrés, options)
-# primitives : sphere (ellipsoïde lisse), gem (icosphère à facettes), cylinder (axe vertical), cone (pointe en haut)
+# primitives : sphere (ellipsoïde), spindle (fuseau pointu, cristaux), cylinder (axe vertical), cone (pointe en haut)
+# Tout est lisse et finement subdivisé (choix du porteur du projet : pas de low-poly).
 # ---------------------------------------------------------------------------------------------------------------
 
 
@@ -74,7 +75,7 @@ MONSTERS = {
     ],
     "Glandouille": [
         part("Body", "sphere", (0, -0.4, 0), (3.0, 3.4, 3.0), rgb(205, 150, 80), "Wood"),
-        part("Cap", "sphere", (0, 1.0, 0), (3.5, 1.6, 3.5), rgb(110, 72, 40), "Fabric", smooth=False),
+        part("Cap", "sphere", (0, 1.0, 0), (3.5, 1.6, 3.5), rgb(110, 72, 40), "Fabric"),
         part("CapRim", "cylinder", (0, 0.5, 0), (3.6, 0.35, 3.6), rgb(95, 62, 35), "Fabric"),
         part("Stem", "cylinder", (0.1, 2.0, 0), (0.3, 0.7, 0.3), rgb(85, 55, 30), "Wood", role="head", rot=(0, 0, -12)),
         part("ArmL", "sphere", (-1.55, -0.55, -0.1), (0.5, 0.9, 0.5), rgb(190, 135, 70), "Wood", role="wingL"),
@@ -131,10 +132,10 @@ MONSTERS = {
              role="head", rot=(0, 0, 65)),
         part("AntlerBranchR", "cylinder", (0.81, 3.5, -1.9), (0.16, 0.85, 0.16), rgb(120, 255, 240), "Neon",
              role="head", rot=(0, 0, -65)),
-        part("Leg1", "cylinder", (-0.6, -1.55, -1.0), (0.45, 1.9, 0.45), rgb(205, 195, 172), role="legA"),
-        part("Leg2", "cylinder", (0.6, -1.55, -1.0), (0.45, 1.9, 0.45), rgb(205, 195, 172), role="legB"),
-        part("Leg3", "cylinder", (-0.6, -1.55, 1.3), (0.45, 1.9, 0.45), rgb(205, 195, 172), role="legB"),
-        part("Leg4", "cylinder", (0.6, -1.55, 1.3), (0.45, 1.9, 0.45), rgb(205, 195, 172), role="legA"),
+        part("Leg1", "cylinder", (-0.6, -1.3, -1.0), (0.45, 2.4, 0.45), rgb(205, 195, 172), role="legA"),
+        part("Leg2", "cylinder", (0.6, -1.3, -1.0), (0.45, 2.4, 0.45), rgb(205, 195, 172), role="legB"),
+        part("Leg3", "cylinder", (-0.6, -1.3, 1.3), (0.45, 2.4, 0.45), rgb(205, 195, 172), role="legB"),
+        part("Leg4", "cylinder", (0.6, -1.3, 1.3), (0.45, 2.4, 0.45), rgb(205, 195, 172), role="legA"),
         part("Tail", "sphere", (0, 0.85, 2.15), (0.6, 0.6, 0.6), rgb(120, 255, 240), "Neon", role="glow",
              light=rgb(120, 255, 240)),
         part("Spot1", "sphere", (0.85, 0.6, 0.6), (0.2, 0.45, 0.45), rgb(140, 230, 220), "Neon"),
@@ -142,17 +143,17 @@ MONSTERS = {
         *eyes(1.9, -2.55, 0.45, 0.32, 0.4, depth=0.2),
     ],
     "Sylvaure": [
-        part("Core", "gem", (0, 0, 0), (1.7, 1.7, 1.7), rgb(255, 110, 220), "Neon", role="glow",
-             light=rgb(255, 120, 230), smooth=False),
+        part("Core", "sphere", (0, 0, 0), (1.7, 1.7, 1.7), rgb(255, 110, 220), "Neon", role="glow",
+             light=rgb(255, 120, 230)),
         part("Shell", "sphere", (0, 0, 0), (2.8, 2.8, 2.8), rgb(205, 240, 255), "Glass", transparency=0.6),
-        part("Crown1", "gem", (0, 1.75, 0), (0.35, 1.0, 0.35), rgb(140, 230, 255), "Neon", smooth=False),
-        part("Crown2", "gem", (-0.5, 1.55, 0), (0.3, 0.8, 0.3), rgb(140, 230, 255), "Neon", rot=(0, 0, 25), smooth=False),
-        part("Crown3", "gem", (0.5, 1.55, 0), (0.3, 0.8, 0.3), rgb(140, 230, 255), "Neon", rot=(0, 0, -25), smooth=False),
+        part("Crown1", "spindle", (0, 1.75, 0), (0.35, 1.0, 0.35), rgb(140, 230, 255), "Neon"),
+        part("Crown2", "spindle", (-0.5, 1.55, 0), (0.3, 0.8, 0.3), rgb(140, 230, 255), "Neon", rot=(0, 0, 25)),
+        part("Crown3", "spindle", (0.5, 1.55, 0), (0.3, 0.8, 0.3), rgb(140, 230, 255), "Neon", rot=(0, 0, -25)),
         part("Wisp", "cone", (0, -2.0, 0), (1.0, 1.6, 1.0), rgb(255, 160, 235), "Neon", rot=(180, 0, 0),
              transparency=0.3),
-        part("Shard1", "gem", (2.2, 0.3, 0), (0.5, 1.5, 0.5), rgb(140, 230, 255), "Neon", role="orbit", smooth=False),
-        part("Shard2", "gem", (-1.1, -0.2, 1.9), (0.5, 1.5, 0.5), rgb(140, 230, 255), "Neon", role="orbit", smooth=False),
-        part("Shard3", "gem", (-1.1, 0.5, -1.9), (0.5, 1.5, 0.5), rgb(140, 230, 255), "Neon", role="orbit", smooth=False),
+        part("Shard1", "spindle", (2.2, 0.3, 0), (0.5, 1.5, 0.5), rgb(140, 230, 255), "Neon", role="orbit"),
+        part("Shard2", "spindle", (-1.1, -0.2, 1.9), (0.5, 1.5, 0.5), rgb(140, 230, 255), "Neon", role="orbit"),
+        part("Shard3", "spindle", (-1.1, 0.5, -1.9), (0.5, 1.5, 0.5), rgb(140, 230, 255), "Neon", role="orbit"),
         *eyes(0.2, -1.3, 0.38, 0.45, 0.6, depth=0.2),
     ],
 }
@@ -201,17 +202,39 @@ def make_material(spec):
     return mat
 
 
+def is_detailed(spec):
+    return max(spec["size"]) >= 1.0
+
+
 def build_mesh(spec):
+    """Maillage lisse et détaillé (pas de low-poly) : sphères fines, cylindres et cônes aux bords arrondis.
+    Les petits morceaux (yeux, taches…) ont moins de segments : invisibles de loin, moins coûteux sur mobile."""
     bm = bmesh.new()
     prim = spec["prim"]
-    if prim == "sphere":
-        bmesh.ops.create_uvsphere(bm, u_segments=16, v_segments=10, radius=0.5)
-    elif prim == "gem":
-        bmesh.ops.create_icosphere(bm, subdivisions=1, radius=0.5)
-    elif prim == "cylinder":
-        bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=12, radius1=0.5, radius2=0.5, depth=1.0)
-    elif prim == "cone":
-        bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=12, radius1=0.5, radius2=0.0, depth=1.0)
+    detailed = is_detailed(spec)
+    if prim in ("sphere", "spindle"):
+        u, v = (40, 24) if detailed else (24, 14)
+        bmesh.ops.create_uvsphere(bm, u_segments=u, v_segments=v, radius=0.5)
+        if prim == "spindle":
+            # Fuseau lisse aux deux extrémités pointues (cristaux)
+            for vert in bm.verts:
+                t = max(-1.0, min(1.0, vert.co.z * 2))
+                radial = Vector((vert.co.x, vert.co.y, 0))
+                if radial.length > 1e-6:
+                    radius = 0.5 * (1 - abs(t) ** 1.6) ** 0.9
+                    radial = radial.normalized() * radius
+                    vert.co.x, vert.co.y = radial.x, radial.y
+    elif prim in ("cylinder", "cone"):
+        segments = 40 if detailed else 24
+        bmesh.ops.create_cone(
+            bm,
+            cap_ends=True,
+            cap_tris=False,
+            segments=segments,
+            radius1=0.5,
+            radius2=0.5 if prim == "cylinder" else 0.0,
+            depth=1.0,
+        )
     else:
         raise ValueError(prim)
     # Les primitives Blender ont leur axe sur Z (= Y Roblox). Taille Roblox (sx, sy, sz) -> Blender (sx, sz, sy).
@@ -219,8 +242,26 @@ def build_mesh(spec):
     scale = Matrix.Diagonal((sx, sz, sy)).to_4x4()
     rotation = (R2B @ roblox_rotation(spec["rot"]) @ R2B.inverted()).to_4x4()
     bmesh.ops.transform(bm, matrix=rotation @ scale, verts=bm.verts)
+
+    if prim in ("cylinder", "cone"):
+        # Arrondit le bord des faces planes (après mise à l'échelle, pour un arrondi régulier)
+        rim_edges = {edge for face in bm.faces if len(face.verts) > 4 for edge in face.edges}
+        offset = min(min(sx, sz) * 0.5 * 0.4, sy * 0.25)
+        bmesh.ops.bevel(
+            bm,
+            geom=list(rim_edges),
+            offset=offset,
+            offset_type="OFFSET",
+            segments=4,
+            profile=0.5,
+            affect="EDGES",
+            clamp_overlap=True,
+        )
+        ngons = [face for face in bm.faces if len(face.verts) > 4]
+        bmesh.ops.triangulate(bm, faces=ngons)
+
     for face in bm.faces:
-        face.smooth = spec["smooth"]
+        face.smooth = True
     mesh = bpy.data.meshes.new(spec["name"])
     bm.to_mesh(mesh)
     bm.free()
