@@ -165,6 +165,46 @@ def qte_final():
     return concat(*beeps)
 
 
+def coin_gain():
+    # Deux « ting » de pièce
+    ping1 = envelope(mix(tone(1975, 1975, 0.12), scale(tone(3950, 3950, 0.12), 0.3)), attack=0.001, decay_rate=25)
+    ping2 = envelope(mix(tone(2637, 2637, 0.3), scale(tone(5274, 5274, 0.3), 0.3)), attack=0.001, decay_rate=12)
+    return concat(ping1, ping2)
+
+
+def upgrade():
+    # Montée brillante
+    rise = envelope(scale(tone(400, 1600, 0.35, "triangle"), 0.7), attack=0.01, release=0.05)
+    shine = envelope(mix(tone(1568, 1568, 0.4), scale(tone(2093, 2093, 0.4), 0.6)), attack=0.002, decay_rate=7)
+    return concat(rise, shine)
+
+
+def gacha_roll():
+    # Roulement : clics qui accélèrent
+    parts = []
+    gap = 0.12
+    while gap > 0.025:
+        parts.append(envelope(tone(1200, 1100, 0.025, "square"), attack=0.001, decay_rate=120))
+        parts.append(silence(gap))
+        gap *= 0.85
+    return concat(*parts)
+
+
+def gacha_reveal():
+    # Accord éclatant + scintillement
+    chord = envelope(
+        mix(tone(523.25, 523.25, 1.0, "triangle"), tone(659.25, 659.25, 1.0, "triangle"), tone(783.99, 783.99, 1.0, "triangle"),
+            scale(tone(1046.5, 1046.5, 1.0), 0.5)),
+        attack=0.005, decay_rate=3, release=0.1,
+    )
+    sparkle = envelope(scale(noise(0.6, smoothing=0.2), 0.15), attack=0.01, decay_rate=5)
+    return mix(chord, sparkle)
+
+
+def ui_click():
+    return envelope(tone(900, 700, 0.03, "sine"), attack=0.001, decay_rate=100)
+
+
 SOUNDS = {
     "grapple_launch.wav": grapple_launch,
     "grapple_hit.wav": grapple_hit,
@@ -176,6 +216,11 @@ SOUNDS = {
     "qte_final.wav": qte_final,
     "capture_success.wav": capture_success,
     "capture_escape.wav": capture_escape,
+    "coin_gain.wav": coin_gain,
+    "upgrade.wav": upgrade,
+    "gacha_roll.wav": gacha_roll,
+    "gacha_reveal.wav": gacha_reveal,
+    "ui_click.wav": ui_click,
 }
 
 

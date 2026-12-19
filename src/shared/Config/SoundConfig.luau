@@ -13,6 +13,11 @@ export type SoundName =
 	| "QteFail"
 	| "QtePerfect"
 	| "QteFinal"
+	| "CoinGain"
+	| "Upgrade"
+	| "GachaRoll"
+	| "GachaReveal"
+	| "UiClick"
 	| "CaptureSuccess"
 	| "CaptureEscape"
 
@@ -31,6 +36,11 @@ local SOUNDS: { [SoundName]: SoundDef } = {
 	QteFail = { id = "", volume = 0.6, file = "qte_fail.wav" },
 	QtePerfect = { id = "", volume = 0.7, file = "qte_perfect.wav" },
 	QteFinal = { id = "", volume = 0.7, file = "qte_final.wav" },
+	CoinGain = { id = "", volume = 0.6, file = "coin_gain.wav" },
+	Upgrade = { id = "", volume = 0.7, file = "upgrade.wav" },
+	GachaRoll = { id = "", volume = 0.6, file = "gacha_roll.wav" },
+	GachaReveal = { id = "", volume = 0.8, file = "gacha_reveal.wav" },
+	UiClick = { id = "", volume = 0.4, file = "ui_click.wav" },
 	CaptureSuccess = { id = "", volume = 0.7, file = "capture_success.wav" },
 	CaptureEscape = { id = "", volume = 0.6, file = "capture_escape.wav" },
 }

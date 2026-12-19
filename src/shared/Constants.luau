@@ -19,6 +19,9 @@ local Constants = {
 		IS_SPRINTING = "IsSprinting",
 		IS_EXHAUSTED = "IsExhausted",
 		IS_CAPTURING = "IsCapturing", -- vrai pendant un mini-jeu de capture (le joueur est immobilisé)
+		COINS = "Coins", -- number : solde de pièces
+		TUTORIAL_DONE = "TutorialDone", -- boolean : tutoriel de capture déjà vu (sauvegardé)
+		DATA_LOADED = "DataLoaded", -- boolean : données du joueur chargées
 	}),
 
 	-- Attributs des cibles attrapables (Model tagué Grabbable)

@@ -14,6 +14,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local CaptureConfig = require(ReplicatedStorage.Shared.Config.CaptureConfig)
 local CaptureGui = require(script.Parent.Parent.UI.CaptureGui)
+local Constants = require(ReplicatedStorage.Shared.Constants)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local SoundPlayer = require(script.Parent.Parent.Effects.SoundPlayer)
 
@@ -101,6 +102,10 @@ local function onStarted(info: unknown)
 	local touch = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
 	CaptureGui.show(data.displayName, data.rarity, touch, data.streak)
 
+	-- Tutoriel déjà terminé (sauvegardé côté serveur) : plus de bulles d'aide.
+	if player:GetAttribute(Constants.ATTRIBUTES.TUTORIAL_DONE) == true then
+		tutorialReelShown, tutorialQteShown, tutorialFinalShown = true, true, true
+	end
 	if not tutorialReelShown then
 		tutorialReelShown = true
 		CaptureGui.showTutorial(

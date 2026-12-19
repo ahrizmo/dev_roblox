@@ -23,10 +23,13 @@ local function register(name: string, service: Service)
 	table.insert(order, name)
 end
 
+register("DataService", require(script.Services.DataService))
+register("CurrencyService", require(script.Services.CurrencyService))
 register("SprintService", require(script.Services.SprintService))
 register("DebugTuningService", require(script.Services.DebugTuningService))
 register("CaptureService", require(script.Services.CaptureService))
 register("GrappleService", require(script.Services.GrappleService))
+register("RewardService", require(script.Services.RewardService))
 register("MonsterService", require(script.Services.MonsterService))
 register("TestTargetService", require(script.Services.TestTargetService))
 

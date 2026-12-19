@@ -46,13 +46,16 @@ des zones plus difficiles avec des monstres plus rares.
 | 2 | Grappin : projectile, corde, détection, effets | **Validée** (testée dans Studio) |
 | 3 | Mini-jeu de capture | **Validée** (testée dans Studio) |
 | 4 | Monstres : raretés, spawn configurable, comportements | **Codée — à tester dans Studio** |
-| 5 | Monnaie et récompenses **+ base de la sauvegarde** (DataService minimal : chargement, sauvegarde régulière / à la déconnexion / `BindToClose`) | À faire |
+| 5 | Monnaie et récompenses **+ base de la sauvegarde** (DataService minimal : chargement, sauvegarde régulière / à la déconnexion / `BindToClose`) | **Codée — à tester dans Studio** |
 | 6 | Progression : améliorations, inventaire, bestiaire, zones | À faire |
 | 7 | Gacha gratuit : tirages, doublons, fragments, pity **+ tests automatiques des probabilités dans la CI** | À faire |
 | 8 | Gacha Premium : Developer Products, ProcessReceipt, probabilités, PolicyService **+ tests des probabilités affichées = réelles** | À faire |
 | 9 | Sauvegarde complète (verrou de session, migration, reçus) et sécurité | À faire |
 | 10 | Interface, finitions, sons, optimisation mobile | À faire |
 | 11 | Tests et publication | À faire |
+
+> **19/12/2026 : à la demande explicite du porteur du projet (« continue les autres étapes »), les étapes 5 à 7 ont été
+> codées à la suite sans attendre la validation de l'étape 4.** Elles restent toutes à tester dans Studio, dans l'ordre.
 
 ### Fonctionnalités validées
 Une fonctionnalité passe ici une fois testée dans Studio et validée par le porteur du projet.
@@ -133,6 +136,19 @@ Nom de l'expérience / place Roblox actuelle : **test 1** (le jeu s'appelle Hook
 - Mouvement : le serveur fait `PivotTo` chaque frame pour les monstres qui bougent (simple, OK pour ~8 monstres par
   zone). Si la charge réseau devient un problème : envoyer des cibles de déplacement et interpoler côté client.
 
+### Choix de conception de l'étape 5 (monnaie, récompenses, sauvegarde)
+- **Monnaie** : « Pièces » (`EconomyConfig`). Gain par capture selon la rareté (10 à 3 000) + **bonus de série** (+5 % par
+  capture d'affilée, plafonné à +50 %). `CurrencyService.add / spend` : appelés uniquement par des services serveur
+  (aucun remote client), montants entiers bornés. Solde répliqué : attribut `Coins` + `leaderstats` (liste des joueurs).
+- `RewardService` : écoute `CaptureService.Captured` -> pièces, captures totales, meilleure série, tutoriel terminé.
+- **Sauvegarde** (`DataService`, DataStore `PlayerData_v1`, clé `u_<UserId>`) : chargement en 3 essais, champs manquants
+  complétés (`reconcile`), sauvegarde toutes les 120 s si modifié, à la déconnexion et à l'arrêt (`BindToClose`, 25 s max).
+  Échec de chargement en jeu publié -> expulsion avec message (jamais d'écrasement par un profil vide). Studio sans accès
+  aux API -> données temporaires non sauvegardées (activer *Game Settings > Security > Studio Access to API Services*).
+  Le profil contient déjà les champs des étapes 6 et 7 (`Types.PlayerData`) pour éviter une migration.
+- Tutoriel de capture : affiché tant que `tutorialDone` est faux (sauvegardé, attribut `TutorialDone`).
+- Interface : compteur de pièces en haut à droite (`UI/CoinsHud`), gain qui s'envole après une capture.
+
 ### Import des modèles Blender dans Studio (porteur du projet)
 1. Régénérer si besoin (racine du repo) :
    `& "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" --background --factory-startup --python tools\blender\generate_monsters.py -- assets\monsters src\server\World\MonsterModelStyle.luau`
@@ -160,7 +176,8 @@ dans le Creator Store de Roblox. Pipeline prévu :
 - PR #3 (fusionnée) : étape 1 (fondations, sprint) et CI GitHub Actions.
 - `feature/step2-grapple` : étape 2 (validée) + retour de visée et indicateur de recharge.
 - `feature/step3-capture` (part de `feature/step2-grapple`) : mini-jeu de capture, raretés, effet d'attraction.
-- `feature/step4-monsters` (part de `feature/step3-capture`) : monstres, spawn pondéré, IA, décor de la forêt.
+- `feature/step4-monsters` (part de `feature/step3-capture`) : monstres, spawn pondéré, IA, décor de la forêt, modèles Blender.
+- `feature/step5-economy` (part de `feature/step4-monsters`) : pièces, récompenses, sauvegarde minimale.
 - Protection de `main` : ruleset « main » créé par `ahrizmo` (pas de suppression, pas de force-push,
   PR obligatoire, check `StyLua, Selene, Rojo build` obligatoire) mais **désactivé** au 19/12/2026 : à passer
   en « Active » par `ahrizmo` (le compte `Lunarusss` n'a pas les droits d'administration).
@@ -222,6 +239,9 @@ dev_roblox/
     │   │   └── ZoneBuilder.luau        # Sol et décor généré d'une zone
     │   └── Services/
     │       ├── SprintService.luau      # Endurance + WalkSpeed (autorité)
+    │       ├── DataService.luau        # Chargement / sauvegarde des profils (DataStore)
+    │       ├── CurrencyService.luau    # Solde de pièces (add / spend, serveur uniquement)
+    │       ├── RewardService.luau      # Récompense des captures + statistiques
     │       ├── CaptureService.luau     # Simulation serveur du mini-jeu de capture (clics + QTE)
     │       ├── DebugTuningService.luau # Réglage de la difficulté en direct (Studio uniquement)
     │       ├── GrappleService.luau     # Outil Grappin + validation des tirs
@@ -230,6 +250,7 @@ dev_roblox/
     ├── client/                         # -> StarterPlayer.StarterPlayerScripts.Client
     │   ├── init.client.luau            # init()/start() des contrôleurs
     │   ├── Controllers/
+    │   │   ├── HudController.luau      # Compteur de pièces, gains / dépenses
     │   │   ├── SprintController.luau   # Entrées (Shift / bouton tactile / L3), FOV
     │   │   ├── GrappleController.luau  # Visée (clic / toucher / R2), prédiction, tirs des autres
     │   │   ├── CaptureController.luau  # Entrées du mini-jeu (clics, touches QTE), tutoriel, sons
@@ -239,14 +260,17 @@ dev_roblox/
     │   │   ├── GrappleVisual.luau      # Projectile, corde, impact, surbrillance, attraction
     │   │   └── SoundPlayer.luau        # Lecture des effets sonores de SoundConfig
     │   └── UI/
+    │       ├── CoinsHud.luau           # Compteur de pièces + gains animés
     │       ├── StaminaBar.luau         # Barre d'endurance (construite en code)
     │       ├── GrappleHud.luau         # Surbrillance de visée + barre de recharge
     │       └── CaptureGui.luau         # Interface du mini-jeu + bouton TIRER + bandeau de résultat
     └── shared/                         # -> ReplicatedStorage.Shared
         ├── Constants.luau              # Nom du jeu, noms d'attributs
         ├── Remotes.luau                # Déclaration centralisée des RemoteEvents
+        ├── Types.luau                  # Types partagés (PlayerData…)
         ├── Config/
         │   ├── SprintConfig.luau       # Toutes les valeurs du sprint
+        │   ├── EconomyConfig.luau      # Monnaie, récompenses de capture, bonus de série
         │   ├── GrappleConfig.luau      # Stats des grappins, portée, recharge, visuel
         │   ├── CaptureConfig.luau      # Difficulté par rareté, touches du QTE, réseau du mini-jeu
         │   ├── MonsterConfig.luau      # Monstres : rareté, poids, comportement, modèle en Parts
