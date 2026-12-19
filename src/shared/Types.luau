@@ -30,6 +30,12 @@ export type PlayerData = {
 	fragments: number,
 	gachaPity: { [string]: number }, -- tirages depuis le dernier objet de haute rareté, par bannière
 	freeSpinAt: number, -- os.time() à partir duquel le tirage gratuit quotidien est de nouveau disponible
+	-- Étape 8 (Premium, cosmétique uniquement)
+	stars: number, -- Étoiles (monnaie achetée en Robux)
+	styles: { [string]: boolean }, -- styles de corde possédés (PremiumConfig.STYLES)
+	equippedStyle: string, -- "" = style du grappin
+	premiumPity: { [string]: number }, -- par bannière Premium
+	processedReceipts: { [string]: number }, -- PurchaseId -> os.time() : reçus déjà accordés (idempotence)
 }
 
 return nil

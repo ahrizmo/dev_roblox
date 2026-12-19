@@ -1,0 +1,102 @@
+--!strict
+-- PurchaseService : SEUL point d'entrée des achats Robux (MarketplaceService.ProcessReceipt, défini une seule fois).
+-- Idempotent : chaque PurchaseId accordé est enregistré dans le profil et SAUVEGARDÉ avant de répondre
+-- PurchaseGranted. En cas de doute (joueur absent, profil non chargé, sauvegarde ratée) : NotProcessedYet,
+-- Roblox représentera le reçu plus tard (au plus tard à la prochaine connexion du joueur).
+-- Jamais de PromptProductPurchaseFinished comme preuve d'achat.
+-- Limite connue (étape 9) : sans verrou de session, deux serveurs à la fois pour un même joueur restent possibles.
+
+local MarketplaceService = game:GetService("MarketplaceService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local DataService = require(script.Parent.DataService)
+local PremiumConfig = require(ReplicatedStorage.Shared.Config.PremiumConfig)
+local Signal = require(ReplicatedStorage.Shared.Modules.Signal)
+local Types = require(ReplicatedStorage.Shared.Types)
+
+local PurchaseService = {}
+
+-- (player, product) après un achat accordé et sauvegardé
+PurchaseService.Granted = Signal.new()
+
+-- Garde les reçus les plus récents si la liste devient trop longue (taille du profil DataStore).
+local function trimReceipts(data: Types.PlayerData)
+	type Entry = { id: string, at: number }
+	local entries: { Entry } = {}
+	for id, at in data.processedReceipts do
+		table.insert(entries, { id = id, at = at })
+	end
+	if #entries <= PremiumConfig.MAX_RECEIPTS_KEPT then
+		return
+	end
+	table.sort(entries, function(a: Entry, b: Entry)
+		return a.at > b.at
+	end)
+	for index = PremiumConfig.MAX_RECEIPTS_KEPT + 1, #entries do
+		data.processedReceipts[entries[index].id] = nil
+	end
+end
+
+local function processReceipt(receiptInfo: { [string]: any }): Enum.ProductPurchaseDecision
+	local playerId = receiptInfo.PlayerId
+	local productId = receiptInfo.ProductId
+	local purchaseId = receiptInfo.PurchaseId
+	if typeof(playerId) ~= "number" or typeof(productId) ~= "number" or purchaseId == nil then
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	local player = Players:GetPlayerByUserId(playerId)
+	local data = if player then DataService.get(player) else nil
+	if player == nil or data == nil then
+		return Enum.ProductPurchaseDecision.NotProcessedYet -- reviendra quand le joueur sera chargé
+	end
+	local receiptKey = tostring(purchaseId)
+	if data.processedReceipts[receiptKey] then
+		return Enum.ProductPurchaseDecision.PurchaseGranted -- déjà accordé (reçu représenté par Roblox)
+	end
+	local product = PremiumConfig.getProductById(productId)
+	if product == nil then
+		warn(`[PurchaseService] Produit inconnu {productId} (reçu {receiptKey}) : à déclarer dans PremiumConfig`)
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+
+	-- Accorder + enregistrer le reçu, puis sauvegarder tout de suite
+	data.stars += product.stars
+	data.processedReceipts[receiptKey] = os.time()
+	trimReceipts(data)
+	DataService.markDirty(player)
+	local saved = DataService.saveNow(player)
+	-- Studio sans accès aux API : achats de test gratuits, rien à sauvegarder
+	if not saved and RunService:IsStudio() and not DataService.canSave(player) then
+		saved = true
+	end
+	if not saved then
+		-- Annuler : Roblox représentera le reçu, qui sera alors accordé une seule fois
+		data.stars -= product.stars
+		data.processedReceipts[receiptKey] = nil
+		warn(`[PurchaseService] Sauvegarde impossible, reçu {receiptKey} remis à plus tard`)
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	print(`[PurchaseService] {player.Name} : +{product.stars} {PremiumConfig.CURRENCY_NAME} (reçu {receiptKey})`)
+	PurchaseService.Granted:Fire(player, product)
+	return Enum.ProductPurchaseDecision.PurchaseGranted
+end
+
+function PurchaseService.init()
+	-- Garde-fou : ids de produits uniques
+	local seen: { [number]: boolean } = {}
+	for _, product in PremiumConfig.PRODUCTS do
+		if product.productId ~= 0 then
+			assert(not seen[product.productId], `[PurchaseService] Id de produit en double : {product.productId}`)
+			seen[product.productId] = true
+		end
+	end
+end
+
+function PurchaseService.start()
+	-- Après DataService.start : un reçu arrivé avant le chargement du profil répond NotProcessedYet
+	MarketplaceService.ProcessReceipt = processReceipt
+end
+
+return PurchaseService

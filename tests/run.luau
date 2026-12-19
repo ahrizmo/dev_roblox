@@ -39,6 +39,7 @@ end
 
 local GachaConfig = loadModule("src/shared/Config/GachaConfig.luau")
 local GachaLogic = loadModule("src/shared/Modules/GachaLogic.luau")
+local PremiumConfig = loadModule("src/shared/Config/PremiumConfig.luau")
 local WeightedRandom = loadModule("src/shared/Modules/WeightedRandom.luau")
 
 local failures = 0
@@ -112,8 +113,76 @@ test("tirage exact aux bornes des intervalles", function()
 	assert(pickAt(0.25) == "b" and pickAt(0.9999) == "b", "b = [0,25 ; 1[")
 end)
 
+-- Bannières testées : gacha gratuit (pièces) et Premium (Étoiles), mêmes règles de probabilités et de pity
+type BannerCase = { label: string, banner: any, extraChecks: (banner: any) -> (), cost1: number, cost10: number }
+local cases: { BannerCase } = {}
 for bannerId, banner in GachaConfig.BANNERS do
-	print(`Bannière {bannerId}`)
+	table.insert(cases, {
+		label = `Gratuite {bannerId}`,
+		banner = banner,
+		cost1 = banner.costCoins,
+		cost10 = banner.tenCostCoins,
+		extraChecks = function(b)
+			for _, item in b.items do
+				assert(GachaConfig.FRAGMENT_PRICES[item.id], `pas d'échange en fragments pour {item.id}`)
+				assert(GachaConfig.DUPLICATE_FRAGMENTS[item.rarity], `pas de fragments de doublon pour {item.rarity}`)
+			end
+		end,
+	})
+end
+for bannerId, banner in PremiumConfig.BANNERS do
+	table.insert(cases, {
+		label = `Premium {bannerId}`,
+		banner = banner,
+		cost1 = banner.costStars,
+		cost10 = banner.tenCostStars,
+		extraChecks = function(b)
+			for _, item in b.items do
+				local style = PremiumConfig.STYLES[item.id]
+				assert(style, `style inconnu : {item.id}`)
+				assert(style.rarity == item.rarity, `rareté incohérente : {item.id}`)
+				assert(
+					style.directPrice > 0,
+					`pas d'achat direct pour {item.id} (alternative non aléatoire obligatoire)`
+				)
+				-- Politique Roblox : un tirage doit toujours apporter un bénéfice non nul (doublon remboursé)
+				assert((PremiumConfig.DUPLICATE_REFUND[item.rarity] or 0) > 0, `doublon sans remboursement : {item.id}`)
+			end
+		end,
+	})
+end
+
+print("Premium : produits et styles")
+test("produits : clés et ids uniques, Étoiles entières positives", function()
+	local keys, ids = {}, {}
+	for _, product in PremiumConfig.PRODUCTS do
+		assert(not keys[product.key], `clé en double : {product.key}`)
+		keys[product.key] = true
+		if product.productId ~= 0 then
+			assert(not ids[product.productId], `id en double : {product.productId}`)
+			ids[product.productId] = true
+			assert(PremiumConfig.getProductById(product.productId) == product, `getProductById({product.productId})`)
+		end
+		assert(product.stars > 0 and product.stars % 1 == 0, `Étoiles invalides : {product.key}`)
+	end
+	assert(PremiumConfig.getProductById(0) == nil, "l'id 0 (produit non créé) ne doit jamais être accordé")
+end)
+test("chaque style est listé une fois et achetable directement", function()
+	local listed = {}
+	for _, id in PremiumConfig.STYLE_ORDER do
+		assert(PremiumConfig.STYLES[id], `STYLE_ORDER : style inconnu {id}`)
+		assert(not listed[id], `STYLE_ORDER : doublon {id}`)
+		listed[id] = true
+	end
+	for id, style in PremiumConfig.STYLES do
+		assert(listed[id], `style absent de STYLE_ORDER : {id}`)
+		assert(style.directPrice > 0 and style.directPrice % 1 == 0, `prix direct invalide : {id}`)
+	end
+end)
+
+for _, case in cases do
+	local banner = case.banner
+	print(`Bannière {case.label}`)
 	local function weightOf(item)
 		return item.weight
 	end
@@ -133,14 +202,13 @@ for bannerId, banner in GachaConfig.BANNERS do
 		near(sum, 1, 1e-9, "somme")
 	end)
 
-	test("identifiants uniques, prix en fragments et fragments de doublon définis", function()
+	test("identifiants uniques et règles propres à la bannière", function()
 		local seen = {}
 		for _, item in banner.items do
 			assert(not seen[item.id], `doublon dans la bannière : {item.id}`)
 			seen[item.id] = true
-			assert(GachaConfig.FRAGMENT_PRICES[item.id], `pas d'échange en fragments pour {item.id}`)
-			assert(GachaConfig.DUPLICATE_FRAGMENTS[item.rarity], `pas de fragments de doublon pour {item.rarity}`)
 		end
+		case.extraChecks(banner)
 	end)
 
 	test("probabilités réelles (200 000 tirages sans pity) = probabilités affichées", function()
@@ -217,7 +285,8 @@ for bannerId, banner in GachaConfig.BANNERS do
 	end)
 
 	test("le dixième tirage coûte au plus 10 tirages simples", function()
-		assert(banner.tenCostCoins <= banner.costCoins * 10, "×10 plus cher que 10 × ×1")
+		assert(case.cost1 > 0 and case.cost10 > 0, "prix manquant")
+		assert(case.cost10 <= case.cost1 * 10, "×10 plus cher que 10 × ×1")
 	end)
 end
 

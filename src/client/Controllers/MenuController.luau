@@ -181,7 +181,7 @@ function MenuController.init()
 	frame.Name = "MenuBar"
 	frame.AnchorPoint = Vector2.new(0, 1)
 	frame.Position = UDim2.new(0, 16, 1, -16)
-	frame.Size = UDim2.fromOffset(420, 44)
+	frame.Size = UDim2.fromOffset(570, 44) -- 4 boutons de 130
 	frame.BackgroundTransparency = 1
 	frame.Parent = screen
 	local layout = Instance.new("UIListLayout")

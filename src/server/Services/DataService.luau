@@ -56,6 +56,11 @@ local function defaultData(): PlayerData
 		fragments = 0,
 		gachaPity = {},
 		freeSpinAt = 0,
+		stars = 0,
+		styles = {},
+		equippedStyle = "",
+		premiumPity = {},
+		processedReceipts = {},
 	}
 end
 
@@ -168,6 +173,19 @@ function DataService.markDirty(player: Player)
 	if profile then
 		profile.dirty = true
 	end
+end
+
+-- Sauvegarde immédiate (achats Robux : le reçu doit être enregistré AVANT de confirmer l'achat à Roblox).
+-- Renvoie vrai si la sauvegarde a réussi.
+function DataService.saveNow(player: Player): boolean
+	local profile = profiles[player]
+	return profile ~= nil and saveProfile(player, profile)
+end
+
+-- Vrai si le profil peut être sauvegardé (faux en Studio sans accès aux API, ou DataStore indisponible).
+function DataService.canSave(player: Player): boolean
+	local profile = profiles[player]
+	return profile ~= nil and profile.canSave and store ~= nil
 end
 
 -- Appelle callback pour chaque joueur déjà chargé, puis pour chaque futur chargement.

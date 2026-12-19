@@ -25,6 +25,10 @@ export type EventName =
 	| "RequestGachaPull" -- client -> serveur : (bannerId: string, count: 1 | 10, free: boolean)
 	| "RequestFragmentExchange" -- client -> serveur : (grappleId: string)
 	| "GachaResult" -- serveur -> joueur : (results: { { id: string, isNew: boolean, fragments: number } })
+	| "RequestPremiumPull" -- client -> serveur : (bannerId: string, count: 1 | 10) payé en Étoiles
+	| "RequestStyleBuy" -- client -> serveur : (styleId: string) achat direct, sans hasard
+	| "RequestEquipStyle" -- client -> serveur : (styleId: string) "" = aucun style
+	| "PremiumResult" -- serveur -> joueur : (results: { { id: string, isNew: boolean, refund: number } })
 
 -- UnreliableRemoteEvents (messages fréquents, perte acceptable : seul le dernier compte)
 export type UnreliableEventName = "CaptureSnapshot" -- serveur -> joueur : (snapshot: CaptureSnapshot)
@@ -87,6 +91,10 @@ local EVENT_NAMES: { EventName } = {
 	"RequestGachaPull",
 	"RequestFragmentExchange",
 	"GachaResult",
+	"RequestPremiumPull",
+	"RequestStyleBuy",
+	"RequestEquipStyle",
+	"PremiumResult",
 }
 
 local UNRELIABLE_EVENT_NAMES: { UnreliableEventName } = {
