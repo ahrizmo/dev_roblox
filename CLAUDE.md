@@ -632,7 +632,8 @@ Pour **chaque** handler `OnServerEvent` / `OnServerInvoke` :
 - Fusion dans `main` via Pull Request sur GitHub.
 - **CI** ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)), sur chaque PR et chaque push sur `main` :
   installe Rokit 1.2.0 (release officielle) puis les outils de `rokit.toml`, et lance
-  `stylua --check src tests`, `selene src`, `rojo build -o build.rbxlx`, `lune run tests/run`. Aucune publication sur Roblox.
+  `stylua --check src tests`, `selene src`, `rojo build -o build.rbxlx`, `luau-lsp analyze` (mode strict, types de l'API Roblox
+  pris au tag de la version de `rokit.toml`), `lune run tests/run`. Aucune publication sur Roblox.
   Changer une version d'outil = modifier `rokit.toml` (la CI suit automatiquement).
 - Ne pas versionner : fichiers de place générés, `sourcemap.json`, dossiers Wally, secrets.
 

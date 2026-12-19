@@ -1,4 +1,4 @@
-# CI : formatage, lint, build Rojo et tests de la logique pure (Lune). Ne publie rien sur Roblox.
+# CI : formatage, lint, build Rojo, types (luau-lsp) et tests de la logique pure (Lune). Ne publie rien sur Roblox.
 # Les versions des outils viennent de rokit.toml (une seule source de vérité avec le poste local).
 name: CI
 
@@ -60,6 +60,7 @@ jobs:
           stylua --version
           selene --version
           lune --version
+          luau-lsp --version
 
       - name: Formatage (StyLua)
         run: stylua --check $CODE_DIRS tests
@@ -69,6 +70,17 @@ jobs:
 
       - name: Build (Rojo)
         run: rojo build default.project.json -o build.rbxlx
+
+      # Mode strict avec les types de l'API Roblox. Le fichier de types est pris au tag de la version de luau-lsp
+      # figée dans rokit.toml (même version que le poste local et que le skill roblox-preflight).
+      - name: Types (luau-lsp)
+        run: |
+          version=$(sed -n 's/^luau-lsp = ".*@\(.*\)"/\1/p' rokit.toml)
+          curl -sSfL -o "$RUNNER_TEMP/globalTypes.d.luau" \
+            "https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/${version}/scripts/globalTypes.None.d.luau"
+          rojo sourcemap default.project.json -o sourcemap.json
+          luau-lsp analyze --platform=roblox --definitions="$RUNNER_TEMP/globalTypes.d.luau" \
+            --sourcemap=sourcemap.json $CODE_DIRS
 
       # Probabilités affichées = probabilités réelles, pity, tirage pondéré (exigence de l'étape 7).
       # Le nom du job ne change pas : il est exigé par la protection de la branche main.

@@ -6,8 +6,8 @@ description: Lance toutes les vérifications avant commit du projet Roblox (StyL
 # roblox-preflight
 
 Exécute les vérifications de la section 5 de `CLAUDE.md` d'un seul coup, avec un résumé lisible.
-La CI (`.github/workflows/ci.yml`) lance StyLua, Selene, `rojo build` et Lune ; ce script ajoute **luau-lsp**
-(vérification des types), que la CI ne fait pas encore.
+La CI (`.github/workflows/ci.yml`) lance les mêmes contrôles (StyLua, Selene, `rojo build`, luau-lsp, Lune) : un
+preflight vert en local annonce une CI verte.
 
 ## Lancer
 
