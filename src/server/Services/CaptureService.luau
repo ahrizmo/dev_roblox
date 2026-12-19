@@ -153,6 +153,15 @@ local function startQte(session: Session, phase: Phase)
 	session.nextPromptAt = os.clock() + CaptureConfig.QTE_GAP
 end
 
+-- Jauge pleine : le QTE final démarre À L'INSTANT (première touche envoyée tout de suite, sans pause),
+-- même au milieu d'un QTE de résistance (les touches restantes de celui-ci sont abandonnées).
+local function startFinal(player: Player, session: Session)
+	session.gauge = 1
+	startQte(session, "Final")
+	sendSnapshot(player, session) -- le client voit tout de suite la jauge pleine et la phase Final
+	showNextPrompt(player, session)
+end
+
 local function backToReel(session: Session)
 	session.phase = "Reel"
 	session.reelTime = 0
@@ -166,7 +175,7 @@ local function endResistanceQte(player: Player, session: Session)
 		captureEvent:FireClient(player, "QtePerfect")
 	end
 	if session.gauge >= 1 then
-		startQte(session, "Final")
+		startFinal(player, session)
 	else
 		backToReel(session)
 	end
@@ -209,7 +218,9 @@ local function resolvePrompt(player: Player, session: Session, success: boolean)
 		session.gauge -= session.difficulty.qteMissPenalty / session.stats.pullPower
 	end
 	session.gauge = math.clamp(session.gauge, 0, 1)
-	if session.promptsShown >= promptCount(session) then
+	if session.gauge >= 1 then
+		startFinal(player, session)
+	elseif session.promptsShown >= promptCount(session) then
 		endResistanceQte(player, session)
 	else
 		session.nextPromptAt = os.clock() + CaptureConfig.QTE_GAP
@@ -266,7 +277,7 @@ function CaptureService.cancel(player: Player)
 	finish(player, "Cancelled")
 end
 
-local function onClick(session: Session)
+local function onClick(player: Player, session: Session)
 	if session.phase ~= "Reel" then
 		return
 	end
@@ -279,6 +290,9 @@ local function onClick(session: Session)
 	if session.clicksInWindow < CaptureConfig.MAX_COUNTED_CLICKS_PER_SECOND then
 		session.clicksInWindow += 1
 		session.gauge = math.min(1, session.gauge + CaptureConfig.CLICK_GAIN * session.stats.clickPower)
+		if session.gauge >= 1 then
+			startFinal(player, session)
+		end
 	end
 end
 
@@ -303,7 +317,7 @@ local function onCaptureInput(player: Player, kind: unknown, promptId: unknown, 
 		return
 	end
 	if kind == "Click" then
-		onClick(session)
+		onClick(player, session)
 	elseif kind == "Qte" then
 		onQteAnswer(player, session, promptId, keyIndex)
 	end
@@ -315,7 +329,7 @@ local function stepSession(player: Player, session: Session, dt: number)
 		session.reelTime += dt
 		session.gauge = math.max(0, session.gauge - session.difficulty.decayPerSecond / session.stats.pullPower * dt)
 		if session.gauge >= 1 then
-			startQte(session, "Final") -- jauge pleine : dernier effort, sans attendre
+			startFinal(player, session) -- filet de sécurité : jauge pleine sans passer par un clic
 		elseif session.reelTime >= session.difficulty.reelDuration and session.difficulty.qtePrompts > 0 then
 			startQte(session, "Qte")
 		end
