@@ -148,6 +148,23 @@ def capture_escape():
     return envelope(tremolo, attack=0.01, release=0.15)
 
 
+def qte_perfect():
+    # Arpège brillant rapide (combo)
+    notes = [880, 1108.73, 1318.51, 1760]
+    parts = [envelope(tone(f, f, 0.07, "triangle"), attack=0.002, decay_rate=10, release=0.01) for f in notes]
+    sparkle = envelope(scale(tone(2637, 2637, 0.3, "sine"), 0.4), attack=0.002, decay_rate=10, release=0.05)
+    return concat(*parts, sparkle)
+
+
+def qte_final():
+    # Alerte montante en trois temps (QTE final)
+    beeps = []
+    for f in (660, 880, 1175):
+        beeps.append(envelope(scale(tone(f, f * 1.05, 0.09, "square"), 0.5), release=0.015))
+        beeps.append(silence(0.03))
+    return concat(*beeps)
+
+
 SOUNDS = {
     "grapple_launch.wav": grapple_launch,
     "grapple_hit.wav": grapple_hit,
@@ -155,6 +172,8 @@ SOUNDS = {
     "qte_prompt.wav": qte_prompt,
     "qte_success.wav": qte_success,
     "qte_fail.wav": qte_fail,
+    "qte_perfect.wav": qte_perfect,
+    "qte_final.wav": qte_final,
     "capture_success.wav": capture_success,
     "capture_escape.wav": capture_escape,
 }

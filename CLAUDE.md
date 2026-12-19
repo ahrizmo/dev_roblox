@@ -87,8 +87,13 @@ Nom de l'expérience / place Roblox actuelle : **test 1** (le jeu s'appelle Hook
   touches apparaît une par une (bulle + cercle qui se referme) : Q/E/R/F au clavier, X/Y/B/R1 à la manette,
   toucher la bulle en tactile. Bonne touche à temps = petit bonus ; trop lent ou mauvaise touche = pénalité.
   Le serveur accorde `QTE_LATENCY_GRACE` (0,25 s) de plus pour la latence. Grappin : fenêtre × `fillSpeed`,
-  pénalité ÷ `pullPower`.
-- Fin : jauge pleine = capturé ; jauge vide ou temps écoulé = fuite. Difficulté par rareté : `CaptureConfig.DIFFICULTIES`.
+  pénalité ÷ `pullPower`. Nombre de touches différentes selon la rareté (`keyCount` : 2 pour Commun, 4 pour Légendaire+).
+  **Combo** : QTE sans aucune erreur = bonus `PERFECT_BONUS` + « PARFAIT ! ». Touche ratée = vibration manette.
+- **QTE final** : dès que la jauge est pleine (clics ou bonus), un dernier QTE (`finalPrompts` touches) se lance
+  aussitôt. Au plus `finalAllowedMisses` erreurs = capturé ; sinon la jauge retombe à `FINAL_FAIL_GAUGE` (0,75).
+  La capture n'est **jamais** validée sans ce QTE final.
+- Fuite : jauge vide ou temps écoulé (le chrono ne tourne qu'en phase Reel). Difficulté par rareté : `CaptureConfig.DIFFICULTIES`
+  (adoucie le 19/12/2026 à la demande du porteur du projet).
 - **Série** : captures réussies d'affilée comptées par le serveur (remise à zéro sur une fuite, pas sur une annulation),
   affichées dans le panneau et le bandeau. Le bonus de monnaie viendra à l'étape 5.
 - **Tutoriel** : bulles d'aide à la première capture et au premier QTE de chaque session (à mémoriser dans la
@@ -97,6 +102,7 @@ Nom de l'expérience / place Roblox actuelle : **test 1** (le jeu s'appelle Hook
   tout hors de Studio (`RunService:IsStudio()`). Rien n'est sauvegardé : reporter les valeurs dans `CaptureConfig`.
 - **Sons** : `tools/generate_sounds.py` (Python, bibliothèque standard) génère `assets/sounds/*.wav` ;
   le porteur du projet les importe (Asset Manager) et colle les ids dans `SoundConfig`. Id vide = muet.
+  Musique d'ambiance : `SoundConfig.MUSIC.id`, à choisir dans le Creator Store (vide = pas de musique).
 - **Après une capture réussie seulement**, le monstre est attiré : une copie locale rétrécit et file le long de la
   corde jusqu'au grappin (`Reeled`), puis la cible disparaît. Les mannequins réapparaissent après 4 s.
 - Commandes (phase Reel) : clic gauche (PC), bouton **TIRER** (mobile / tablette), R2 (manette). Pas d'Espace (saut).

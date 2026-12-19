@@ -35,6 +35,8 @@ export type CaptureEventKind =
 	"Started" -- (info: CaptureStartInfo)
 	| "QtePrompt" -- (prompt: QtePrompt) nouvelle touche à presser
 	| "QteResult" -- (promptId: number, success: boolean)
+	| "QtePerfect" -- () QTE de résistance sans erreur : bonus combo
+	| "FinalFailed" -- () QTE final raté : la jauge retombe
 	| "Ended" -- (result: "Captured" | "Escaped" | "Cancelled", displayName: string, rarity: string, streak: number)
 
 export type CaptureStartInfo = {
@@ -53,11 +55,12 @@ export type QtePrompt = {
 	window: number, -- secondes pour répondre
 	index: number, -- numéro de la touche dans ce QTE (1..count)
 	count: number,
+	final: boolean, -- true = QTE final (jauge pleine)
 }
 
 export type CaptureSnapshot = {
 	gauge: number, -- 0..1
-	phase: string, -- "Reel" | "Qte"
+	phase: string, -- "Reel" | "Qte" | "Final"
 	timeLeft: number, -- secondes de phase Reel avant que le monstre ne s'échappe
 }
 

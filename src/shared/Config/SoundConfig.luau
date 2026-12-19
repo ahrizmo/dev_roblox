@@ -11,6 +11,8 @@ export type SoundName =
 	| "QtePrompt"
 	| "QteSuccess"
 	| "QteFail"
+	| "QtePerfect"
+	| "QteFinal"
 	| "CaptureSuccess"
 	| "CaptureEscape"
 
@@ -27,10 +29,20 @@ local SOUNDS: { [SoundName]: SoundDef } = {
 	QtePrompt = { id = "", volume = 0.6, file = "qte_prompt.wav" },
 	QteSuccess = { id = "", volume = 0.6, file = "qte_success.wav" },
 	QteFail = { id = "", volume = 0.6, file = "qte_fail.wav" },
+	QtePerfect = { id = "", volume = 0.7, file = "qte_perfect.wav" },
+	QteFinal = { id = "", volume = 0.7, file = "qte_final.wav" },
 	CaptureSuccess = { id = "", volume = 0.7, file = "capture_success.wav" },
 	CaptureEscape = { id = "", volume = 0.6, file = "capture_escape.wav" },
 }
 
+-- Musique d'ambiance : à choisir dans le Creator Store (onglet Audio, musiques sous licence Roblox).
+-- Id vide = pas de musique. Le joueur pourra la couper (réglages, étape 10).
+local MUSIC = table.freeze({
+	id = "",
+	volume = 0.25,
+})
+
 return table.freeze({
 	SOUNDS = table.freeze(SOUNDS),
+	MUSIC = MUSIC,
 })

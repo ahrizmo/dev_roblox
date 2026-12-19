@@ -27,4 +27,6 @@ for _, name in order do
 	task.spawn(controllers[name].start)
 end
 
+require(script.Effects.SoundPlayer).startMusic() -- musique d'ambiance (si un id est configuré)
+
 print(`[Client] {#order} contrôleur(s) démarré(s)`)

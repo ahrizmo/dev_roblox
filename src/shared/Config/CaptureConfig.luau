@@ -3,20 +3,25 @@
 --
 -- Déroulement : la jauge part de START_GAUGE.
 -- - Phase « Reel » : chaque clic ajoute de la jauge ; le monstre la fait baisser en continu (decayPerSecond).
--- - Phase « Qte » (résistance), déclenchée toutes les reelDuration secondes : la jauge ET le chrono sont
---   en PAUSE. Une série de qtePrompts touches apparaît, une par une ; il faut appuyer sur la bonne touche
---   (ou toucher la bulle sur mobile) avant la fin du temps qteWindow. Réussite : petit bonus.
---   Raté (trop lent ou mauvaise touche) : la jauge perd qteMissPenalty. Puis retour en phase Reel.
--- Jauge à 1 = capturé. Jauge à 0 ou temps écoulé = le monstre s'échappe.
+-- - Phase « Qte » (résistance), toutes les reelDuration secondes : la jauge ET le chrono sont en PAUSE.
+--   qtePrompts touches apparaissent une par une ; il faut presser la bonne avant la fin de qteWindow.
+--   Réussie : +qteSuccessBonus. Ratée (trop lent / mauvaise touche) : -qteMissPenalty.
+--   Série parfaite (aucune erreur) : +PERFECT_BONUS en plus (combo).
+-- - Phase « Final » : dès que la jauge est pleine, un dernier QTE de finalPrompts touches.
+--   Au plus finalAllowedMisses erreurs = capturé. Sinon la jauge retombe à FINAL_FAIL_GAUGE et on reprend.
+-- Jauge à 0 ou temps écoulé = le monstre s'échappe. Le chrono ne tourne qu'en phase Reel.
 -- Toute la logique tourne sur le serveur ; le client n'envoie que ses clics et ses réponses au QTE.
 
 export type Difficulty = {
 	decayPerSecond: number, -- perte de jauge en phase Reel
 	reelDuration: number, -- temps de phase Reel entre deux QTE (s)
-	qtePrompts: number, -- nombre de touches par QTE
+	qtePrompts: number, -- nombre de touches par QTE de résistance
 	qteWindow: number, -- temps pour répondre à chaque touche (s)
 	qteMissPenalty: number, -- perte de jauge par touche ratée
 	qteSuccessBonus: number, -- gain de jauge par touche réussie
+	keyCount: number, -- nombre de touches différentes utilisées (1..4) : plus c'est rare, plus il y en a
+	finalPrompts: number, -- touches du QTE final
+	finalAllowedMisses: number, -- erreurs tolérées au QTE final
 	maxDuration: number, -- temps de phase Reel cumulé au-delà duquel le monstre s'échappe (s)
 }
 
@@ -27,6 +32,9 @@ export type DifficultyField =
 	| "qteWindow"
 	| "qteMissPenalty"
 	| "qteSuccessBonus"
+	| "keyCount"
+	| "finalPrompts"
+	| "finalAllowedMisses"
 	| "maxDuration"
 
 -- Ordre d'affichage des champs (panneau de réglage Studio).
@@ -37,74 +45,51 @@ local DIFFICULTY_FIELDS: { DifficultyField } = {
 	"qteWindow",
 	"qteMissPenalty",
 	"qteSuccessBonus",
+	"keyCount",
+	"finalPrompts",
+	"finalAllowedMisses",
 	"maxDuration",
 }
 
--- Difficulté par rareté de monstre (à équilibrer en jeu).
+-- Champs entiers (arrondis par le panneau de réglage).
+local INTEGER_FIELDS: { DifficultyField } = { "qtePrompts", "keyCount", "finalPrompts", "finalAllowedMisses" }
+
+local function difficulty(
+	decay: number,
+	reel: number,
+	prompts: number,
+	window: number,
+	miss: number,
+	bonus: number,
+	keys: number,
+	finalPrompts: number,
+	finalMisses: number,
+	maxDuration: number
+): Difficulty
+	return {
+		decayPerSecond = decay,
+		reelDuration = reel,
+		qtePrompts = prompts,
+		qteWindow = window,
+		qteMissPenalty = miss,
+		qteSuccessBonus = bonus,
+		keyCount = keys,
+		finalPrompts = finalPrompts,
+		finalAllowedMisses = finalMisses,
+		maxDuration = maxDuration,
+	}
+end
+
+-- Difficulté par rareté de monstre (à équilibrer en jeu avec le panneau « Réglages »).
+-- Colonnes : decay, reel, qtePrompts, qteWindow, miss, bonus, keyCount, finalPrompts, finalAllowedMisses, maxDuration
 local DIFFICULTIES: { [string]: Difficulty } = {
-	Common = {
-		decayPerSecond = 0.06,
-		reelDuration = 6,
-		qtePrompts = 2,
-		qteWindow = 1.6,
-		qteMissPenalty = 0.08,
-		qteSuccessBonus = 0.04,
-		maxDuration = 30,
-	},
-	Uncommon = {
-		decayPerSecond = 0.09,
-		reelDuration = 5,
-		qtePrompts = 3,
-		qteWindow = 1.4,
-		qteMissPenalty = 0.1,
-		qteSuccessBonus = 0.035,
-		maxDuration = 30,
-	},
-	Rare = {
-		decayPerSecond = 0.13,
-		reelDuration = 4.5,
-		qtePrompts = 3,
-		qteWindow = 1.2,
-		qteMissPenalty = 0.12,
-		qteSuccessBonus = 0.03,
-		maxDuration = 35,
-	},
-	Epic = {
-		decayPerSecond = 0.17,
-		reelDuration = 4,
-		qtePrompts = 4,
-		qteWindow = 1.05,
-		qteMissPenalty = 0.14,
-		qteSuccessBonus = 0.03,
-		maxDuration = 40,
-	},
-	Legendary = {
-		decayPerSecond = 0.22,
-		reelDuration = 3.5,
-		qtePrompts = 4,
-		qteWindow = 0.9,
-		qteMissPenalty = 0.16,
-		qteSuccessBonus = 0.025,
-		maxDuration = 45,
-	},
-	Mythic = {
-		decayPerSecond = 0.27,
-		reelDuration = 3,
-		qtePrompts = 5,
-		qteWindow = 0.8,
-		qteMissPenalty = 0.18,
-		qteSuccessBonus = 0.02,
-		maxDuration = 50,
-	},
-	Secret = {
-		decayPerSecond = 0.33,
-		reelDuration = 2.5,
-		qtePrompts = 6,
-		qteWindow = 0.7,
-		qteMissPenalty = 0.2,
-		qteSuccessBonus = 0.02,
-		maxDuration = 60,
-	},
+	Common = difficulty(0.035, 7, 2, 1.9, 0.05, 0.05, 2, 2, 1, 40),
+	Uncommon = difficulty(0.05, 6.5, 2, 1.7, 0.06, 0.045, 2, 3, 1, 40),
+	Rare = difficulty(0.07, 6, 3, 1.5, 0.07, 0.04, 3, 3, 1, 45),
+	Epic = difficulty(0.09, 5.5, 3, 1.35, 0.08, 0.04, 3, 4, 1, 50),
+	Legendary = difficulty(0.12, 5, 4, 1.2, 0.09, 0.035, 4, 4, 1, 55),
+	Mythic = difficulty(0.15, 4.5, 4, 1.05, 0.1, 0.03, 4, 5, 1, 60),
+	Secret = difficulty(0.19, 4, 5, 0.9, 0.12, 0.03, 4, 6, 0, 70),
 }
 
 -- Touches du QTE. Index 1..4 ; le serveur tire un index, le client affiche la touche de l'appareil.
@@ -126,12 +111,15 @@ local QTE_KEYS: { QteKey } = {
 local CaptureConfig = {
 	DIFFICULTIES = table.freeze(DIFFICULTIES),
 	DIFFICULTY_FIELDS = table.freeze(DIFFICULTY_FIELDS),
+	INTEGER_FIELDS = table.freeze(INTEGER_FIELDS),
 	QTE_KEYS = table.freeze(QTE_KEYS),
 
-	START_GAUGE = 0.3,
-	CLICK_GAIN = 0.05, -- gain par clic avant multiplicateurs du grappin
+	START_GAUGE = 0.4,
+	CLICK_GAIN = 0.06, -- gain par clic avant multiplicateurs du grappin
 	MAX_COUNTED_CLICKS_PER_SECOND = 10, -- clics au-delà ignorés (anti auto-clicker)
 
+	PERFECT_BONUS = 0.08, -- combo : QTE de résistance sans aucune erreur
+	FINAL_FAIL_GAUGE = 0.75, -- jauge après un QTE final raté
 	QTE_GAP = 0.25, -- pause entre deux touches d'un même QTE (s)
 	QTE_LATENCY_GRACE = 0.25, -- délai accordé en plus côté serveur pour compenser la latence (s)
 	-- Les grappins améliorent le QTE : fenêtre × fillSpeed, pénalité ÷ pullPower.

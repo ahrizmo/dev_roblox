@@ -47,8 +47,8 @@ local function onDebugTune(player: Player, rarity: unknown, field: unknown, valu
 	if typeof(value) ~= "number" or value ~= value or value < 0 or value > 1000 then
 		return
 	end
-	if field == "qtePrompts" then
-		value = math.max(1, math.floor(value))
+	if table.find(CaptureConfig.INTEGER_FIELDS, field :: any) then
+		value = math.floor(value)
 	end
 	overrides[rarity] = overrides[rarity] or {}
 	overrides[rarity][field] = value

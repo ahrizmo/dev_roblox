@@ -15,6 +15,7 @@ local COLOR_GAUGE_LOW = Color3.fromRGB(240, 90, 80)
 local COLOR_QTE = Color3.fromRGB(255, 200, 60)
 local COLOR_SUCCESS = Color3.fromRGB(90, 230, 120)
 local COLOR_FAIL = Color3.fromRGB(235, 80, 80)
+local COLOR_FINAL = Color3.fromRGB(255, 120, 230)
 local BUBBLE_SIZE = 96
 
 local CaptureGui = {}
@@ -48,6 +49,9 @@ local isTouch = false
 local bannerToken = 0
 local tutorialToken = 0
 local ringTween: Tween? = nil
+local shownPhase = "Reel"
+local flashLabel: TextLabel? = nil
+local flashToken = 0
 
 local function corner(parent: Instance, radius: UDim)
 	local c = Instance.new("UICorner")
@@ -304,6 +308,7 @@ function CaptureGui.show(displayName: string, rarityId: string, touch: boolean, 
 		return
 	end
 	isTouch = touch
+	shownPhase = "Reel"
 	local rarity = RarityConfig.get(rarityId)
 	e.nameLabel.Text = displayName
 	e.rarityLabel.Text = rarity.displayName
@@ -332,21 +337,71 @@ function CaptureGui.update(gauge: number, phase: string, timeLeft: number)
 	e.gaugeFill.BackgroundColor3 = if gauge < 0.2 then COLOR_GAUGE_LOW else COLOR_GAUGE
 	e.timerLabel.Text = `{math.ceil(timeLeft)} s`
 
-	local inQte = phase == "Qte"
-	if e.pausedLabel.Visible ~= inQte then
-		e.pausedLabel.Visible = inQte
-		e.touchButton.Visible = isTouch and not inQte
-		if inQte then
+	if phase ~= shownPhase then
+		shownPhase = phase
+		local paused = phase ~= "Reel"
+		e.pausedLabel.Visible = paused
+		e.touchButton.Visible = isTouch and not paused
+		if phase == "Final" then
+			e.pausedLabel.Text = "★ JAUGE PLEINE ★"
+			e.gaugeFill.BackgroundColor3 = COLOR_FINAL
+			e.hintLabel.Text = "Dernier effort ! Réussis le QTE final pour le capturer"
+		elseif phase == "Qte" then
+			e.pausedLabel.Text = "⏸ EN PAUSE"
 			e.hintLabel.Text = if isTouch
 				then "Il résiste ! Touche les bulles à temps"
 				else "Il résiste ! Appuie sur les touches à temps"
-			e.panelScale.Scale = 1.08
-			TweenService:Create(e.panelScale, TweenInfo.new(0.3, Enum.EasingStyle.Elastic), { Scale = 1 }):Play()
 		else
 			hideQte(e)
 			e.hintLabel.Text = if isTouch then "Appuie vite sur TIRER !" else "Clique vite pour remplir la jauge !"
 		end
+		if paused then
+			e.panelScale.Scale = 1.08
+			TweenService:Create(e.panelScale, TweenInfo.new(0.3, Enum.EasingStyle.Elastic), { Scale = 1 }):Play()
+		end
 	end
+	if phase == "Final" then
+		e.gaugeFill.BackgroundColor3 = COLOR_FINAL
+	end
+end
+
+-- Grand texte bref au centre (« PARFAIT ! », « Raté… »).
+function CaptureGui.flash(text: string, color: Color3)
+	local e = elements
+	if e == nil then
+		return
+	end
+	local l = flashLabel
+	if l == nil then
+		l = label(e.gui, "Flash", Enum.Font.GothamBlack)
+		assert(l, "Flash label")
+		l.AnchorPoint = Vector2.new(0.5, 0.5)
+		l.Position = UDim2.fromScale(0.5, 0.22)
+		l.Size = UDim2.new(0.4, 0, 0, 56)
+		l.TextStrokeTransparency = 0.2
+		local scaleObject = Instance.new("UIScale")
+		scaleObject.Parent = l
+		flashLabel = l
+	end
+	local flash = l :: TextLabel
+	local scaleObject = flash:FindFirstChildOfClass("UIScale")
+	flash.Text = text
+	flash.TextColor3 = color
+	flash.TextTransparency = 0
+	flash.Visible = true
+	if scaleObject then
+		scaleObject.Scale = 0.5
+		TweenService
+			:Create(scaleObject, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 })
+			:Play()
+	end
+	flashToken += 1
+	local token = flashToken
+	task.delay(0.9, function()
+		if token == flashToken then
+			flash.Visible = false
+		end
+	end)
 end
 
 -- Retour immédiat à chaque clic (avant même la réponse du serveur).
@@ -360,12 +415,26 @@ function CaptureGui.pulse()
 end
 
 -- Affiche une touche du QTE. keyText : touche à afficher (« Q », « X »…) ou « ! » en tactile.
-function CaptureGui.showPrompt(x: number, y: number, window: number, keyText: string, index: number, count: number)
+function CaptureGui.showPrompt(
+	x: number,
+	y: number,
+	window: number,
+	keyText: string,
+	index: number,
+	count: number,
+	final: boolean
+)
 	local e = elements
 	if e == nil then
 		return
 	end
-	e.qteHeader.Text = `RÉSISTANCE ! {index}/{count}`
+	local accent = if final then COLOR_FINAL else COLOR_QTE
+	e.qteHeader.Text = if final then `DERNIER EFFORT ! {index}/{count}` else `RÉSISTANCE ! {index}/{count}`
+	e.qteHeader.TextColor3 = accent
+	local bubbleStroke = e.bubble:FindFirstChildOfClass("UIStroke")
+	if bubbleStroke then
+		bubbleStroke.Color = accent
+	end
 	e.qteHeader.Visible = true
 
 	e.bubble.Position = UDim2.fromScale(x, y)
@@ -383,7 +452,7 @@ function CaptureGui.showPrompt(x: number, y: number, window: number, keyText: st
 	end
 	e.ring.Position = UDim2.fromScale(x, y)
 	e.ring.Size = UDim2.fromOffset(BUBBLE_SIZE * 2.2, BUBBLE_SIZE * 2.2)
-	e.ringStroke.Color = COLOR_QTE
+	e.ringStroke.Color = accent
 	e.ring.Visible = true
 	local tween = TweenService:Create(
 		e.ring,

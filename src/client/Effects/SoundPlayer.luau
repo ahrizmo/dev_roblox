@@ -31,4 +31,21 @@ function SoundPlayer.play(name: SoundConfig.SoundName, at: BasePart?)
 	end
 end
 
+local music: Sound? = nil
+
+-- Lance la musique d'ambiance en boucle (une seule fois ; rien si aucun id n'est configuré).
+function SoundPlayer.startMusic()
+	if music or SoundConfig.MUSIC.id == "" then
+		return
+	end
+	local sound = Instance.new("Sound")
+	sound.Name = "AmbientMusic"
+	sound.SoundId = SoundConfig.MUSIC.id
+	sound.Volume = SoundConfig.MUSIC.volume
+	sound.Looped = true
+	sound.Parent = SoundService
+	sound:Play()
+	music = sound
+end
+
 return table.freeze(SoundPlayer)

@@ -2,7 +2,8 @@
 -- CaptureService : logique autoritaire du mini-jeu de capture.
 -- Le client n'envoie que ses clics et ses réponses au QTE (CaptureInput). Le serveur calcule la jauge,
 -- tire les touches du QTE, vérifie les délais et décide seul de la capture ou de la fuite.
--- Pendant un QTE, la jauge et le chrono sont en pause.
+-- Pendant un QTE (résistance ou final), la jauge et le chrono sont en pause.
+-- Jauge pleine -> QTE final : c'est lui qui valide la capture (pas d'attente avec une jauge pleine).
 -- Utilisé par GrappleService : begin() quand un monstre est accroché, cancel() si la corde casse.
 
 local Players = game:GetService("Players")
@@ -21,7 +22,7 @@ local Signal = require(ReplicatedStorage.Shared.Modules.Signal)
 type GrappleStats = GrappleConfig.GrappleStats
 type Difficulty = CaptureConfig.Difficulty
 export type CaptureResult = "Captured" | "Escaped" | "Cancelled"
-type Phase = "Reel" | "Qte"
+type Phase = "Reel" | "Qte" | "Final"
 
 type ActivePrompt = {
 	id: number,
@@ -44,6 +45,7 @@ type Session = {
 
 	prompt: ActivePrompt?,
 	promptsShown: number,
+	misses: number, -- erreurs dans le QTE en cours
 	nextPromptAt: number, -- os.clock() de la prochaine touche (pause entre deux touches)
 
 	clickWindowStart: number,
@@ -111,11 +113,20 @@ local function promptWindow(session: Session): number
 	return session.difficulty.qteWindow * session.stats.fillSpeed
 end
 
+local function promptCount(session: Session): number
+	return math.max(
+		1,
+		if session.phase == "Final" then session.difficulty.finalPrompts else session.difficulty.qtePrompts
+	)
+end
+
 local function showNextPrompt(player: Player, session: Session)
 	nextPromptId += 1
 	session.promptsShown += 1
 	local window = promptWindow(session)
-	local keyIndex = session.rng:NextInteger(1, #CaptureConfig.QTE_KEYS)
+	-- Les monstres rares utilisent plus de touches différentes.
+	local keyCount = math.clamp(math.floor(session.difficulty.keyCount), 1, #CaptureConfig.QTE_KEYS)
+	local keyIndex = session.rng:NextInteger(1, keyCount)
 	session.prompt = {
 		id = nextPromptId,
 		keyIndex = keyIndex,
@@ -128,16 +139,44 @@ local function showNextPrompt(player: Player, session: Session)
 		y = session.rng:NextNumber(0.25, 0.55),
 		window = window,
 		index = session.promptsShown,
-		count = session.difficulty.qtePrompts,
+		count = promptCount(session),
+		final = session.phase == "Final",
 	}
 	captureEvent:FireClient(player, "QtePrompt", prompt)
 end
 
-local function startQte(session: Session)
-	session.phase = "Qte"
+local function startQte(session: Session, phase: Phase)
+	session.phase = phase
 	session.prompt = nil
 	session.promptsShown = 0
+	session.misses = 0
 	session.nextPromptAt = os.clock() + CaptureConfig.QTE_GAP
+end
+
+local function backToReel(session: Session)
+	session.phase = "Reel"
+	session.reelTime = 0
+	session.prompt = nil
+end
+
+-- Fin d'un QTE de résistance : combo si aucune erreur, puis QTE final si la jauge est pleine.
+local function endResistanceQte(player: Player, session: Session)
+	if session.misses == 0 then
+		session.gauge = math.min(1, session.gauge + CaptureConfig.PERFECT_BONUS)
+		captureEvent:FireClient(player, "QtePerfect")
+	end
+	if session.gauge >= 1 then
+		startQte(session, "Final")
+	else
+		backToReel(session)
+	end
+end
+
+-- Échec du QTE final : la jauge retombe et la capture continue.
+local function failFinal(player: Player, session: Session)
+	session.gauge = CaptureConfig.FINAL_FAIL_GAUGE
+	captureEvent:FireClient(player, "FinalFailed")
+	backToReel(session)
 end
 
 -- Résout la touche en cours (réussie ou ratée) et prépare la suivante ou la fin du QTE.
@@ -147,17 +186,31 @@ local function resolvePrompt(player: Player, session: Session, success: boolean)
 		return
 	end
 	session.prompt = nil
+	if not success then
+		session.misses += 1
+	end
+	captureEvent:FireClient(player, "QteResult", prompt.id, success)
+
+	if session.phase == "Final" then
+		-- Pendant le QTE final, la jauge reste pleine : seules les erreurs comptent.
+		if session.misses > session.difficulty.finalAllowedMisses then
+			failFinal(player, session)
+		elseif session.promptsShown >= promptCount(session) then
+			finish(player, "Captured")
+		else
+			session.nextPromptAt = os.clock() + CaptureConfig.QTE_GAP
+		end
+		return
+	end
+
 	if success then
 		session.gauge += session.difficulty.qteSuccessBonus
 	else
 		session.gauge -= session.difficulty.qteMissPenalty / session.stats.pullPower
 	end
 	session.gauge = math.clamp(session.gauge, 0, 1)
-	captureEvent:FireClient(player, "QteResult", prompt.id, success)
-
-	if session.promptsShown >= session.difficulty.qtePrompts then
-		session.phase = "Reel"
-		session.reelTime = 0
+	if session.promptsShown >= promptCount(session) then
+		endResistanceQte(player, session)
 	else
 		session.nextPromptAt = os.clock() + CaptureConfig.QTE_GAP
 	end
@@ -188,6 +241,7 @@ function CaptureService.begin(player: Player, target: Model, stats: GrappleStats
 		elapsed = 0,
 		prompt = nil,
 		promptsShown = 0,
+		misses = 0,
 		nextPromptAt = now,
 		clickWindowStart = now,
 		clicksInWindow = 0,
@@ -230,7 +284,7 @@ end
 
 local function onQteAnswer(player: Player, session: Session, promptId: unknown, keyIndex: unknown)
 	local prompt = session.prompt
-	if session.phase ~= "Qte" or prompt == nil then
+	if session.phase == "Reel" or prompt == nil then
 		return
 	end
 	if typeof(promptId) ~= "number" or typeof(keyIndex) ~= "number" or promptId ~= prompt.id then
@@ -260,11 +314,13 @@ local function stepSession(player: Player, session: Session, dt: number)
 		session.elapsed += dt
 		session.reelTime += dt
 		session.gauge = math.max(0, session.gauge - session.difficulty.decayPerSecond / session.stats.pullPower * dt)
-		if session.reelTime >= session.difficulty.reelDuration and session.difficulty.qtePrompts > 0 then
-			startQte(session)
+		if session.gauge >= 1 then
+			startQte(session, "Final") -- jauge pleine : dernier effort, sans attendre
+		elseif session.reelTime >= session.difficulty.reelDuration and session.difficulty.qtePrompts > 0 then
+			startQte(session, "Qte")
 		end
 	else
-		-- Phase QTE : jauge et chrono en pause, seules les touches comptent.
+		-- QTE (résistance ou final) : jauge et chrono en pause, seules les touches comptent.
 		local now = os.clock()
 		local prompt = session.prompt
 		if prompt and now > prompt.deadline then
@@ -278,9 +334,11 @@ end
 local function onHeartbeat(dt: number)
 	for player, session in sessions do
 		stepSession(player, session, dt)
-		if session.gauge >= 1 then
-			finish(player, "Captured")
-		elseif session.gauge <= 0 or session.elapsed >= session.difficulty.maxDuration then
+		if sessions[player] ~= session then
+			continue -- capture terminée pendant ce pas (QTE final réussi)
+		end
+		-- La capture n'est validée que par le QTE final ; ici on ne décide que la fuite.
+		if session.gauge <= 0 or session.elapsed >= session.difficulty.maxDuration then
 			finish(player, "Escaped")
 		else
 			session.snapshotTimer += dt

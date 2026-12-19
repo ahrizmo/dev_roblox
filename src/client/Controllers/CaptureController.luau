@@ -1,11 +1,12 @@
 --!strict
 -- CaptureController : entrées et affichage du mini-jeu de capture, côté client.
 -- Phase Reel : clic gauche (PC), bouton TIRER (tactile), R2 (manette) -> "Click".
--- Phase QTE : touche affichée (Q/E/R/F au clavier, X/Y/B/R1 à la manette) ou toucher la bulle -> "Qte".
+-- Phases QTE (résistance) et Final (jauge pleine) : touche affichée (Q/E/R/F au clavier, X/Y/B/R1 à la manette) ou toucher la bulle -> "Qte".
 -- Le serveur décide de tout ; le client lisse l'affichage et donne un retour immédiat.
 -- Tutoriel : bulles d'aide à la première capture et au premier QTE de la session
 -- (étape 5 : mémorisé dans la sauvegarde pour ne plus l'afficher).
 
+local HapticService = game:GetService("HapticService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -33,6 +34,25 @@ local currentKeyIndex = 0
 
 local tutorialReelShown = false
 local tutorialQteShown = false
+local tutorialFinalShown = false
+
+local COLOR_PERFECT = Color3.fromRGB(255, 215, 80)
+local COLOR_FAILED = Color3.fromRGB(235, 80, 80)
+
+-- Petite vibration de la manette sur une touche ratée (si la manette le permet).
+local function vibrate()
+	local gamepad = Enum.UserInputType.Gamepad1
+	if not HapticService:IsVibrationSupported(gamepad) then
+		return
+	end
+	if not HapticService:IsMotorSupported(gamepad, Enum.VibrationMotor.Large) then
+		return
+	end
+	HapticService:SetMotor(gamepad, Enum.VibrationMotor.Large, 0.7)
+	task.delay(0.18, function()
+		HapticService:SetMotor(gamepad, Enum.VibrationMotor.Large, 0)
+	end)
+end
 
 local function sendClick()
 	if not active or phase ~= "Reel" then
@@ -45,7 +65,7 @@ end
 
 local function answerQte(keyIndex: number)
 	local promptId = currentPromptId
-	if not active or phase ~= "Qte" or promptId == nil then
+	if not active or phase == "Reel" or promptId == nil then
 		return
 	end
 	currentPromptId = nil -- une seule réponse par touche
@@ -101,15 +121,20 @@ local function onQtePrompt(promptData: unknown)
 	if key == nil then
 		return
 	end
-	phase = "Qte"
+	phase = if prompt.final then "Final" else "Qte"
 	currentPromptId = prompt.id
 	currentKeyIndex = prompt.keyIndex
 	local touch = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
 	local keyText = if touch then "!" elseif usingGamepad() then key.gamepadLabel else key.label
-	CaptureGui.showPrompt(prompt.x, prompt.y, prompt.window, keyText, prompt.index, prompt.count)
-	SoundPlayer.play("QtePrompt")
+	CaptureGui.showPrompt(prompt.x, prompt.y, prompt.window, keyText, prompt.index, prompt.count, prompt.final)
+	SoundPlayer.play(if prompt.final and prompt.index == 1 then "QteFinal" else "QtePrompt")
 
-	if not tutorialQteShown then
+	if prompt.final then
+		if not tutorialFinalShown then
+			tutorialFinalShown = true
+			CaptureGui.showTutorial("Jauge pleine ! Réussis ce dernier QTE pour capturer le monstre.", 4)
+		end
+	elseif not tutorialQteShown then
 		tutorialQteShown = true
 		CaptureGui.showTutorial(
 			if touch
@@ -127,6 +152,24 @@ local function onQteResult(_promptId: unknown, success: unknown)
 	currentPromptId = nil
 	CaptureGui.promptResult(success == true)
 	SoundPlayer.play(if success == true then "QteSuccess" else "QteFail")
+	if success ~= true then
+		vibrate()
+	end
+end
+
+local function onQtePerfect()
+	if not active then
+		return
+	end
+	CaptureGui.flash("PARFAIT ! Combo", COLOR_PERFECT)
+	SoundPlayer.play("QtePerfect")
+end
+
+local function onFinalFailed()
+	if not active then
+		return
+	end
+	CaptureGui.flash("Il se débat ! Encore un effort", COLOR_FAILED)
 end
 
 local function onEnded(result: unknown, displayName: unknown, rarity: unknown, streak: unknown)
@@ -204,6 +247,10 @@ function CaptureController.start()
 			onQtePrompt(...)
 		elseif kind == "QteResult" then
 			onQteResult(...)
+		elseif kind == "QtePerfect" then
+			onQtePerfect()
+		elseif kind == "FinalFailed" then
+			onFinalFailed()
 		elseif kind == "Ended" then
 			onEnded(...)
 		end
