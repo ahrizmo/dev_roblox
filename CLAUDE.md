@@ -45,13 +45,13 @@ des zones plus difficiles avec des monstres plus rares.
 | 1 | Fondations : architecture, remotes, sprint + endurance | **Validée** (testée dans Studio par le porteur du projet) |
 | 2 | Grappin : projectile, corde, détection, effets | **Validée** (testée dans Studio) |
 | 3 | Mini-jeu de capture | **Validée** (testée dans Studio) |
-| 4 | Monstres : raretés, spawn configurable, comportements | **Codée — à tester dans Studio** |
-| 5 | Monnaie et récompenses **+ base de la sauvegarde** (DataService minimal : chargement, sauvegarde régulière / à la déconnexion / `BindToClose`) | **Codée — à tester dans Studio** |
-| 6 | Progression : améliorations, inventaire, bestiaire, zones | **Codée — à tester dans Studio** |
-| 7 | Gacha gratuit : tirages, doublons, fragments, pity **+ tests automatiques des probabilités dans la CI** | **Codée — à tester dans Studio** (tests Lune OK) |
-| 8 | Gacha Premium : Developer Products, ProcessReceipt, probabilités, PolicyService **+ tests des probabilités affichées = réelles** | **Codée — à tester dans Studio** (ids de produits à créer ; tests Lune OK) |
-| 9 | Sauvegarde complète (verrou de session, migration, reçus) et sécurité | À faire |
-| 10 | Interface, finitions, sons, optimisation mobile | À faire |
+| 4 | Monstres : raretés, spawn configurable, comportements | **Validée** (testée dans Studio, 19/12/2026) |
+| 5 | Monnaie et récompenses **+ base de la sauvegarde** (DataService minimal : chargement, sauvegarde régulière / à la déconnexion / `BindToClose`) | **Validée** (testée dans Studio, 19/12/2026) |
+| 6 | Progression : améliorations, inventaire, bestiaire, zones | **Validée** (testée dans Studio, 19/12/2026) |
+| 7 | Gacha gratuit : tirages, doublons, fragments, pity **+ tests automatiques des probabilités dans la CI** | **Validée** (testée dans Studio, 19/12/2026 ; tests Lune OK) |
+| 8 | Gacha Premium : Developer Products, ProcessReceipt, probabilités, PolicyService **+ tests des probabilités affichées = réelles** | **Validée** (testée dans Studio, 19/12/2026 ; ids de produits à créer avant publication) |
+| 9 | Sauvegarde complète (verrou de session, migration, reçus) et sécurité | **Validée** (testée dans Studio, 19/12/2026 ; tests Lune OK) |
+| 10 | Interface, finitions, sons, optimisation mobile | **En cours** : options, effets réduits, interface mobile, écran de chargement, menu Test, contournement des obstacles, traînées validés (19/12/2026) ; sons à importer |
 | 11 | Tests et publication | À faire |
 
 > **19/12/2026 : à la demande explicite du porteur du projet (« continue les autres étapes »), les étapes 5 à 7 ont été
@@ -67,8 +67,12 @@ Une fonctionnalité passe ici une fois testée dans Studio et validée par le po
 - **Grappin** (étape 2) — validé : tir, corde, accroche, raté, portée, ligne de vue, multijoueur.
 - **Mini-jeu de capture** (étape 3) — validé : clics, QTE de résistance (pause), QTE final immédiat à jauge pleine,
   combo, série, tutoriel, panneau de réglage Studio, sons générés (ids à renseigner après import).
+- **Étapes 4 à 9, lobby et première partie de l'étape 10** — validés le 19/12/2026 par le porteur du projet
+  (« tous les tests sont bons ») après un smoke test automatique via le MCP Studio : monstres et IA, pièces et
+  récompenses, grappins / améliorations / bestiaire / zones, gacha gratuit, boutique Premium, sauvegarde et sécurité,
+  camp des chasseurs, options, effets réduits, interface mobile, écran de chargement, menu Test, obstacles, traînées.
 
-Nom de l'expérience / place Roblox actuelle : **test 1** (le jeu s'appelle Hook Hunters dans le code et la doc).
+Nom de l'expérience / place Roblox actuelle : **Hook Hunters** (placeId 124772770831059) (le jeu s'appelle Hook Hunters dans le code et la doc).
 
 ### Choix de conception de l'étape 2 (grappin)
 - Le grappin est un **Tool** Roblox classique (barre d'inventaire), donné par `GrappleService` à chaque apparition.
@@ -164,7 +168,7 @@ Nom de l'expérience / place Roblox actuelle : **test 1** (le jeu s'appelle Hook
   à faire), déblocage définitif pour 500 pièces + 15 captures via un panneau (ProximityPrompt, traité côté serveur).
   Zone verrouillée : barrière ForceField (`CanQuery = false`), rendue traversable localement une fois débloquée ;
   le serveur renvoie dehors toute personne entrée sans droit et refuse d'accrocher un monstre d'une zone verrouillée.
-- Interface : barre de menus en bas à gauche (`MenuController`), fenêtres construites en code (`UI/Window`,
+- Interface : colonne de menus à gauche, centrée en hauteur (`MenuController`), fenêtres construites en code (`UI/Window`,
   `UI/GrapplesPanel`, `UI/BestiaryPanel`), notifications (`Window.toast`). Remotes : `ProgressUpdated` (état complet
   par section), `ProgressEvent` (notifications).
 
@@ -200,7 +204,9 @@ Nom de l'expérience / place Roblox actuelle : **test 1** (le jeu s'appelle Hook
   lu par `GrappleController`). Aucun effet sur les stats.
 - `PurchaseService` : reçu accordé -> `PurchaseId` enregistré dans `processedReceipts` -> **sauvegarde immédiate**
   (`DataService.saveNow`) -> `PurchaseGranted`. Échec de sauvegarde : annulation en mémoire et `NotProcessedYet`.
-  Studio sans accès aux API : accordé sans sauvegarde (achats de test). Limite : pas de verrou de session (étape 9).
+  Studio sans accès aux API : accordé sans sauvegarde (achats de test). Un reçu représenté pendant sa propre
+  sauvegarde répond `NotProcessedYet` (`Modules/ReceiptLedger`, testé) ; les dépenses d'Étoiles attendent la fin de
+  l'enregistrement d'un achat (`PurchaseService.isPending`).
 - `PremiumGachaService` : politique lue par joueur (`GetPolicyInfoForPlayerAsync`, 3 essais, pcall). Politique
   illisible ou champ absent = **restreint** par prudence. Bannière « Invocation étoilée » (100 Étoiles, 900 les 10,
   pity au 40e tirage), vérifiée côté serveur à chaque tirage ; doublon remboursé en Étoiles ; achat direct de chaque
@@ -208,6 +214,44 @@ Nom de l'expérience / place Roblox actuelle : **test 1** (le jeu s'appelle Hook
 - Interface : menu « ⭐ Boutique » (`ShopController`, `UI/ShopPanel`). Bannière masquée pour un joueur restreint.
 - Tests Lune étendus : mêmes contrôles de probabilités et de pity pour la bannière Premium + règles des produits
   et des styles (ids uniques, achat direct, remboursement non nul).
+
+### Choix de conception de l'étape 9 (sauvegarde complète, sécurité)
+- **Format** : `{ schema = 2, data = PlayerData, session = { id, placeId, lockedAt } }` dans le même DataStore
+  (`PlayerData_v1`, clé `u_<UserId>`). L'ancien format (PlayerData brut) est converti au chargement, sans perte.
+- **Verrou de session** : le chargement prend le verrou dans la même `UpdateAsync` (identifiant unique par serveur,
+  `HttpService:GenerateGUID`). Profil tenu par un autre serveur : 6 essais espacés de 5 s (le temps qu'il le libère),
+  puis expulsion avec message. Verrou non renouvelé depuis 5 min (serveur planté, dernière sauvegarde ratée) : repris. Chaque écriture vérifie
+  qu'on détient le verrou, sinon **rien n'est écrit** et le joueur est expulsé. Sauvegarde toutes les 120 s même sans
+  changement (renouvelle le verrou) ; départ et `BindToClose` libèrent le verrou.
+- **Migrations** : `DATA_VERSION` + table `MIGRATIONS` (v -> v + 1, ne jamais modifier une migration publiée). Donnée
+  plus récente que le serveur (ancien serveur après une mise à jour) : jamais écrasée, joueur invité à changer de serveur.
+  Champs manquants ou de type corrompu : complétés / réparés avec la valeur par défaut (`SaveLogic.reconcile`).
+- **Quota DataStore** : attente courte de budget (`GetRequestBudgetForRequestType`) avant chaque `UpdateAsync`.
+- **Reçus** : un serveur sans verrou valide ne peut pas sauvegarder, donc répond `NotProcessedYet` : le reçu est traité
+  par le serveur qui détient le profil, une seule fois.
+- Règles pures dans `Modules/SaveLogic` (format, verrou, migrations, complétion), **testées par la CI** (8 tests).
+- **Sécurité** : `SecurityService` (garde-fou de déplacement : vitesse horizontale mesurée toutes les 0,5 s, au-delà de
+  `max(WalkSpeed, sprint) × 1,6 + 10` deux fois d'affilée = retour à la dernière position valide ; les téléportations du
+  serveur appellent `allowTeleport`). Panneau de déblocage : distance revérifiée côté serveur. Identifiants reçus des
+  clients bornés à 32 caractères. Audit de tous les handlers : types, valeurs, droits, débit.
+
+### Choix de conception de l'étape 10 (finitions, mobile) — première partie
+- **Options** (menu « ⚙ Options », `SettingsController`, `UI/SettingsPanel`) : volume musique et effets (pas de 10 %),
+  effets visuels Auto / Complets / Réduits, noms des monstres. Appliquées tout de suite côté client, validées et
+  sauvegardées par `SettingsService` (champ `settings` du profil, `SettingsConfig` pur et testé).
+- **Effets réduits** (`Effects/QualityManager`, local au client) : particules, feux et lumières coupés, monstres animés
+  jusqu'à 80 studs au lieu de 160 ; les cordes restent visibles. « Auto » = réduits sur écran tactile sans clavier.
+- **Interface mobile** : tout le menu (`Window`, barre, notifications) est mis à l'échelle selon la taille de l'écran
+  (`UIScale`, entre 70 % et 100 %) ; colonne de menus à hauteur automatique, hors du bas de l'écran (barre d'objets, joystick).
+- **Écran de chargement** (`UI/LoadingScreen`) jusqu'à l'attribut `DataLoaded` (20 s maximum).
+- **Menu « 🧪 Test » (Studio uniquement)** : `DebugCheatsService` + `DebugController` : +1 000 pièces, +1 000 Étoiles,
+  +10 captures, débloquer les zones, tirage gratuit disponible. Ignoré hors de Studio. Attention : avec l'accès aux API,
+  Studio utilise le vrai DataStore de l'expérience (les bonus sont sauvegardés).
+- **Monstres et décor** : `MonsterService` relève les obstacles du décor (troncs, rochers, cactus, dunes) en cercles au sol ;
+  les monstres les contournent (déviation de ±40° à ±120°), n'apparaissent pas et ne se téléportent pas dedans.
+- **Styles Premium rares** (Or royal, Nébuleuse) : traînée lumineuse derrière le projectile (`trail`), purement visuelle.
+- Reste à faire (étape 10) : importer les sons et renseigner leurs ids (`SoundConfig`), musique, animations du joueur,
+  retours visuels après tests dans Studio.
 
 ### Lobby de spawn : le camp des chasseurs (hors feuille de route, demandé le 19/12/2026)
 - Choix du porteur du projet : style **camp de chasseurs** ; portails vers les zones, autel d'invocation, tableau des
@@ -259,7 +303,10 @@ dans le Creator Store de Roblox. Pipeline prévu :
 - `feature/step7-gacha` (part de `feature/step6-progression`) : gacha gratuit, fragments, pity, tests Lune dans la CI. PR #4.
 - `feature/spawn-lobby` (part de `feature/step7-gacha`) : camp des chasseurs (lobby de spawn). PR #5.
 - PR #4 et #5 fusionnées dans `main` le 19/12/2026.
-- `feature/step8-premium` (part de `main`) : Étoiles, styles cosmétiques, bannière Premium, ProcessReceipt.
+- `feature/step8-premium` (part de `main`) : Étoiles, styles cosmétiques, bannière Premium, ProcessReceipt. PR #6 (fusionnée).
+- `feature/step9-save` (part de `main`) : verrou de session, migrations, sécurité du déplacement. PR #7.
+- `feature/step10-polish` (part de `feature/step9-save`) : options, effets réduits, interface mobile, écran de chargement. PR #8.
+- `feature/improvements` (part de `feature/step10-polish`) : menu Test Studio, contournement des obstacles, traînées des styles rares.
 - Protection de `main` : ruleset « main » créé par `ahrizmo` (pas de suppression, pas de force-push,
   PR obligatoire, check `StyLua, Selene, Rojo build` obligatoire) mais **désactivé** au 19/12/2026 : à passer
   en « Active » par `ahrizmo` (le compte `Lunarusss` n'a pas les droits d'administration).
@@ -305,6 +352,8 @@ dev_roblox/
 ├── selene.toml             # Règles de lint (std = roblox)
 ├── .luaurc                 # Mode strict de Luau pour tout le projet
 ├── .vscode/                # Réglages + extensions recommandées (versionnés)
+├── .mcp.json               # Serveur MCP Roblox Studio (pilotage de Studio par Claude Code)
+├── .claude/skills/         # Skills Claude Code du projet (voir « Skills Claude Code » ci-dessous)
 ├── assets/sounds/          # Effets sonores générés (.wav), à importer dans Roblox
 ├── assets/monsters/
 │   ├── fbx/                # Modèles générés par Blender, à importer dans Studio
@@ -324,7 +373,8 @@ dev_roblox/
     │   │   └── ZoneBuilder.luau        # Sol et décor généré d'une zone
     │   └── Services/
     │       ├── SprintService.luau      # Endurance + WalkSpeed (autorité)
-    │       ├── DataService.luau        # Chargement / sauvegarde des profils (DataStore)
+    │       ├── SecurityService.luau    # Garde-fou de déplacement (anti-téléportation / vitesse)
+    │       ├── DataService.luau        # Profils DataStore : verrou de session, migrations, sauvegardes
     │       ├── CurrencyService.luau    # Solde de pièces (add / spend, serveur uniquement)
     │       ├── RewardService.luau      # Récompense des captures + statistiques
     │       ├── InventoryService.luau   # Grappins possédés / équipé, améliorations, fragments
@@ -334,8 +384,10 @@ dev_roblox/
     │       ├── LobbyService.luau       # Camp : portails, zone sûre, tableau des meilleurs
     │       ├── PurchaseService.luau    # ProcessReceipt idempotent (achats Robux)
     │       ├── PremiumGachaService.luau # Étoiles, styles cosmétiques, bannière Premium, PolicyService
+    │       ├── SettingsService.luau    # Options du joueur (validées, sauvegardées)
     │       ├── CaptureService.luau     # Simulation serveur du mini-jeu de capture (clics + QTE)
     │       ├── DebugTuningService.luau # Réglage de la difficulté en direct (Studio uniquement)
+    │       ├── DebugCheatsService.luau # Menu Test : pièces, Étoiles, captures, zones (Studio uniquement)
     │       ├── GrappleService.luau     # Outil Grappin + validation des tirs
     │       ├── MonsterService.luau     # Apparition pondérée, IA (promenade / fuite / téléportation)
     │       └── TestTargetService.luau  # Mannequins de test (désactivables)
@@ -347,6 +399,7 @@ dev_roblox/
     │   │   ├── GachaController.luau    # Menu Invocation, demandes de tirage, révélation
     │   │   ├── LobbyController.luau    # Panneaux des portails, autel, indicateur de zone sûre
     │   │   ├── ShopController.luau     # Menu Boutique (Premium)
+    │   │   ├── SettingsController.luau # Menu Options (volumes, effets, noms)
     │   │   ├── SprintController.luau   # Entrées (Shift / bouton tactile / L3), FOV
     │   │   ├── GrappleController.luau  # Visée (clic / toucher / R2), prédiction, tirs des autres
     │   │   ├── CaptureController.luau  # Entrées du mini-jeu (clics, touches QTE), tutoriel, sons
@@ -354,7 +407,8 @@ dev_roblox/
     │   │   └── MonsterVisualsController.luau # Animations procédurales, noms, effet de téléportation
     │   ├── Effects/
     │   │   ├── GrappleVisual.luau      # Projectile, corde, impact, surbrillance, attraction
-    │   │   └── SoundPlayer.luau        # Lecture des effets sonores de SoundConfig
+    │   │   ├── SoundPlayer.luau        # Lecture des effets sonores de SoundConfig (volumes du joueur)
+    │   │   └── QualityManager.luau     # Effets réduits (mobile), noms des monstres
     │   └── UI/
     │       ├── CoinsHud.luau           # Compteur de pièces + gains animés
     │       ├── Window.luau             # Boîte à outils : fenêtre modale, cartes, boutons, notifications
@@ -362,6 +416,8 @@ dev_roblox/
     │       ├── BestiaryPanel.luau      # Fenêtre Bestiaire (découvertes, chances d'apparition)
     │       ├── GachaPanel.luau         # Fenêtre Invocation (probabilités exactes, pity, résultats)
     │       ├── ShopPanel.luau          # Fenêtre Boutique (Étoiles, bannière Premium, achat direct)
+    │       ├── SettingsPanel.luau      # Fenêtre Options
+    │       ├── LoadingScreen.luau      # Écran de chargement (jusqu'au chargement du profil)
     │       ├── StaminaBar.luau         # Barre d'endurance (construite en code)
     │       ├── GrappleHud.luau         # Surbrillance de visée + barre de recharge
     │       └── CaptureGui.luau         # Interface du mini-jeu + bouton TIRER + bandeau de résultat
@@ -375,6 +431,7 @@ dev_roblox/
         │   ├── GachaConfig.luau        # Bannières, poids, pity, fragments (module pur, testé)
         │   ├── LobbyConfig.luau        # Camp : position, portails, autel, tableau, zone sûre
         │   ├── PremiumConfig.luau      # Produits Robux, styles cosmétiques, bannière Premium (module pur, testé)
+        │   ├── SettingsConfig.luau     # Options du joueur : défauts et validation (module pur, testé)
         │   ├── GrappleConfig.luau      # Stats des grappins, portée, recharge, visuel
         │   ├── CaptureConfig.luau      # Difficulté par rareté, touches du QTE, réseau du mini-jeu
         │   ├── MonsterConfig.luau      # Monstres : rareté, poids, comportement, modèle en Parts
@@ -385,8 +442,25 @@ dev_roblox/
             ├── RateLimiter.luau        # Anti-spam par joueur (seau à jetons)
             ├── Signal.luau             # Événements entre modules d'un même côté
             ├── GachaLogic.luau         # Règles du tirage : pool, probabilités exactes, pity (pur, testé)
+            ├── SaveLogic.luau          # Règles de sauvegarde : format, verrou, migrations (pur, testé)
+            ├── ReceiptLedger.luau      # Reçus Robux en cours de traitement (pur, testé)
             └── WeightedRandom.luau     # Tirage pondéré + probabilités exactes (spawn, gachas)
 ```
+
+### Skills Claude Code (`.claude/skills/`)
+| Skill | Quand |
+|---|---|
+| `roblox-preflight` | Avant chaque commit / PR : StyLua, Selene, Lune, sourcemap, luau-lsp (`scripts/preflight.sh`) |
+| `add-game-content` | Ajouter un monstre, un grappin ou une zone (tous les fichiers liés) |
+| `new-service-or-remote` | Nouveau Service / Controller / remote / champ de sauvegarde (modèles + checklist sécurité) |
+| `rng-odds-change` | Modifier poids, pity, bannières, poids d'apparition (probabilités affichées = réelles) |
+| `studio-smoke-test` | Test rapide dans Studio via le MCP (ne remplace pas la validation du porteur du projet) |
+| `repo-skill-advisor` | Analyser le projet et proposer de nouveaux skills (rien n'est créé sans validation) |
+| `roblox-audit` | Audit sécurité / monétisation / sauvegarde / API avant publication (rapport d'abord) — tiers, MIT |
+| `roblox-gamepasses` | Developer Products, `ProcessReceipt`, `PolicyService` — tiers, MIT |
+| `roblox-mcp` | Installation et usage du MCP Roblox Studio — tiers, MIT |
+
+Skills tiers : source et version dans `.claude/skills/THIRD_PARTY.md` ; en cas de conflit, ce fichier prévaut.
 
 `StarterPlayer.EnableMouseLockOption` est à `false` (dans `default.project.json`) : Shift sert au sprint,
 il ne doit pas aussi basculer le Shift Lock.
@@ -570,7 +644,8 @@ Pour **chaque** handler `OnServerEvent` / `OnServerInvoke` :
 - Fusion dans `main` via Pull Request sur GitHub.
 - **CI** ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)), sur chaque PR et chaque push sur `main` :
   installe Rokit 1.2.0 (release officielle) puis les outils de `rokit.toml`, et lance
-  `stylua --check src tests`, `selene src`, `rojo build -o build.rbxlx`, `lune run tests/run`. Aucune publication sur Roblox.
+  `stylua --check src tests`, `selene src`, `rojo build -o build.rbxlx`, `luau-lsp analyze` (mode strict, types de l'API Roblox
+  pris au tag de la version de `rokit.toml`), `lune run tests/run`. Aucune publication sur Roblox.
   Changer une version d'outil = modifier `rokit.toml` (la CI suit automatiquement).
 - Ne pas versionner : fichiers de place générés, `sourcemap.json`, dossiers Wally, secrets.
 
@@ -582,7 +657,7 @@ Pour **chaque** handler `OnServerEvent` / `OnServerInvoke` :
 - **Start** avec 2+ joueurs pour tester tout ce qui est réseau / réplication.
 - Tester côté serveur les cas abusifs : arguments invalides, appels répétés, joueur qui quitte en pleine action.
 - Developer Console (F9) pour les erreurs côté client en jeu publié.
-- Tests automatisés : `lune run tests/run` (logique pure : gacha, tirage pondéré), aussi lancés par la CI. Les modules
+- Tests automatisés : `lune run tests/run` (logique pure : gacha gratuit et Premium, tirage pondéré, sauvegarde), aussi lancés par la CI. Les modules
   testés ne doivent utiliser aucune API Roblox (le chargeur de `tests/run.luau` ne simule que `script.Parent`).
 - Toujours signaler une erreur avec sa cause ; ne jamais déclarer une fonctionnalité testée sans l'avoir réellement exécutée.
 

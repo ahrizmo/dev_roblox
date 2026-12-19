@@ -16,6 +16,7 @@ local DataService = require(script.Parent.DataService)
 local GrappleConfig = require(ReplicatedStorage.Shared.Config.GrappleConfig)
 local LobbyBuilder = require(script.Parent.Parent.World.LobbyBuilder)
 local LobbyConfig = require(ReplicatedStorage.Shared.Config.LobbyConfig)
+local SecurityService = require(script.Parent.SecurityService)
 local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 local ZoneService = require(script.Parent.ZoneService)
 
@@ -51,16 +52,28 @@ local function teleport(player: Player, position: Vector3, lookAt: Vector3)
 		return
 	end
 	local target = position + Vector3.new(0, 3, 0)
+	SecurityService.allowTeleport(player)
 	root.AssemblyLinearVelocity = Vector3.zero
 	character:PivotTo(CFrame.lookAt(target, Vector3.new(lookAt.X, target.Y, lookAt.Z)))
 end
 
-local function travelToZone(player: Player, zoneId: unknown)
+local PORTAL_REACH = 20 -- distance max au portail déclenché (portée du prompt + tolérance de latence)
+
+local function travelToZone(player: Player, zoneId: unknown, portal: Instance?)
 	if typeof(zoneId) ~= "string" then
 		return
 	end
 	local zone = ZoneConfig.get(zoneId)
 	local root = getRoot(player)
+	-- Le joueur doit être près du portail qu'il a déclenché (pas seulement dans le camp)
+	if
+		root == nil
+		or portal == nil
+		or not portal:IsA("BasePart")
+		or (root.Position - portal.Position).Magnitude > PORTAL_REACH
+	then
+		return
+	end
 	-- Le prompt n'est déclenchable que de près, mais on revérifie : le joueur doit être dans le camp
 	if zone == nil or root == nil or not LobbyConfig.isInside(root.Position) or not canTravel(player) then
 		return
@@ -82,7 +95,7 @@ local function returnToCamp(player: Player)
 	local nearPortal = false
 	for _, zone in ZoneConfig.ZONES do
 		local _, portal = LobbyConfig.getZoneEntry(zone)
-		if (root.Position - portal).Magnitude < 20 then
+		if (root.Position - portal).Magnitude < PORTAL_REACH then
 			nearPortal = true
 			break
 		end
@@ -97,7 +110,7 @@ end
 local function onPromptTriggered(prompt: ProximityPrompt, player: Player)
 	local action = prompt:GetAttribute(Constants.LOBBY_ACTION)
 	if action == "Portal" then
-		travelToZone(player, prompt:GetAttribute(Constants.TARGET_ATTRIBUTES.ZONE_ID))
+		travelToZone(player, prompt:GetAttribute(Constants.TARGET_ATTRIBUTES.ZONE_ID), prompt.Parent)
 	elseif action == "Return" then
 		returnToCamp(player)
 	end

@@ -4,7 +4,7 @@
 
 local EconomyConfig = {
 	CURRENCY_NAME = "Pièces",
-	CURRENCY_ICON = "🪙",
+	CURRENCY_ICON = "💰",
 
 	-- Pièces gagnées par capture, selon la rareté du monstre
 	CAPTURE_REWARDS = table.freeze({

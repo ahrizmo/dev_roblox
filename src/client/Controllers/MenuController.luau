@@ -84,11 +84,11 @@ local function rebuildBar()
 	for index, entry in entries do
 		local button = Instance.new("TextButton")
 		button.LayoutOrder = index
-		button.Size = UDim2.fromOffset(130, 44)
+		button.Size = UDim2.fromOffset(118, 44)
 		button.BackgroundColor3 = Color3.fromRGB(28, 30, 46)
 		button.BackgroundTransparency = 0.1
 		button.Font = Enum.Font.GothamBold
-		button.TextSize = 16
+		button.TextSize = 15
 		button.TextColor3 = Color3.new(1, 1, 1)
 		button.Text = entry.label
 		button.Parent = frame
@@ -179,13 +179,16 @@ function MenuController.init()
 	local screen = Window.getScreen()
 	local frame = Instance.new("Frame")
 	frame.Name = "MenuBar"
-	frame.AnchorPoint = Vector2.new(0, 1)
-	frame.Position = UDim2.new(0, 16, 1, -16)
-	frame.Size = UDim2.fromOffset(570, 44) -- 4 boutons de 130
+	-- Colonne à gauche, centrée en hauteur : laisse libres le bas de l'écran (barre d'objets de Roblox
+	-- au centre, endurance) et le coin bas-gauche (joystick tactile).
+	frame.AnchorPoint = Vector2.new(0, 0.5)
+	frame.Position = UDim2.new(0, 16, 0.5, 0)
+	frame.Size = UDim2.fromOffset(118, 0)
+	frame.AutomaticSize = Enum.AutomaticSize.Y -- s'allonge avec le nombre de menus
 	frame.BackgroundTransparency = 1
 	frame.Parent = screen
 	local layout = Instance.new("UIListLayout")
-	layout.FillDirection = Enum.FillDirection.Horizontal
+	layout.FillDirection = Enum.FillDirection.Vertical
 	layout.Padding = UDim.new(0, 8)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = frame
@@ -197,7 +200,7 @@ function MenuController.start()
 	local requestUpgrade = Remotes.getEvent("RequestUpgradeGrapple")
 	MenuController.addEntry({
 		id = "grapples",
-		label = "🪝 Grappins",
+		label = "🎣 Grappins",
 		title = "Mes grappins",
 		order = 1,
 		render = function(container)

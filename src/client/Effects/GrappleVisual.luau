@@ -154,6 +154,25 @@ function GrappleVisual.new(
 	light.Brightness = 1.5
 	light.Parent = projectile
 
+	if stats.trail then
+		-- Style de corde rare : traînée lumineuse (dégradé corde -> projectile), purement visuel
+		local top = Instance.new("Attachment")
+		top.Position = Vector3.new(0, GrappleConfig.PROJECTILE_SIZE * 0.6, 0)
+		top.Parent = projectile
+		local bottom = Instance.new("Attachment")
+		bottom.Position = Vector3.new(0, -GrappleConfig.PROJECTILE_SIZE * 0.6, 0)
+		bottom.Parent = projectile
+		local trail = Instance.new("Trail")
+		trail.Attachment0 = top
+		trail.Attachment1 = bottom
+		trail.Color = ColorSequence.new(stats.ropeColor, stats.projectileColor)
+		trail.Transparency = NumberSequence.new(0.1, 1)
+		trail.Lifetime = 0.35
+		trail.LightEmission = 1
+		trail.FaceCamera = true
+		trail.Parent = projectile
+	end
+
 	local burst = createBurst(endAttachment, stats.projectileColor)
 	projectile.Parent = getEffectsFolder()
 

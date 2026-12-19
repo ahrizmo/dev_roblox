@@ -11,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
+local QualityManager = require(script.Parent.Parent.Effects.QualityManager)
 local RarityConfig = require(ReplicatedStorage.Shared.Config.RarityConfig)
 
 type Joint = {
@@ -70,6 +71,8 @@ local function createNameTag(root: BasePart, def: MonsterConfig.MonsterDef)
 	billboard.StudsOffset = Vector3.new(0, def.hitbox.Y / 2 + 1.2, 0)
 	billboard.MaxDistance = MonsterConfig.NAME_DISTANCE
 	billboard.LightInfluence = 0
+	billboard.Enabled = QualityManager.getShowNames()
+	CollectionService:AddTag(billboard, QualityManager.NAME_TAG) -- tag local : réglage « noms des monstres »
 
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
@@ -241,8 +244,9 @@ local function onRenderStep(dt: number)
 	end
 	local cameraPosition = camera.CFrame.Position
 	local now = os.clock()
+	local animationDistance = QualityManager.getAnimationDistance()
 	for _, entry in animated do
-		if (entry.root.Position - cameraPosition).Magnitude <= MonsterConfig.ANIMATION_DISTANCE then
+		if (entry.root.Position - cameraPosition).Magnitude <= animationDistance then
 			animate(entry, now, dt)
 		else
 			entry.lastPosition = entry.root.Position
