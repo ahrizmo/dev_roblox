@@ -262,7 +262,9 @@ Nom de l'expérience / place Roblox actuelle : **Hook Hunters** (placeId 1247727
   Engrenox (Épique), Cheminor (Légendaire), Fulgurouage (Mythique), **Lycanforge (Secret, 0,5 %, compte pour la collection)**.
 - **Lycanforge** = golem-loup de `wolf-golem/wolf_golem.blend` (165 blocs, ~6 studs), exporté par
   `tools/blender/export_voxel_model.py` vers `src/shared/Config/VoxelModels/Lycanforge.luau` (généré, ne pas éditer) ;
-  converti par `voxelModel()` dans `MonsterConfig` (tête, pattes, bras animés).
+  converti par `voxelModel()` dans `MonsterConfig` (tête, pattes, bras animés). Régénérer (racine du repo) :
+  `& "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" --background --factory-startup wolf-golem\wolf_golem.blend --python tools\blender\export_voxel_model.py -- src\shared\Config\VoxelModels\Lycanforge.luau Lycanforge WolfGolem 1.2`
+  (le `.blend` lui-même se reconstruit avec `wolf-golem/build_wolf_golem.py`, qui fait aussi les rendus).
 - **Articulations** : `PartDef.pivot` (attribut `Pivot` du Motor6D) = point autour duquel tourne la part pour son rôle ;
   indispensable en voxel (tous les blocs d'une patte tournent autour de la hanche). Sans pivot : centre de la part.
 - Aperçu `Workspace.WolfGolem_Preview` posé dans Studio pendant les essais (hors repo) : à supprimer avant publication.
@@ -370,6 +372,7 @@ dev_roblox/
 ├── .vscode/                # Réglages + extensions recommandées (versionnés)
 ├── .mcp.json               # Serveur MCP Roblox Studio (pilotage de Studio par Claude Code)
 ├── .claude/skills/         # Skills Claude Code du projet (voir « Skills Claude Code » ci-dessous)
+├── wolf-golem/             # Modèle voxel de Lycanforge : script Blender, .blend, rendus de contrôle
 ├── assets/sounds/          # Effets sonores générés (.wav), à importer dans Roblox
 ├── assets/monsters/
 │   ├── fbx/                # Modèles générés par Blender, à importer dans Studio
