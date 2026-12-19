@@ -209,6 +209,11 @@ local function roleRotation(role: string, t: number, moving: number): CFrame
 		return CFrame.Angles(math.sin(t * 10) * 0.5 * moving, 0, 0)
 	elseif role == "legB" then
 		return CFrame.Angles(-math.sin(t * 10) * 0.5 * moving, 0, 0)
+	elseif role == "blink" then
+		-- Clignement : les yeux rentrent dans le corps (vers +Z, l'arrière) 0,15 s toutes les 4 s.
+		return if t % 4 < 0.15 then CFrame.new(0, 0, 0.15) else CFrame.identity
+	elseif role == "swing" then
+		return CFrame.Angles(math.sin(t * 2.6) * (0.12 + 0.18 * moving), 0, 0)
 	end
 	return CFrame.identity
 end

@@ -12,13 +12,16 @@
 -- - Blink  : se promène, et se téléporte un peu plus loin quand un joueur approche (recharge blinkCooldown).
 -- Après une fuite pendant le mini-jeu, le monstre panique quelques secondes (fuite rapide).
 
+local Falotin = require(script.Parent.VoxelModels.Falotin)
 local RarityConfig = require(script.Parent.RarityConfig)
 
 export type Behavior = "Wander" | "Flee" | "Blink"
 export type AnimStyle = "Hop" | "Bob" | "Float"
 -- Rôle d'une part pour l'animation : body (suit le mouvement global), head (balancement), wingL / wingR
 -- (battement), legA / legB (marche, en opposition), orbit (tourne autour du centre), glow (lumière qui pulse).
-export type PartRole = "body" | "head" | "wingL" | "wingR" | "legA" | "legB" | "orbit" | "glow"
+-- swing : se balance d'avant en arrière autour de son pivot (lanterne suspendue) ; blink : rentre un instant
+-- dans le corps (clignement des yeux voxel : un Motor6D ne peut pas écraser une part).
+export type PartRole = "body" | "head" | "wingL" | "wingR" | "legA" | "legB" | "orbit" | "glow" | "swing" | "blink"
 export type PartShape = "Block" | "Ball" | "Cylinder" | "Wedge"
 
 export type PartDef = {
@@ -92,6 +95,67 @@ local function eyes(y: number, z: number, spacing: number, size: number): { Part
 	}
 end
 
+-- Matériaux des modèles voxel exportés de Blender (tools/blender/export_voxel_model.py).
+local VOXEL_GLOW = { spot = true, eye = true, lamp = true }
+local VOXEL_METAL = { iron = true, iron_dk = true }
+
+-- Convertit les blocs d'un modèle voxel exporté en parts animables (repère « depuis le sol » -> repère du Root) :
+-- Head -> head (pivot en bas du groupe), Extras -> swing (pivot en haut : crochet), Eyes -> blink,
+-- bloc `glowMaterial` -> glow avec une lumière. Le reste suit le corps.
+local function voxelModel(
+	blocks: { Falotin.Block },
+	rootHeight: number,
+	glowMaterial: string,
+	glowLight: Color3
+): { PartDef }
+	type Extent = { minY: number, maxY: number, sumX: number, sumZ: number, count: number }
+	local extents: { [string]: Extent } = {}
+	for _, block in blocks do
+		if block.group == "Head" or block.group == "Extras" then
+			local e = extents[block.group] or { minY = math.huge, maxY = -math.huge, sumX = 0, sumZ = 0, count = 0 }
+			local p = block.position
+			e.minY = math.min(e.minY, p.Y)
+			e.maxY = math.max(e.maxY, p.Y)
+			e.sumX += p.X
+			e.sumZ += p.Z
+			e.count += 1
+			extents[block.group] = e
+		end
+	end
+	local shift = Vector3.new(0, rootHeight, 0)
+	local parts: { PartDef } = {}
+	for _, block in blocks do
+		local e = extents[block.group]
+		local role: PartRole = if block.group == "Head"
+			then "head"
+			elseif block.group == "Extras" then "swing"
+			elseif block.group == "Eyes" then "blink"
+			elseif block.material == glowMaterial then "glow"
+			else "body"
+		local material = if VOXEL_GLOW[block.material]
+			then Enum.Material.Neon
+			elseif VOXEL_METAL[block.material] then Enum.Material.Metal
+			else Enum.Material.SmoothPlastic
+		local def = part(
+			block.name,
+			"Block",
+			Vector3.new(block.x.Magnitude, block.y.Magnitude, block.z.Magnitude),
+			CFrame.new(-shift) * CFrame.fromMatrix(block.position, block.x.Unit, block.y.Unit, block.z.Unit),
+			Color3.fromHex(block.color),
+			material,
+			role,
+			nil,
+			if block.material == glowMaterial then glowLight else nil
+		)
+		if e then
+			local y = if block.group == "Head" then e.minY else e.maxY
+			def.pivot = Vector3.new(e.sumX / e.count, y, e.sumZ / e.count) - shift
+		end
+		table.insert(parts, def)
+	end
+	return parts
+end
+
 local function concat(...: { PartDef }): { PartDef }
 	local result = {}
 	for _, list in { ... } do
@@ -138,6 +202,25 @@ local MONSTERS: { MonsterDef } = {
 				"head"
 			),
 		}, eyes(0.4, -1.35, 0.6, 0.7)),
+	},
+	{
+		-- Petit champignon violet aux taches lumineuses, une lanterne pendue dans le dos ; modèle voxel
+		-- de tools/blender/build_falotin.py (assets/monsters/falotin/).
+		id = "Falotin",
+		displayName = "Falotin",
+		rarity = "Common",
+		zone = "EnchantedForest",
+		spawnWeight = 40,
+		behavior = "Wander",
+		walkSpeed = 5,
+		fleeSpeed = 11,
+		detectRadius = 0,
+		blinkDistance = NumberRange.new(0),
+		blinkCooldown = 0,
+		hitbox = Vector3.new(4.4, 4.2, 4.4),
+		rootHeight = 2.1,
+		anim = { style = "Hop", speed = 3, amplitude = 0.4 },
+		parts = voxelModel(Falotin, 2.1, "lamp", Color3.fromHex("ffb444")),
 	},
 	{
 		-- Gland dodu qui se dandine, chapeau en écorce.

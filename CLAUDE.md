@@ -304,6 +304,23 @@ Nom de l'expérience / place Roblox actuelle : **Hook Hunters** (placeId 1247727
   indispensable en voxel (tous les blocs d'une patte tournent autour de la hanche). Sans pivot : centre de la part.
 - Aperçu `Workspace.WolfGolem_Preview` (posé dans Studio pendant les essais, hors repo) : supprimé de la place le 19/12/2026.
 
+### Falotin, premier monstre voxel de la forêt (19/12/2026, d'après une image « champignon-lanterne » du porteur du projet) — à tester
+- **Falotin** (Commun, Forêt enchantée, poids 40, `Wander`, `Hop`) : champignon violet à taches cyan lumineuses, pied crème
+  moussu, yeux carrés, lanterne pendue dans le dos. ~4 studs, 92 blocs.
+- Source : `tools/blender/build_falotin.py` (re-exécutable ; `--anim` rend aussi l'animation Blender, `--norender` pour aller vite) ->
+  `assets/monsters/falotin/` (`.blend`, rendus, planche d'animation). Export :
+  `& "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" --background --factory-startup assets\monsters\falotin\falotin.blend --python tools\blender\export_voxel_model.py -- src\shared\Config\VoxelModels\Falotin.luau Falotin Falotin 1.8`
+  puis `stylua src` (le fichier généré n'est pas formaté).
+- `MonsterConfig.voxelModel(blocs, rootHeight, matériauLumineux, couleur)` (version simplifiée de l'ancienne aide de la Fonderie) :
+  groupe Blender `Head` -> rôle `head` (pivot en bas), `Extras` -> `swing` (pivot en haut), `Eyes` -> `blink`, matériau lumineux -> `glow`.
+  Matériaux `spot` / `eye` / `lamp` en Neon, `iron*` en Metal.
+- Nouveaux rôles d'animation (`MonsterVisualsController`) : `swing` (balancement autour du pivot, plus ample en marchant) et
+  `blink` (les yeux rentrent 0,15 s toutes les 4 s : un Motor6D ne peut pas écraser une part).
+- L'animation Blender (saut écrasé, rebond du chapeau, lanterne, clignement) sert d'aperçu ; en jeu, c'est l'animation en code.
+- Vérifié dans Studio (19/12/2026, via le MCP, en Play) : modèle construit (93 pièces), posé au sol, lanterne et yeux animés côté
+  client, aucune erreur. Capture d'écran impossible (vue noire) : **rendu visuel à valider par le porteur du projet**.
+  Nouvelle map : aucun monstre ne s'y promène encore (`MapMode`), il n'apparaît que dans l'ancienne forêt.
+
 ### Lobby de spawn : le camp des chasseurs (hors feuille de route, demandé le 19/12/2026)
 - Choix du porteur du projet : style **camp de chasseurs** ; portails vers les zones, autel d'invocation, tableau des
   meilleurs, zone sûre ; branche `feature/spawn-lobby` (partie de `feature/step7-gacha`).
@@ -358,6 +375,39 @@ Remplace à terme le camp, l'île flottante et les zones actuelles. Hors des 11 
   - **Tags posés** (`CollectionService`) pour les systèmes futurs : `LaneBase`, `LaneDefenseLine`, `LaneSlot` (attributs
     `Lane`, `Slot`), `LaneEnemySpawn`, `PortalMembrane`, `PortalPad`, `ShopCounter`, `BossSpawnPoint`, `WorldEntry`,
     `WorldReturnPortal`.
+- **Reconception visuelle (plan validé le 19/12/2026)** : style voxel cartoon ; les arches de la terrasse restent un raccourci
+  de téléportation (à réassigner d'est en ouest : Dimension, Forêt, Désert, Volcan, Glace, Îles célestes, sans les déplacer) ;
+  bâtiments : ouest Atelier (−40), Magasin de grappins (−18), Salle d'invocation (deux lots fusionnés, porte Z 26) ;
+  est Missions (−40), Événements (−18), Cosmétique (18), Bestiaire (40) ; Classements = grand tableau dans le coin nord-ouest
+  du plateau (X −62 à −26, Z −61 à −45, réservé). Ordre : hub → bâtiments → ponts → entrées des îles → défense → éclairage.
+  - **Hub fait** (version de place 67) : motifs de la place (`Hub.Plaza.Inlays`), spawn en marbre avec rosace et bornes
+    (`Hub.Spawn.Emblem`) et **4 passages** dans sa bordure (seuil + marche de 0.5 ; avant, on ne pouvait pas remonter sur le
+    spawn), monument-fontaine en (0, 8.6, 31) avec les 6 emblèmes des mondes tournés vers leur pont (`Hub.Monument.HookMonument`,
+    remplace `HookStatue`), allées et parvis des bâtiments (`Hub.Paths.ShopWalks`), 7 jardins + haies + bancs (`Hub.Gardens`),
+    4 poteaux à flèches (`Hub.Props.Signposts`, remplacent `Hub.Props.Signs`). Hub : 630 parts, 7 lumières.
+  - **Bâtiments faits** (version de place 70) : `Map.Shops` = `Shop_Upgrades`, `Shop_GrappleStore`, `Shop_Summoning`
+    (24 × 40, ailes `Free` / `Premium`), `Shop_Missions`, `Shop_Events`, `Shop_Cosmetics`, `Shop_Bestiary` (attribut `ShopId`)
+    + `Board_Leaderboards` (coin nord-ouest, panneaux `PanelCoins` / `PanelCaptures` à 5 lignes `Row1`…`Row5`, encore vides).
+    Coques 24 × 18, murs 11 de haut, toit à deux pans en `WedgePart` (la pente d'une WedgePart monte vers son +Z local),
+    porte ouverte de 6, intérieur visitable, comptoir tagué `ShopCounter` (+ `ShopId`, `Wing` pour l'invocation) et PNJ
+    en blocs sans script derrière (attribut `NpcName`). Missions et Événements affichent « bientôt » (aucun système).
+    Une boutique ≤ 200 parts ; Map : 2 075 parts, 16 lumières, 1 émetteur de particules.
+  - **Silhouette et relief** (version de place 73, demande du porteur du projet : « moins carré, du relief ») :
+    - Chaque bâtiment a un sous-modèle `Silhouette` : socle en pierre, pignon de façade qui dépasse du toit (à gradins :
+      Atelier, Missions, Bestiaire ; arrondi : Magasin, Événements, Cosmétique ; à gradins larges : Invocation), tourelle
+      d'angle à l'arrière posée sur les murs (deux pour l'Invocation) et lucarne. Invocation 228 parts, Bestiaire 218
+      (au-dessus du budget indicatif de 200, accepté).
+    - Les 6 îles (`Worlds/<Id>/Island`) ne sont plus des dalles carrées : `Top` = bandes de 12 suivant un contour arrondi
+      bruité (rayon ~146, bord droit côté pont et entrée), `Underside` = paliers de roche dentelés + pics suspendus, `Relief`
+      = collines en terrasses (crêtes sur les flancs, hauteurs à l'intérieur), rochers, mares (eau, lave, glace, vide) et
+      décor du thème (arbres et champignons, colonnes et palmiers, fissures de lave et obsidienne, sapins enneigés et pics
+      de glace, nuages et obélisques, éclats flottants). Allée entrée → lieu remarquable et esplanade d'entrée laissées libres.
+      Repère de l'île et couches d'origine gardés en attributs de `Island` (`Frame`, `TopY`, `Layers`). 226 à 311 parts par île.
+    - Map : 3 812 parts, 18 lumières. Ponts → entrées testés à pied (Forêt, Îles célestes) ; les 7 portes testées.
+  - La copie `ServerStorage.MapBackups` n'a plus de tags (gardés dans l'attribut `_BackupTags`) : sinon les futurs
+    systèmes qui lisent `GetTagged` compteraient ses comptoirs, voies et portails en double.
+  - Sauvegardes : version de place 60 (avant), copie `ServerStorage.MapBackups.Map_v60_avant_reconception`, et
+    `assets/map-backups/map_v60.json` (toutes les pièces : classe, CFrame, taille, couleur, matériau, attributs, tags).
 - Étapes du chantier : 1 plan (validé) → 2 hub → 3 champ de bataille → 4 portails → 5 mondes (Forêt d'abord) →
   6 boutiques + arène des boss → 7 optimisation. Une étape n'est commencée qu'après validation de la précédente.
 - **Repères** : avant = nord = −Z (le joueur regarde vers −Z à l'apparition), sol à Y = 0.2.
@@ -501,6 +551,7 @@ dev_roblox/
 │   ├── generate_sounds.py  # Synthèse des effets sonores : py tools/generate_sounds.py assets/sounds
 │   └── blender/
 │       ├── generate_monsters.py   # Modèles lisses des monstres (ancien style, Blender en ligne de commande)
+│       ├── build_falotin.py       # Falotin (monstre voxel) : modèle, rendus, animation Blender
 │       └── export_voxel_model.py  # Modèle voxel .blend -> module Luau de blocs (Config/VoxelModels)
 ├── tests/run.luau          # Tests de la logique pure (Lune) : probabilités du gacha, pity, tirage pondéré
 └── src/
