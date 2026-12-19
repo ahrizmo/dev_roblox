@@ -1,4 +1,4 @@
-# CI : formatage, lint et build Rojo. Ne publie rien sur Roblox.
+# CI : formatage, lint, build Rojo et tests de la logique pure (Lune). Ne publie rien sur Roblox.
 # Les versions des outils viennent de rokit.toml (une seule source de vérité avec le poste local).
 name: CI
 
@@ -59,15 +59,21 @@ jobs:
           rojo --version
           stylua --version
           selene --version
+          lune --version
 
       - name: Formatage (StyLua)
-        run: stylua --check $CODE_DIRS
+        run: stylua --check $CODE_DIRS tests
 
       - name: Lint (Selene)
         run: selene $CODE_DIRS
 
       - name: Build (Rojo)
         run: rojo build default.project.json -o build.rbxlx
+
+      # Probabilités affichées = probabilités réelles, pity, tirage pondéré (exigence de l'étape 7).
+      # Le nom du job ne change pas : il est exigé par la protection de la branche main.
+      - name: Tests (Lune)
+        run: lune run tests/run
 
       # S'exécute même en cas d'échec, avant la sauvegarde du cache (étape "post" d'actions/cache).
       - name: Retirer le jeton de Rokit

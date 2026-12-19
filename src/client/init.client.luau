@@ -15,7 +15,14 @@ local function register(name: string, controller: Controller)
 	table.insert(order, name)
 end
 
+register("HudController", require(script.Controllers.HudController))
+register("MenuController", require(script.Controllers.MenuController))
+register("GachaController", require(script.Controllers.GachaController))
 register("SprintController", require(script.Controllers.SprintController))
+register("GrappleController", require(script.Controllers.GrappleController))
+register("CaptureController", require(script.Controllers.CaptureController))
+register("MonsterVisualsController", require(script.Controllers.MonsterVisualsController))
+register("DebugController", require(script.Controllers.DebugController)) -- actif dans Studio uniquement
 
 for _, name in order do
 	controllers[name].init()
@@ -23,5 +30,7 @@ end
 for _, name in order do
 	task.spawn(controllers[name].start)
 end
+
+require(script.Effects.SoundPlayer).startMusic() -- musique d'ambiance (si un id est configuré)
 
 print(`[Client] {#order} contrôleur(s) démarré(s)`)

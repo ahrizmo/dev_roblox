@@ -1,0 +1,227 @@
+--!nocheck
+-- Tests automatiques de la logique pure (gacha, tirage pondéré), lancés par Lune en local et dans la CI :
+--   lune run tests/run
+-- Les modules du jeu utilisent `require(script.Parent.X)` (Roblox) : ce chargeur reproduit ce `script`
+-- en lisant les fichiers de src/shared, sans modifier le code du jeu.
+
+local fs = require("@lune/fs")
+local luau = require("@lune/luau")
+local process = require("@lune/process")
+
+local cache = {}
+
+local function loadModule(path: string)
+	if cache[path] then
+		return cache[path]
+	end
+	local folder = path:match("^(.*)/[^/]+$")
+	local function child(dir: string)
+		return setmetatable({}, {
+			__index = function(_, name)
+				if name == "Parent" then
+					return child(dir:match("^(.*)/[^/]+$"))
+				end
+				return { __path = `{dir}/{name}.luau` }
+			end,
+		})
+	end
+	local env = setmetatable({
+		script = { Parent = child(folder) }, -- `script` = le module ; script.Parent = son dossier
+		require = function(target)
+			return loadModule(target.__path)
+		end,
+	}, { __index = _G })
+	local chunk = luau.load(fs.readFile(path), { debugName = path, environment = env })
+	local result = chunk()
+	cache[path] = result
+	return result
+end
+
+local GachaConfig = loadModule("src/shared/Config/GachaConfig.luau")
+local GachaLogic = loadModule("src/shared/Modules/GachaLogic.luau")
+local WeightedRandom = loadModule("src/shared/Modules/WeightedRandom.luau")
+
+local failures = 0
+local passed = 0
+
+local function test(name: string, fn: () -> ())
+	local ok, err = pcall(fn)
+	if ok then
+		passed += 1
+		print(`  ok    {name}`)
+	else
+		failures += 1
+		print(`  ÉCHEC {name}\n        {err}`)
+	end
+end
+
+local function near(a: number, b: number, tolerance: number, what: string)
+	if math.abs(a - b) > tolerance then
+		error(`{what} : attendu {b}, obtenu {a} (tolérance {tolerance})`, 2)
+	end
+end
+
+-- Générateur déterministe (Park-Miller, produits < 2^47 donc exacts en double) : mêmes résultats à chaque CI
+local MODULUS = 2147483647
+local function seededRng(seed: number)
+	local state = seed % MODULUS
+	return {
+		NextNumber = function(_self)
+			state = (state * 48271) % MODULUS
+			return (state - 1) / (MODULUS - 1)
+		end,
+	}
+end
+
+-- Générateur qui renvoie une suite de valeurs imposées
+local function fixedRng(values: { number })
+	local i = 0
+	return {
+		NextNumber = function(_self)
+			i += 1
+			return values[(i - 1) % #values + 1]
+		end,
+	}
+end
+
+print("WeightedRandom")
+test("les probabilités font 100 %", function()
+	local odds = WeightedRandom.odds({ 1, 2, 7 }, function(w)
+		return w
+	end)
+	near(odds[1] + odds[2] + odds[3], 1, 1e-12, "somme")
+	near(odds[3], 0.7, 1e-12, "poids 7/10")
+end)
+test("les poids nuls ou négatifs ne sortent jamais", function()
+	local entries = { { id = "a", w = 0 }, { id = "b", w = -3 }, { id = "c", w = 1 } }
+	for _, roll in { 0, 0.5, 0.999999 } do
+		local picked = WeightedRandom.pick(entries, function(e)
+			return e.w
+		end, fixedRng({ roll }))
+		assert(picked.id == "c", `tirage {roll} -> {picked.id}`)
+	end
+end)
+test("tirage exact aux bornes des intervalles", function()
+	local entries = { { id = "a", w = 1 }, { id = "b", w = 3 } }
+	local function pickAt(roll)
+		return WeightedRandom.pick(entries, function(e)
+			return e.w
+		end, fixedRng({ roll })).id
+	end
+	assert(pickAt(0) == "a" and pickAt(0.2499) == "a", "a = [0 ; 0,25[")
+	assert(pickAt(0.25) == "b" and pickAt(0.9999) == "b", "b = [0,25 ; 1[")
+end)
+
+for bannerId, banner in GachaConfig.BANNERS do
+	print(`Bannière {bannerId}`)
+	local function weightOf(item)
+		return item.weight
+	end
+
+	test("probabilités affichées = poids / somme des poids", function()
+		local total = 0
+		for _, item in banner.items do
+			assert(item.weight > 0, `poids non positif : {item.id}`)
+			total += item.weight
+		end
+		local odds = GachaLogic.odds(banner, 0)
+		local sum = 0
+		for _, item in banner.items do
+			near(odds[item.id], item.weight / total, 1e-12, item.id)
+			sum += odds[item.id]
+		end
+		near(sum, 1, 1e-9, "somme")
+	end)
+
+	test("identifiants uniques, prix en fragments et fragments de doublon définis", function()
+		local seen = {}
+		for _, item in banner.items do
+			assert(not seen[item.id], `doublon dans la bannière : {item.id}`)
+			seen[item.id] = true
+			assert(GachaConfig.FRAGMENT_PRICES[item.id], `pas d'échange en fragments pour {item.id}`)
+			assert(GachaConfig.DUPLICATE_FRAGMENTS[item.rarity], `pas de fragments de doublon pour {item.rarity}`)
+		end
+	end)
+
+	test("probabilités réelles (200 000 tirages sans pity) = probabilités affichées", function()
+		local rng = seededRng(12345)
+		local counts = {}
+		local draws = 200000
+		for _ = 1, draws do
+			local item = WeightedRandom.pick(banner.items, weightOf, rng)
+			counts[item.id] = (counts[item.id] or 0) + 1
+		end
+		local odds = GachaLogic.odds(banner, 0)
+		for _, item in banner.items do
+			local p = odds[item.id]
+			-- tolérance de 5 écarts-types (binomiale) + petit plancher
+			local tolerance = 5 * math.sqrt(p * (1 - p) / draws) + 1e-4
+			near((counts[item.id] or 0) / draws, p, tolerance, item.id)
+		end
+	end)
+
+	test("le pity garantit une rareté protégée au tirage n° threshold", function()
+		-- rng qui tire toujours le tout premier objet (le plus commun) : sans pity, jamais de rareté protégée
+		local rng = fixedRng({ 0 })
+		local pity = 0
+		for drawIndex = 1, banner.pity.threshold do
+			local item
+			item, pity = GachaLogic.draw(banner, pity, rng)
+			local protected = banner.pity.rarities[item.rarity] == true
+			if drawIndex < banner.pity.threshold then
+				assert(not protected, `rareté protégée trop tôt (tirage {drawIndex})`)
+			else
+				assert(protected, `pas de garantie au tirage {drawIndex} : {item.id}`)
+				assert(pity == 0, "le compteur doit revenir à 0")
+			end
+		end
+	end)
+
+	test("probabilités affichées pendant le pity = tirage pondéré parmi les raretés protégées", function()
+		local pityCount = banner.pity.threshold - 1
+		assert(GachaLogic.isPityDraw(banner, pityCount), "pity attendu")
+		local odds = GachaLogic.odds(banner, pityCount)
+		local total, sum = 0, 0
+		for _, item in banner.items do
+			if banner.pity.rarities[item.rarity] then
+				total += item.weight
+			end
+		end
+		assert(total > 0, "aucun objet protégé dans la bannière")
+		for _, item in banner.items do
+			local expected = if banner.pity.rarities[item.rarity] then item.weight / total else 0
+			near(odds[item.id], expected, 1e-12, item.id)
+			sum += odds[item.id]
+		end
+		near(sum, 1, 1e-9, "somme")
+		-- et le tirage réel pendant le pity suit ces probabilités
+		local rng = seededRng(777)
+		local counts, draws = {}, 50000
+		for _ = 1, draws do
+			local item = GachaLogic.draw(banner, pityCount, rng)
+			counts[item.id] = (counts[item.id] or 0) + 1
+		end
+		for _, item in banner.items do
+			local p = odds[item.id]
+			local tolerance = 5 * math.sqrt(p * (1 - p) / draws) + 1e-4
+			near((counts[item.id] or 0) / draws, p, tolerance, `pity {item.id}`)
+		end
+	end)
+
+	test("obtenir une rareté protégée remet le compteur à zéro, sinon il augmente", function()
+		for _, item in banner.items do
+			local nextPity = GachaLogic.nextPity(banner, 10, item)
+			local expected = if banner.pity.rarities[item.rarity] then 0 else 11
+			assert(nextPity == expected, `{item.id} : {nextPity} au lieu de {expected}`)
+		end
+	end)
+
+	test("le dixième tirage coûte au plus 10 tirages simples", function()
+		assert(banner.tenCostCoins <= banner.costCoins * 10, "×10 plus cher que 10 × ×1")
+	end)
+end
+
+print(`\n{passed} réussis, {failures} échoués`)
+if failures > 0 then
+	process.exit(1)
+end

@@ -148,7 +148,15 @@ local function updatePlayer(player: Player, state: SprintState, dt: number, now:
 		state.isExhausted = false
 	end
 
-	local targetSpeed = if state.isSprinting then SprintConfig.SPRINT_SPEED else SprintConfig.WALK_SPEED
+	-- Pendant un mini-jeu de capture, le joueur est immobilisé.
+	local isCapturing = player:GetAttribute(ATTR.IS_CAPTURING) == true
+	if isCapturing then
+		state.isSprinting = false
+	end
+	local targetSpeed = if isCapturing
+		then 0
+		elseif state.isSprinting then SprintConfig.SPRINT_SPEED
+		else SprintConfig.WALK_SPEED
 	if humanoid.WalkSpeed ~= targetSpeed then
 		humanoid.WalkSpeed = targetSpeed
 	end

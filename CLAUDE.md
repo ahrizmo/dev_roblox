@@ -7,7 +7,10 @@ Langue de travail : **français** (code et identifiants en anglais, commentaires
 
 ---
 
-## 1. Présentation du jeu — **Monster Grab**
+## 1. Présentation du jeu — **Hook Hunters**
+
+> Nom choisi le 19/12/2026 (« Monster Grab », le nom initial, était déjà pris sur Roblox).
+> Le nom affiché vient de `Constants.GAME_NAME`. Vérifier sa disponibilité sur Roblox avant publication.
 
 Jeu de collection : le joueur **capture des monstres à distance avec un grappin magique**, puis
 réussit un **mini-jeu de capture façon pêche** (jauge à remplir en cliquant pendant que le monstre résiste).
@@ -40,16 +43,19 @@ des zones plus difficiles avec des monstres plus rares.
 | # | Étape | État |
 |---|---|---|
 | 1 | Fondations : architecture, remotes, sprint + endurance | **Validée** (testée dans Studio par le porteur du projet) |
-| 2 | Grappin : projectile, corde, détection, effets | À faire |
-| 3 | Mini-jeu de capture | À faire |
-| 4 | Monstres : raretés, spawn configurable, comportements | À faire |
-| 5 | Monnaie et récompenses | À faire |
-| 6 | Progression : améliorations, inventaire, bestiaire, zones | À faire |
-| 7 | Gacha gratuit : tirages, doublons, fragments, pity | À faire |
-| 8 | Gacha Premium : Developer Products, ProcessReceipt, probabilités, PolicyService | À faire |
-| 9 | Sauvegarde (DataStore) et sécurité | À faire |
+| 2 | Grappin : projectile, corde, détection, effets | **Validée** (testée dans Studio) |
+| 3 | Mini-jeu de capture | **Validée** (testée dans Studio) |
+| 4 | Monstres : raretés, spawn configurable, comportements | **Codée — à tester dans Studio** |
+| 5 | Monnaie et récompenses **+ base de la sauvegarde** (DataService minimal : chargement, sauvegarde régulière / à la déconnexion / `BindToClose`) | **Codée — à tester dans Studio** |
+| 6 | Progression : améliorations, inventaire, bestiaire, zones | **Codée — à tester dans Studio** |
+| 7 | Gacha gratuit : tirages, doublons, fragments, pity **+ tests automatiques des probabilités dans la CI** | **Codée — à tester dans Studio** (tests Lune OK) |
+| 8 | Gacha Premium : Developer Products, ProcessReceipt, probabilités, PolicyService **+ tests des probabilités affichées = réelles** | À faire |
+| 9 | Sauvegarde complète (verrou de session, migration, reçus) et sécurité | À faire |
 | 10 | Interface, finitions, sons, optimisation mobile | À faire |
 | 11 | Tests et publication | À faire |
+
+> **19/12/2026 : à la demande explicite du porteur du projet (« continue les autres étapes »), les étapes 5 à 7 ont été
+> codées à la suite sans attendre la validation de l'étape 4.** Elles restent toutes à tester dans Studio, dans l'ordre.
 
 ### Fonctionnalités validées
 Une fonctionnalité passe ici une fois testée dans Studio et validée par le porteur du projet.
@@ -58,8 +64,145 @@ Une fonctionnalité passe ici une fois testée dans Studio et validée par le po
   - Shift Lock désactivé (Shift = sprint).
   - Vitesse décidée par le serveur (léger délai réseau au démarrage de la course, accepté).
   - Animation de course et sons spécifiques reportés à l'étape 10 (animation par défaut de Roblox en attendant).
+- **Grappin** (étape 2) — validé : tir, corde, accroche, raté, portée, ligne de vue, multijoueur.
+- **Mini-jeu de capture** (étape 3) — validé : clics, QTE de résistance (pause), QTE final immédiat à jauge pleine,
+  combo, série, tutoriel, panneau de réglage Studio, sons générés (ids à renseigner après import).
 
-Nom de l'expérience / place Roblox actuelle : **test 1** (le jeu s'appelle Monster Grab dans le code et la doc).
+Nom de l'expérience / place Roblox actuelle : **test 1** (le jeu s'appelle Hook Hunters dans le code et la doc).
+
+### Choix de conception de l'étape 2 (grappin)
+- Le grappin est un **Tool** Roblox classique (barre d'inventaire), donné par `GrappleService` à chaque apparition.
+- Visée : **clic sur la cible** (PC), **toucher la cible** (mobile / tablette), R2 = centre de l'écran (manette).
+- Trajectoire **en ligne droite**.
+- Le client affiche le tir immédiatement (prédiction) ; le serveur valide et annonce accroche / raté à tous.
+- Cibles : tout `Model` tagué `Grabbable` avec un `PrimaryPart` (mannequins de `TestTargetService` en attendant l'étape 4).
+- Une cible ne peut être accrochée que par **un seul joueur à la fois**.
+- Retour visuel (PC) : cible survolée entourée en vert si à portée, en rouge + « Hors de portée » sinon.
+  Barre de recharge près du curseur (au-dessus de la barre d'endurance en tactile). Code : `UI/GrappleHud`.
+
+### Choix de conception de l'étape 3 (mini-jeu de capture)
+- Accroche -> `CaptureService.begin()`. Le joueur est **immobilisé** (`IsCapturing`, vitesse 0 via SprintService)
+  et la cible **s'immobilise** (attribut `IsHooked` écrit par le serveur).
+- **Simulation 100 % serveur** : le client n'envoie que ses intentions (`CaptureInput` : `"Click"` ou
+  `"Qte", promptId, keyIndex`) ; le serveur calcule la jauge, tire les touches, vérifie les délais et décide
+  capture / fuite. État envoyé au joueur 15×/s (`CaptureSnapshot`, non fiable).
+- Phase **Reel** : chaque clic remplit la jauge (`CLICK_GAIN × clickPower`), le monstre la vide en continu.
+  Clics comptés plafonnés à 10/s (anti auto-clicker).
+- Phase **QTE** (résistance, toutes les `reelDuration` s) : **la jauge et le chrono sont en pause**. Une série de
+  touches apparaît une par une (bulle + cercle qui se referme) : Q/E/R/F au clavier, X/Y/B/R1 à la manette,
+  toucher la bulle en tactile. Bonne touche à temps = petit bonus ; trop lent ou mauvaise touche = pénalité.
+  Le serveur accorde `QTE_LATENCY_GRACE` (0,25 s) de plus pour la latence. Grappin : fenêtre × `fillSpeed`,
+  pénalité ÷ `pullPower`. Nombre de touches différentes selon la rareté (`keyCount` : 2 pour Commun, 4 pour Légendaire+).
+  **Combo** : QTE sans aucune erreur = bonus `PERFECT_BONUS` + « PARFAIT ! ». Touche ratée = vibration manette.
+- **QTE final** : à l'instant où la jauge est pleine (clic, touche réussie ou combo), un dernier QTE (`finalPrompts`
+  touches) démarre **immédiatement**, première touche sans pause, quitte à interrompre un QTE de résistance. Au plus `finalAllowedMisses` erreurs = capturé ; sinon la jauge retombe à `FINAL_FAIL_GAUGE` (0,75).
+  La capture n'est **jamais** validée sans ce QTE final.
+- Fuite : jauge vide ou temps écoulé (le chrono ne tourne qu'en phase Reel). Difficulté par rareté : `CaptureConfig.DIFFICULTIES`
+  (adoucie le 19/12/2026 à la demande du porteur du projet).
+- **Série** : captures réussies d'affilée comptées par le serveur (remise à zéro sur une fuite, pas sur une annulation),
+  affichées dans le panneau et le bandeau. Le bonus de monnaie viendra à l'étape 5.
+- **Tutoriel** : bulles d'aide à la première capture et au premier QTE de chaque session (à mémoriser dans la
+  sauvegarde à l'étape 5).
+- **Réglage en direct (Studio uniquement)** : bouton « ⚙ Réglages » en haut à gauche ; `DebugTuningService` ignore
+  tout hors de Studio (`RunService:IsStudio()`). Rien n'est sauvegardé : reporter les valeurs dans `CaptureConfig`.
+- **Sons** : `tools/generate_sounds.py` (Python, bibliothèque standard) génère `assets/sounds/*.wav` ;
+  le porteur du projet les importe (Asset Manager) et colle les ids dans `SoundConfig`. Id vide = muet.
+  Musique d'ambiance : `SoundConfig.MUSIC.id`, à choisir dans le Creator Store (vide = pas de musique).
+- **Après une capture réussie seulement**, le monstre est attiré : une copie locale rétrécit et file le long de la
+  corde jusqu'au grappin (`Reeled`), puis la cible disparaît. Les mannequins réapparaissent après 4 s.
+- Commandes (phase Reel) : clic gauche (PC), bouton **TIRER** (mobile / tablette), R2 (manette). Pas d'Espace (saut).
+- `CaptureService.Captured` (Signal serveur : joueur, cible, série) : point d'accroche pour la réapparition (étape 4) et les récompenses (étape 5).
+
+### Choix de conception de l'étape 4 (monstres)
+- **6 monstres originaux** dans la Forêt enchantée (un par rareté, Commun à Mythique ; le Secret viendra plus tard) :
+  Mousselin, Glandouille, Lucioline, Champignard, Cerfeuillu, Sylvaure. Tout est dans `MonsterConfig`.
+- **Modèles** (`World/MonsterBuilder`) : un `Root` invisible (hitbox plus grande que le corps pour faciliter la visée,
+  `PrimaryPart`, ancré, déplacé par le serveur) + des parts reliées par des `Motor6D` (attribut `Role`).
+  - **Modèles Blender (prioritaires)** : générés par `tools/blender/generate_monsters.py` (lisses et détaillés, **pas de low-poly** : choix du porteur du projet ; environ 2 000 triangles max par morceau ; un objet par
+    morceau, marqueurs `MarkerOrigin/Front/Up` pour retrouver repère et échelle après import). Le script écrit aussi
+    `World/MonsterModelStyle.luau` (couleur, matériau, rôle d'animation par morceau : ne pas éditer à la main).
+  - **Repli** : tant que `ServerStorage.MonsterModels.<Id>` n'existe pas, le modèle en Parts de `MonsterConfig` est utilisé.
+- **Animations procédurales côté client** (`MonsterVisualsController`) : le client écrit `Motor6D.Transform` en local
+  (rebond, flottement, ailes, pattes, éclats en orbite, lumière qui pulse). Rien au-delà de 160 studs (mobile).
+- **Comportement selon la rareté** : Commun / Peu commun = promenade (`Wander`) ; Rare / Épique = fuient le joueur
+  proche (`Flee`) ; Légendaire / Mythique = se téléportent plus loin (`Blink`, avec recharge). Accroché = immobile ;
+  échappé du mini-jeu = panique (fuite rapide 3 s).
+- **Apparition pondérée** (`Modules/WeightedRandom`, réutilisé pour les gachas) : poids par monstre, 8 monstres max,
+  un nouveau toutes les 2,5 s, jamais à moins de 18 studs d'un joueur. Probabilités exactes affichées dans l'Output
+  au démarrage (`MonsterService.getZoneOdds` pour le bestiaire).
+- **Zone** (`ZoneConfig`) : sol + décor généré (`World/ZoneBuilder`, graine fixe) : arbres (bloquent la ligne de vue),
+  champignons lumineux, rochers. Provisoire, une vraie map Studio pourra le remplacer.
+- Les mannequins de test sont désactivés (`TestTargetService` : `ENABLED = false`).
+- Mouvement : le serveur fait `PivotTo` chaque frame pour les monstres qui bougent (simple, OK pour ~8 monstres par
+  zone). Si la charge réseau devient un problème : envoyer des cibles de déplacement et interpoler côté client.
+
+### Choix de conception de l'étape 5 (monnaie, récompenses, sauvegarde)
+- **Monnaie** : « Pièces » (`EconomyConfig`). Gain par capture selon la rareté (10 à 3 000) + **bonus de série** (+5 % par
+  capture d'affilée, plafonné à +50 %). `CurrencyService.add / spend` : appelés uniquement par des services serveur
+  (aucun remote client), montants entiers bornés. Solde répliqué : attribut `Coins` + `leaderstats` (liste des joueurs).
+- `RewardService` : écoute `CaptureService.Captured` -> pièces, captures totales, meilleure série, tutoriel terminé.
+- **Sauvegarde** (`DataService`, DataStore `PlayerData_v1`, clé `u_<UserId>`) : chargement en 3 essais, champs manquants
+  complétés (`reconcile`), sauvegarde toutes les 120 s si modifié, à la déconnexion et à l'arrêt (`BindToClose`, 25 s max).
+  Échec de chargement en jeu publié -> expulsion avec message (jamais d'écrasement par un profil vide). Studio sans accès
+  aux API -> données temporaires non sauvegardées (activer *Game Settings > Security > Studio Access to API Services*).
+  Le profil contient déjà les champs des étapes 6 et 7 (`Types.PlayerData`) pour éviter une migration.
+- Tutoriel de capture : affiché tant que `tutorialDone` est faux (sauvegardé, attribut `TutorialDone`).
+- Interface : compteur de pièces en haut à droite (`UI/CoinsHud`), gain qui s'envole après une capture.
+
+### Choix de conception de l'étape 6 (progression)
+- **7 grappins originaux** (`GrappleConfig`, un par rareté de grappin : Grappin d'apprenti, Crochet de liane, Harpon d'ambre,
+  Grappin de givre, Croc de braise, Ancre astrale, Fil du destin). Seul celui de départ est donné ; les autres viennent
+  du gacha (étape 7).
+- **Améliorations** : niveaux 1 à 10, payés en pièces (coût par rareté × 1,6 par niveau), bonus par niveau (portée,
+  vitesse, recharge, puissance, fenêtre QTE). `GrappleConfig.getStats(id, niveau)` est la seule formule (serveur et client).
+- `InventoryService` : équiper / améliorer sur demande (`RequestEquipGrapple`, `RequestUpgradeGrapple`, débit limité),
+  vérifie possession et solde. Grappin équipé répliqué en attributs `EquippedGrapple` / `GrappleLevel`, lus par
+  `GrappleService` (attributs écrits par le serveur = fiables). `addGrapple` (doublon -> fragments) pour le gacha.
+- `BestiaryService` : découverte + compteur par monstre ; **récompense de collection** (tous les monstres d'une zone)
+  une seule fois par zone. Le bestiaire affiche les chances d'apparition exactes (même fonction que le serveur).
+- **Zones** : `DesertMystery` (4 monstres originaux en Parts : Sablotin, Cactouille, Scarabelle, Mirajou ; modèles Blender
+  à faire), déblocage définitif pour 500 pièces + 15 captures via un panneau (ProximityPrompt, traité côté serveur).
+  Zone verrouillée : barrière ForceField (`CanQuery = false`), rendue traversable localement une fois débloquée ;
+  le serveur renvoie dehors toute personne entrée sans droit et refuse d'accrocher un monstre d'une zone verrouillée.
+- Interface : barre de menus en bas à gauche (`MenuController`), fenêtres construites en code (`UI/Window`,
+  `UI/GrapplesPanel`, `UI/BestiaryPanel`), notifications (`Window.toast`). Remotes : `ProgressUpdated` (état complet
+  par section), `ProgressEvent` (notifications).
+
+### Choix de conception de l'étape 7 (gacha gratuit)
+- **Payé uniquement en pièces gagnées en jeu** (300 le tirage, 2 700 les 10) + **1 tirage gratuit par jour** (vrai délai
+  de 24 h, aucun faux compte à rebours). Aucun Robux : le gacha Premium sera séparé (étape 8).
+- Bannière `Standard` (`GachaConfig`) : 6 grappins, poids sur 1 000 (Peu commun 45 %, Rare 30 %, Épique 15 %,
+  Légendaire 7 %, Mythique 2,5 %, Divin 0,5 %). Le grappin de départ n'est pas dans la bannière.
+- **Pity transparent** : après 59 tirages sans Légendaire ou mieux, le 60e est garanti dans ces raretés (tirage pondéré
+  parmi elles, probabilités affichées). Compteur par bannière sauvegardé (`gachaPity`) et affiché.
+- **Doublon** -> fragments selon la rareté ; **échange de fragments** contre le grappin de son choix (sans hasard).
+- `Modules/GachaLogic` (pur, sans API Roblox) : `poolFor`, `odds`, `draw`, `nextPity`. Le serveur tire avec `draw`
+  (RNG serveur `Random.new()`), la fenêtre affiche `odds` : **même code = probabilités affichées exactes**.
+- `GachaService` : paiement vérifié AVANT le tirage, débit limité, garde-fous au démarrage (objets et raretés cohérents
+  avec `GrappleConfig`). Remotes : `RequestGachaPull`, `RequestFragmentExchange`, `GachaResult`.
+- Interface : menu « ✨ Invocation » (`GachaController`, `UI/GachaPanel`) : probabilités exactes par objet, compteur de
+  pity, boutons ×1 / ×10 / gratuit, échange de fragments, écran de résultats.
+- **Tests automatiques** (`tests/run.luau`, Lune) : probabilités affichées = poids / somme, fréquences réelles sur
+  200 000 tirages = probabilités affichées (5 écarts-types), garantie du pity au 60e tirage, probabilités pendant le pity,
+  remise à zéro du compteur. Lancés par la CI (étape « Tests (Lune) ») et en local : `lune run tests/run`.
+
+### Import des modèles Blender dans Studio (porteur du projet)
+1. Régénérer si besoin (racine du repo) :
+   `& "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" --background --factory-startup --python tools\blender\generate_monsters.py -- assets\monsters src\server\World\MonsterModelStyle.luau`
+   (rendus de contrôle dans `assets/monsters/previews/`).
+2. Studio : Avatar / Home > **Import 3D** > `assets/monsters/fbx/<Id>.fbx` (les meshes sont publiés sur le compte du porteur).
+3. Vérifier que le Model importé contient bien les MeshParts nommées (Body, WingL…, MarkerOrigin, MarkerFront, MarkerUp).
+4. Clic droit sur le Model > **Save to File** > `assets/monsters/models/<Id>.rbxm` (nom exact de l'Id), puis supprimer
+   le Model du Workspace. Rojo le place dans `ServerStorage.MonsterModels` ; `MonsterBuilder` l'utilise automatiquement.
+
+### Assets
+Assets autorisés uniquement : créés par nous et publiés par le compte du porteur du projet, ou gratuits
+dans le Creator Store de Roblox. Pipeline prévu :
+- **Animations de monstres** : procédurales en code (pas d'upload nécessaire).
+- **Animations du joueur** : KeyframeSequence générée, puis publiée par le porteur du projet via l'Animation Editor.
+- **Modèles 3D** : lisses et détaillés (pas de low-poly), générés par script (Blender en Python) ou assemblés en Parts, exportés en `.rbxm` / `.fbx`.
+- **Effets sonores** : synthétisés par script, puis importés via l'Asset Manager. Musique : Creator Store (licence Roblox).
+- **Images d'interface** : SVG -> PNG générés, importés en Decal / Image.
 
 ---
 
@@ -67,8 +210,16 @@ Nom de l'expérience / place Roblox actuelle : **test 1** (le jeu s'appelle Mons
 
 - Remote : `https://github.com/ahrizmo/dev_roblox` (branche par défaut `main`).
 - PR #2 (fusionnée) : structure Rojo, outils, ce fichier.
-- Étape 1 en cours sur `feature/step1-foundations` : chargeurs serveur/client, remotes centralisés,
-  limiteur de débit, sprint avec endurance (serveur autoritaire), barre d'endurance, effet de FOV.
+- PR #3 (fusionnée) : étape 1 (fondations, sprint) et CI GitHub Actions.
+- `feature/step2-grapple` : étape 2 (validée) + retour de visée et indicateur de recharge.
+- `feature/step3-capture` (part de `feature/step2-grapple`) : mini-jeu de capture, raretés, effet d'attraction.
+- `feature/step4-monsters` (part de `feature/step3-capture`) : monstres, spawn pondéré, IA, décor de la forêt, modèles Blender.
+- `feature/step5-economy` (part de `feature/step4-monsters`) : pièces, récompenses, sauvegarde minimale.
+- `feature/step6-progression` (part de `feature/step5-economy`) : grappins, améliorations, bestiaire, zones.
+- `feature/step7-gacha` (part de `feature/step6-progression`) : gacha gratuit, fragments, pity, tests Lune dans la CI.
+- Protection de `main` : ruleset « main » créé par `ahrizmo` (pas de suppression, pas de force-push,
+  PR obligatoire, check `StyLua, Selene, Rojo build` obligatoire) mais **désactivé** au 19/12/2026 : à passer
+  en « Active » par `ahrizmo` (le compte `Lunarusss` n'a pas les droits d'administration).
 
 ### Mode de travail avec Studio
 Le code vit dans ce repo et est synchronisé dans Studio par **Rojo** : pas de copier-coller de scripts.
@@ -89,8 +240,11 @@ dans un dossier `assets/` mappé par Rojo (à décider à l'étape 4).
 | Selene | 0.33.0 | Analyse statique (lint) |
 | luau-lsp | 1.71.0 | Autocomplétion, vérification des types |
 | Wally | 0.3.2 | Dépendances Luau (pas encore utilisé) |
+| Lune | 0.11.2 | Exécute les tests de la logique pure hors de Roblox (`lune run tests/run`), en local et dans la CI |
 | VS Code | — | Éditeur (extensions recommandées dans `.vscode/extensions.json`) |
 | Git + GitHub CLI | — | Versionnement |
+| Blender | 5.3.1 (winget `BlenderFoundation.Blender`) | Modèles 3D des monstres générés par script (`tools/blender/`) |
+| Python | 3.10+ (déjà installé, lanceur `py`) | Scripts de génération d'assets dans `tools/` (bibliothèque standard uniquement) |
 
 Les versions sont figées dans [`rokit.toml`](rokit.toml). Pour installer exactement les mêmes : `rokit install`.
 
@@ -108,24 +262,78 @@ dev_roblox/
 ├── selene.toml             # Règles de lint (std = roblox)
 ├── .luaurc                 # Mode strict de Luau pour tout le projet
 ├── .vscode/                # Réglages + extensions recommandées (versionnés)
+├── assets/sounds/          # Effets sonores générés (.wav), à importer dans Roblox
+├── assets/monsters/
+│   ├── fbx/                # Modèles générés par Blender, à importer dans Studio
+│   ├── previews/           # Rendus de contrôle (un par monstre + _lineup.png)
+│   └── models/             # .rbxm sauvés depuis Studio -> ServerStorage.MonsterModels (Rojo)
+├── tools/
+│   ├── generate_sounds.py  # Synthèse des effets sonores : py tools/generate_sounds.py assets/sounds
+│   └── blender/generate_monsters.py # Modèles lisses des monstres (Blender en ligne de commande)
+├── tests/run.luau          # Tests de la logique pure (Lune) : probabilités du gacha, pity, tirage pondéré
 └── src/
     ├── server/                         # -> ServerScriptService.Server
     │   ├── init.server.luau            # Crée les remotes, init()/start() des services
+    │   ├── World/
+    │   │   ├── MonsterBuilder.luau     # Construit le Model d'un monstre (modèle Blender importé ou Parts)
+    │   │   ├── MonsterModelStyle.luau  # GÉNÉRÉ par le script Blender : couleurs / rôles des morceaux
+    │   │   └── ZoneBuilder.luau        # Sol et décor généré d'une zone
     │   └── Services/
-    │       └── SprintService.luau      # Endurance + WalkSpeed (autorité)
+    │       ├── SprintService.luau      # Endurance + WalkSpeed (autorité)
+    │       ├── DataService.luau        # Chargement / sauvegarde des profils (DataStore)
+    │       ├── CurrencyService.luau    # Solde de pièces (add / spend, serveur uniquement)
+    │       ├── RewardService.luau      # Récompense des captures + statistiques
+    │       ├── InventoryService.luau   # Grappins possédés / équipé, améliorations, fragments
+    │       ├── BestiaryService.luau    # Bestiaire, récompenses de collection
+    │       ├── ZoneService.luau        # Déblocage des zones, barrières, contrôle d'accès
+    │       ├── GachaService.luau       # Gacha gratuit : tirages, pity, doublons -> fragments, échange
+    │       ├── CaptureService.luau     # Simulation serveur du mini-jeu de capture (clics + QTE)
+    │       ├── DebugTuningService.luau # Réglage de la difficulté en direct (Studio uniquement)
+    │       ├── GrappleService.luau     # Outil Grappin + validation des tirs
+    │       ├── MonsterService.luau     # Apparition pondérée, IA (promenade / fuite / téléportation)
+    │       └── TestTargetService.luau  # Mannequins de test (désactivables)
     ├── client/                         # -> StarterPlayer.StarterPlayerScripts.Client
     │   ├── init.client.luau            # init()/start() des contrôleurs
     │   ├── Controllers/
-    │   │   └── SprintController.luau   # Entrées (Shift / bouton tactile / L3), FOV
+    │   │   ├── HudController.luau      # Compteur de pièces, gains / dépenses
+    │   │   ├── MenuController.luau     # Barre de menus, fenêtres, notifications, barrières locales
+    │   │   ├── GachaController.luau    # Menu Invocation, demandes de tirage, révélation
+    │   │   ├── SprintController.luau   # Entrées (Shift / bouton tactile / L3), FOV
+    │   │   ├── GrappleController.luau  # Visée (clic / toucher / R2), prédiction, tirs des autres
+    │   │   ├── CaptureController.luau  # Entrées du mini-jeu (clics, touches QTE), tutoriel, sons
+    │   │   ├── DebugController.luau    # Panneau « Réglages » (Studio uniquement)
+    │   │   └── MonsterVisualsController.luau # Animations procédurales, noms, effet de téléportation
+    │   ├── Effects/
+    │   │   ├── GrappleVisual.luau      # Projectile, corde, impact, surbrillance, attraction
+    │   │   └── SoundPlayer.luau        # Lecture des effets sonores de SoundConfig
     │   └── UI/
-    │       └── StaminaBar.luau         # Barre d'endurance (construite en code)
+    │       ├── CoinsHud.luau           # Compteur de pièces + gains animés
+    │       ├── Window.luau             # Boîte à outils : fenêtre modale, cartes, boutons, notifications
+    │       ├── GrapplesPanel.luau      # Fenêtre Grappins (équiper, améliorer)
+    │       ├── BestiaryPanel.luau      # Fenêtre Bestiaire (découvertes, chances d'apparition)
+    │       ├── GachaPanel.luau         # Fenêtre Invocation (probabilités exactes, pity, résultats)
+    │       ├── StaminaBar.luau         # Barre d'endurance (construite en code)
+    │       ├── GrappleHud.luau         # Surbrillance de visée + barre de recharge
+    │       └── CaptureGui.luau         # Interface du mini-jeu + bouton TIRER + bandeau de résultat
     └── shared/                         # -> ReplicatedStorage.Shared
         ├── Constants.luau              # Nom du jeu, noms d'attributs
         ├── Remotes.luau                # Déclaration centralisée des RemoteEvents
+        ├── Types.luau                  # Types partagés (PlayerData…)
         ├── Config/
-        │   └── SprintConfig.luau       # Toutes les valeurs du sprint
+        │   ├── SprintConfig.luau       # Toutes les valeurs du sprint
+        │   ├── EconomyConfig.luau      # Monnaie, récompenses de capture, bonus de série
+        │   ├── GachaConfig.luau        # Bannières, poids, pity, fragments (module pur, testé)
+        │   ├── GrappleConfig.luau      # Stats des grappins, portée, recharge, visuel
+        │   ├── CaptureConfig.luau      # Difficulté par rareté, touches du QTE, réseau du mini-jeu
+        │   ├── MonsterConfig.luau      # Monstres : rareté, poids, comportement, modèle en Parts
+        │   ├── ZoneConfig.luau         # Zones : emplacement, taille, monstres max, décor
+        │   ├── RarityConfig.luau       # Raretés : noms, couleurs, ordre
+        │   └── SoundConfig.luau        # Ids des effets sonores (à remplir après import)
         └── Modules/
-            └── RateLimiter.luau        # Anti-spam par joueur (seau à jetons)
+            ├── RateLimiter.luau        # Anti-spam par joueur (seau à jetons)
+            ├── Signal.luau             # Événements entre modules d'un même côté
+            ├── GachaLogic.luau         # Règles du tirage : pool, probabilités exactes, pity (pur, testé)
+            └── WeightedRandom.luau     # Tirage pondéré + probabilités exactes (spawn, gachas)
 ```
 
 `StarterPlayer.EnableMouseLockOption` est à `false` (dans `default.project.json`) : Shift sert au sprint,
@@ -200,8 +408,9 @@ rojo build -o dev_roblox.rbxl
 
 ### Vérifications avant chaque commit
 ```powershell
-stylua src
+stylua src tests
 selene src
+lune run tests/run
 rojo sourcemap default.project.json -o sourcemap.json
 luau-lsp analyze --platform=roblox --definitions=<globalTypes.d.luau> --sourcemap=sourcemap.json src
 ```
@@ -309,7 +518,7 @@ Pour **chaque** handler `OnServerEvent` / `OnServerInvoke` :
 - Fusion dans `main` via Pull Request sur GitHub.
 - **CI** ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)), sur chaque PR et chaque push sur `main` :
   installe Rokit 1.2.0 (release officielle) puis les outils de `rokit.toml`, et lance
-  `stylua --check src`, `selene src`, `rojo build -o build.rbxlx`. Aucune publication sur Roblox.
+  `stylua --check src tests`, `selene src`, `rojo build -o build.rbxlx`, `lune run tests/run`. Aucune publication sur Roblox.
   Changer une version d'outil = modifier `rokit.toml` (la CI suit automatiquement).
 - Ne pas versionner : fichiers de place générés, `sourcemap.json`, dossiers Wally, secrets.
 
@@ -321,7 +530,8 @@ Pour **chaque** handler `OnServerEvent` / `OnServerInvoke` :
 - **Start** avec 2+ joueurs pour tester tout ce qui est réseau / réplication.
 - Tester côté serveur les cas abusifs : arguments invalides, appels répétés, joueur qui quitte en pleine action.
 - Developer Console (F9) pour les erreurs côté client en jeu publié.
-- Tests automatisés : pas encore mis en place. Option à étudier si la logique pure grossit (ex. TestEZ / Jest-Lua avec run-in-roblox).
+- Tests automatisés : `lune run tests/run` (logique pure : gacha, tirage pondéré), aussi lancés par la CI. Les modules
+  testés ne doivent utiliser aucune API Roblox (le chargeur de `tests/run.luau` ne simule que `script.Parent`).
 - Toujours signaler une erreur avec sa cause ; ne jamais déclarer une fonctionnalité testée sans l'avoir réellement exécutée.
 
 ---
@@ -332,4 +542,6 @@ Pour **chaque** handler `OnServerEvent` / `OnServerInvoke` :
 - Le porteur du projet définit les besoins ; l'assistant propose et réalise la partie technique.
 - En cas d'ambiguïté ou de choix technique important : poser la question, présenter les options avec leurs avantages et inconvénients.
 - Valider chaque fonctionnalité avant de passer à la suivante.
+- **Toujours proposer des suggestions** d'amélioration (gameplay, technique, organisation) quand c'est possible,
+  à chaque réponse ; le porteur du projet choisit lesquelles retenir.
 - Mettre à jour ce fichier quand l'architecture ou les conventions évoluent.

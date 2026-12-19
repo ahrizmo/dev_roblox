@@ -1,0 +1,174 @@
+--!strict
+-- MonsterBuilder : construit le Model d'un monstre à partir de sa définition (MonsterConfig).
+-- Structure : Root (invisible, ancré, PrimaryPart, hitbox) + parts visuelles reliées par des Motor6D
+-- (un Motor6D par part, nommé comme elle, attribut « Role » pour l'animation côté client ;
+-- attribut « JointCount » sur le Root pour que le client sache quand tout est répliqué).
+--
+-- Deux sources de modèle :
+-- 1. Modèle Blender importé : ServerStorage.MonsterModels.<Id> (fichier assets/monsters/models/<Id>.rbxm).
+--    Couleurs, matériaux et rôles viennent de MonsterModelStyle (généré par tools/blender/generate_monsters.py).
+--    Les marqueurs MarkerOrigin / MarkerFront / MarkerUp donnent le repère et l'échelle d'origine.
+-- 2. Sinon (pas encore importé) : modèle en Parts décrit dans MonsterConfig.
+
+local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+
+local Constants = require(ReplicatedStorage.Shared.Constants)
+local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
+local MonsterModelStyle = require(script.Parent.MonsterModelStyle)
+
+local MARKER_SPACING = 2 -- distance (studs) entre MarkerOrigin et MarkerFront / MarkerUp dans le script Blender
+
+local SHAPES: { [MonsterConfig.PartShape]: Enum.PartType } = {
+	Block = Enum.PartType.Block,
+	Ball = Enum.PartType.Ball,
+	Cylinder = Enum.PartType.Cylinder,
+	Wedge = Enum.PartType.Wedge,
+}
+
+local MonsterBuilder = {}
+
+local function addJoint(root: BasePart, part: BasePart, offset: CFrame, role: string)
+	local motor = Instance.new("Motor6D")
+	motor.Name = part.Name
+	motor.Part0 = root
+	motor.Part1 = part
+	motor.C0 = offset
+	motor:SetAttribute("Role", role)
+	motor.Parent = root
+end
+
+local function addLight(part: BasePart, color: Color3)
+	local pointLight = Instance.new("PointLight")
+	pointLight.Color = color
+	pointLight.Range = 10
+	pointLight.Brightness = 1.5
+	pointLight.Parent = part
+end
+
+local function prepareVisual(p: BasePart)
+	p.Anchored = false
+	p.CanCollide = false
+	p.CanTouch = false
+	p.Massless = true
+end
+
+local function buildPart(def: MonsterConfig.PartDef, root: BasePart, parent: Instance): number
+	local p = Instance.new("Part")
+	p.Name = def.name
+	p.Shape = SHAPES[def.shape]
+	p.Size = def.size
+	p.Color = def.color
+	p.Material = def.material
+	p.Transparency = def.transparency
+	prepareVisual(p)
+	p.CastShadow = def.material ~= Enum.Material.Neon
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.CFrame = root.CFrame * def.offset
+	p.Parent = parent
+
+	local light = def.light
+	if light then
+		addLight(p, light)
+	end
+	addJoint(root, p, def.offset, def.role)
+	return 1
+end
+
+local function findPart(container: Instance, name: string): BasePart?
+	local found = container:FindFirstChild(name, true)
+	return if found and found:IsA("BasePart") then found else nil
+end
+
+-- Construit les parts à partir du modèle Blender importé. Renvoie le nombre de joints, ou nil si le modèle
+-- est inutilisable (marqueurs absents) : on retombe alors sur les Parts.
+local function buildFromTemplate(
+	template: Instance,
+	styles: { [string]: any },
+	root: BasePart,
+	parent: Instance
+): number?
+	local copy = template:Clone()
+	local origin = findPart(copy, "MarkerOrigin")
+	local front = findPart(copy, "MarkerFront")
+	local up = findPart(copy, "MarkerUp")
+	if origin == nil or front == nil or up == nil then
+		warn(`[MonsterBuilder] {template.Name} : marqueurs absents, modèle en Parts utilisé`)
+		copy:Destroy()
+		return nil
+	end
+	-- Repère d'origine reconstruit à partir des marqueurs : insensible aux conversions d'axes / d'unités de l'import.
+	local toFront = front.Position - origin.Position
+	local toUp = up.Position - origin.Position
+	local scale = MARKER_SPACING / toFront.Magnitude
+	local reference = CFrame.lookAt(origin.Position, front.Position, toUp.Unit)
+
+	local count = 0
+	for _, descendant in copy:GetDescendants() do
+		if not descendant:IsA("BasePart") or descendant.Name:sub(1, 6) == "Marker" then
+			continue
+		end
+		local relative = reference:ToObjectSpace(descendant.CFrame)
+		local offset = CFrame.new(relative.Position * scale) * relative.Rotation
+		descendant.Size *= scale
+		prepareVisual(descendant)
+		local style = styles[descendant.Name]
+		if style then
+			descendant.Color = style.color
+			descendant.Material = style.material
+			descendant.Transparency = style.transparency
+			descendant.CastShadow = style.material ~= Enum.Material.Neon
+			if style.light then
+				addLight(descendant, style.light)
+			end
+		end
+		descendant.CFrame = root.CFrame * offset
+		descendant.Parent = parent
+		addJoint(root, descendant, offset, if style then style.role else "body")
+		count += 1
+	end
+	copy:Destroy()
+	return count
+end
+
+-- Construit le monstre au point `pivot` (CFrame du Root). Le modèle n'est pas encore parenté.
+function MonsterBuilder.build(def: MonsterConfig.MonsterDef, pivot: CFrame): Model
+	local model = Instance.new("Model")
+	model.Name = def.displayName
+	model:SetAttribute(Constants.TARGET_ATTRIBUTES.MONSTER_ID, def.id)
+	model:SetAttribute(Constants.TARGET_ATTRIBUTES.DISPLAY_NAME, def.displayName)
+	model:SetAttribute(Constants.TARGET_ATTRIBUTES.RARITY, def.rarity)
+	model:SetAttribute(Constants.TARGET_ATTRIBUTES.ZONE_ID, def.zone)
+
+	local root = Instance.new("Part")
+	root.Name = "Root"
+	root.Size = def.hitbox
+	root.Transparency = 1
+	root.Anchored = true
+	root.CanCollide = false
+	root.CanTouch = false
+	root.CastShadow = false
+	root.CFrame = pivot
+	root.Parent = model
+	model.PrimaryPart = root
+
+	local templates = ServerStorage:FindFirstChild("MonsterModels")
+	local template = if templates then templates:FindFirstChild(def.id) else nil
+	local styles = (MonsterModelStyle :: any)[def.id]
+	local jointCount = if template and styles then buildFromTemplate(template, styles, root, model) else nil
+	if jointCount == nil then
+		jointCount = 0
+		for _, partDef in def.parts do
+			jointCount += buildPart(partDef, root, model)
+		end
+	end
+	root:SetAttribute("JointCount", jointCount)
+
+	CollectionService:AddTag(model, Constants.TAGS.GRABBABLE)
+	CollectionService:AddTag(model, Constants.TAGS.MONSTER)
+	return model
+end
+
+return table.freeze(MonsterBuilder)
