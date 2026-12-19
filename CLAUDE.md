@@ -147,7 +147,7 @@ Assets autorisés uniquement : créés par nous et publiés par le compte du por
 dans le Creator Store de Roblox. Pipeline prévu :
 - **Animations de monstres** : procédurales en code (pas d'upload nécessaire).
 - **Animations du joueur** : KeyframeSequence générée, puis publiée par le porteur du projet via l'Animation Editor.
-- **Modèles 3D** : low-poly générés par script (Blender en Python) ou assemblés en Parts, exportés en `.rbxm` / `.fbx`.
+- **Modèles 3D** : lisses et détaillés (pas de low-poly), générés par script (Blender en Python) ou assemblés en Parts, exportés en `.rbxm` / `.fbx`.
 - **Effets sonores** : synthétisés par script, puis importés via l'Asset Manager. Musique : Creator Store (licence Roblox).
 - **Images d'interface** : SVG -> PNG générés, importés en Decal / Image.
 
