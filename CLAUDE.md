@@ -122,7 +122,7 @@ Nom de l'expérience / place Roblox actuelle : **Hook Hunters** (placeId 1247727
   Mousselin, Glandouille, Lucioline, Champignard, Cerfeuillu, Sylvaure. Tout est dans `MonsterConfig`.
 - **Modèles** (`World/MonsterBuilder`) : un `Root` invisible (hitbox plus grande que le corps pour faciliter la visée,
   `PrimaryPart`, ancré, déplacé par le serveur) + des parts reliées par des `Motor6D` (attribut `Role`).
-  - **Modèles Blender (prioritaires)** : générés par `tools/blender/generate_monsters.py` (lisses et détaillés, **pas de low-poly** : choix du porteur du projet ; environ 2 000 triangles max par morceau ; un objet par
+  - **Modèles Blender (prioritaires)** : générés par `tools/blender/generate_monsters.py` (lisses et détaillés ; environ 2 000 triangles max par morceau ; un objet par
     morceau, marqueurs `MarkerOrigin/Front/Up` pour retrouver repère et échelle après import). Le script écrit aussi
     `World/MonsterModelStyle.luau` (couleur, matériau, rôle d'animation par morceau : ne pas éditer à la main).
   - **Repli** : tant que `ServerStorage.MonsterModels.<Id>` n'existe pas, le modèle en Parts de `MonsterConfig` est utilisé.
@@ -253,6 +253,20 @@ Nom de l'expérience / place Roblox actuelle : **Hook Hunters** (placeId 1247727
 - Reste à faire (étape 10) : importer les sons et renseigner leurs ids (`SoundConfig`), musique, animations du joueur,
   retours visuels après tests dans Studio.
 
+### Zone industrielle : la Fonderie abandonnée (`RustFoundry`, branche `feature/industrial-zone`) — à tester
+- Validée sur proposition le 19/12/2026. Ouest de la forêt, centre `(-175, 0.2, -100)`, 130 × 120 ; déblocage
+  2 000 pièces + 60 captures ; collection 6 000 pièces ; portail du camp à -60° (ouverture de palissade et chemin).
+- Décor `Industrial` (`ZoneBuilder`, voxel) : machines, cheminées (fumée une sur deux), lampadaires, grilles lumineuses,
+  caisses, voie ferrée ; `Machine` / `Chimney` / `Crate` sont des obstacles pour les monstres.
+- **7 monstres voxel en Parts** (premiers du nouveau style) : Boulonnet (Commun), Rouillard (Peu commun), Vapoteur (Rare),
+  Engrenox (Épique), Cheminor (Légendaire), Fulgurouage (Mythique), **Lycanforge (Secret, 0,5 %, compte pour la collection)**.
+- **Lycanforge** = golem-loup de `wolf-golem/wolf_golem.blend` (165 blocs, ~6 studs), exporté par
+  `tools/blender/export_voxel_model.py` vers `src/shared/Config/VoxelModels/Lycanforge.luau` (généré, ne pas éditer) ;
+  converti par `voxelModel()` dans `MonsterConfig` (tête, pattes, bras animés).
+- **Articulations** : `PartDef.pivot` (attribut `Pivot` du Motor6D) = point autour duquel tourne la part pour son rôle ;
+  indispensable en voxel (tous les blocs d'une patte tournent autour de la hanche). Sans pivot : centre de la part.
+- Aperçu `Workspace.WolfGolem_Preview` posé dans Studio pendant les essais (hors repo) : à supprimer avant publication.
+
 ### Lobby de spawn : le camp des chasseurs (hors feuille de route, demandé le 19/12/2026)
 - Choix du porteur du projet : style **camp de chasseurs** ; portails vers les zones, autel d'invocation, tableau des
   meilleurs, zone sûre ; branche `feature/spawn-lobby` (partie de `feature/step7-gacha`).
@@ -284,7 +298,9 @@ Assets autorisés uniquement : créés par nous et publiés par le compte du por
 dans le Creator Store de Roblox. Pipeline prévu :
 - **Animations de monstres** : procédurales en code (pas d'upload nécessaire).
 - **Animations du joueur** : KeyframeSequence générée, puis publiée par le porteur du projet via l'Animation Editor.
-- **Modèles 3D** : lisses et détaillés (pas de low-poly), générés par script (Blender en Python) ou assemblés en Parts, exportés en `.rbxm` / `.fbx`.
+- **Modèles 3D** : **style voxel** (blocs), choisi par le porteur du projet le 19/12/2026 après comparaison entre les
+  modèles lisses (`tools/blender/`) et le voxel (`wolf-golem/`). Construits en Parts (couleurs nettes, aucun mesh à
+  publier) ; les 6 monstres lisses de la forêt sont à refaire en voxel. Générés par script (Blender en Python) ou assemblés en Parts, exportés en `.rbxm` / `.fbx`.
 - **Effets sonores** : synthétisés par script, puis importés via l'Asset Manager. Musique : Creator Store (licence Roblox).
 - **Images d'interface** : SVG -> PNG générés, importés en Decal / Image.
 
@@ -361,7 +377,9 @@ dev_roblox/
 │   └── models/             # .rbxm sauvés depuis Studio -> ServerStorage.MonsterModels (Rojo)
 ├── tools/
 │   ├── generate_sounds.py  # Synthèse des effets sonores : py tools/generate_sounds.py assets/sounds
-│   └── blender/generate_monsters.py # Modèles lisses des monstres (Blender en ligne de commande)
+│   └── blender/
+│       ├── generate_monsters.py   # Modèles lisses des monstres (ancien style, Blender en ligne de commande)
+│       └── export_voxel_model.py  # Modèle voxel .blend -> module Luau de blocs (Config/VoxelModels)
 ├── tests/run.luau          # Tests de la logique pure (Lune) : probabilités du gacha, pity, tirage pondéré
 └── src/
     ├── server/                         # -> ServerScriptService.Server
@@ -434,7 +452,8 @@ dev_roblox/
         │   ├── SettingsConfig.luau     # Options du joueur : défauts et validation (module pur, testé)
         │   ├── GrappleConfig.luau      # Stats des grappins, portée, recharge, visuel
         │   ├── CaptureConfig.luau      # Difficulté par rareté, touches du QTE, réseau du mini-jeu
-        │   ├── MonsterConfig.luau      # Monstres : rareté, poids, comportement, modèle en Parts
+        │   ├── MonsterConfig.luau      # Monstres : rareté, poids, comportement, modèle en Parts / voxel
+        │   ├── VoxelModels/            # GÉNÉRÉS par export_voxel_model.py (ex. Lycanforge.luau)
         │   ├── ZoneConfig.luau         # Zones : emplacement, taille, monstres max, décor
         │   ├── RarityConfig.luau       # Raretés : noms, couleurs, ordre
         │   └── SoundConfig.luau        # Ids des effets sonores (à remplir après import)

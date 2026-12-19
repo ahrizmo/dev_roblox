@@ -59,11 +59,12 @@ local function flat(v: Vector3): Vector3
 	return Vector3.new(v.X, 0, v.Z)
 end
 
--- Obstacles du décor (troncs, rochers, cactus, dunes) vus comme des cercles au sol, par zone.
+-- Obstacles du décor (troncs, rochers, cactus, dunes, machines, cheminées, caisses) vus comme des cercles au sol.
 -- Les monstres les contournent (au lieu de passer à travers) : tests de distance, aucun raycast par frame.
 type Obstacle = { center: Vector3, radius: number }
 local obstacles: { [string]: { Obstacle } } = {}
-local OBSTACLE_NAMES = { Trunk = true, Rock = true, Dune = true, Arm = true }
+local OBSTACLE_NAMES =
+	{ Trunk = true, Rock = true, Dune = true, Arm = true, Machine = true, Chimney = true, Crate = true }
 local STEER_ANGLES = { math.rad(40), math.rad(-40), math.rad(80), math.rad(-80), math.rad(120), math.rad(-120) }
 
 local function collectObstacles(zone: ZoneDef, folder: Instance)

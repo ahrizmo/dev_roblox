@@ -19,6 +19,7 @@ local LobbyConfig = {
 	PORTALS = {
 		{ zoneId = "EnchantedForest", angle = -25 },
 		{ zoneId = "DesertMystery", angle = 30 },
+		{ zoneId = "RustFoundry", angle = -60 },
 	} :: { PortalDef },
 
 	ALTAR_OFFSET = Vector3.new(-17, 0, 6), -- autel d'invocation (gacha)

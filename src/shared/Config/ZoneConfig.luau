@@ -16,12 +16,12 @@ export type ZoneDef = {
 	unlock: { cost: number, requiredCaptures: number }?, -- nil = ouverte d'office
 	collectionReward: number, -- pièces quand tous les monstres de la zone sont dans le bestiaire (une fois)
 	decor: {
-		style: "Forest" | "Desert",
+		style: "Forest" | "Desert" | "Industrial",
 		seed: number, -- décor identique à chaque lancement
 		groundColor: Color3,
-		trees: number,
-		mushrooms: number,
-		rocks: number,
+		trees: number, -- Industrial : machines et cheminées
+		mushrooms: number, -- Industrial : lampadaires et grilles lumineuses
+		rocks: number, -- Industrial : caisses et tas de ferraille
 	},
 }
 
@@ -65,6 +65,27 @@ local ZONES: { [string]: ZoneDef } = {
 			trees = 16, -- cactus
 			mushrooms = 10, -- cristaux de sel lumineux
 			rocks = 12,
+		},
+	},
+	-- Zone industrielle, à l'ouest de la forêt (symétrique du désert). Monstres voxel, dont le Secret Lycanforge.
+	RustFoundry = {
+		id = "RustFoundry",
+		displayName = "Fonderie abandonnée",
+		center = Vector3.new(-175, 0.2, -100),
+		size = Vector2.new(130, 120),
+		maxMonsters = 7,
+		spawnInterval = 3,
+		minSpawnDistance = 18,
+		order = 3,
+		unlock = { cost = 2000, requiredCaptures = 60 },
+		collectionReward = 6000,
+		decor = {
+			style = "Industrial",
+			seed = 19,
+			groundColor = Color3.fromRGB(104, 104, 108),
+			trees = 12,
+			mushrooms = 12,
+			rocks = 14,
 		},
 	},
 }
