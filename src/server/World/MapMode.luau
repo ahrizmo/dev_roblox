@@ -10,6 +10,9 @@ local Workspace = game:GetService("Workspace")
 local LobbyConfig = require(game:GetService("ReplicatedStorage").Shared.Config.LobbyConfig)
 
 local MAP_FOLDER = "Map"
+-- Dalles du sol de l'ancienne map (default.project.json) : dans la nouvelle map, le hub et les mondes sont des îles
+-- flottantes reliées par des ponts, ces dalles boucheraient le vide.
+local LEGACY_GROUND = { "Baseplate", "BaseplateWest", "BaseplateEast" }
 
 local newMap: boolean? = nil
 
@@ -26,6 +29,19 @@ end
 -- Dossier de la nouvelle map, ou nil.
 function MapMode.getMapFolder(): Instance?
 	return if MapMode.isNewMap() then Workspace:FindFirstChild(MAP_FOLDER) else nil
+end
+
+-- Retire les dalles de l'ancienne map (nouvelle map seulement ; en jeu, Studio et Rojo les gardent en édition).
+function MapMode.removeLegacyGround()
+	if not MapMode.isNewMap() then
+		return
+	end
+	for _, name in LEGACY_GROUND do
+		local part = Workspace:FindFirstChild(name)
+		if part ~= nil and part:IsA("BasePart") then
+			part:Destroy()
+		end
+	end
 end
 
 -- Zone sûre (grappin rangé, tirs refusés) : le camp de l'ancienne map, ou tout le hub de la nouvelle.

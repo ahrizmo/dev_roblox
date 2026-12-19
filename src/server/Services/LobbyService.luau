@@ -182,6 +182,7 @@ function LobbyService.init()
 		board = LobbyBuilder.build()
 	else
 		print("[LobbyService] Nouvelle map détectée (Workspace.Map) : ancien camp non construit")
+		MapMode.removeLegacyGround()
 	end
 	-- Une place peut contenir un SpawnLocation du modèle de départ de Studio : on le désactive (sans le supprimer)
 	-- pour que tout le monde apparaisse au camp (ou au spawn de la nouvelle map).
