@@ -156,30 +156,8 @@ local function countInZone(zone: ZoneDef): number
 	return count
 end
 
-local function spawnMonster(zone: ZoneDef, candidates: { MonsterDef }): Monster?
-	local def = WeightedRandom.pick(candidates, weightOf, rng)
-	if def == nil then
-		return nil
-	end
-	-- Point libre, pas trop près d'un joueur (il ne doit pas voir le monstre « apparaître » sous son nez).
-	local positions = playerPositions()
-	local spot: Vector3? = nil
-	for _ = 1, 12 do
-		local candidate = clampToZone(
-			zone,
-			zone.center
-				+ Vector3.new(rng:NextNumber(-0.5, 0.5) * zone.size.X, 0, rng:NextNumber(-0.5, 0.5) * zone.size.Y)
-		)
-		local _, distance = nearestPlayer(candidate, positions)
-		if distance >= zone.minSpawnDistance and not isBlocked(zone, candidate, monsterRadius(def)) then
-			spot = candidate
-			break
-		end
-	end
-	if spot == nil then
-		return nil
-	end
-
+-- Crée un monstre à un point donné de sa zone (apparition normale ou menu Test).
+local function createMonster(def: MonsterDef, zone: ZoneDef, spot: Vector3): Monster
 	local monster: Monster = {
 		def = def,
 		zone = zone,
@@ -206,6 +184,32 @@ local function spawnMonster(zone: ZoneDef, candidates: { MonsterDef }): Monster?
 	table.insert(monsters, monster)
 	byModel[model] = monster
 	return monster
+end
+
+local function spawnMonster(zone: ZoneDef, candidates: { MonsterDef }): Monster?
+	local def = WeightedRandom.pick(candidates, weightOf, rng)
+	if def == nil then
+		return nil
+	end
+	-- Point libre, pas trop près d'un joueur (il ne doit pas voir le monstre « apparaître » sous son nez).
+	local positions = playerPositions()
+	local spot: Vector3? = nil
+	for _ = 1, 12 do
+		local candidate = clampToZone(
+			zone,
+			zone.center
+				+ Vector3.new(rng:NextNumber(-0.5, 0.5) * zone.size.X, 0, rng:NextNumber(-0.5, 0.5) * zone.size.Y)
+		)
+		local _, distance = nearestPlayer(candidate, positions)
+		if distance >= zone.minSpawnDistance and not isBlocked(zone, candidate, monsterRadius(def)) then
+			spot = candidate
+			break
+		end
+	end
+	if spot == nil then
+		return nil
+	end
+	return createMonster(def, zone, spot)
 end
 
 local function removeMonster(monster: Monster)
@@ -374,6 +378,25 @@ function MonsterService.getZoneOdds(zoneId: string): { { id: string, chance: num
 		table.insert(result, { id = def.id, chance = odds[index] })
 	end
 	return result
+end
+
+-- Menu Test (Studio) : fait apparaître ce monstre près du joueur, dans sa zone (au bord de la zone la plus proche
+-- si le joueur est ailleurs). Renvoie un message pour l'Output.
+function MonsterService.debugSpawn(player: Player, def: MonsterDef): string
+	local zone = ZoneConfig.get(def.zone)
+	local character = player.Character
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	if zone == nil or root == nil or not root:IsA("BasePart") then
+		return `{def.id} : zone ou personnage introuvable`
+	end
+	local here = root.Position
+	local inside = math.abs(here.X - zone.center.X) <= zone.size.X / 2
+		and math.abs(here.Z - zone.center.Z) <= zone.size.Y / 2
+	local wanted = if inside then here + flat(root.CFrame.LookVector) * 12 else here
+	local spot = pushOutOfObstacles(zone, clampToZone(zone, wanted), monsterRadius(def))
+	local monster = createMonster(def, zone, spot)
+	monster.idleUntil = os.clock() + 3 -- laisse le temps de le viser
+	return if inside then `{def.id} apparu devant le joueur` else `{def.id} apparu au bord de « {zone.displayName} »`
 end
 
 function MonsterService.init()
