@@ -346,6 +346,8 @@ dev_roblox/
 ├── selene.toml             # Règles de lint (std = roblox)
 ├── .luaurc                 # Mode strict de Luau pour tout le projet
 ├── .vscode/                # Réglages + extensions recommandées (versionnés)
+├── .mcp.json               # Serveur MCP Roblox Studio (pilotage de Studio par Claude Code)
+├── .claude/skills/         # Skills Claude Code du projet (voir « Skills Claude Code » ci-dessous)
 ├── assets/sounds/          # Effets sonores générés (.wav), à importer dans Roblox
 ├── assets/monsters/
 │   ├── fbx/                # Modèles générés par Blender, à importer dans Studio
@@ -437,6 +439,16 @@ dev_roblox/
             ├── SaveLogic.luau          # Règles de sauvegarde : format, verrou, migrations (pur, testé)
             └── WeightedRandom.luau     # Tirage pondéré + probabilités exactes (spawn, gachas)
 ```
+
+### Skills Claude Code (`.claude/skills/`)
+| Skill | Quand |
+|---|---|
+| `roblox-preflight` | Avant chaque commit / PR : StyLua, Selene, Lune, sourcemap, luau-lsp (`scripts/preflight.sh`) |
+| `add-game-content` | Ajouter un monstre, un grappin ou une zone (tous les fichiers liés) |
+| `new-service-or-remote` | Nouveau Service / Controller / remote / champ de sauvegarde (modèles + checklist sécurité) |
+| `rng-odds-change` | Modifier poids, pity, bannières, poids d'apparition (probabilités affichées = réelles) |
+| `studio-smoke-test` | Test rapide dans Studio via le MCP (ne remplace pas la validation du porteur du projet) |
+| `repo-skill-advisor` | Analyser le projet et proposer de nouveaux skills (rien n'est créé sans validation) |
 
 `StarterPlayer.EnableMouseLockOption` est à `false` (dans `default.project.json`) : Shift sert au sprint,
 il ne doit pas aussi basculer le Shift Lock.
