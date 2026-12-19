@@ -16,6 +16,7 @@ local DataService = require(script.Parent.DataService)
 local GrappleConfig = require(ReplicatedStorage.Shared.Config.GrappleConfig)
 local LobbyBuilder = require(script.Parent.Parent.World.LobbyBuilder)
 local LobbyConfig = require(ReplicatedStorage.Shared.Config.LobbyConfig)
+local SecurityService = require(script.Parent.SecurityService)
 local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 local ZoneService = require(script.Parent.ZoneService)
 
@@ -51,6 +52,7 @@ local function teleport(player: Player, position: Vector3, lookAt: Vector3)
 		return
 	end
 	local target = position + Vector3.new(0, 3, 0)
+	SecurityService.allowTeleport(player)
 	root.AssemblyLinearVelocity = Vector3.zero
 	character:PivotTo(CFrame.lookAt(target, Vector3.new(lookAt.X, target.Y, lookAt.Z)))
 end
