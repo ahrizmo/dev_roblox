@@ -9,6 +9,12 @@
       }
     },
 
+    "ServerStorage": {
+      "MonsterModels": {
+        "$path": "assets/monsters/models"
+      }
+    },
+
     "ServerScriptService": {
       "Server": {
         "$path": "src/server"

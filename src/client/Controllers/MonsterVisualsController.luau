@@ -111,16 +111,29 @@ local function track(instance: Instance)
 		return
 	end
 
+	-- Les joints sont lus sur le Root (modèle Blender importé ou modèle en Parts) ; on attend qu'ils
+	-- soient tous répliqués (JointCount, écrit par le serveur).
+	local expected = root:GetAttribute("JointCount")
+	local deadline = os.clock() + 5
+	while
+		typeof(expected) == "number"
+		and #root:GetChildren() < expected
+		and os.clock() < deadline
+		and model.Parent ~= nil
+	do
+		task.wait(0.1)
+	end
+
 	local joints: { Joint } = {}
-	for _, partDef in def.parts do
-		local motor = root:WaitForChild(partDef.name, 5)
-		if motor and motor:IsA("Motor6D") then
-			local part = motor.Part1
+	for _, child in root:GetChildren() do
+		local role = child:GetAttribute("Role")
+		if child:IsA("Motor6D") and typeof(role) == "string" then
+			local part = child.Part1
 			table.insert(joints, {
-				motor = motor,
-				c0 = motor.C0,
-				c0Inverse = motor.C0:Inverse(),
-				role = partDef.role,
+				motor = child,
+				c0 = child.C0,
+				c0Inverse = child.C0:Inverse(),
+				role = role,
 				light = if part then part:FindFirstChildOfClass("PointLight") else nil,
 			})
 		end

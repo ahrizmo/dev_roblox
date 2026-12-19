@@ -113,8 +113,12 @@ Nom de l'expérience / place Roblox actuelle : **test 1** (le jeu s'appelle Hook
 ### Choix de conception de l'étape 4 (monstres)
 - **6 monstres originaux** dans la Forêt enchantée (un par rareté, Commun à Mythique ; le Secret viendra plus tard) :
   Mousselin, Glandouille, Lucioline, Champignard, Cerfeuillu, Sylvaure. Tout est dans `MonsterConfig`.
-- **Modèles en Parts assemblées en code** (`World/MonsterBuilder`) : un `Root` invisible (hitbox plus grande que le
-  corps pour faciliter la visée, `PrimaryPart`, ancré, déplacé par le serveur) + des parts reliées par des `Motor6D`.
+- **Modèles** (`World/MonsterBuilder`) : un `Root` invisible (hitbox plus grande que le corps pour faciliter la visée,
+  `PrimaryPart`, ancré, déplacé par le serveur) + des parts reliées par des `Motor6D` (attribut `Role`).
+  - **Modèles Blender (prioritaires)** : générés par `tools/blender/generate_monsters.py` (low-poly, un objet par
+    morceau, marqueurs `MarkerOrigin/Front/Up` pour retrouver repère et échelle après import). Le script écrit aussi
+    `World/MonsterModelStyle.luau` (couleur, matériau, rôle d'animation par morceau : ne pas éditer à la main).
+  - **Repli** : tant que `ServerStorage.MonsterModels.<Id>` n'existe pas, le modèle en Parts de `MonsterConfig` est utilisé.
 - **Animations procédurales côté client** (`MonsterVisualsController`) : le client écrit `Motor6D.Transform` en local
   (rebond, flottement, ailes, pattes, éclats en orbite, lumière qui pulse). Rien au-delà de 160 studs (mobile).
 - **Comportement selon la rareté** : Commun / Peu commun = promenade (`Wander`) ; Rare / Épique = fuient le joueur
@@ -128,6 +132,15 @@ Nom de l'expérience / place Roblox actuelle : **test 1** (le jeu s'appelle Hook
 - Les mannequins de test sont désactivés (`TestTargetService` : `ENABLED = false`).
 - Mouvement : le serveur fait `PivotTo` chaque frame pour les monstres qui bougent (simple, OK pour ~8 monstres par
   zone). Si la charge réseau devient un problème : envoyer des cibles de déplacement et interpoler côté client.
+
+### Import des modèles Blender dans Studio (porteur du projet)
+1. Régénérer si besoin (racine du repo) :
+   `& "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" --background --factory-startup --python tools\blender\generate_monsters.py -- assets\monsters src\server\World\MonsterModelStyle.luau`
+   (rendus de contrôle dans `assets/monsters/previews/`).
+2. Studio : Avatar / Home > **Import 3D** > `assets/monsters/fbx/<Id>.fbx` (les meshes sont publiés sur le compte du porteur).
+3. Vérifier que le Model importé contient bien les MeshParts nommées (Body, WingL…, MarkerOrigin, MarkerFront, MarkerUp).
+4. Clic droit sur le Model > **Save to File** > `assets/monsters/models/<Id>.rbxm` (nom exact de l'Id), puis supprimer
+   le Model du Workspace. Rojo le place dans `ServerStorage.MonsterModels` ; `MonsterBuilder` l'utilise automatiquement.
 
 ### Assets
 Assets autorisés uniquement : créés par nous et publiés par le compte du porteur du projet, ou gratuits
@@ -173,6 +186,7 @@ dans un dossier `assets/` mappé par Rojo (à décider à l'étape 4).
 | Wally | 0.3.2 | Dépendances Luau (pas encore utilisé) |
 | VS Code | — | Éditeur (extensions recommandées dans `.vscode/extensions.json`) |
 | Git + GitHub CLI | — | Versionnement |
+| Blender | 5.3.1 (winget `BlenderFoundation.Blender`) | Modèles 3D des monstres générés par script (`tools/blender/`) |
 | Python | 3.10+ (déjà installé, lanceur `py`) | Scripts de génération d'assets dans `tools/` (bibliothèque standard uniquement) |
 
 Les versions sont figées dans [`rokit.toml`](rokit.toml). Pour installer exactement les mêmes : `rokit install`.
@@ -192,13 +206,19 @@ dev_roblox/
 ├── .luaurc                 # Mode strict de Luau pour tout le projet
 ├── .vscode/                # Réglages + extensions recommandées (versionnés)
 ├── assets/sounds/          # Effets sonores générés (.wav), à importer dans Roblox
+├── assets/monsters/
+│   ├── fbx/                # Modèles générés par Blender, à importer dans Studio
+│   ├── previews/           # Rendus de contrôle (un par monstre + _lineup.png)
+│   └── models/             # .rbxm sauvés depuis Studio -> ServerStorage.MonsterModels (Rojo)
 ├── tools/
-│   └── generate_sounds.py  # Synthèse des effets sonores : py tools/generate_sounds.py assets/sounds
+│   ├── generate_sounds.py  # Synthèse des effets sonores : py tools/generate_sounds.py assets/sounds
+│   └── blender/generate_monsters.py # Modèles low-poly des monstres (Blender en ligne de commande)
 └── src/
     ├── server/                         # -> ServerScriptService.Server
     │   ├── init.server.luau            # Crée les remotes, init()/start() des services
     │   ├── World/
-    │   │   ├── MonsterBuilder.luau     # Construit le Model d'un monstre (Root + parts + Motor6D)
+    │   │   ├── MonsterBuilder.luau     # Construit le Model d'un monstre (modèle Blender importé ou Parts)
+    │   │   ├── MonsterModelStyle.luau  # GÉNÉRÉ par le script Blender : couleurs / rôles des morceaux
     │   │   └── ZoneBuilder.luau        # Sol et décor généré d'une zone
     │   └── Services/
     │       ├── SprintService.luau      # Endurance + WalkSpeed (autorité)
