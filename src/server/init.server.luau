@@ -35,6 +35,8 @@ register("GrappleService", require(script.Services.GrappleService))
 register("RewardService", require(script.Services.RewardService))
 register("BestiaryService", require(script.Services.BestiaryService))
 register("GachaService", require(script.Services.GachaService))
+register("PurchaseService", require(script.Services.PurchaseService))
+register("PremiumGachaService", require(script.Services.PremiumGachaService))
 register("MonsterService", require(script.Services.MonsterService))
 register("TestTargetService", require(script.Services.TestTargetService))
 

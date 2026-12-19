@@ -30,6 +30,7 @@ local Constants = {
 		EQUIPPED_GRAPPLE = "EquippedGrapple", -- string : identifiant du grappin équipé (GrappleConfig)
 		GRAPPLE_LEVEL = "GrappleLevel", -- number : niveau d'amélioration du grappin équipé
 		IN_LOBBY = "InLobby", -- boolean : le joueur est dans le camp (zone sûre, grappin rangé)
+		EQUIPPED_STYLE = "EquippedStyle", -- string : style de corde cosmétique ("" = aucun), visible par tous
 	}),
 
 	-- Attributs des cibles attrapables (Model tagué Grabbable)

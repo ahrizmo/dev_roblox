@@ -16,6 +16,7 @@ local Constants = require(ReplicatedStorage.Shared.Constants)
 local GrappleConfig = require(ReplicatedStorage.Shared.Config.GrappleConfig)
 local GrappleHud = require(script.Parent.Parent.UI.GrappleHud)
 local GrappleVisual = require(script.Parent.Parent.Effects.GrappleVisual)
+local PremiumConfig = require(ReplicatedStorage.Shared.Config.PremiumConfig)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local SoundPlayer = require(script.Parent.Parent.Effects.SoundPlayer)
 
@@ -34,10 +35,21 @@ local function getStats(of: Player?): GrappleConfig.GrappleStats
 	local target = of or player
 	local id = target:GetAttribute(Constants.ATTRIBUTES.EQUIPPED_GRAPPLE)
 	local level = target:GetAttribute(Constants.ATTRIBUTES.GRAPPLE_LEVEL)
-	return GrappleConfig.getStats(
-		if typeof(id) == "string" then id else GrappleConfig.DEFAULT_GRAPPLE,
-		if typeof(level) == "number" then level else 1
+	-- Copie : getStats peut renvoyer la table de config elle-même (niveau 1)
+	local stats = table.clone(
+		GrappleConfig.getStats(
+			if typeof(id) == "string" then id else GrappleConfig.DEFAULT_GRAPPLE,
+			if typeof(level) == "number" then level else 1
+		)
 	)
+	-- Style de corde Premium : purement visuel (couleurs), aucune stat modifiée
+	local styleId = target:GetAttribute(Constants.ATTRIBUTES.EQUIPPED_STYLE)
+	local style = if typeof(styleId) == "string" then PremiumConfig.STYLES[styleId] else nil
+	if style then
+		stats.ropeColor = Color3.fromRGB(style.rope[1], style.rope[2], style.rope[3])
+		stats.projectileColor = Color3.fromRGB(style.projectile[1], style.projectile[2], style.projectile[3])
+	end
+	return stats
 end
 
 local function getRopeAttachment(character: Model?): Attachment?

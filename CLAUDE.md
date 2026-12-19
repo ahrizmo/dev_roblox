@@ -49,7 +49,7 @@ des zones plus difficiles avec des monstres plus rares.
 | 5 | Monnaie et récompenses **+ base de la sauvegarde** (DataService minimal : chargement, sauvegarde régulière / à la déconnexion / `BindToClose`) | **Codée — à tester dans Studio** |
 | 6 | Progression : améliorations, inventaire, bestiaire, zones | **Codée — à tester dans Studio** |
 | 7 | Gacha gratuit : tirages, doublons, fragments, pity **+ tests automatiques des probabilités dans la CI** | **Codée — à tester dans Studio** (tests Lune OK) |
-| 8 | Gacha Premium : Developer Products, ProcessReceipt, probabilités, PolicyService **+ tests des probabilités affichées = réelles** | À faire |
+| 8 | Gacha Premium : Developer Products, ProcessReceipt, probabilités, PolicyService **+ tests des probabilités affichées = réelles** | **Codée — à tester dans Studio** (ids de produits à créer ; tests Lune OK) |
 | 9 | Sauvegarde complète (verrou de session, migration, reçus) et sécurité | À faire |
 | 10 | Interface, finitions, sons, optimisation mobile | À faire |
 | 11 | Tests et publication | À faire |
@@ -186,6 +186,29 @@ Nom de l'expérience / place Roblox actuelle : **test 1** (le jeu s'appelle Hook
   200 000 tirages = probabilités affichées (5 écarts-types), garantie du pity au 60e tirage, probabilités pendant le pity,
   remise à zéro du compteur. Lancés par la CI (étape « Tests (Lune) ») et en local : `lune run tests/run`.
 
+### Choix de conception de l'étape 8 (Premium)
+- **Documentation Roblox revérifiée le 19/12/2026** (MarketplaceService, Developer Products, PolicyService, politique
+  des objets aléatoires payants). Points retenus : `ProcessReceipt` défini une seule fois côté serveur, idempotent sur
+  `PurchaseId` ; jamais `PromptProductPurchaseFinished` ; un objet payé avec une monnaie achetée en Robux est un objet
+  aléatoire payant ; probabilités exactes de **tous** les résultats affichées avant l'achat (total 100 %, sinon mention
+  d'arrondi) ; pity annoncé (nombre de tirages) ; joueur `ArePaidRandomItemsRestricted` = aucun accès au générateur,
+  avec une alternative (ici : achat direct à prix fixe) ; un tirage doit toujours apporter un bénéfice non nul.
+- **Étoiles** (monnaie Premium) : 3 Developer Products à quantité fixe (`PremiumConfig.PRODUCTS`, ids à 0 = désactivés
+  tant que le porteur du projet ne les a pas créés ; prix en Robux réglé dans le Creator Dashboard, affiché via
+  `GetProductInfoAsync`).
+- **Cosmétique uniquement** : 6 styles de corde originaux (couleur de corde et de projectile, attribut `EquippedStyle`
+  lu par `GrappleController`). Aucun effet sur les stats.
+- `PurchaseService` : reçu accordé -> `PurchaseId` enregistré dans `processedReceipts` -> **sauvegarde immédiate**
+  (`DataService.saveNow`) -> `PurchaseGranted`. Échec de sauvegarde : annulation en mémoire et `NotProcessedYet`.
+  Studio sans accès aux API : accordé sans sauvegarde (achats de test). Limite : pas de verrou de session (étape 9).
+- `PremiumGachaService` : politique lue par joueur (`GetPolicyInfoForPlayerAsync`, 3 essais, pcall). Politique
+  illisible ou champ absent = **restreint** par prudence. Bannière « Invocation étoilée » (100 Étoiles, 900 les 10,
+  pity au 40e tirage), vérifiée côté serveur à chaque tirage ; doublon remboursé en Étoiles ; achat direct de chaque
+  style ; `IsPaidItemTradingAllowed` lu et gardé (aucun échange entre joueurs dans le jeu).
+- Interface : menu « ⭐ Boutique » (`ShopController`, `UI/ShopPanel`). Bannière masquée pour un joueur restreint.
+- Tests Lune étendus : mêmes contrôles de probabilités et de pity pour la bannière Premium + règles des produits
+  et des styles (ids uniques, achat direct, remboursement non nul).
+
 ### Lobby de spawn : le camp des chasseurs (hors feuille de route, demandé le 19/12/2026)
 - Choix du porteur du projet : style **camp de chasseurs** ; portails vers les zones, autel d'invocation, tableau des
   meilleurs, zone sûre ; branche `feature/spawn-lobby` (partie de `feature/step7-gacha`).
@@ -234,7 +257,9 @@ dans le Creator Store de Roblox. Pipeline prévu :
 - `feature/step5-economy` (part de `feature/step4-monsters`) : pièces, récompenses, sauvegarde minimale.
 - `feature/step6-progression` (part de `feature/step5-economy`) : grappins, améliorations, bestiaire, zones.
 - `feature/step7-gacha` (part de `feature/step6-progression`) : gacha gratuit, fragments, pity, tests Lune dans la CI. PR #4.
-- `feature/spawn-lobby` (part de `feature/step7-gacha`) : camp des chasseurs (lobby de spawn).
+- `feature/spawn-lobby` (part de `feature/step7-gacha`) : camp des chasseurs (lobby de spawn). PR #5.
+- PR #4 et #5 fusionnées dans `main` le 19/12/2026.
+- `feature/step8-premium` (part de `main`) : Étoiles, styles cosmétiques, bannière Premium, ProcessReceipt.
 - Protection de `main` : ruleset « main » créé par `ahrizmo` (pas de suppression, pas de force-push,
   PR obligatoire, check `StyLua, Selene, Rojo build` obligatoire) mais **désactivé** au 19/12/2026 : à passer
   en « Active » par `ahrizmo` (le compte `Lunarusss` n'a pas les droits d'administration).
@@ -307,6 +332,8 @@ dev_roblox/
     │       ├── ZoneService.luau        # Déblocage des zones, barrières, contrôle d'accès
     │       ├── GachaService.luau       # Gacha gratuit : tirages, pity, doublons -> fragments, échange
     │       ├── LobbyService.luau       # Camp : portails, zone sûre, tableau des meilleurs
+    │       ├── PurchaseService.luau    # ProcessReceipt idempotent (achats Robux)
+    │       ├── PremiumGachaService.luau # Étoiles, styles cosmétiques, bannière Premium, PolicyService
     │       ├── CaptureService.luau     # Simulation serveur du mini-jeu de capture (clics + QTE)
     │       ├── DebugTuningService.luau # Réglage de la difficulté en direct (Studio uniquement)
     │       ├── GrappleService.luau     # Outil Grappin + validation des tirs
@@ -319,6 +346,7 @@ dev_roblox/
     │   │   ├── MenuController.luau     # Barre de menus, fenêtres, notifications, barrières locales
     │   │   ├── GachaController.luau    # Menu Invocation, demandes de tirage, révélation
     │   │   ├── LobbyController.luau    # Panneaux des portails, autel, indicateur de zone sûre
+    │   │   ├── ShopController.luau     # Menu Boutique (Premium)
     │   │   ├── SprintController.luau   # Entrées (Shift / bouton tactile / L3), FOV
     │   │   ├── GrappleController.luau  # Visée (clic / toucher / R2), prédiction, tirs des autres
     │   │   ├── CaptureController.luau  # Entrées du mini-jeu (clics, touches QTE), tutoriel, sons
@@ -333,6 +361,7 @@ dev_roblox/
     │       ├── GrapplesPanel.luau      # Fenêtre Grappins (équiper, améliorer)
     │       ├── BestiaryPanel.luau      # Fenêtre Bestiaire (découvertes, chances d'apparition)
     │       ├── GachaPanel.luau         # Fenêtre Invocation (probabilités exactes, pity, résultats)
+    │       ├── ShopPanel.luau          # Fenêtre Boutique (Étoiles, bannière Premium, achat direct)
     │       ├── StaminaBar.luau         # Barre d'endurance (construite en code)
     │       ├── GrappleHud.luau         # Surbrillance de visée + barre de recharge
     │       └── CaptureGui.luau         # Interface du mini-jeu + bouton TIRER + bandeau de résultat
@@ -345,6 +374,7 @@ dev_roblox/
         │   ├── EconomyConfig.luau      # Monnaie, récompenses de capture, bonus de série
         │   ├── GachaConfig.luau        # Bannières, poids, pity, fragments (module pur, testé)
         │   ├── LobbyConfig.luau        # Camp : position, portails, autel, tableau, zone sûre
+        │   ├── PremiumConfig.luau      # Produits Robux, styles cosmétiques, bannière Premium (module pur, testé)
         │   ├── GrappleConfig.luau      # Stats des grappins, portée, recharge, visuel
         │   ├── CaptureConfig.luau      # Difficulté par rareté, touches du QTE, réseau du mini-jeu
         │   ├── MonsterConfig.luau      # Monstres : rareté, poids, comportement, modèle en Parts
