@@ -25,6 +25,7 @@ end
 
 register("DataService", require(script.Services.DataService))
 register("CurrencyService", require(script.Services.CurrencyService))
+register("SecurityService", require(script.Services.SecurityService))
 register("InventoryService", require(script.Services.InventoryService))
 register("ZoneService", require(script.Services.ZoneService))
 register("LobbyService", require(script.Services.LobbyService))
