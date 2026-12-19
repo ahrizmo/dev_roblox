@@ -15,6 +15,7 @@ local CaptureConfig = require(ReplicatedStorage.Shared.Config.CaptureConfig)
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local GrappleConfig = require(ReplicatedStorage.Shared.Config.GrappleConfig)
 local GrappleHud = require(script.Parent.Parent.UI.GrappleHud)
+local GrappleToolAnimator = require(script.Parent.Parent.Effects.GrappleToolAnimator)
 local GrappleVisual = require(script.Parent.Parent.Effects.GrappleVisual)
 local PremiumConfig = require(ReplicatedStorage.Shared.Config.PremiumConfig)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
@@ -48,6 +49,7 @@ local function getStats(of: Player?): GrappleConfig.GrappleStats
 	if style then
 		stats.ropeColor = Color3.fromRGB(style.rope[1], style.rope[2], style.rope[3])
 		stats.projectileColor = Color3.fromRGB(style.projectile[1], style.projectile[2], style.projectile[3])
+		stats.trail = style.trail
 	end
 	return stats
 end
@@ -83,6 +85,7 @@ local function findGrabbable(instance: Instance): Model?
 end
 
 local function clearVisual(shooter: Player)
+	GrappleToolAnimator.setOpen(shooter, false)
 	local visual = visuals[shooter]
 	if visual then
 		visual:retract()
@@ -100,6 +103,7 @@ local function startVisual(shooter: Player, targetPoint: Vector3, target: Model?
 		previous:destroy()
 	end
 	visuals[shooter] = GrappleVisual.new(attachment, getStats(shooter), targetPoint, target, travelTime)
+	GrappleToolAnimator.setOpen(shooter, true)
 	local handle = attachment.Parent
 	SoundPlayer.play("GrappleLaunch", if handle and handle:IsA("BasePart") then handle else nil)
 end
@@ -165,12 +169,14 @@ local function onGrappleEvent(kind: unknown, shooter: unknown, arg1: unknown, ar
 		local visual = visuals[shooter]
 		if visual and typeof(arg1) == "Instance" and arg1:IsA("Model") then
 			visual:hook(arg1)
+			GrappleToolAnimator.setOpen(shooter, false)
 			SoundPlayer.play("GrappleHit", arg1.PrimaryPart)
 		end
 	elseif kind == "Reeled" then
 		-- Capture réussie : le monstre est attiré le long de la corde.
 		local visual = visuals[shooter]
 		visuals[shooter] = nil
+		GrappleToolAnimator.setOpen(shooter, false)
 		if visual then
 			if typeof(arg1) == "Instance" and arg1:IsA("Model") then
 				visual:reel(arg1)
@@ -266,6 +272,7 @@ function GrappleController.start()
 	UserInputService.InputBegan:Connect(onInputBegan)
 	UserInputService.TouchTapInWorld:Connect(onTouchTap)
 	RunService.RenderStepped:Connect(updateHud)
+	GrappleToolAnimator.start()
 
 	player.CharacterAdded:Connect(function()
 		localBusy = false

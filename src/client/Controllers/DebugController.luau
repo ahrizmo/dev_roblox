@@ -9,8 +9,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local CaptureConfig = require(ReplicatedStorage.Shared.Config.CaptureConfig)
+local MenuController = require(script.Parent.MenuController)
+local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
 local RarityConfig = require(ReplicatedStorage.Shared.Config.RarityConfig)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local Window = require(script.Parent.Parent.UI.Window)
+local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 
 local DebugController = {}
 
@@ -133,6 +137,64 @@ function DebugController.start()
 	end
 	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui") :: PlayerGui
 	build(playerGui, Remotes.getEvent("DebugTune"))
+
+	-- Menu « Test » : bonus pour tester rapidement l'économie, les zones et les boutiques (DebugCheatsService)
+	local debugGrant = Remotes.getEvent("DebugGrant")
+	local actions = {
+		{ "Coins", "+1 000 pièces" },
+		{ "Stars", "+1 000 Étoiles" },
+		{ "Captures", "+10 captures" },
+		{ "UnlockZones", "Débloquer les zones" },
+		{ "FreeSpin", "Tirage gratuit disponible" },
+	}
+	MenuController.addEntry({
+		id = "debug",
+		label = "🧪 Test",
+		title = "Outils de test (Studio uniquement)",
+		order = 99,
+		render = function(container)
+			Window.label(
+				container,
+				"Avec l'accès aux API activé, Studio utilise la VRAIE sauvegarde de l'expérience : ces bonus y sont enregistrés.",
+				14,
+				Color3.fromRGB(240, 200, 120)
+			)
+			local grid = Window.grid(container, 46)
+			for _, action in actions do
+				Window.button(grid, {
+					text = action[2],
+					enabled = true,
+					color = Color3.fromRGB(200, 120, 60),
+					onClick = function()
+						debugGrant:FireServer(action[1])
+					end,
+				})
+			end
+
+			-- Faire apparaître un monstre au choix, par zone (couleur = rareté)
+			Window.label(
+				container,
+				"Faire apparaître un monstre : devant toi si tu es dans sa zone, sinon au bord de sa zone (zone à débloquer pour le capturer).",
+				14
+			)
+			for _, zone in ZoneConfig.getOrdered() do
+				Window.label(container, zone.displayName, 16, nil, true)
+				local monsterGrid = Window.grid(container, 40)
+				for _, def in MonsterConfig.getZoneMonsters(zone.id) do
+					local rarity = RarityConfig.get(def.rarity)
+					Window.button(monsterGrid, {
+						text = `{def.displayName} ({rarity.displayName})`,
+						enabled = true,
+						color = rarity.color,
+						onClick = function()
+							debugGrant:FireServer("SpawnMonster", def.id)
+							Window.toast(`Apparition : {def.displayName}`, rarity.color)
+						end,
+					})
+				end
+			end
+		end,
+	})
 end
 
 return DebugController

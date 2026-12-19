@@ -1,31 +1,51 @@
 --!strict
--- DataService : chargement et sauvegarde des données des joueurs (DataStore). Version minimale (étape 5) :
--- - chargement à l'arrivée (3 essais), complété avec le modèle par défaut (nouveaux champs) ;
--- - sauvegarde régulière, à la déconnexion et à l'arrêt du serveur (BindToClose) ;
--- - si le chargement échoue en jeu publié : le joueur est expulsé avec un message, pour ne JAMAIS écraser
---   ses vraies données avec un profil vide. Dans Studio sans accès aux API : données temporaires non sauvegardées.
--- Étape 9 : verrou de session (un seul serveur à la fois sur un profil), migrations, historique des reçus.
+-- DataService : chargement et sauvegarde des profils des joueurs (DataStore), version complète (étape 9).
+-- - Verrou de session : un seul serveur à la fois détient un profil. Chargement = UpdateAsync qui prend le verrou
+--   (attente puis réessais si un autre serveur le tient encore, reprise d'un verrou abandonné après STALE_LOCK).
+--   Chaque sauvegarde vérifie qu'on détient toujours le verrou ; sinon on n'écrit RIEN et le joueur est expulsé
+--   (sa partie est ouverte ailleurs). La sauvegarde régulière renouvelle le verrou ; départ et arrêt le libèrent.
+-- - Migrations : `data.version` + MIGRATIONS (version v -> v + 1). Une donnée plus récente que ce serveur n'est
+--   jamais écrasée (joueur expulsé avec un message). Ancien format sans enveloppe converti automatiquement.
+-- - Reçus Robux : enregistrés dans le profil (processedReceipts) et sauvegardés avant confirmation (PurchaseService).
+-- - Échec de chargement en jeu publié : expulsion, jamais d'écrasement par un profil vide. Studio sans accès aux
+--   API : données temporaires non sauvegardées.
+-- Règles pures (format, verrou, migrations, complétion) : Modules/SaveLogic, testées par la CI.
 
 local DataStoreService = game:GetService("DataStoreService")
+local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local GrappleConfig = require(ReplicatedStorage.Shared.Config.GrappleConfig)
+local SaveLogic = require(ReplicatedStorage.Shared.Modules.SaveLogic)
+local SettingsConfig = require(ReplicatedStorage.Shared.Config.SettingsConfig)
 local Signal = require(ReplicatedStorage.Shared.Modules.Signal)
 local Types = require(ReplicatedStorage.Shared.Types)
 local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 
 type PlayerData = Types.PlayerData
 
-local STORE_NAME = "PlayerData_v1"
+local STORE_NAME = "PlayerData_v1" -- même nom qu'avant : les profils existants sont convertis, pas perdus
 local DATA_VERSION = 1
-local LOAD_ATTEMPTS = 3
+local LOAD_ATTEMPTS = 6 -- essais de prise du verrou (un autre serveur peut être en train de libérer le profil)
+local LOCK_RETRY_DELAY = 5
 local SAVE_ATTEMPTS = 3
 local RETRY_DELAY = 2
-local AUTOSAVE_INTERVAL = 120
+local AUTOSAVE_INTERVAL = 120 -- renouvelle aussi le verrou
+-- Verrou non renouvelé depuis 5 min (renouvelé toutes les 120 s) : serveur planté ou dernière sauvegarde ratée,
+-- le profil peut être repris. Plus court = joueur bloqué moins longtemps ; garder une marge sur AUTOSAVE_INTERVAL.
+local STALE_LOCK = 300
 local SHUTDOWN_TIMEOUT = 25
+local BUDGET_WAIT = 5 -- secondes max d'attente du quota DataStore avant une requête
+
+-- Identifiant unique de CE serveur (game.JobId est vide dans Studio)
+local SESSION_ID = HttpService:GenerateGUID(false)
+
+-- Migrations : MIGRATIONS[v] transforme une donnée de version v en version v + 1 (puis DATA_VERSION += 1).
+-- Ne jamais modifier une migration déjà publiée : en ajouter une nouvelle.
+local MIGRATIONS: { [number]: SaveLogic.Migration } = {}
 
 local DataService = {}
 
@@ -34,9 +54,12 @@ DataService.Loaded = Signal.new() :: Signal.Signal<Player, PlayerData>
 
 type Profile = {
 	data: PlayerData,
-	canSave: boolean, -- faux si les données sont temporaires (Studio sans API, ou échec de chargement)
+	canSave: boolean, -- faux si les données sont temporaires (Studio sans API) ou si le verrou a été perdu
 	dirty: boolean,
+	saving: number, -- sauvegardes en cours (la libération attend qu'elles finissent)
 }
+
+type LoadStatus = "ok" | "locked" | "newer" | "invalid" | "error" | "studio"
 
 local profiles: { [Player]: Profile } = {}
 local store: DataStore? = nil
@@ -61,96 +84,191 @@ local function defaultData(): PlayerData
 		equippedStyle = "",
 		premiumPity = {},
 		processedReceipts = {},
+		settings = table.clone(SettingsConfig.DEFAULTS) :: any,
 	}
-end
-
--- Ajoute les champs manquants (profil créé avant l'ajout d'un champ) sans toucher aux valeurs existantes.
-local function reconcile(target: { [any]: any }, template: { [any]: any })
-	for key, value in template do
-		if target[key] == nil then
-			target[key] = if typeof(value) == "table" then table.clone(value) else value
-		elseif typeof(value) == "table" and typeof(target[key]) == "table" and next(value) ~= nil then
-			reconcile(target[key], value)
-		end
-	end
 end
 
 local function keyFor(player: Player): string
 	return `u_{player.UserId}`
 end
 
-local function loadData(player: Player): (PlayerData?, boolean)
-	local dataStore = store
-	if dataStore == nil then
-		return defaultData(), false
-	end
-	for attempt = 1, LOAD_ATTEMPTS do
-		local ok, result = pcall(function()
-			return dataStore:GetAsync(keyFor(player))
-		end)
-		if ok then
-			local data = if typeof(result) == "table" then result else defaultData()
-			reconcile(data, defaultData() :: any)
-			return data :: PlayerData, true
-		end
-		warn(`[DataService] Chargement de {player.Name} : essai {attempt} échoué ({result})`)
-		if string.find(tostring(result), "StudioAccessToApisNotAllowed", 1, true) then
-			-- Studio sans « Enable Studio Access to API Services » : inutile de réessayer
-			warn(
-				"[DataService] Active Game Settings > Security > Studio Access to API Services pour tester la sauvegarde"
-			)
-			return nil, false
-		end
-		if attempt < LOAD_ATTEMPTS then
-			task.wait(RETRY_DELAY)
-		end
-	end
-	return nil, false
+local function newSession(): SaveLogic.Session
+	return { id = SESSION_ID, placeId = game.PlaceId, lockedAt = os.time() }
 end
 
-local function saveProfile(player: Player, profile: Profile): boolean
+-- Attend (brièvement) d'avoir du quota DataStore pour une UpdateAsync.
+local function waitForBudget()
+	local deadline = os.clock() + BUDGET_WAIT
+	while os.clock() < deadline do
+		local ok, budget = pcall(function()
+			return DataStoreService:GetRequestBudgetForRequestType(Enum.DataStoreRequestType.UpdateAsync)
+		end)
+		if not ok or budget > 0 then
+			return
+		end
+		task.wait(0.5)
+	end
+end
+
+-- Charge le profil ET prend le verrou de session, en une seule UpdateAsync.
+local function loadData(player: Player): (PlayerData?, LoadStatus)
+	local dataStore = store
+	if dataStore == nil then
+		return nil, if RunService:IsStudio() then "studio" else "error"
+	end
+	local lastStatus: LoadStatus = "error"
+	for attempt = 1, LOAD_ATTEMPTS do
+		local status: LoadStatus = "error"
+		local loaded: PlayerData? = nil
+		waitForBudget()
+		local ok, err = pcall(function()
+			dataStore:UpdateAsync(keyFor(player), function(raw)
+				-- Peut être appelée plusieurs fois par Roblox : ne jamais attendre ici, tout recalculer
+				local record = SaveLogic.toRecord(raw)
+				if not SaveLogic.canClaim(record.session, SESSION_ID, os.time(), STALE_LOCK) then
+					status = "locked"
+					return nil -- annule l'écriture
+				end
+				local data = record.data or (defaultData() :: any)
+				local migrated = SaveLogic.migrate(data, MIGRATIONS, DATA_VERSION)
+				if migrated ~= "ok" then
+					status = migrated
+					return nil
+				end
+				SaveLogic.reconcile(data, defaultData() :: any)
+				record.data = data
+				record.session = newSession()
+				status = "ok"
+				loaded = data :: PlayerData
+				return record
+			end)
+		end)
+		if ok and status == "ok" and loaded then
+			return loaded, "ok"
+		end
+		if not ok then
+			warn(`[DataService] Chargement de {player.Name} : essai {attempt} échoué ({err})`)
+			-- Le message reçu est « 403: Cannot write to DataStore from studio if API access is not enabled. » :
+			-- le code d'erreur StudioAccessToApisNotAllowed n'apparaît que dans le log du moteur.
+			local message = tostring(err)
+			if
+				RunService:IsStudio()
+				and (
+					string.find(message, "StudioAccessToApisNotAllowed", 1, true)
+					or string.find(message, "API access is not enabled", 1, true)
+					or string.find(message, "^403")
+				)
+			then
+				warn(
+					"[DataService] Active Game Settings > Security > Studio Access to API Services pour tester la sauvegarde"
+				)
+				return nil, "studio"
+			end
+			status = "error"
+		elseif status == "newer" or status == "invalid" then
+			return nil, status -- inutile de réessayer
+		elseif status == "locked" then
+			warn(`[DataService] Profil de {player.Name} encore ouvert sur un autre serveur (essai {attempt})`)
+		end
+		lastStatus = status
+		if attempt < LOAD_ATTEMPTS and player.Parent then
+			task.wait(if status == "locked" then LOCK_RETRY_DELAY else RETRY_DELAY)
+		end
+	end
+	return nil, lastStatus
+end
+
+-- Écrit le profil si ce serveur détient toujours le verrou. `release` libère le verrou (départ, arrêt).
+local function saveProfile(player: Player, profile: Profile, release: boolean?): boolean
 	local dataStore = store
 	if dataStore == nil or not profile.canSave then
 		return false
 	end
+	profile.saving += 1
 	local snapshot = profile.data
+	local lost = false
+	local success = false
 	for attempt = 1, SAVE_ATTEMPTS do
+		waitForBudget()
 		local ok, err = pcall(function()
-			dataStore:UpdateAsync(keyFor(player), function()
-				return snapshot
+			dataStore:UpdateAsync(keyFor(player), function(raw)
+				local record = SaveLogic.toRecord(raw)
+				if not SaveLogic.ownsSession(record.session, SESSION_ID) then
+					lost = true
+					return nil -- un autre serveur détient le profil : ne surtout pas écraser
+				end
+				lost = false
+				record.data = snapshot :: any
+				record.session = if release then nil else newSession()
+				return record
 			end)
 		end)
 		if ok then
-			profile.dirty = false
-			return true
+			success = not lost
+			break
 		end
 		warn(`[DataService] Sauvegarde de {player.Name} : essai {attempt} échoué ({err})`)
 		if attempt < SAVE_ATTEMPTS then
 			task.wait(RETRY_DELAY)
 		end
 	end
-	return false
+	profile.saving -= 1
+	if lost then
+		profile.canSave = false
+		warn(`[DataService] Verrou perdu pour {player.Name} : profil ouvert sur un autre serveur, rien n'est écrit`)
+		if player.Parent then
+			player:Kick("Ta partie a été ouverte sur un autre serveur. Reconnecte-toi pour continuer.")
+		end
+		return false
+	end
+	if success then
+		profile.dirty = false
+	end
+	return success
 end
 
+local KICK_MESSAGES: { [LoadStatus]: string } = {
+	locked = "Ta partie est encore ouverte sur un autre serveur. Réessaie dans quelques minutes.",
+	newer = "Le jeu vient d'être mis à jour : rejoins un nouveau serveur pour retrouver ta progression.",
+	invalid = "Ta progression n'a pas pu être lue. Réessaie plus tard (elle n'a pas été modifiée).",
+	error = "Impossible de charger ta progression pour le moment. Réessaie dans quelques instants.",
+	studio = "",
+	ok = "",
+}
+
 local function onPlayerAdded(player: Player)
-	local data, canSave = loadData(player)
+	local data, status = loadData(player)
 	if player.Parent == nil then
-		return -- parti pendant le chargement
+		-- Parti pendant le chargement : libérer le verrou qu'on vient peut-être de prendre
+		if data then
+			task.spawn(saveProfile, player, { data = data, canSave = true, dirty = false, saving = 0 }, true)
+		end
+		return
 	end
+	local canSave = data ~= nil
 	if data == nil then
 		if RunService:IsStudio() then
 			data = defaultData()
 			canSave = false
+			warn(`[DataService] {player.Name} : données temporaires NON sauvegardées ({status})`)
 		else
-			player:Kick("Impossible de charger ta progression pour le moment. Réessaie dans quelques instants.")
+			player:Kick(KICK_MESSAGES[status])
 			return
 		end
 	end
 	local loaded = data :: PlayerData
-	profiles[player] = { data = loaded, canSave = canSave, dirty = false }
+	profiles[player] = { data = loaded, canSave = canSave, dirty = false, saving = 0 }
 	player:SetAttribute(Constants.ATTRIBUTES.TUTORIAL_DONE, loaded.tutorialDone)
 	player:SetAttribute(Constants.ATTRIBUTES.DATA_LOADED, true)
 	DataService.Loaded:Fire(player, loaded)
+end
+
+-- Attend la fin des sauvegardes en cours d'un profil (au plus `timeout` secondes).
+local function waitIdle(profile: Profile, timeout: number)
+	local deadline = os.clock() + timeout
+	while profile.saving > 0 and os.clock() < deadline do
+		task.wait(0.1)
+	end
 end
 
 local function onPlayerRemoving(player: Player)
@@ -158,8 +276,9 @@ local function onPlayerRemoving(player: Player)
 	if profile == nil then
 		return
 	end
-	saveProfile(player, profile)
-	profiles[player] = nil
+	profiles[player] = nil -- plus de sauvegarde régulière pour ce profil
+	waitIdle(profile, 10)
+	saveProfile(player, profile, true) -- dernière écriture + libération du verrou
 end
 
 -- Données d'un joueur, ou nil si elles ne sont pas (encore) chargées. Modifier la table puis appeler markDirty.
@@ -182,7 +301,7 @@ function DataService.saveNow(player: Player): boolean
 	return profile ~= nil and saveProfile(player, profile)
 end
 
--- Vrai si le profil peut être sauvegardé (faux en Studio sans accès aux API, ou DataStore indisponible).
+-- Vrai si le profil peut être sauvegardé (faux en Studio sans accès aux API, DataStore indisponible, verrou perdu).
 function DataService.canSave(player: Player): boolean
 	local profile = profiles[player]
 	return profile ~= nil and profile.canSave and store ~= nil
@@ -218,8 +337,9 @@ function DataService.start()
 		while true do
 			task.wait(AUTOSAVE_INTERVAL)
 			for player, profile in profiles do
-				if profile.dirty then
-					task.spawn(saveProfile, player, profile)
+				-- Même sans changement : la sauvegarde renouvelle le verrou de session
+				if profile.saving == 0 then
+					task.spawn(saveProfile, player, profile, false)
 				end
 			end
 		end
@@ -230,8 +350,10 @@ function DataService.start()
 		local pending = 0
 		for player, profile in profiles do
 			pending += 1
+			profiles[player] = nil -- évite une seconde libération par PlayerRemoving pendant l'arrêt
 			task.spawn(function()
-				saveProfile(player, profile)
+				waitIdle(profile, 5)
+				saveProfile(player, profile, true)
 				pending -= 1
 			end)
 		end

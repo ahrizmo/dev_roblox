@@ -82,7 +82,21 @@ end
 
 -- Ajoute un grappin (gacha). Renvoie vrai si c'est un nouveau grappin ; en double, le joueur reçoit
 -- duplicateFragments fragments à la place.
-function InventoryService.addGrapple(player: Player, grappleId: string, duplicateFragments: number): boolean
+-- Renvoie l'état de l'inventaire au joueur (après plusieurs addGrapple sans publication).
+function InventoryService.refresh(player: Player)
+	local data = DataService.get(player)
+	if data then
+		publish(player, data)
+	end
+end
+
+-- `silent` : ne pas envoyer l'état tout de suite (tirage ×10 : un seul envoi à la fin, via refresh).
+function InventoryService.addGrapple(
+	player: Player,
+	grappleId: string,
+	duplicateFragments: number,
+	silent: boolean?
+): boolean
 	local data = DataService.get(player)
 	if data == nil or GrappleConfig.GRAPPLES[grappleId] == nil then
 		return false
@@ -94,7 +108,9 @@ function InventoryService.addGrapple(player: Player, grappleId: string, duplicat
 		data.fragments += math.max(0, math.floor(duplicateFragments))
 	end
 	DataService.markDirty(player)
-	publish(player, data)
+	if not silent then
+		publish(player, data)
+	end
 	return isNew
 end
 

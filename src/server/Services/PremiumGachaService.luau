@@ -59,6 +59,14 @@ local function publish(player: Player, data: Types.PlayerData)
 	})
 end
 
+-- Renvoie l'état Premium au joueur (après une modification par un autre service).
+function PremiumGachaService.refresh(player: Player)
+	local data = DataService.get(player)
+	if data then
+		publish(player, data)
+	end
+end
+
 local function loadPolicy(player: Player)
 	for attempt = 1, POLICY_ATTEMPTS do
 		local ok, info = pcall(function()
@@ -98,8 +106,18 @@ local function grantStyle(data: Types.PlayerData, styleId: string): (boolean, nu
 	return true, 0
 end
 
+-- Un achat d'Étoiles en cours d'enregistrement peut encore être annulé : on attend qu'il soit sauvegardé
+-- avant toute dépense (sinon l'annulation pourrait rendre le solde négatif).
+local function purchasePending(player: Player): boolean
+	if PurchaseService.isPending(player) then
+		progressEvent:FireClient(player, "Notice", "Achat en cours d'enregistrement, réessaie dans un instant.")
+		return true
+	end
+	return false
+end
+
 local function onPull(player: Player, bannerId: unknown, count: unknown)
-	if not limiter:allow(player) or typeof(bannerId) ~= "string" or (count ~= 1 and count ~= 10) then
+	if not limiter:allow(player) or typeof(bannerId) ~= "string" or #bannerId > 32 or (count ~= 1 and count ~= 10) then
 		return
 	end
 	local banner = PremiumConfig.BANNERS[bannerId]
@@ -114,6 +132,9 @@ local function onPull(player: Player, bannerId: unknown, count: unknown)
 			"Notice",
 			"Les tirages aléatoires payants ne sont pas disponibles pour ton compte. Les styles restent achetables directement."
 		)
+		return
+	end
+	if purchasePending(player) then
 		return
 	end
 	local pulls = count :: number
@@ -139,12 +160,15 @@ local function onPull(player: Player, bannerId: unknown, count: unknown)
 end
 
 local function onBuy(player: Player, styleId: unknown)
-	if not limiter:allow(player) or typeof(styleId) ~= "string" then
+	if not limiter:allow(player) or typeof(styleId) ~= "string" or #styleId > 32 then
 		return
 	end
 	local style = PremiumConfig.STYLES[styleId]
 	local data = DataService.get(player)
 	if style == nil or data == nil or data.styles[styleId] then
+		return
+	end
+	if purchasePending(player) then
 		return
 	end
 	if data.stars < style.directPrice then
@@ -159,7 +183,7 @@ local function onBuy(player: Player, styleId: unknown)
 end
 
 local function onEquip(player: Player, styleId: unknown)
-	if not limiter:allow(player) or typeof(styleId) ~= "string" then
+	if not limiter:allow(player) or typeof(styleId) ~= "string" or #styleId > 32 then
 		return
 	end
 	local data = DataService.get(player)

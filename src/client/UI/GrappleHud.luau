@@ -123,7 +123,7 @@ function GrappleHud.setCooldown(readyRatio: number, screenPosition: Vector2?)
 		local position = screenPosition + CURSOR_OFFSET
 		frame.Position = UDim2.fromOffset(position.X, position.Y)
 	else
-		frame.Position = UDim2.new(0.5, 0, 1, -64) -- au-dessus de la barre d'endurance
+		frame.Position = UDim2.new(0.5, 0, 1, -108) -- au-dessus de la barre d'endurance (StaminaBar : 1, -84)
 	end
 end
 

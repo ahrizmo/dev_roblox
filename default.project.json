@@ -33,13 +33,34 @@
     },
 
     "Workspace": {
+      "$properties": {
+        "FallenPartsDestroyHeight": -80
+      },
       "Baseplate": {
         "$className": "Part",
         "$properties": {
           "Anchored": true,
           "Locked": true,
-          "Position": [0, -10, 0],
-          "Size": [512, 20, 512]
+          "Position": [0, -10, 114],
+          "Size": [512, 20, 284]
+        }
+      },
+      "BaseplateWest": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Locked": true,
+          "Position": [-173, -10, -142],
+          "Size": [166, 20, 228]
+        }
+      },
+      "BaseplateEast": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Locked": true,
+          "Position": [173, -10, -142],
+          "Size": [166, 20, 228]
         }
       }
     }

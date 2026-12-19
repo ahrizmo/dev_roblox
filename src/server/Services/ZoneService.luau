@@ -16,7 +16,9 @@ local CurrencyService = require(script.Parent.CurrencyService)
 local DataService = require(script.Parent.DataService)
 local EconomyConfig = require(ReplicatedStorage.Shared.Config.EconomyConfig)
 local LobbyConfig = require(ReplicatedStorage.Shared.Config.LobbyConfig)
+local MapMode = require(script.Parent.Parent.World.MapMode)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local SecurityService = require(script.Parent.SecurityService)
 local Types = require(ReplicatedStorage.Shared.Types)
 local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 
@@ -24,6 +26,7 @@ type ZoneDef = ZoneConfig.ZoneDef
 
 local CHECK_INTERVAL = 0.5
 local NOTICE_COOLDOWN = 3
+local PANEL_REACH = 16 -- distance max au panneau (prompt à 10 studs + tolérance de latence)
 
 local ZoneService = {}
 
@@ -42,6 +45,14 @@ local function notice(player: Player, text: string)
 	end
 	lastNotice[player] = now
 	progressEvent:FireClient(player, "Notice", text)
+end
+
+-- Renvoie l'état des zones au joueur (après une modification par un autre service).
+function ZoneService.refresh(player: Player)
+	local data = DataService.get(player)
+	if data then
+		publish(player, data)
+	end
 end
 
 function ZoneService.isUnlocked(player: Player, zoneId: string): boolean
@@ -163,7 +174,12 @@ local function buildGate(zone: ZoneDef, parent: Instance)
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = pedestal
 	prompt.Triggered:Connect(function(player)
-		ZoneService.tryUnlock(player, zone)
+		-- Revérifie la distance côté serveur (le client peut déclencher un prompt de loin)
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if root and root:IsA("BasePart") and (root.Position - pedestal.Position).Magnitude <= PANEL_REACH then
+			ZoneService.tryUnlock(player, zone)
+		end
 	end)
 end
 
@@ -178,6 +194,11 @@ local function pushOut(root: BasePart, zone: ZoneDef)
 		target = Vector3.new(zone.center.X + math.sign(offset.X) * (halfX + 6), root.Position.Y, root.Position.Z)
 	else
 		target = Vector3.new(root.Position.X, root.Position.Y, zone.center.Z + math.sign(offset.Z) * (halfZ + 6))
+	end
+	local character = root.Parent
+	local player = if character and character:IsA("Model") then Players:GetPlayerFromCharacter(character) else nil
+	if player then
+		SecurityService.allowTeleport(player)
 	end
 	root.AssemblyLinearVelocity = Vector3.zero
 	root.CFrame = CFrame.new(target + Vector3.new(0, 2, 0)) * root.CFrame.Rotation
@@ -212,6 +233,11 @@ function ZoneService.start()
 	Players.PlayerRemoving:Connect(function(player)
 		lastNotice[player] = nil
 	end)
+	if MapMode.isNewMap() then
+		-- Nouvelle map : les anciennes zones ne sont pas construites (leur emplacement est pris par le hub),
+		-- donc ni barrière ni contrôle d'accès. Le déblocage (données, panneaux) reste disponible.
+		return
+	end
 	-- Les zones sont construites par MonsterService (ZoneBuilder) : on attend leur dossier pour y poser la barrière.
 	task.spawn(function()
 		local zonesFolder = Workspace:WaitForChild("Zones", 30)

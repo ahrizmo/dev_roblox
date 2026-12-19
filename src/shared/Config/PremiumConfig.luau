@@ -25,6 +25,7 @@ export type Style = {
 	rope: { number }, -- couleur de la corde (r, g, b)
 	projectile: { number }, -- couleur du projectile et de la lumière (r, g, b)
 	directPrice: number, -- prix en Étoiles de l'achat direct (sans hasard)
+	trail: boolean?, -- traînée lumineuse derrière le projectile (styles rares)
 }
 
 export type BannerItem = { id: string, rarity: string, weight: number }
@@ -86,6 +87,7 @@ local STYLES: { [string]: Style } = {
 		rope = { 255, 215, 90 },
 		projectile = { 255, 235, 140 },
 		directPrice = 1200,
+		trail = true,
 	},
 	Nebula = {
 		id = "Nebula",
@@ -94,6 +96,7 @@ local STYLES: { [string]: Style } = {
 		rope = { 255, 110, 200 },
 		projectile = { 150, 120, 255 },
 		directPrice = 2500,
+		trail = true,
 	},
 }
 

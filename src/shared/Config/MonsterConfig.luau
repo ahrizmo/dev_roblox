@@ -31,6 +31,9 @@ export type PartDef = {
 	transparency: number,
 	role: PartRole,
 	light: Color3?, -- ajoute une PointLight de cette couleur
+	-- Point (repère du Root) autour duquel tourne la part pour son rôle (head, legA…). Par défaut : son centre.
+	-- Indispensable en voxel : tous les blocs d'une patte tournent ensemble autour de la hanche.
+	pivot: Vector3?,
 }
 
 export type MonsterDef = {

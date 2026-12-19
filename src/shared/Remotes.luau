@@ -29,6 +29,8 @@ export type EventName =
 	| "RequestStyleBuy" -- client -> serveur : (styleId: string) achat direct, sans hasard
 	| "RequestEquipStyle" -- client -> serveur : (styleId: string) "" = aucun style
 	| "PremiumResult" -- serveur -> joueur : (results: { { id: string, isNew: boolean, refund: number } })
+	| "RequestSaveSetting" -- client -> serveur : (key: string, value: number | string | boolean)
+	| "DebugGrant" -- client -> serveur, STUDIO UNIQUEMENT : (action: string, argument: string?) outils de test
 
 -- UnreliableRemoteEvents (messages fréquents, perte acceptable : seul le dernier compte)
 export type UnreliableEventName = "CaptureSnapshot" -- serveur -> joueur : (snapshot: CaptureSnapshot)
@@ -95,6 +97,8 @@ local EVENT_NAMES: { EventName } = {
 	"RequestStyleBuy",
 	"RequestEquipStyle",
 	"PremiumResult",
+	"RequestSaveSetting",
+	"DebugGrant",
 }
 
 local UNRELIABLE_EVENT_NAMES: { UnreliableEventName } = {

@@ -41,6 +41,9 @@ local GachaConfig = loadModule("src/shared/Config/GachaConfig.luau")
 local GachaLogic = loadModule("src/shared/Modules/GachaLogic.luau")
 local PremiumConfig = loadModule("src/shared/Config/PremiumConfig.luau")
 local WeightedRandom = loadModule("src/shared/Modules/WeightedRandom.luau")
+local SaveLogic = loadModule("src/shared/Modules/SaveLogic.luau")
+local SettingsConfig = loadModule("src/shared/Config/SettingsConfig.luau")
+local ReceiptLedger = loadModule("src/shared/Modules/ReceiptLedger.luau")
 
 local failures = 0
 local passed = 0
@@ -289,6 +292,154 @@ for _, case in cases do
 		assert(case.cost10 <= case.cost1 * 10, "×10 plus cher que 10 × ×1")
 	end)
 end
+
+print("Sauvegarde (SaveLogic)")
+test("ancien format (PlayerData brut) converti sans perte", function()
+	local record = SaveLogic.toRecord({ version = 1, coins = 42 })
+	assert(record.schema == SaveLogic.SCHEMA, "format")
+	assert(record.data and record.data.coins == 42, "données perdues")
+	assert(record.session == nil, "pas de verrou dans l'ancien format")
+end)
+test("clé vide ou valeur invalide = profil neuf", function()
+	for _, raw in { nil, 5, "texte", true } do
+		local record = SaveLogic.toRecord(raw)
+		assert(record.data == nil and record.session == nil, `valeur {tostring(raw)}`)
+	end
+end)
+test("format actuel relu à l'identique, verrou mal formé ignoré", function()
+	local session = { id = "A", placeId = 1, lockedAt = 100 }
+	local record = SaveLogic.toRecord({ schema = 2, data = { coins = 3 }, session = session })
+	assert(record.data.coins == 3 and record.session == session, "relecture")
+	local broken = SaveLogic.toRecord({ schema = 2, data = { coins = 3 }, session = { id = 7 } })
+	assert(broken.session == nil, "verrou invalide accepté")
+end)
+test("verrou : libre ou à soi = OK ; tenu par un autre = refusé ; abandonné = repris", function()
+	local other = { id = "B", placeId = 1, lockedAt = 1000 }
+	assert(SaveLogic.canClaim(nil, "A", 1000, 600), "profil libre")
+	assert(SaveLogic.canClaim({ id = "A", placeId = 1, lockedAt = 0 }, "A", 1000, 600), "déjà à soi")
+	assert(not SaveLogic.canClaim(other, "A", 1599, 600), "verrou actif d'un autre serveur")
+	assert(SaveLogic.canClaim(other, "A", 1600, 600), "verrou abandonné non repris")
+end)
+test("écriture autorisée seulement au détenteur du verrou", function()
+	assert(SaveLogic.ownsSession({ id = "A", placeId = 1, lockedAt = 0 }, "A"), "détenteur")
+	assert(not SaveLogic.ownsSession({ id = "B", placeId = 1, lockedAt = 0 }, "A"), "autre serveur")
+	assert(not SaveLogic.ownsSession(nil, "A"), "verrou libéré : plus le droit d'écrire")
+end)
+test("migrations appliquées dans l'ordre jusqu'à la version cible", function()
+	local order = {}
+	local migrations = {
+		[1] = function(data)
+			table.insert(order, 1)
+			data.gems = data.coins * 2
+		end,
+		[2] = function(data)
+			table.insert(order, 2)
+			data.coins = nil
+		end,
+	}
+	local data = { version = 1, coins = 5 }
+	assert(SaveLogic.migrate(data, migrations, 3) == "ok", "résultat")
+	assert(data.version == 3 and data.gems == 10 and data.coins == nil, "contenu migré")
+	assert(order[1] == 1 and order[2] == 2 and #order == 2, "ordre")
+	local missing = { version = 1 }
+	assert(SaveLogic.migrate(missing, {}, 2) == "invalid", "migration manquante détectée")
+end)
+test("donnée plus récente que le serveur : jamais touchée", function()
+	local data = { version = 5, coins = 1 }
+	assert(SaveLogic.migrate(data, {}, 3) == "newer", "résultat")
+	assert(data.version == 5 and data.coins == 1, "donnée modifiée")
+	assert(SaveLogic.migrate({ version = "2" }, {}, 3) == "invalid", "version texte")
+	assert(SaveLogic.migrate({}, {}, 1) == "ok", "sans version = version 1")
+end)
+test("complétion : champs ajoutés, valeurs gardées, types corrompus réparés", function()
+	local template = { coins = 0, styles = {}, grapples = { Starter = { level = 1 } }, flag = false }
+	local data = { coins = 12, grapples = { Vine = { level = 3 } }, flag = "oui" }
+	SaveLogic.reconcile(data, template)
+	assert(data.coins == 12, "valeur écrasée")
+	assert(type(data.styles) == "table" and data.styles ~= template.styles, "table partagée avec le modèle")
+	assert(data.grapples.Vine.level == 3 and data.grapples.Starter.level == 1, "fusion des grappins")
+	assert(data.flag == false, "type corrompu non réparé")
+end)
+
+print("Réglages (SettingsConfig)")
+test("valeurs par défaut valides", function()
+	for key, value in SettingsConfig.DEFAULTS do
+		assert(SettingsConfig.validate(key, value), `défaut invalide : {key}`)
+	end
+end)
+test("le serveur refuse clés inconnues, types et bornes invalides", function()
+	local nan = 0 / 0
+	local rejected = {
+		{ "coins", 1 },
+		{ "musicVolume", 1.5 },
+		{ "musicVolume", -0.1 },
+		{ "musicVolume", nan },
+		{ "sfxVolume", "1" },
+		{ "effects", "ultra" },
+		{ "showNames", 1 },
+		{ nil, true },
+	}
+	for _, case in rejected do
+		assert(
+			not SettingsConfig.validate(case[1], case[2]),
+			`accepté à tort : {tostring(case[1])} = {tostring(case[2])}`
+		)
+	end
+	assert(
+		SettingsConfig.validate("effects", "low") and SettingsConfig.validate("sfxVolume", 0),
+		"valeurs valides refusées"
+	)
+end)
+test("volumes arrondis au pas de 10 % et bornés", function()
+	assert(SettingsConfig.roundVolume(0.30000000004) == 0.3, "arrondi")
+	assert(SettingsConfig.roundVolume(1.2) == 1 and SettingsConfig.roundVolume(-1) == 0, "bornes")
+end)
+
+print("Reçus Robux (ReceiptLedger)")
+-- Reproduit l'ordre de PurchaseService : vérification, octroi en mémoire, sauvegarde (qui peut échouer), fin.
+local function simulateGrant(ledger, profile, userId, key, saveSucceeds, duringSave)
+	local decision = ReceiptLedger.check(ledger, profile.processed, userId, key)
+	if decision ~= "new" then
+		return if decision == "granted" then "PurchaseGranted" else "NotProcessedYet"
+	end
+	profile.stars += 100
+	profile.processed[key] = true
+	local nested = if duringSave then duringSave() else nil -- Roblox représente le reçu pendant la sauvegarde
+	ReceiptLedger.finish(ledger, key)
+	if not saveSucceeds then
+		profile.stars -= 100
+		profile.processed[key] = nil
+		return "NotProcessedYet", nested
+	end
+	return "PurchaseGranted", nested
+end
+test("reçu représenté pendant une sauvegarde qui échoue : jamais « accordé »", function()
+	local ledger = ReceiptLedger.new()
+	local profile = { stars = 0, processed = {} }
+	local first, second = simulateGrant(ledger, profile, 1, "R1", false, function()
+		local answer = simulateGrant(ledger, profile, 1, "R1", true)
+		return answer
+	end)
+	assert(first == "NotProcessedYet" and second == "NotProcessedYet", `réponses : {first}, {second}`)
+	assert(profile.stars == 0 and profile.processed.R1 == nil, "annulation incomplète")
+	-- Roblox représente le reçu plus tard : accordé une seule fois
+	assert(simulateGrant(ledger, profile, 1, "R1", true) == "PurchaseGranted", "nouvel essai")
+	assert(simulateGrant(ledger, profile, 1, "R1", true) == "PurchaseGranted", "reçu déjà accordé")
+	assert(profile.stars == 100, `Étoiles : {profile.stars}`)
+end)
+test("reçu accordé une seule fois, plus aucun achat en cours ensuite", function()
+	local ledger = ReceiptLedger.new()
+	local profile = { stars = 0, processed = {} }
+	local pendingDuringSave = false
+	local answer = simulateGrant(ledger, profile, 7, "R2", true, function()
+		pendingDuringSave = ReceiptLedger.hasPending(ledger, 7) and not ReceiptLedger.hasPending(ledger, 8)
+		return nil
+	end)
+	assert(answer == "PurchaseGranted" and profile.stars == 100, "octroi")
+	assert(pendingDuringSave, "achat en cours non signalé pendant la sauvegarde")
+	assert(not ReceiptLedger.hasPending(ledger, 7), "achat encore marqué en cours")
+	assert(simulateGrant(ledger, profile, 7, "R2", true) == "PurchaseGranted" and profile.stars == 100, "doublon")
+end)
 
 print(`\n{passed} réussis, {failures} échoués`)
 if failures > 0 then

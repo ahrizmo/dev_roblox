@@ -11,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 local CaptureConfig = require(ReplicatedStorage.Shared.Config.CaptureConfig)
 local CaptureService = require(script.Parent.CaptureService)
 local Constants = require(ReplicatedStorage.Shared.Constants)
+local MapMode = require(script.Parent.Parent.World.MapMode)
 local MonsterBuilder = require(script.Parent.Parent.World.MonsterBuilder)
 local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
 local WeightedRandom = require(ReplicatedStorage.Shared.Modules.WeightedRandom)
@@ -59,6 +60,63 @@ local function flat(v: Vector3): Vector3
 	return Vector3.new(v.X, 0, v.Z)
 end
 
+-- Obstacles du décor (troncs, rochers, cactus, dunes, machines, cheminées, caisses) vus comme des cercles au sol.
+-- Les monstres les contournent (au lieu de passer à travers) : tests de distance, aucun raycast par frame.
+type Obstacle = { center: Vector3, radius: number }
+local obstacles: { [string]: { Obstacle } } = {}
+local OBSTACLE_NAMES =
+	{ Trunk = true, Rock = true, Dune = true, Arm = true, Machine = true, Chimney = true, Crate = true }
+local STEER_ANGLES = { math.rad(40), math.rad(-40), math.rad(80), math.rad(-80), math.rad(120), math.rad(-120) }
+
+local function collectObstacles(zone: ZoneDef, folder: Instance)
+	local list: { Obstacle } = {}
+	for _, part in folder:GetDescendants() do
+		if part:IsA("BasePart") and part.CanCollide and OBSTACLE_NAMES[part.Name] then
+			local extents = part.ExtentsSize
+			-- Dune : grosse sphère enfoncée dans le sol, seule une petite calotte dépasse
+			local radius = if part.Name == "Dune" then part.Size.X * 0.27 else math.max(extents.X, extents.Z) / 2
+			table.insert(list, { center = flat(part.Position), radius = radius })
+		end
+	end
+	obstacles[zone.id] = list
+end
+
+local function monsterRadius(def: MonsterDef): number
+	return math.max(def.hitbox.X, def.hitbox.Z) / 2 * 0.8
+end
+
+local function isBlocked(zone: ZoneDef, position: Vector3, radius: number): boolean
+	local list = obstacles[zone.id]
+	if list == nil then
+		return false
+	end
+	local here = flat(position)
+	for _, obstacle in list do
+		if (here - obstacle.center).Magnitude < obstacle.radius + radius then
+			return true
+		end
+	end
+	return false
+end
+
+-- Repousse une position hors des obstacles (après une téléportation ou une apparition).
+local function pushOutOfObstacles(zone: ZoneDef, position: Vector3, radius: number): Vector3
+	local list = obstacles[zone.id]
+	if list == nil then
+		return position
+	end
+	local result = position
+	for _, obstacle in list do
+		local offset = flat(result) - obstacle.center
+		local minDistance = obstacle.radius + radius
+		if offset.Magnitude < minDistance then
+			local away = if offset.Magnitude > 0.01 then offset.Unit else Vector3.new(1, 0, 0)
+			result = Vector3.new(obstacle.center.X, result.Y, obstacle.center.Z) + away * (minDistance + 0.5)
+		end
+	end
+	return clampToZone(zone, result)
+end
+
 local function playerPositions(): { Vector3 }
 	local positions = {}
 	for _, player in Players:GetPlayers() do
@@ -99,30 +157,8 @@ local function countInZone(zone: ZoneDef): number
 	return count
 end
 
-local function spawnMonster(zone: ZoneDef, candidates: { MonsterDef }): Monster?
-	local def = WeightedRandom.pick(candidates, weightOf, rng)
-	if def == nil then
-		return nil
-	end
-	-- Point libre, pas trop près d'un joueur (il ne doit pas voir le monstre « apparaître » sous son nez).
-	local positions = playerPositions()
-	local spot: Vector3? = nil
-	for _ = 1, 12 do
-		local candidate = clampToZone(
-			zone,
-			zone.center
-				+ Vector3.new(rng:NextNumber(-0.5, 0.5) * zone.size.X, 0, rng:NextNumber(-0.5, 0.5) * zone.size.Y)
-		)
-		local _, distance = nearestPlayer(candidate, positions)
-		if distance >= zone.minSpawnDistance then
-			spot = candidate
-			break
-		end
-	end
-	if spot == nil then
-		return nil
-	end
-
+-- Crée un monstre à un point donné de sa zone (apparition normale ou menu Test).
+local function createMonster(def: MonsterDef, zone: ZoneDef, spot: Vector3): Monster
 	local monster: Monster = {
 		def = def,
 		zone = zone,
@@ -151,6 +187,32 @@ local function spawnMonster(zone: ZoneDef, candidates: { MonsterDef }): Monster?
 	return monster
 end
 
+local function spawnMonster(zone: ZoneDef, candidates: { MonsterDef }): Monster?
+	local def = WeightedRandom.pick(candidates, weightOf, rng)
+	if def == nil then
+		return nil
+	end
+	-- Point libre, pas trop près d'un joueur (il ne doit pas voir le monstre « apparaître » sous son nez).
+	local positions = playerPositions()
+	local spot: Vector3? = nil
+	for _ = 1, 12 do
+		local candidate = clampToZone(
+			zone,
+			zone.center
+				+ Vector3.new(rng:NextNumber(-0.5, 0.5) * zone.size.X, 0, rng:NextNumber(-0.5, 0.5) * zone.size.Y)
+		)
+		local _, distance = nearestPlayer(candidate, positions)
+		if distance >= zone.minSpawnDistance and not isBlocked(zone, candidate, monsterRadius(def)) then
+			spot = candidate
+			break
+		end
+	end
+	if spot == nil then
+		return nil
+	end
+	return createMonster(def, zone, spot)
+end
+
 local function removeMonster(monster: Monster)
 	byModel[monster.model] = nil
 	local index = table.find(monsters, monster)
@@ -160,9 +222,18 @@ local function removeMonster(monster: Monster)
 end
 
 local function pickWanderTarget(monster: Monster): Vector3
-	local angle = rng:NextNumber(0, 2 * math.pi)
-	local distance = rng:NextNumber(MonsterConfig.WANDER_DISTANCE.Min, MonsterConfig.WANDER_DISTANCE.Max)
-	return clampToZone(monster.zone, monster.position + Vector3.new(math.cos(angle), 0, math.sin(angle)) * distance)
+	local radius = monsterRadius(monster.def)
+	local target = monster.position
+	for _ = 1, 6 do
+		local angle = rng:NextNumber(0, 2 * math.pi)
+		local distance = rng:NextNumber(MonsterConfig.WANDER_DISTANCE.Min, MonsterConfig.WANDER_DISTANCE.Max)
+		target =
+			clampToZone(monster.zone, monster.position + Vector3.new(math.cos(angle), 0, math.sin(angle)) * distance)
+		if not isBlocked(monster.zone, target, radius) then
+			break
+		end
+	end
+	return target
 end
 
 -- Téléportation à l'opposé du joueur (± 60°), à une distance tirée dans blinkDistance.
@@ -175,8 +246,11 @@ local function blink(monster: Monster, from: Vector3, now: number)
 	if root then
 		monster.model:SetAttribute(Constants.TARGET_ATTRIBUTES.BLINK_FROM, root.Position)
 	end
-	monster.position =
-		clampToZone(monster.zone, monster.position + Vector3.new(math.cos(angle), 0, math.sin(angle)) * distance)
+	monster.position = pushOutOfObstacles(
+		monster.zone,
+		clampToZone(monster.zone, monster.position + Vector3.new(math.cos(angle), 0, math.sin(angle)) * distance),
+		monsterRadius(monster.def)
+	)
 	monster.yaw = math.atan2(-math.cos(angle), -math.sin(angle)) -- regarde dans la direction de la fuite
 	monster.target = nil
 	monster.idleUntil = now + rng:NextNumber(0.5, 1.5)
@@ -227,7 +301,28 @@ local function stepMonster(monster: Monster, positions: { Vector3 }, now: number
 		return false
 	end
 	local unit = direction.Unit
-	monster.position = clampToZone(monster.zone, monster.position + unit * speed * dt)
+	local radius = monsterRadius(def)
+	local nextPosition = clampToZone(monster.zone, monster.position + unit * speed * dt)
+	-- (déjà dans un obstacle, ex. décor modifié : on le laisse en sortir librement)
+	if isBlocked(monster.zone, nextPosition, radius) and not isBlocked(monster.zone, monster.position, radius) then
+		-- Obstacle devant : essayer de le contourner en déviant de plus en plus
+		local found = false
+		for _, angle in STEER_ANGLES do
+			local steered = CFrame.Angles(0, angle, 0):VectorToWorldSpace(unit)
+			local candidate = clampToZone(monster.zone, monster.position + steered * speed * dt)
+			if not isBlocked(monster.zone, candidate, radius) then
+				unit = steered
+				nextPosition = candidate
+				found = true
+				break
+			end
+		end
+		if not found then
+			monster.target = nil -- coincé : nouvelle destination au prochain pas
+			return false
+		end
+	end
+	monster.position = nextPosition
 	turnToward(monster, unit, dt)
 	return true
 end
@@ -258,7 +353,7 @@ local function onCaptured(_player: Player, target: Model, _streak: number)
 end
 
 local function runZone(zone: ZoneDef)
-	ZoneBuilder.build(zone)
+	collectObstacles(zone, ZoneBuilder.build(zone))
 	local candidates = MonsterConfig.getZoneMonsters(zone.id)
 	local odds = WeightedRandom.odds(candidates, weightOf)
 	local lines = {}
@@ -286,6 +381,28 @@ function MonsterService.getZoneOdds(zoneId: string): { { id: string, chance: num
 	return result
 end
 
+-- Menu Test (Studio) : fait apparaître ce monstre près du joueur, dans sa zone (au bord de la zone la plus proche
+-- si le joueur est ailleurs). Renvoie un message pour l'Output.
+function MonsterService.debugSpawn(player: Player, def: MonsterDef): string
+	if MapMode.isNewMap() then
+		return `{def.id} : aucune zone de monstres dans la nouvelle map pour l'instant (mondes à venir)`
+	end
+	local zone = ZoneConfig.get(def.zone)
+	local character = player.Character
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	if zone == nil or root == nil or not root:IsA("BasePart") then
+		return `{def.id} : zone ou personnage introuvable`
+	end
+	local here = root.Position
+	local inside = math.abs(here.X - zone.center.X) <= zone.size.X / 2
+		and math.abs(here.Z - zone.center.Z) <= zone.size.Y / 2
+	local wanted = if inside then here + flat(root.CFrame.LookVector) * 12 else here
+	local spot = pushOutOfObstacles(zone, clampToZone(zone, wanted), monsterRadius(def))
+	local monster = createMonster(def, zone, spot)
+	monster.idleUntil = os.clock() + 3 -- laisse le temps de le viser
+	return if inside then `{def.id} apparu devant le joueur` else `{def.id} apparu au bord de « {zone.displayName} »`
+end
+
 function MonsterService.init()
 	local folder = Instance.new("Folder")
 	folder.Name = "Monsters"
@@ -296,6 +413,11 @@ end
 function MonsterService.start()
 	CaptureService.Captured:Connect(onCaptured)
 	RunService.Heartbeat:Connect(onHeartbeat)
+	if MapMode.isNewMap() then
+		-- Les anciennes zones occupent l'emplacement du hub de la nouvelle map : elles reviendront avec les mondes.
+		print("[MonsterService] Nouvelle map : anciennes zones et monstres désactivés")
+		return
+	end
 	for _, zone in ZoneConfig.ZONES do
 		task.spawn(runZone, zone)
 	end

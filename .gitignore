@@ -25,3 +25,6 @@ Thumbs.db
 .vscode/*
 !.vscode/settings.json
 !.vscode/extensions.json
+
+# Sauvegardes automatiques de Blender
+*.blend1

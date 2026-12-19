@@ -1,5 +1,5 @@
 --!strict
--- CoinsHud : compteur de pièces (en haut à droite) et gains qui s'envolent (« +60 🪙 »).
+-- CoinsHud : compteur de pièces (en haut à droite) et gains qui s'envolent (« +60 💰 »).
 -- Affiche le solde répliqué par le serveur (attribut Coins) : purement visuel.
 
 local Players = game:GetService("Players")
@@ -100,7 +100,7 @@ function CoinsHud.setTotal(total: number)
 	end
 end
 
--- Texte qui monte au centre de l'écran puis disparaît : « +60 🪙 Capture : Mousselin ».
+-- Texte qui monte au centre de l'écran puis disparaît : « +60 💰 Capture : Mousselin ».
 function CoinsHud.popGain(amount: number, reason: string, positive: boolean)
 	local screen = gui
 	if screen == nil then

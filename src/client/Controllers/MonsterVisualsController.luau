@@ -11,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
+local QualityManager = require(script.Parent.Parent.Effects.QualityManager)
 local RarityConfig = require(ReplicatedStorage.Shared.Config.RarityConfig)
 
 type Joint = {
@@ -18,6 +19,7 @@ type Joint = {
 	c0: CFrame,
 	c0Inverse: CFrame,
 	role: string,
+	pivot: Vector3, -- point autour duquel tourne la part pour son rôle (par défaut : son centre)
 	light: PointLight?,
 }
 
@@ -70,6 +72,8 @@ local function createNameTag(root: BasePart, def: MonsterConfig.MonsterDef)
 	billboard.StudsOffset = Vector3.new(0, def.hitbox.Y / 2 + 1.2, 0)
 	billboard.MaxDistance = MonsterConfig.NAME_DISTANCE
 	billboard.LightInfluence = 0
+	billboard.Enabled = QualityManager.getShowNames()
+	CollectionService:AddTag(billboard, QualityManager.NAME_TAG) -- tag local : réglage « noms des monstres »
 
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
@@ -129,11 +133,13 @@ local function track(instance: Instance)
 		local role = child:GetAttribute("Role")
 		if child:IsA("Motor6D") and typeof(role) == "string" then
 			local part = child.Part1
+			local pivot = child:GetAttribute("Pivot")
 			table.insert(joints, {
 				motor = child,
 				c0 = child.C0,
 				c0Inverse = child.C0:Inverse(),
 				role = role,
+				pivot = if typeof(pivot) == "Vector3" then pivot else child.C0.Position,
 				light = if part then part:FindFirstChildOfClass("PointLight") else nil,
 			})
 		end
@@ -220,10 +226,12 @@ local function animate(entry: Animated, now: number, dt: number)
 		if joint.role == "orbit" then
 			desired = body * CFrame.Angles(0, t * 1.6, 0) * joint.c0 * CFrame.Angles(0, t * 3, 0)
 		else
+			-- Rotation du rôle autour de l'articulation (pivot), puis la part à sa place (C0)
 			desired = body
-				* CFrame.new(joint.c0.Position)
+				* CFrame.new(joint.pivot)
 				* roleRotation(joint.role, t, entry.moving)
-				* joint.c0.Rotation
+				* CFrame.new(-joint.pivot)
+				* joint.c0
 		end
 		-- Part1 = Part0 * C0 * Transform : on en déduit le Transform qui donne la position voulue.
 		joint.motor.Transform = joint.c0Inverse * desired
@@ -241,8 +249,9 @@ local function onRenderStep(dt: number)
 	end
 	local cameraPosition = camera.CFrame.Position
 	local now = os.clock()
+	local animationDistance = QualityManager.getAnimationDistance()
 	for _, entry in animated do
-		if (entry.root.Position - cameraPosition).Magnitude <= MonsterConfig.ANIMATION_DISTANCE then
+		if (entry.root.Position - cameraPosition).Magnitude <= animationDistance then
 			animate(entry, now, dt)
 		else
 			entry.lastPosition = entry.root.Position
