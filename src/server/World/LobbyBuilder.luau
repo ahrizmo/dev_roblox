@@ -134,7 +134,8 @@ local function buildGround(parent: Instance)
 	local forest = ZoneConfig.get("EnchantedForest")
 	if forest then
 		local fromZ = LobbyConfig.CENTER.Z - radius + 2
-		local toZ = forest.center.Z + forest.size.Y / 2
+		-- La forêt est une île : le chemin s'arrête au bord du vide, où commence son pont de pierre
+		local toZ = math.max(forest.center.Z + forest.size.Y / 2, ZoneConfig.VOID.southZ)
 		newPart(
 			parent,
 			"PathForest",

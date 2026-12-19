@@ -1,23 +1,16 @@
 --!strict
--- ZoneBuilder : construit le sol et le décor d'une zone en Parts : forêt (arbres, champignons lumineux, rochers),
+-- ZoneBuilder : construit le sol et le décor d'une zone en Parts : île flottante (World/IslandBuilder),
 -- désert (dunes, cactus, cristaux) ou industriel (machines, cheminées, lampadaires, caisses, rails ; style voxel).
 -- Le décor est tiré avec une graine fixe : il est identique à chaque lancement.
 -- Provisoire : une vraie map construite dans Studio pourra le remplacer (étape 6 / 10).
 
 local Workspace = game:GetService("Workspace")
 
+local IslandBuilder = require(script.Parent.IslandBuilder)
 local ZoneConfig = require(game:GetService("ReplicatedStorage").Shared.Config.ZoneConfig)
 
 local ZoneBuilder = {}
 
-local TRUNK_COLOR = Color3.fromRGB(105, 74, 50)
-local CANOPY_COLORS = {
-	Color3.fromRGB(58, 125, 68),
-	Color3.fromRGB(46, 110, 80),
-	Color3.fromRGB(70, 150, 110),
-	Color3.fromRGB(60, 140, 150), -- touche « enchantée »
-}
-local MUSHROOM_COLORS = { Color3.fromRGB(110, 230, 255), Color3.fromRGB(230, 120, 255), Color3.fromRGB(255, 200, 90) }
 local VERTICAL = CFrame.Angles(0, 0, math.rad(90))
 
 local function newPart(parent: Instance, name: string, shape: Enum.PartType, size: Vector3, cframe: CFrame): Part
@@ -31,66 +24,6 @@ local function newPart(parent: Instance, name: string, shape: Enum.PartType, siz
 	p.BottomSurface = Enum.SurfaceType.Smooth
 	p.Parent = parent
 	return p
-end
-
-local function buildTree(parent: Instance, base: Vector3, rng: Random)
-	local tree = Instance.new("Model")
-	tree.Name = "Tree"
-	local height = rng:NextNumber(7, 11)
-	local width = rng:NextNumber(1.6, 2.3)
-	local trunk = newPart(
-		tree,
-		"Trunk",
-		Enum.PartType.Cylinder,
-		Vector3.new(height, width, width),
-		CFrame.new(base + Vector3.new(0, height / 2, 0)) * VERTICAL
-	)
-	trunk.Color = TRUNK_COLOR
-	trunk.Material = Enum.Material.Wood
-	for index = 1, rng:NextInteger(2, 3) do
-		local size = rng:NextNumber(5.5, 8.5)
-		local offset = Vector3.new(
-			rng:NextNumber(-1.5, 1.5),
-			height + rng:NextNumber(-0.5, 2) + index * 0.8,
-			rng:NextNumber(-1.5, 1.5)
-		)
-		local canopy = newPart(tree, "Canopy", Enum.PartType.Ball, Vector3.one * size, CFrame.new(base + offset))
-		canopy.Color = CANOPY_COLORS[rng:NextInteger(1, #CANOPY_COLORS)]
-		canopy.Material = Enum.Material.Grass
-		canopy.CanCollide = false
-	end
-	tree.Parent = parent
-end
-
-local function buildMushroom(parent: Instance, base: Vector3, rng: Random, withLight: boolean)
-	local scale = rng:NextNumber(0.7, 1.4)
-	local stem = newPart(
-		parent,
-		"MushroomStem",
-		Enum.PartType.Cylinder,
-		Vector3.new(1.2, 0.5, 0.5) * scale,
-		CFrame.new(base + Vector3.new(0, 0.6 * scale, 0)) * VERTICAL
-	)
-	stem.Color = Color3.fromRGB(240, 235, 220)
-	stem.CanCollide = false
-	local cap = newPart(
-		parent,
-		"MushroomCap",
-		Enum.PartType.Ball,
-		Vector3.one * 1.4 * scale,
-		CFrame.new(base + Vector3.new(0, 1.3 * scale, 0))
-	)
-	local color = MUSHROOM_COLORS[rng:NextInteger(1, #MUSHROOM_COLORS)]
-	cap.Color = color
-	cap.Material = Enum.Material.Neon
-	cap.CanCollide = false
-	if withLight then
-		local light = Instance.new("PointLight")
-		light.Color = color
-		light.Range = 8
-		light.Brightness = 1
-		light.Parent = cap
-	end
 end
 
 local function buildCactus(parent: Instance, base: Vector3, rng: Random)
@@ -173,7 +106,7 @@ local function buildDune(parent: Instance, base: Vector3, rng: Random, color: Co
 	dune.CanCollide = true
 end
 
-local function buildRock(parent: Instance, base: Vector3, rng: Random, desert: boolean?)
+local function buildRock(parent: Instance, base: Vector3, rng: Random)
 	local size = Vector3.new(rng:NextNumber(2, 4.5), rng:NextNumber(1.2, 2.5), rng:NextNumber(2, 4.5))
 	local rock = newPart(
 		parent,
@@ -183,8 +116,8 @@ local function buildRock(parent: Instance, base: Vector3, rng: Random, desert: b
 		CFrame.new(base + Vector3.new(0, size.Y / 2 - 0.3, 0))
 			* CFrame.Angles(0, rng:NextNumber(0, math.pi), rng:NextNumber(-0.2, 0.2))
 	)
-	rock.Color = if desert then Color3.fromRGB(196, 140, 96) else Color3.fromRGB(120, 122, 128)
-	rock.Material = if desert then Enum.Material.Sandstone else Enum.Material.Slate
+	rock.Color = Color3.fromRGB(196, 140, 96)
+	rock.Material = Enum.Material.Sandstone
 end
 
 -- ===== Décor industriel (Fonderie abandonnée), en blocs voxel =====
@@ -448,6 +381,11 @@ function ZoneBuilder.build(zone: ZoneConfig.ZoneDef): Folder
 	end
 	local folder = Instance.new("Folder")
 	folder.Name = zone.id
+	if zone.decor.style == "Island" then
+		IslandBuilder.build(zone, folder)
+		folder.Parent = zonesFolder
+		return folder
+	end
 
 	local ground = newPart(
 		folder,
@@ -465,7 +403,6 @@ function ZoneBuilder.build(zone: ZoneConfig.ZoneDef): Folder
 
 	local rng = Random.new(zone.decor.seed)
 	local taken: { Vector3 } = {}
-	local desert = zone.decor.style == "Desert"
 	if zone.decor.style == "Industrial" then
 		buildRails(decor, zone)
 		for index = 1, zone.decor.trees do
@@ -497,38 +434,29 @@ function ZoneBuilder.build(zone: ZoneConfig.ZoneDef): Folder
 		folder.Parent = zonesFolder
 		return folder
 	end
-	if desert then
-		for _ = 1, 6 do
-			local spot = randomSpot(zone, rng, taken, 20, 12)
-			if spot then
-				buildDune(decor, spot, rng, zone.decor.groundColor)
-			end
+	-- Désert
+	for _ = 1, 6 do
+		local spot = randomSpot(zone, rng, taken, 20, 12)
+		if spot then
+			buildDune(decor, spot, rng, zone.decor.groundColor)
 		end
 	end
 	for _ = 1, zone.decor.trees do
 		local spot = randomSpot(zone, rng, taken, 9, 3)
 		if spot then
-			if desert then
-				buildCactus(decor, spot, rng)
-			else
-				buildTree(decor, spot, rng)
-			end
+			buildCactus(decor, spot, rng)
 		end
 	end
 	for index = 1, zone.decor.mushrooms do
 		local spot = randomSpot(zone, rng, taken, 3, 2)
 		if spot then
-			if desert then
-				buildCrystal(decor, spot, rng, index % 3 == 0)
-			else
-				buildMushroom(decor, spot, rng, index % 3 == 0) -- une lumière sur trois (mobile)
-			end
+			buildCrystal(decor, spot, rng, index % 3 == 0) -- une lumière sur trois (mobile)
 		end
 	end
 	for _ = 1, zone.decor.rocks do
 		local spot = randomSpot(zone, rng, taken, 5, 2)
 		if spot then
-			buildRock(decor, spot, rng, desert)
+			buildRock(decor, spot, rng)
 		end
 	end
 
