@@ -3,6 +3,7 @@
 -- Une seule fenêtre ouverte à la fois. Pensé pour PC et tactile (grandes cibles, défilement).
 
 local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
 
 local Window = {}
 
@@ -178,6 +179,23 @@ function Window.mount(playerGui: PlayerGui)
 	toastList.Padding = UDim.new(0, 6)
 	toastList.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	toastList.Parent = toasts
+
+	-- Petits écrans (téléphones) : tout le menu est réduit proportionnellement, sans descendre sous 70 %
+	local uiScale = Instance.new("UIScale")
+	uiScale.Parent = gui
+	local function rescale()
+		local camera = Workspace.CurrentCamera
+		if camera == nil then
+			return
+		end
+		local viewport = camera.ViewportSize
+		uiScale.Scale = math.clamp(math.min(viewport.X / 1100, viewport.Y / 620), 0.7, 1)
+	end
+	rescale()
+	local camera = Workspace.CurrentCamera
+	if camera then
+		camera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
+	end
 
 	gui.Parent = playerGui
 	screen = gui

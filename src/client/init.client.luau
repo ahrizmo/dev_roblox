@@ -2,6 +2,9 @@
 -- Point d'entrée client (StarterPlayer.StarterPlayerScripts.Client).
 -- Initialise tous les contrôleurs : init() de chacun, puis start() de chacun.
 
+-- Écran de chargement affiché tout de suite, retiré quand la progression du joueur est chargée
+require(script.UI.LoadingScreen).show()
+
 type Controller = {
 	init: () -> (),
 	start: () -> (),
@@ -20,6 +23,7 @@ register("MenuController", require(script.Controllers.MenuController))
 register("GachaController", require(script.Controllers.GachaController))
 register("LobbyController", require(script.Controllers.LobbyController))
 register("ShopController", require(script.Controllers.ShopController))
+register("SettingsController", require(script.Controllers.SettingsController))
 register("SprintController", require(script.Controllers.SprintController))
 register("GrappleController", require(script.Controllers.GrappleController))
 register("CaptureController", require(script.Controllers.CaptureController))

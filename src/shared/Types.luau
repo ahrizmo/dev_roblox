@@ -36,6 +36,13 @@ export type PlayerData = {
 	equippedStyle: string, -- "" = style du grappin
 	premiumPity: { [string]: number }, -- par bannière Premium
 	processedReceipts: { [string]: number }, -- PurchaseId -> os.time() : reçus déjà accordés (idempotence)
+	-- Étape 10 : réglages (SettingsConfig.Settings)
+	settings: {
+		musicVolume: number,
+		sfxVolume: number,
+		effects: string,
+		showNames: boolean,
+	},
 }
 
 return nil

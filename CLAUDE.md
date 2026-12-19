@@ -50,8 +50,8 @@ des zones plus difficiles avec des monstres plus rares.
 | 6 | Progression : améliorations, inventaire, bestiaire, zones | **Codée — à tester dans Studio** |
 | 7 | Gacha gratuit : tirages, doublons, fragments, pity **+ tests automatiques des probabilités dans la CI** | **Codée — à tester dans Studio** (tests Lune OK) |
 | 8 | Gacha Premium : Developer Products, ProcessReceipt, probabilités, PolicyService **+ tests des probabilités affichées = réelles** | **Codée — à tester dans Studio** (ids de produits à créer ; tests Lune OK) |
-| 9 | Sauvegarde complète (verrou de session, migration, reçus) et sécurité | À faire |
-| 10 | Interface, finitions, sons, optimisation mobile | À faire |
+| 9 | Sauvegarde complète (verrou de session, migration, reçus) et sécurité | **Codée — à tester dans Studio** (tests Lune OK) |
+| 10 | Interface, finitions, sons, optimisation mobile | **En cours** : options, effets réduits, interface mobile, écran de chargement codés (à tester) ; sons à importer |
 | 11 | Tests et publication | À faire |
 
 > **19/12/2026 : à la demande explicite du porteur du projet (« continue les autres étapes »), les étapes 5 à 7 ont été
@@ -209,6 +209,38 @@ Nom de l'expérience / place Roblox actuelle : **test 1** (le jeu s'appelle Hook
 - Tests Lune étendus : mêmes contrôles de probabilités et de pity pour la bannière Premium + règles des produits
   et des styles (ids uniques, achat direct, remboursement non nul).
 
+### Choix de conception de l'étape 9 (sauvegarde complète, sécurité)
+- **Format** : `{ schema = 2, data = PlayerData, session = { id, placeId, lockedAt } }` dans le même DataStore
+  (`PlayerData_v1`, clé `u_<UserId>`). L'ancien format (PlayerData brut) est converti au chargement, sans perte.
+- **Verrou de session** : le chargement prend le verrou dans la même `UpdateAsync` (identifiant unique par serveur,
+  `HttpService:GenerateGUID`). Profil tenu par un autre serveur : 6 essais espacés de 5 s (le temps qu'il le libère),
+  puis expulsion avec message. Verrou non renouvelé depuis 10 min (serveur planté) : repris. Chaque écriture vérifie
+  qu'on détient le verrou, sinon **rien n'est écrit** et le joueur est expulsé. Sauvegarde toutes les 120 s même sans
+  changement (renouvelle le verrou) ; départ et `BindToClose` libèrent le verrou.
+- **Migrations** : `DATA_VERSION` + table `MIGRATIONS` (v -> v + 1, ne jamais modifier une migration publiée). Donnée
+  plus récente que le serveur (ancien serveur après une mise à jour) : jamais écrasée, joueur invité à changer de serveur.
+  Champs manquants ou de type corrompu : complétés / réparés avec la valeur par défaut (`SaveLogic.reconcile`).
+- **Quota DataStore** : attente courte de budget (`GetRequestBudgetForRequestType`) avant chaque `UpdateAsync`.
+- **Reçus** : un serveur sans verrou valide ne peut pas sauvegarder, donc répond `NotProcessedYet` : le reçu est traité
+  par le serveur qui détient le profil, une seule fois.
+- Règles pures dans `Modules/SaveLogic` (format, verrou, migrations, complétion), **testées par la CI** (8 tests).
+- **Sécurité** : `SecurityService` (garde-fou de déplacement : vitesse horizontale mesurée toutes les 0,5 s, au-delà de
+  `max(WalkSpeed, sprint) × 1,6 + 10` deux fois d'affilée = retour à la dernière position valide ; les téléportations du
+  serveur appellent `allowTeleport`). Panneau de déblocage : distance revérifiée côté serveur. Identifiants reçus des
+  clients bornés à 32 caractères. Audit de tous les handlers : types, valeurs, droits, débit.
+
+### Choix de conception de l'étape 10 (finitions, mobile) — première partie
+- **Options** (menu « ⚙ Options », `SettingsController`, `UI/SettingsPanel`) : volume musique et effets (pas de 10 %),
+  effets visuels Auto / Complets / Réduits, noms des monstres. Appliquées tout de suite côté client, validées et
+  sauvegardées par `SettingsService` (champ `settings` du profil, `SettingsConfig` pur et testé).
+- **Effets réduits** (`Effects/QualityManager`, local au client) : particules, feux et lumières coupés, monstres animés
+  jusqu'à 80 studs au lieu de 160 ; les cordes restent visibles. « Auto » = réduits sur écran tactile sans clavier.
+- **Interface mobile** : tout le menu (`Window`, barre, notifications) est mis à l'échelle selon la taille de l'écran
+  (`UIScale`, entre 70 % et 100 %) ; barre de menus à largeur automatique (5 menus).
+- **Écran de chargement** (`UI/LoadingScreen`) jusqu'à l'attribut `DataLoaded` (20 s maximum).
+- Reste à faire (étape 10) : importer les sons et renseigner leurs ids (`SoundConfig`), musique, animations du joueur,
+  retours visuels après tests dans Studio.
+
 ### Lobby de spawn : le camp des chasseurs (hors feuille de route, demandé le 19/12/2026)
 - Choix du porteur du projet : style **camp de chasseurs** ; portails vers les zones, autel d'invocation, tableau des
   meilleurs, zone sûre ; branche `feature/spawn-lobby` (partie de `feature/step7-gacha`).
@@ -259,7 +291,9 @@ dans le Creator Store de Roblox. Pipeline prévu :
 - `feature/step7-gacha` (part de `feature/step6-progression`) : gacha gratuit, fragments, pity, tests Lune dans la CI. PR #4.
 - `feature/spawn-lobby` (part de `feature/step7-gacha`) : camp des chasseurs (lobby de spawn). PR #5.
 - PR #4 et #5 fusionnées dans `main` le 19/12/2026.
-- `feature/step8-premium` (part de `main`) : Étoiles, styles cosmétiques, bannière Premium, ProcessReceipt.
+- `feature/step8-premium` (part de `main`) : Étoiles, styles cosmétiques, bannière Premium, ProcessReceipt. PR #6 (fusionnée).
+- `feature/step9-save` (part de `main`) : verrou de session, migrations, sécurité du déplacement. PR #7.
+- `feature/step10-polish` (part de `feature/step9-save`) : options, effets réduits, interface mobile, écran de chargement.
 - Protection de `main` : ruleset « main » créé par `ahrizmo` (pas de suppression, pas de force-push,
   PR obligatoire, check `StyLua, Selene, Rojo build` obligatoire) mais **désactivé** au 19/12/2026 : à passer
   en « Active » par `ahrizmo` (le compte `Lunarusss` n'a pas les droits d'administration).
@@ -324,7 +358,8 @@ dev_roblox/
     │   │   └── ZoneBuilder.luau        # Sol et décor généré d'une zone
     │   └── Services/
     │       ├── SprintService.luau      # Endurance + WalkSpeed (autorité)
-    │       ├── DataService.luau        # Chargement / sauvegarde des profils (DataStore)
+    │       ├── SecurityService.luau    # Garde-fou de déplacement (anti-téléportation / vitesse)
+    │       ├── DataService.luau        # Profils DataStore : verrou de session, migrations, sauvegardes
     │       ├── CurrencyService.luau    # Solde de pièces (add / spend, serveur uniquement)
     │       ├── RewardService.luau      # Récompense des captures + statistiques
     │       ├── InventoryService.luau   # Grappins possédés / équipé, améliorations, fragments
@@ -334,6 +369,7 @@ dev_roblox/
     │       ├── LobbyService.luau       # Camp : portails, zone sûre, tableau des meilleurs
     │       ├── PurchaseService.luau    # ProcessReceipt idempotent (achats Robux)
     │       ├── PremiumGachaService.luau # Étoiles, styles cosmétiques, bannière Premium, PolicyService
+    │       ├── SettingsService.luau    # Options du joueur (validées, sauvegardées)
     │       ├── CaptureService.luau     # Simulation serveur du mini-jeu de capture (clics + QTE)
     │       ├── DebugTuningService.luau # Réglage de la difficulté en direct (Studio uniquement)
     │       ├── GrappleService.luau     # Outil Grappin + validation des tirs
@@ -347,6 +383,7 @@ dev_roblox/
     │   │   ├── GachaController.luau    # Menu Invocation, demandes de tirage, révélation
     │   │   ├── LobbyController.luau    # Panneaux des portails, autel, indicateur de zone sûre
     │   │   ├── ShopController.luau     # Menu Boutique (Premium)
+    │   │   ├── SettingsController.luau # Menu Options (volumes, effets, noms)
     │   │   ├── SprintController.luau   # Entrées (Shift / bouton tactile / L3), FOV
     │   │   ├── GrappleController.luau  # Visée (clic / toucher / R2), prédiction, tirs des autres
     │   │   ├── CaptureController.luau  # Entrées du mini-jeu (clics, touches QTE), tutoriel, sons
@@ -354,7 +391,8 @@ dev_roblox/
     │   │   └── MonsterVisualsController.luau # Animations procédurales, noms, effet de téléportation
     │   ├── Effects/
     │   │   ├── GrappleVisual.luau      # Projectile, corde, impact, surbrillance, attraction
-    │   │   └── SoundPlayer.luau        # Lecture des effets sonores de SoundConfig
+    │   │   ├── SoundPlayer.luau        # Lecture des effets sonores de SoundConfig (volumes du joueur)
+    │   │   └── QualityManager.luau     # Effets réduits (mobile), noms des monstres
     │   └── UI/
     │       ├── CoinsHud.luau           # Compteur de pièces + gains animés
     │       ├── Window.luau             # Boîte à outils : fenêtre modale, cartes, boutons, notifications
@@ -362,6 +400,8 @@ dev_roblox/
     │       ├── BestiaryPanel.luau      # Fenêtre Bestiaire (découvertes, chances d'apparition)
     │       ├── GachaPanel.luau         # Fenêtre Invocation (probabilités exactes, pity, résultats)
     │       ├── ShopPanel.luau          # Fenêtre Boutique (Étoiles, bannière Premium, achat direct)
+    │       ├── SettingsPanel.luau      # Fenêtre Options
+    │       ├── LoadingScreen.luau      # Écran de chargement (jusqu'au chargement du profil)
     │       ├── StaminaBar.luau         # Barre d'endurance (construite en code)
     │       ├── GrappleHud.luau         # Surbrillance de visée + barre de recharge
     │       └── CaptureGui.luau         # Interface du mini-jeu + bouton TIRER + bandeau de résultat
@@ -375,6 +415,7 @@ dev_roblox/
         │   ├── GachaConfig.luau        # Bannières, poids, pity, fragments (module pur, testé)
         │   ├── LobbyConfig.luau        # Camp : position, portails, autel, tableau, zone sûre
         │   ├── PremiumConfig.luau      # Produits Robux, styles cosmétiques, bannière Premium (module pur, testé)
+        │   ├── SettingsConfig.luau     # Options du joueur : défauts et validation (module pur, testé)
         │   ├── GrappleConfig.luau      # Stats des grappins, portée, recharge, visuel
         │   ├── CaptureConfig.luau      # Difficulté par rareté, touches du QTE, réseau du mini-jeu
         │   ├── MonsterConfig.luau      # Monstres : rareté, poids, comportement, modèle en Parts
@@ -385,6 +426,7 @@ dev_roblox/
             ├── RateLimiter.luau        # Anti-spam par joueur (seau à jetons)
             ├── Signal.luau             # Événements entre modules d'un même côté
             ├── GachaLogic.luau         # Règles du tirage : pool, probabilités exactes, pity (pur, testé)
+            ├── SaveLogic.luau          # Règles de sauvegarde : format, verrou, migrations (pur, testé)
             └── WeightedRandom.luau     # Tirage pondéré + probabilités exactes (spawn, gachas)
 ```
 
@@ -582,7 +624,7 @@ Pour **chaque** handler `OnServerEvent` / `OnServerInvoke` :
 - **Start** avec 2+ joueurs pour tester tout ce qui est réseau / réplication.
 - Tester côté serveur les cas abusifs : arguments invalides, appels répétés, joueur qui quitte en pleine action.
 - Developer Console (F9) pour les erreurs côté client en jeu publié.
-- Tests automatisés : `lune run tests/run` (logique pure : gacha, tirage pondéré), aussi lancés par la CI. Les modules
+- Tests automatisés : `lune run tests/run` (logique pure : gacha gratuit et Premium, tirage pondéré, sauvegarde), aussi lancés par la CI. Les modules
   testés ne doivent utiliser aucune API Roblox (le chargeur de `tests/run.luau` ne simule que `script.Parent`).
 - Toujours signaler une erreur avec sa cause ; ne jamais déclarer une fonctionnalité testée sans l'avoir réellement exécutée.
 

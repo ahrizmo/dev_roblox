@@ -25,6 +25,7 @@ end
 
 register("DataService", require(script.Services.DataService))
 register("CurrencyService", require(script.Services.CurrencyService))
+register("SecurityService", require(script.Services.SecurityService))
 register("InventoryService", require(script.Services.InventoryService))
 register("ZoneService", require(script.Services.ZoneService))
 register("LobbyService", require(script.Services.LobbyService))
@@ -37,6 +38,7 @@ register("BestiaryService", require(script.Services.BestiaryService))
 register("GachaService", require(script.Services.GachaService))
 register("PurchaseService", require(script.Services.PurchaseService))
 register("PremiumGachaService", require(script.Services.PremiumGachaService))
+register("SettingsService", require(script.Services.SettingsService))
 register("MonsterService", require(script.Services.MonsterService))
 register("TestTargetService", require(script.Services.TestTargetService))
 
