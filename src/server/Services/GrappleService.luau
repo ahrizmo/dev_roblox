@@ -16,6 +16,7 @@ local CaptureConfig = require(ReplicatedStorage.Shared.Config.CaptureConfig)
 local CaptureService = require(script.Parent.CaptureService)
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local GrappleConfig = require(ReplicatedStorage.Shared.Config.GrappleConfig)
+local LobbyConfig = require(ReplicatedStorage.Shared.Config.LobbyConfig)
 local RateLimiter = require(ReplicatedStorage.Shared.Modules.RateLimiter)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local ZoneService = require(script.Parent.ZoneService)
@@ -289,6 +290,9 @@ local function onRequestFire(player: Player, aimPoint: unknown, target: unknown)
 	local now = os.clock()
 	if not isGrappleEquipped(player) or state.busy or now - state.lastFireTime < stats.cooldown then
 		return reject()
+	end
+	if LobbyConfig.isInside(root.Position) then
+		return reject() -- camp des chasseurs : zone sûre, aucun tir
 	end
 
 	local origin = root.Position

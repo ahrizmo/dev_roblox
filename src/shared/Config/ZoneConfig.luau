@@ -25,7 +25,7 @@ export type ZoneDef = {
 	},
 }
 
--- Le joueur apparaît vers (0, 0, 0) ; la forêt commence 30 studs devant lui.
+-- Le joueur apparaît au camp des chasseurs (LobbyConfig, centré en z = 48) ; la forêt commence au nord du camp.
 local ZONES: { [string]: ZoneDef } = {
 	EnchantedForest = {
 		id = "EnchantedForest",
