@@ -59,8 +59,45 @@ local function toggleAreas()
 	folder.Parent = Workspace
 end
 
--- Téléporte le joueur sur une aire (argument « ZoneId/AireId ») : à mi-rayon, du côté du hub (le centre d'une île
--- peut être occupé, ex. le tronc de l'Arbre-mère et sa zone secrète).
+-- Cherche un point d'arrivée libre sur une aire : sol de l'île (pas le dessus d'une butte ou d'un toit) et place pour
+-- un avatar R15 à l'échelle maximale (4 × 7 × 4). On essaie d'abord à mi-rayon côté hub, puis en tournant autour
+-- du centre à plusieurs distances (le centre d'une île peut être occupé, ex. la butte de l'Arbre-mère).
+local AVATAR_BOX = Vector3.new(4, 7, 4)
+local RADIUS_STEPS = { 0.5, 0.35, 0.65, 0.2, 0.8 }
+local ANGLE_STEPS = 12
+
+local function findLandingSpot(area: { center: Vector3, radius: number, shape: string }, character: Model): Vector3?
+	local rayParams = RaycastParams.new()
+	rayParams.FilterType = Enum.RaycastFilterType.Exclude
+	rayParams.FilterDescendantsInstances = { character }
+	rayParams.RespectCanCollide = true
+	local overlap = OverlapParams.new()
+	overlap.FilterType = Enum.RaycastFilterType.Exclude
+	overlap.FilterDescendantsInstances = { character }
+	overlap.RespectCanCollide = true
+
+	local toHub = Vector3.new(-area.center.X, 0, -area.center.Z)
+	local baseAngle = if toHub.Magnitude > 1 then math.atan2(toHub.Z, toHub.X) else 0
+	local radii = if area.shape == "Disc" then RADIUS_STEPS else { 0 }
+	for _, fraction in radii do
+		for step = 0, ANGLE_STEPS - 1 do
+			-- 0, +30°, -30°, +60°, -60°… : on reste le plus près possible du côté hub
+			local k = math.ceil(step / 2) * (if step % 2 == 1 then 1 else -1)
+			local angle = baseAngle + k * (2 * math.pi / ANGLE_STEPS)
+			local spot = area.center + Vector3.new(math.cos(angle), 0, math.sin(angle)) * area.radius * fraction
+			local hit = Workspace:Raycast(spot + Vector3.new(0, 300, 0), Vector3.new(0, -600, 0), rayParams)
+			if hit and hit.Normal.Y > 0.7 and math.abs(hit.Position.Y - area.center.Y) < 3 then
+				local boxCenter = hit.Position + Vector3.new(0, AVATAR_BOX.Y / 2 + 0.2, 0)
+				if #Workspace:GetPartBoundsInBox(CFrame.new(boxCenter), AVATAR_BOX, overlap) == 0 then
+					return hit.Position
+				end
+			end
+		end
+	end
+	return nil
+end
+
+-- Téléporte le joueur sur une aire (argument « ZoneId/AireId »), sur un point libre trouvé par findLandingSpot.
 local function goToArea(player: Player, key: string): string
 	for _, area in MonsterService.getAreas() do
 		if `{area.zoneId}/{area.id}` == key then
@@ -68,13 +105,16 @@ local function goToArea(player: Player, key: string): string
 			if character == nil then
 				return "personnage introuvable"
 			end
+			local ground = findLandingSpot(area, character)
+			if ground == nil then
+				return `aucun point libre trouvé sur « {area.label} »`
+			end
 			SecurityService.allowTeleport(player)
-			local toHub = Vector3.new(-area.center.X, 0, -area.center.Z)
-			local offset = if area.shape == "Disc" and toHub.Magnitude > 1
-				then toHub.Unit * area.radius * 0.5
-				else Vector3.zero
-			local spot = area.center + offset
-			character:PivotTo(CFrame.lookAt(spot + Vector3.new(0, 4, 0), area.center + Vector3.new(0, 4, 0)))
+			local look = Vector3.new(area.center.X, ground.Y, area.center.Z)
+			if (look - ground).Magnitude < 1 then
+				look = ground + Vector3.new(0, 0, -1)
+			end
+			character:PivotTo(CFrame.lookAt(ground + Vector3.new(0, 4, 0), look + Vector3.new(0, 4, 0)))
 			return `téléporté sur « {area.label} »`
 		end
 	end

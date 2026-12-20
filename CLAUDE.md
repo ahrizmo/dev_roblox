@@ -668,6 +668,40 @@ Remplace à terme le camp, l'île flottante et les zones actuelles. Hors des 11 
       de destination + difficulté ★, `SurfaceGui`). Superpositions relevées et corrigées (piliers des ponts prolongés sous les
       planches, coulures de mousse entrées dans l'herbe, racines, linteau, feuillages) ; restent 2 cas anciens sur le pont du
       hub (`Belvedere/Border` / `Stringer`, `GatePillar` / socle).
+      **Agrandi ×3.3 le 20/12/2026** (demande du porteur du projet : « 60 % de la surface de l'île, plus vers le fond ») —
+      non testé à pied, vérification par le porteur du projet. État avant : version de place 125 (historique des versions).
+      `Model:ScaleTo(3.3)` autour de la base du tronc, puis remonté pour que la butte repose sur le sol (22.2) ; base en
+      local (572.5, 51.9, −2.3), au plus à l'est tant que la butte (rayon 112) reste sur l'herbe. Emprise ~305 × 254 × 289
+      (île : ~395 de large). Terrasses : dessus 32.1 / 42.0 / 51.9 (plateau du tronc), rayons ~112 / 83 / 56. Porte
+      ~20 × 26, salle creuse ~40 de côté, volume `SecretZone` agrandi avec elle. **`Stairs` refait à taille de joueur** :
+      3 volées de 17 marches (1.5 × 0.59), 14 de large, une par terrasse, posées d'après les bords réels mesurés par
+      raycast ; autels-lanternes au pied (x 426). Seuil de la porte ramené à 0.3 au-dessus du plateau. Lumières : portée
+      ×2.4 (max 60). Attributs de `MotherTree` : `LocalBase` (plateau) et `Scale` = 3.3. Relevé des superpositions : 0 cas.
+      **Sous-sol secret (version de place 128, 20/12/2026, demande du porteur du projet)** — testé à pied via le MCP.
+      Le creux du tronc devient un hall (`MotherTree/TrunkHall` : sol, cristaux, racines, garde-corps de la trémie, 4 runes
+      violettes `HintRune` qui mènent de la porte à l'escalier). Salle creusée dans la butte sous le tronc
+      (`MotherTree/SecretRoom`, 40 × 16 × 40, local x 554–594, z −27.6–12.4, sol à 32.5, plafond à 48) : la butte est
+      découpée en blocs autour du vide (aucune pièce à l'intérieur). `SecretStairs` : trémie dans le sol du hall
+      (x 560–586, z −27.6 à −20.6), volée 1 (17 marches suspendues vers +X, 52.56 → 42.5), palier sur deux piliers, volée 2
+      (16 marches vers −X jusqu'au sol), garde-corps ; marches de 1.5 × 0.59, 6.6 de large. Salle : parement de pierre
+      (`Lining`), autel à gradins au cristal lumineux, rune `SecretSpawnPoint` devant l'autel, 3 piliers moussus, cristaux,
+      mare lumineuse, racines pendantes, champignons. Le volume `SecretZone_MotherTreeHollow` (38 × 13 × 24) couvre la salle
+      hors du pied de l'escalier : la découverte se fait **en bas**, plus dans le hall. Testé : porte → hall → volée 1 →
+      palier → volée 2 → autel, découverte de `MotherTreeHollow` + 500 pièces. L'outil de navigation du MCP ne trouve pas de
+      chemin dans la salle (plafond) : `Humanoid:MoveTo` y marche.
+      **Sous-sol baissé et agrandi de 50 % (version de place 132, 20/12/2026, demande du porteur du projet)** — testé à
+      pied via le MCP avec l'avatar max (île → escalier extérieur → porte → 4 volées → autel, découverte + 500 pièces), à valider. Salle 60 × 24 × 60 : local x 544.1–604.1,
+      z −37.6–22.4, **sol à 17** (15.5 plus bas, 5 sous le sol de l'île : la butte, le `Top` et l'`Underside` de
+      l'île sont découpés autour du vide), plafond à 41. Puits de l'escalier sous le hall : x 554.1–594.1, z −27.6 à −12.6,
+      de 41 au sol du hall (parois `ShaftWall*`). `SecretStairs` en zigzag, couloirs de 6.6 séparés par des murs pleins
+      (`StairWall`, garde-corps) : volée 1 (17 marches, hall 52.56 → palier 1 à 42.5, vers +X, z −27.3 à −20.8), volée A
+      (16, → palier 2 à 33, vers −X), volée B (16, → palier 3 à 23.5, vers +X), volée C (10, → sol, vers −X, pied à
+      x 569) ; marches de 1.5 × ≤ 0.6, piliers sous les paliers, poutres, 3 lanternes murales. Hauteur libre ≥ 7.5
+      partout (paliers 2 et 3 sous le plafond : 8.0). Parement : dalles du sol, murs en rangées, plafond à poutres
+      (aucune au-dessus de l'escalier). Décor ×1.5 dans la partie sud : autel (cristal, lumière 55), rune
+      `SecretSpawnPoint` 12 × 12, 4 piliers moussus, 5 grappes de cristaux, mare, racines, champignons. Volume secret
+      58 × 13 × 19 au sud (z 3–22) : la découverte se fait en arrivant vers l'autel. Deux racines de l'arbre remontées de
+      2.5 (elles entraient dans le haut du puits). Attributs de `SecretRoom` : `Size`, `FloorY`.
     - **Gameplay de la Forêt, étape 1 (« fonctionnel avant l'esthétique », 20/12/2026) — testée via le MCP, à valider** : `ZoneConfig.world`
       (dossier du monde + une entrée par île : monstres et nombre max ; positions **jamais recopiées**) ; `World/WorldAreas`
       lit les `Isle_<Id>` (`CenterWorld`, `Label`, `Tier`) et mesure au démarrage le rayon marchable du `Top` par raycasts
@@ -701,7 +735,10 @@ Remplace à terme le camp, l'île flottante et les zones actuelles. Hors des 11 
       sans définition ou une définition sans volume. **Cœur de l'Arbre-mère** (`MotherTreeHollow`, 500 pièces) :
       volume `SecretZone_MotherTreeHollow` dans la salle creuse de l'Arbre-mère (`Island/MotherTree/SecretRoom`, voir
       morceau 2 ; le tronc provisoire qui le portait est supprimé).
-      « Aller sur une île » (menu Test) pose maintenant à mi-rayon côté hub, plus au centre. Testé : profil neuf, entrée
+      « Aller sur une île » (menu Test) cherche un point libre (version de place 133) : sol de l'île (pas la butte), place pour
+      un avatar max (4 × 7 × 4), d'abord à mi-rayon côté hub puis en tournant autour du centre à 5 distances.
+      `WorldAreas` : un trou du sol recouvert par le décor de l'île (moins de 40 studs au-dessus, ex. le sous-sol sous la
+      butte) ne compte plus comme le bord dans la mesure du rayon (sinon l'Arbre-mère tombait à ~40 de rayon). Testé : profil neuf, entrée
       par la porte -> découverte + 500 pièces ; ressortir et rentrer -> rien de plus.
   - **`MapBackups` n'est plus dans la place (20/12/2026, version de place 125)** : exporté dans
     `assets/map-backups/MapBackups_v123.rbxm` (11 copies, 27 896 instances, vérifié avec Lune), puis supprimé de
@@ -748,6 +785,23 @@ Remplace à terme le camp, l'île flottante et les zones actuelles. Hors des 11 
   gradins rayon 45 à 60 ; scène d'apparition du boss en (262, 6, 0).
 - **Mondes** : îles 300 × 300 (~750 × 750 depuis la version de place 117) autour du hub, reliées par des ponts (voir plus haut ; remplace « 400 × 400 à X ±5 000 ») ;
   entrée + portail de retour, zones débutante / intermédiaire / avancée, zone secrète, lieu remarquable ; forme propre à chaque monde.
+- **Avatar de référence (20/12/2026, demande du porteur du projet)** : ne jamais dimensionner ni valider la map d'après
+  l'avatar du porteur du projet (plus petit que la moyenne : 5.97 de haut mais HipHeight 1.32, il monte moins bien les
+  marches). Référence = **R15 standard à l'échelle maximale** (HeightScale 1.05, BodyType 1, Proportion 1 :
+  3.82 × 6.34, HipHeight 2.77). Règles : hauteur libre **≥ 7.5** sur tout passage (jamais < 6.8), largeur ≥ 5, enseignes
+  et panneaux suspendus au-dessus d'un passage à ≥ 7.5 du sol. Tests à pied via le MCP : appliquer d'abord au personnage
+  une `HumanoidDescription` avec ces échelles (`Humanoid:ApplyDescription`, côté serveur).
+  - **Relevé automatique (version de place 129)** : grille de 2 studs sur toute la map, sols par raycast (plusieurs
+    étages), hauteur libre au-dessus, test d'une boîte 3.9 × 6.6 (avatar max) contre 2.6 × 5.8 (petit avatar), puis
+    parcours des sols atteignables à pied depuis les spawns et les `EntryPad` (marche ≤ 1.2, chute ≤ 10, mur testé
+    entre deux points). Corrigé : portiques des 6 ponts (linteau, enseignes et gemmes +1.8, piliers allongés : 6.5 → 8.3
+    de hauteur libre), chapiteau des Événements (tout le haut +2 : entrée 6.2 → 8.2), porte du Bestiaire (arc remonté au
+    haut du mur, `FrontWallTop` retiré : 5.8 → 7.4), feuillages des 4 arbres du hub et des 10 arbres des places +2
+    (troncs allongés), planches et flèches des 4 poteaux indicateurs à ≥ 7.6 du sol, terre de la butte de l'Arbre-mère
+    élargie sous l'herbe. Testé à pied avec l'avatar max : porte du Bestiaire, chapiteau, portique du Désert, sous-sol
+    secret de l'Arbre-mère. Restent (sans gêne en jeu normal) : dessous des voies du champ de bataille (seulement après
+    une chute), dessous du pont du champ de bataille (6.4), lits des maisons, quelques surplombs de collines dans les
+    mondes et recoins entre poteaux, garde-corps et pancartes.
 - Explorer : `Workspace.Map` → `Hub`, `BattleArena` (`Lane1`…`Lane6`), `BossArena`, `Portals`, `Shops`, `Worlds`.
   Repères utiles aux systèmes futurs (emplacements, apparitions, lignes de défense) à taguer (`CollectionService`).
 - **La map construite à la main vit dans le fichier de place** (pas dans Rojo) : sauvegarder la place souvent et exporter

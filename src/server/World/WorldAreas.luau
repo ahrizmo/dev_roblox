@@ -24,17 +24,24 @@ export type WorldArea = {
 local ANGLE_STEPS = 72 -- tous les 5°
 local RADIUS_STEP = 1
 local EDGE_MARGIN = 4 -- distance minimale au bord mesuré
-local GROUND_TOLERANCE = 0.6 -- un impact plus haut ou plus bas que TopY n'est pas le sol de l'île
+local GROUND_TOLERANCE = 0.6
+local COVER_HEIGHT = 40 -- un décor plus haut (feuillage) ne « bouche » pas un trou du sol -- un impact plus haut ou plus bas que TopY n'est pas le sol de l'île
 
 local WorldAreas = {}
 
 local cache: { [string]: { WorldArea } } = {}
 
 -- Distance au bord la plus courte, mesurée sur ANGLE_STEPS directions (le sol doit être continu depuis le centre).
-local function measureRadius(top: Instance, center: Vector3, maxRadius: number): number
+-- `cover` = le modèle Island du monde : un trou dans le sol recouvert par son décor (ex. le sous-sol creusé sous la
+-- butte de l'Arbre-mère) n'est pas le bord de l'île, la mesure continue au-delà.
+local function measureRadius(top: Instance, cover: Instance, center: Vector3, maxRadius: number): number
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
 	params.FilterDescendantsInstances = { top }
+	local coverParams = RaycastParams.new()
+	coverParams.FilterType = Enum.RaycastFilterType.Include
+	coverParams.FilterDescendantsInstances = { cover }
+	coverParams.RespectCanCollide = true
 	local shortest = math.huge
 	for step = 0, ANGLE_STEPS - 1 do
 		local angle = step / ANGLE_STEPS * 2 * math.pi
@@ -44,7 +51,14 @@ local function measureRadius(top: Instance, center: Vector3, maxRadius: number):
 			local origin = Vector3.new(center.X, center.Y + 20, center.Z) + direction * distance
 			local hit = Workspace:Raycast(origin, Vector3.new(0, -40, 0), params)
 			if hit == nil or math.abs(hit.Position.Y - center.Y) > GROUND_TOLERANCE then
-				break
+				local roof = Workspace:Raycast(
+					Vector3.new(origin.X, center.Y + COVER_HEIGHT, origin.Z),
+					Vector3.new(0, -COVER_HEIGHT, 0),
+					coverParams
+				)
+				if roof == nil or roof.Position.Y < center.Y + GROUND_TOLERANCE then
+					break
+				end
 			end
 			reached = distance
 		end
@@ -84,7 +98,7 @@ function WorldAreas.get(zone: ZoneConfig.ZoneDef): { WorldArea }
 			warn(`[WorldAreas] {zone.id} : île Isle_{def.id} introuvable ou incomplète (Top, CenterWorld, Radius)`)
 			continue
 		end
-		local measured = measureRadius(top, center, maxRadius + 10)
+		local measured = measureRadius(top, island, center, maxRadius + 10)
 		local label = isle:GetAttribute("Label")
 		local tier = isle:GetAttribute("Tier")
 		table.insert(result, {
