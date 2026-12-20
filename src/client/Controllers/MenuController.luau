@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local BestiaryPanel = require(script.Parent.Parent.UI.BestiaryPanel)
 local Constants = require(ReplicatedStorage.Shared.Constants)
+local EconomyConfig = require(ReplicatedStorage.Shared.Config.EconomyConfig)
 local GrappleConfig = require(ReplicatedStorage.Shared.Config.GrappleConfig)
 local GrapplesPanel = require(script.Parent.Parent.UI.GrapplesPanel)
 local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
@@ -169,6 +170,10 @@ local function onProgressEvent(kind: unknown, a: unknown, b: unknown)
 	elseif kind == "ZoneUnlocked" and typeof(a) == "string" then
 		local zone = ZoneConfig.get(a)
 		Window.toast(`🔓 {if zone then zone.displayName else a} est débloqué !`, Color3.fromRGB(170, 120, 255), 5)
+		SoundPlayer.play("GachaReveal")
+	elseif kind == "SecretFound" and typeof(a) == "string" and typeof(b) == "number" then
+		local reward = if b > 0 then ` (+{b} {EconomyConfig.CURRENCY_ICON})` else ""
+		Window.toast(`🔍 Zone secrète découverte : {a} !{reward}`, Color3.fromRGB(140, 255, 200), 5)
 		SoundPlayer.play("GachaReveal")
 	elseif kind == "Notice" and typeof(a) == "string" then
 		Window.toast(a, Color3.fromRGB(240, 200, 120))

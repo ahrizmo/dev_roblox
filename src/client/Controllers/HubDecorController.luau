@@ -1,0 +1,1234 @@
+--!strict
+-- HubDecorController : anime localement le décor de la map faite à la main (Workspace.Map), sans rien répliquer.
+-- - DecorSpin : rotation lente autour du pivot (SpinSpeed en °/s) et flottement (BobHeight, BobSpeed en tours/s).
+-- - SummonCircle : à l'approche du cercle d'invocation, il pulse, une lumière s'allume et des étincelles montent.
+-- - GrappleDisplay : en s'approchant d'un grappin exposé, ses stats (niveau 1) s'affichent. Lecture seule.
+-- - EquippedGrappleShowcase : la vitrine montre le grappin équipé du joueur (copie locale d'un grappin exposé).
+-- - DecorPiston : vérin qui frappe en boucle (Stroke, Period) ; la pièce FlashTarget s'éclaire et crache des étincelles.
+-- - UpgradeSparkPoint : gerbe d'étincelles quand le serveur annonce une amélioration réussie (ProgressEvent).
+-- - MarqueeLights : les ampoules d'une enseigne s'allument en vague, dans l'ordre de leur attribut Order.
+-- - StylePreview : cabine d'essayage ; le grappin équipé s'affiche avec chaque style de corde, tour à tour.
+--   Aperçu seulement : rien n'est acheté ni équipé (la boutique reste la seule voie, côté serveur).
+--   Les styles à traînée ont en plus une comète qui tourne autour du grappin.
+-- - DecorPulseLight : la lumière d'une pièce pulse doucement (statue du 1er du monument des Classements).
+-- - ConfettiZone : entrer dans le volume (podium) lance une gerbe de confettis, une fois par passage.
+-- - WavingNpc : le PNJ lève le bras et salue quand on s'approche (une fois par passage) ; s'il a un attribut
+--   Greeting, une bulle affiche sa phrase pendant le salut.
+-- - FireworkLauncher : feux d'artifice locaux à intervalle régulier (Interval, Height), coupés en effets réduits.
+-- Purement visuel : rien n'est envoyé au serveur (seul ProgressEvent, déjà existant, est écouté).
+
+local CollectionService = game:GetService("CollectionService")
+local Debris = game:GetService("Debris")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
+
+local Constants = require(ReplicatedStorage.Shared.Constants)
+local GrappleConfig = require(ReplicatedStorage.Shared.Config.GrappleConfig)
+local PremiumConfig = require(ReplicatedStorage.Shared.Config.PremiumConfig)
+local QualityManager = require(script.Parent.Parent.Effects.QualityManager)
+local RarityConfig = require(ReplicatedStorage.Shared.Config.RarityConfig)
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local Theme = require(script.Parent.Parent.UI.Theme)
+
+local HubDecorController = {}
+
+local TAGS = Constants.TAGS
+local STATS_DISTANCE = 7 -- studs : distance à laquelle les stats d'un grappin exposé apparaissent
+local CHECK_INTERVAL = 0.25 -- s : vérification des distances (cercle, stats), inutile à chaque frame
+local CIRCLE_HEIGHT = 6 -- studs : tolérance verticale pour être « sur » le cercle
+local MARQUEE_GROUP = 4 -- vague des ampoules : 2 allumées puis 2 éteintes
+local PREVIEW_DISTANCE = 10 -- studs : l'aperçu de la cabine d'essayage s'affiche en deçà
+local PREVIEW_CYCLE = 3 -- s : passage automatique au style suivant
+local COMET_RADIUS = 1.6 -- studs : orbite de la comète des styles à traînée
+local CONFETTI_COOLDOWN = 3 -- s : délai minimal entre deux gerbes d'une même zone
+local WAVE_DISTANCE = 9 -- studs : distance (horizontale) à laquelle un PNJ salue
+local WAVE_DURATION = 2.2 -- s
+local WAVE_COOLDOWN = 6 -- s : délai minimal entre deux saluts d'un même PNJ
+local WAVE_ANGLE = math.rad(150) -- bras levé
+local WAVE_SWING = math.rad(18) -- amplitude du geste de la main
+local BUBBLE_EXTRA = 1.5 -- s : la bulle reste un peu après la fin du salut
+local FIREWORK_DISTANCE = 300 -- studs : au-delà, pas de feu d'artifice (inutile de le calculer)
+local FIREWORK_COLORS = {
+	Color3.fromRGB(255, 77, 109),
+	Color3.fromRGB(255, 211, 77),
+	Color3.fromRGB(77, 210, 255),
+	Color3.fromRGB(125, 255, 106),
+	Color3.fromRGB(199, 125, 255),
+}
+
+local player = Players.LocalPlayer
+
+type Spinner = { model: PVInstance, base: CFrame, speed: number, bob: number, bobSpeed: number, phase: number }
+local spinners: { [Instance]: Spinner } = {}
+
+type StatsCard = { model: Model, gui: BillboardGui, refresh: () -> () }
+local cards: { [Instance]: StatsCard } = {}
+
+type Circle = { part: BasePart, baseColor: Color3, light: PointLight?, emitter: ParticleEmitter?, active: boolean }
+local circles: { [Instance]: Circle } = {}
+
+local showcaseClones: { [Instance]: Model } = {}
+
+type Bulb = { part: BasePart, on: Color3, off: Color3 }
+type Marquee = { model: Model, bulbs: { Bulb }, speed: number, step: number }
+local marquees: { [Instance]: Marquee } = {}
+
+type Preview = {
+	anchor: BasePart,
+	index: number,
+	switchedAt: number,
+	clone: Model?,
+	ball: BasePart?,
+	beam: Beam?,
+	label: TextLabel?,
+	comet: BasePart?,
+	trail: Trail?,
+}
+local previews: { [Instance]: Preview } = {}
+
+type PulseLight = { part: BasePart, light: Light, min: number, max: number, period: number }
+local pulseLights: { [Instance]: PulseLight } = {}
+
+type ConfettiZone = { part: BasePart, emitter: ParticleEmitter, inside: boolean, lastBurst: number }
+local confettiZones: { [Instance]: ConfettiZone } = {}
+
+type WavingNpc = {
+	model: Model,
+	parts: { BasePart },
+	bases: { CFrame },
+	shoulder: Vector3,
+	forward: Vector3,
+	side: number,
+	near: boolean,
+	lastWave: number,
+	startedAt: number?,
+	bubble: BillboardGui?,
+}
+local wavingNpcs: { [Instance]: WavingNpc } = {}
+
+type Launcher = { part: BasePart, interval: number, height: number, nextAt: number }
+local launchers: { [Instance]: Launcher } = {}
+
+-- Styles de corde du moins cher au plus cher (ordre stable : prix puis id)
+local STYLE_ORDER: { string } = {}
+for id in PremiumConfig.STYLES do
+	table.insert(STYLE_ORDER, id)
+end
+table.sort(STYLE_ORDER, function(a: string, b: string): boolean
+	local pa, pb = PremiumConfig.STYLES[a].directPrice, PremiumConfig.STYLES[b].directPrice
+	return if pa == pb then a < b else pa < pb
+end)
+
+local function num(value: unknown, default: number): number
+	return if typeof(value) == "number" and value == value then value else default
+end
+
+local function fr(value: number, decimals: number): string
+	return (string.format(`%.{decimals}f`, value):gsub("%.", ","))
+end
+
+local function rootPosition(): Vector3?
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	return if root and root:IsA("BasePart") then root.Position else nil
+end
+
+-- Rotation / flottement -----------------------------------------------------------------------------------
+
+-- Un Model peut être vu avant ses pièces (les meshes arrivent après) : on rappelle `retry` dès qu'une pièce
+-- arrive. Vrai si le modèle est encore vide (rien à faire maintenant).
+local waiting: { [Instance]: { (Instance) -> () } } = {}
+local function whenPartsArrive(instance: Instance, retry: (Instance) -> ()): boolean
+	if not instance:IsA("Model") or instance:FindFirstChildWhichIsA("BasePart") then
+		return false
+	end
+	local existing = waiting[instance]
+	if existing then
+		table.insert(existing, retry)
+		return true
+	end
+	local retries: { (Instance) -> () } = { retry }
+	waiting[instance] = retries
+	do
+		local connection: RBXScriptConnection
+		connection = instance.ChildAdded:Connect(function(child)
+			if child:IsA("BasePart") then
+				connection:Disconnect()
+				waiting[instance] = nil
+				task.wait(1) -- laisser arriver les autres pièces du modèle
+				for _, callback in retries do
+					callback(instance)
+				end
+			end
+		end)
+	end
+	return true
+end
+
+local function addSpinner(instance: Instance, base: CFrame?)
+	if not instance:IsA("PVInstance") then
+		return
+	end
+	if base == nil and whenPartsArrive(instance, function(model)
+		addSpinner(model)
+	end) then
+		return
+	end
+	spinners[instance] = {
+		model = instance,
+		base = base or instance:GetPivot(),
+		speed = math.rad(num(instance:GetAttribute("SpinSpeed"), 0)),
+		bob = num(instance:GetAttribute("BobHeight"), 0),
+		bobSpeed = num(instance:GetAttribute("BobSpeed"), 0) * 2 * math.pi,
+		phase = math.random() * 2 * math.pi, -- pour que deux objets voisins ne bougent pas en même temps
+	}
+end
+
+local function removeSpinner(instance: Instance)
+	spinners[instance] = nil
+end
+
+local function updateSpinners()
+	local camera = Workspace.CurrentCamera
+	if camera == nil then
+		return
+	end
+	local eye = camera.CFrame.Position
+	local maxDistance = QualityManager.getAnimationDistance()
+	local t = os.clock()
+	for instance, spinner in spinners do
+		if instance.Parent == nil then
+			spinners[instance] = nil
+			continue
+		end
+		if (spinner.base.Position - eye).Magnitude > maxDistance then
+			continue
+		end
+		local lift = if spinner.bob > 0 then math.sin(t * spinner.bobSpeed + spinner.phase) * spinner.bob else 0
+		spinner.model:PivotTo(spinner.base * CFrame.new(0, lift, 0) * CFrame.Angles(0, t * spinner.speed, 0))
+	end
+end
+
+-- Fiches de stats des grappins exposés ---------------------------------------------------------------------
+
+local function line(parent: Instance, text: string, order: number, color: Color3?, font: Enum.Font?, size: number?)
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.new(1, 0, 0, size or 16)
+	label.Font = font or Theme.FONT_BODY
+	label.TextSize = size or 16
+	label.TextColor3 = color or Theme.COLORS.TEXT
+	label.Text = text
+	label.LayoutOrder = order
+	label.TextXAlignment = Enum.TextXAlignment.Left
+	label.Parent = parent
+	return label
+end
+
+-- Remplit la fiche d'un grappin ; level = nil pour un grappin exposé (niveau 1), sinon le niveau du joueur.
+local function fillCard(content: Frame, grappleId: string, title: string?, level: number?)
+	for _, child in content:GetChildren() do
+		if child:IsA("TextLabel") then
+			child:Destroy()
+		end
+	end
+	if GrappleConfig.GRAPPLES[grappleId] == nil then
+		return
+	end
+	local stats = GrappleConfig.getStats(grappleId, level)
+	local rarity = RarityConfig.get(stats.rarity)
+	local header = if title then title else stats.displayName
+	line(content, header, 1, rarity.color, Theme.FONT_BOLD, 20)
+	local sub = if title then `{stats.displayName} · niveau {level or 1}` else `{rarity.displayName} · niveau 1`
+	line(content, sub, 2, Theme.COLORS.MUTED, nil, 14)
+	line(content, `Portée : {fr(stats.range, 0)} studs`, 3)
+	line(content, `Recharge : {fr(stats.cooldown, 1)} s`, 4)
+	line(content, `Vitesse du tir : {fr(stats.projectileSpeed, 0)}`, 5)
+	line(content, `Attraction : ×{fr(stats.pullPower, 2)}`, 6)
+	line(content, `Clics : ×{fr(stats.clickPower, 2)}`, 7)
+end
+
+local function makeCard(model: Model): (BillboardGui, Frame)
+	local anchorPart = model:FindFirstChildWhichIsA("BasePart")
+	local attachment = Instance.new("Attachment")
+	attachment.Name = "StatsAnchor"
+	attachment.Parent = anchorPart
+	-- Au-dessus du sommet du grappin, sur l'axe du pivot (un grappin qui tourne ne fait pas bouger la fiche)
+	local boxCFrame, boxSize = model:GetBoundingBox()
+	local pivot = model:GetPivot().Position
+	attachment.WorldCFrame = CFrame.new(pivot.X, boxCFrame.Position.Y + boxSize.Y / 2 + 0.4, pivot.Z)
+
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "GrappleStats"
+	gui.Size = UDim2.fromOffset(210, 150)
+	gui.LightInfluence = 0
+	gui.MaxDistance = STATS_DISTANCE * 3
+	gui.SizeOffset = Vector2.new(0, 0.5) -- le bas de la fiche est sur le point d'ancrage : elle ne coupe pas le grappin
+	gui.AlwaysOnTop = true -- jamais traversée par le modèle (la fiche n'apparaît qu'à moins de STATS_DISTANCE)
+	gui.Enabled = false
+	gui.Adornee = attachment
+	gui.Parent = attachment
+
+	local frame = Instance.new("Frame")
+	frame.Size = UDim2.fromScale(1, 1)
+	frame.BackgroundColor3 = Theme.COLORS.BG
+	frame.BackgroundTransparency = 0.1
+	frame.Parent = gui
+	Theme.corner(frame)
+	Theme.outline(frame)
+	local padding = Instance.new("UIPadding")
+	padding.PaddingLeft = UDim.new(0, 10)
+	padding.PaddingRight = UDim.new(0, 10)
+	padding.PaddingTop = UDim.new(0, 8)
+	padding.Parent = frame
+	local layout = Instance.new("UIListLayout")
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Padding = UDim.new(0, 2)
+	layout.Parent = frame
+	return gui, frame
+end
+
+local function addDisplay(instance: Instance)
+	if not instance:IsA("Model") or cards[instance] then
+		return
+	end
+	local grappleId = instance:GetAttribute("DisplayGrapple")
+	if typeof(grappleId) ~= "string" then
+		return
+	end
+	if whenPartsArrive(instance, addDisplay) then
+		return
+	end
+	local gui, content = makeCard(instance)
+	cards[instance] = {
+		model = instance,
+		gui = gui,
+		refresh = function()
+			fillCard(content, grappleId)
+		end,
+	}
+	cards[instance].refresh()
+end
+
+local function removeDisplay(instance: Instance)
+	local card = cards[instance]
+	if card then
+		card.gui:Destroy()
+		cards[instance] = nil
+	end
+end
+
+-- Vitrine « Ton grappin » -----------------------------------------------------------------------------------
+
+local function findDisplayModel(grappleId: string): Model?
+	for _, instance in CollectionService:GetTagged(TAGS.GRAPPLE_DISPLAY) do
+		if instance:IsA("Model") and instance:GetAttribute("DisplayGrapple") == grappleId then
+			return instance
+		end
+	end
+	return nil
+end
+
+local function equippedGrappleId(): string
+	local equipped = player:GetAttribute(Constants.ATTRIBUTES.EQUIPPED_GRAPPLE)
+	return if typeof(equipped) == "string" then equipped else GrappleConfig.DEFAULT_GRAPPLE
+end
+
+-- Copie locale d'un grappin exposé. Les tags sont copiés avec l'objet : sans ce nettoyage, la copie serait prise
+-- pour un grappin exposé (et aurait sa propre fiche de stats).
+local function cloneDisplay(source: Model, scale: number): Model
+	local clone = source:Clone()
+	local everything: { Instance } = clone:GetDescendants()
+	table.insert(everything, clone)
+	for _, instance in everything do
+		for _, tag in CollectionService:GetTags(instance) do
+			CollectionService:RemoveTag(instance, tag)
+		end
+		if instance:IsA("Attachment") and instance.Name == "StatsAnchor" then
+			instance:Destroy()
+		end
+	end
+	clone:ScaleTo(scale / num(source:GetAttribute("DisplayScale"), 1))
+	return clone
+end
+
+local function refreshShowcase(anchor: Instance)
+	if not anchor:IsA("BasePart") then
+		return
+	end
+	local old = showcaseClones[anchor]
+	if old then
+		removeSpinner(old)
+		old:Destroy()
+		showcaseClones[anchor] = nil
+	end
+	local grappleId = equippedGrappleId()
+	local source = findDisplayModel(grappleId)
+	if source == nil then
+		return
+	end
+	if whenPartsArrive(source, function()
+		refreshShowcase(anchor)
+	end) then
+		return
+	end
+	local clone = cloneDisplay(source, num(anchor:GetAttribute("Scale"), 1.7))
+	clone.Name = "EquippedShowcaseGrapple"
+	clone:PivotTo(anchor.CFrame)
+	clone:SetAttribute("SpinSpeed", num(anchor:GetAttribute("SpinSpeed"), 15))
+	clone.Parent = anchor.Parent
+	showcaseClones[anchor] = clone
+	addSpinner(clone, anchor.CFrame)
+
+	local level = num(player:GetAttribute(Constants.ATTRIBUTES.GRAPPLE_LEVEL), 1)
+	local gui, content = makeCard(clone)
+	cards[clone] = {
+		model = clone,
+		gui = gui,
+		refresh = function()
+			fillCard(content, grappleId, "Ton grappin", level)
+		end,
+	}
+	cards[clone].refresh()
+end
+
+local function refreshAllShowcases()
+	for _, anchor in CollectionService:GetTagged(TAGS.EQUIPPED_GRAPPLE_SHOWCASE) do
+		refreshShowcase(anchor)
+	end
+end
+
+-- Cercle d'invocation ---------------------------------------------------------------------------------------
+
+local function addCircle(instance: Instance)
+	if not instance:IsA("BasePart") or circles[instance] then
+		return
+	end
+	local holder = instance.Parent and instance.Parent:FindFirstChild("SummonParticles")
+	local emitter = holder and holder:FindFirstChildOfClass("ParticleEmitter")
+	circles[instance] = { part = instance, baseColor = instance.Color, light = nil, emitter = emitter, active = false }
+end
+
+local function setCircleActive(circle: Circle, active: boolean)
+	if circle.active == active then
+		return
+	end
+	circle.active = active
+	local emitter = circle.emitter
+	if emitter then
+		emitter.Enabled = active and not QualityManager.isLow()
+	end
+	if active and circle.light == nil and not QualityManager.isLow() then
+		local light = Instance.new("PointLight")
+		light.Color = circle.baseColor
+		light.Range = 14
+		light.Brightness = 0
+		light.Shadows = false
+		light.Parent = circle.part
+		circle.light = light
+	end
+	if not active then
+		circle.part.Color = circle.baseColor
+		local light = circle.light
+		if light then
+			light:Destroy()
+			circle.light = nil
+		end
+	end
+end
+
+local function updateCirclePulse()
+	local t = os.clock()
+	for instance, circle in circles do
+		if instance.Parent == nil then
+			circles[instance] = nil
+			continue
+		end
+		if circle.active then
+			local pulse = (math.sin(t * 4) + 1) / 2
+			circle.part.Color = circle.baseColor:Lerp(Color3.new(1, 1, 1), pulse * 0.45)
+			local light = circle.light
+			if light then
+				light.Brightness = 0.4 + pulse * 1.1
+			end
+		end
+	end
+end
+
+-- Presse de l'atelier et étincelles d'amélioration ------------------------------------------------------------
+
+type Piston = {
+	model: Model,
+	base: CFrame,
+	stroke: number,
+	period: number,
+	flash: BasePart?,
+	flashColor: Color3,
+	sparks: ParticleEmitter?,
+	lastCycle: number,
+}
+local pistons: { [Instance]: Piston } = {}
+local sparkPoints: { [Instance]: BasePart } = {}
+
+local PISTON_DOWN = 0.12 -- part du cycle pour descendre (rapide)
+local PISTON_HOLD = 0.22 -- fin de la pause en bas ; ensuite remontée lente
+local FLASH_TIME = 0.3 -- s
+
+local function flashPart(part: BasePart, baseColor: Color3)
+	part.Color = Color3.new(1, 1, 1)
+	task.delay(FLASH_TIME, function()
+		part.Color = baseColor
+	end)
+end
+
+local function addPiston(instance: Instance)
+	if not instance:IsA("Model") or pistons[instance] then
+		return
+	end
+	if whenPartsArrive(instance, addPiston) then
+		return
+	end
+	local target = instance.Parent and instance.Parent:FindFirstChild(tostring(instance:GetAttribute("FlashTarget")))
+	local flash = if target and target:IsA("BasePart") then target else nil
+	pistons[instance] = {
+		model = instance,
+		base = instance:GetPivot(),
+		stroke = num(instance:GetAttribute("Stroke"), 2),
+		period = math.max(num(instance:GetAttribute("Period"), 3), 0.5),
+		flash = flash,
+		flashColor = if flash then flash.Color else Color3.new(1, 1, 1),
+		sparks = if flash then flash:FindFirstChildOfClass("ParticleEmitter") else nil,
+		lastCycle = -1,
+	}
+end
+
+local function updatePistons()
+	local camera = Workspace.CurrentCamera
+	if camera == nil then
+		return
+	end
+	local eye = camera.CFrame.Position
+	local maxDistance = QualityManager.getAnimationDistance()
+	local t = os.clock()
+	for instance, piston in pistons do
+		if instance.Parent == nil then
+			pistons[instance] = nil
+			continue
+		end
+		if (piston.base.Position - eye).Magnitude > maxDistance then
+			continue
+		end
+		local cycle = t / piston.period
+		local phase = cycle % 1
+		local down
+		if phase < PISTON_DOWN then
+			down = (phase / PISTON_DOWN) ^ 2 -- accélère jusqu'au coup
+		elseif phase < PISTON_HOLD then
+			down = 1
+		else
+			down = 1 - (phase - PISTON_HOLD) / (1 - PISTON_HOLD)
+		end
+		piston.model:PivotTo(piston.base * CFrame.new(0, -piston.stroke * down, 0))
+		-- Un coup par cycle, au moment où le vérin touche le bas
+		local index = math.floor(cycle)
+		if phase >= PISTON_DOWN and index ~= piston.lastCycle then
+			piston.lastCycle = index
+			local flash = piston.flash
+			if flash then
+				flashPart(flash, piston.flashColor)
+			end
+			local sparks = piston.sparks
+			if sparks and not QualityManager.isLow() then
+				sparks:Emit(12)
+			end
+		end
+	end
+end
+
+local function addSparkPoint(instance: Instance)
+	if instance:IsA("BasePart") then
+		sparkPoints[instance] = instance
+	end
+end
+
+-- Amélioration réussie (annoncée par le serveur) : gerbe d'étincelles sur l'enclume et coup de presse lumineux
+local function onUpgraded()
+	if QualityManager.isLow() then
+		return
+	end
+	for instance, part in sparkPoints do
+		if instance.Parent == nil then
+			sparkPoints[instance] = nil
+			continue
+		end
+		local emitter = part:FindFirstChildOfClass("ParticleEmitter")
+		if emitter then
+			emitter:Emit(60)
+		end
+	end
+	for _, piston in pistons do
+		local flash = piston.flash
+		if flash then
+			flashPart(flash, piston.flashColor)
+		end
+	end
+end
+
+-- Enseigne à ampoules ---------------------------------------------------------------------------------------
+
+local function addMarquee(instance: Instance)
+	if not instance:IsA("Model") or marquees[instance] then
+		return
+	end
+	if whenPartsArrive(instance, addMarquee) then
+		return
+	end
+	local parts: { BasePart } = {}
+	for _, child in instance:GetChildren() do
+		if child:IsA("BasePart") then
+			table.insert(parts, child)
+		end
+	end
+	table.sort(parts, function(a: BasePart, b: BasePart): boolean
+		return num(a:GetAttribute("Order"), 0) < num(b:GetAttribute("Order"), 0)
+	end)
+	local bulbs: { Bulb } = {}
+	for _, part in parts do
+		table.insert(bulbs, { part = part, on = part.Color, off = part.Color:Lerp(Color3.fromRGB(70, 50, 70), 0.7) })
+	end
+	marquees[instance] = { model = instance, bulbs = bulbs, speed = num(instance:GetAttribute("Speed"), 6), step = -1 }
+end
+
+local function updateMarquees()
+	local camera = Workspace.CurrentCamera
+	if camera == nil then
+		return
+	end
+	local eye = camera.CFrame.Position
+	local maxDistance = QualityManager.getAnimationDistance()
+	for instance, marquee in marquees do
+		if instance.Parent == nil then
+			marquees[instance] = nil
+			continue
+		end
+		if (marquee.model:GetPivot().Position - eye).Magnitude > maxDistance then
+			continue
+		end
+		-- On ne repeint que quand la vague avance d'un cran (pas à chaque frame)
+		local step = math.floor(os.clock() * marquee.speed)
+		if step == marquee.step then
+			continue
+		end
+		marquee.step = step
+		for i, bulb in marquee.bulbs do
+			bulb.part.Color = if (i - step) % MARQUEE_GROUP < 2 then bulb.on else bulb.off
+		end
+	end
+end
+
+-- Cabine d'essayage (aperçu des styles de corde) -------------------------------------------------------------
+
+local function showPreviewStyle(preview: Preview)
+	local style = PremiumConfig.STYLES[STYLE_ORDER[preview.index]]
+	if style == nil then
+		return
+	end
+	local rope = Color3.fromRGB(style.rope[1], style.rope[2], style.rope[3])
+	local projectile = Color3.fromRGB(style.projectile[1], style.projectile[2], style.projectile[3])
+	if preview.beam then
+		preview.beam.Color = ColorSequence.new(rope)
+	end
+	if preview.ball then
+		preview.ball.Color = projectile
+	end
+	if preview.comet and preview.trail then
+		preview.comet.Color = projectile
+		preview.comet.Transparency = if style.trail then 0 else 1
+		preview.trail.Color = ColorSequence.new(rope, projectile)
+		preview.trail.Enabled = style.trail == true
+	end
+	if preview.label then
+		local rarity = RarityConfig.get(style.rarity)
+		preview.label.Text = `{style.displayName}\n{rarity.displayName}{if style.trail then " · traînée" else ""}`
+		preview.label.TextColor3 = rarity.color
+	end
+end
+
+local function closePreview(preview: Preview)
+	if preview.clone then
+		removeSpinner(preview.clone)
+		preview.clone:Destroy()
+		preview.clone = nil
+	end
+	if preview.ball then
+		preview.ball:Destroy() -- emporte le faisceau et l'étiquette
+		preview.ball = nil
+		preview.beam = nil
+		preview.label = nil
+	end
+	if preview.comet then
+		preview.comet:Destroy()
+		preview.comet = nil
+		preview.trail = nil
+	end
+end
+
+local function openPreview(preview: Preview)
+	local anchor = preview.anchor
+	local source = findDisplayModel(equippedGrappleId())
+	if source == nil or source:FindFirstChildWhichIsA("BasePart") == nil then
+		return -- grappin pas encore arrivé : on réessaiera au prochain contrôle des distances
+	end
+	local scale = num(anchor:GetAttribute("Scale"), 1.3)
+	local clone = cloneDisplay(source, scale)
+	clone.Name = "StylePreviewGrapple"
+	clone:PivotTo(anchor.CFrame)
+	clone:SetAttribute("SpinSpeed", 25)
+	clone.Parent = anchor.Parent
+	addSpinner(clone, anchor.CFrame)
+	preview.clone = clone
+
+	-- Projectile suspendu sous le crochet, relié à la tête du grappin par la corde
+	local topName = anchor:GetAttribute("RopeTop")
+	local top = if typeof(topName) == "string" and anchor.Parent then anchor.Parent:FindFirstChild(topName) else nil
+	local topPosition = if top and top:IsA("BasePart") then top.Position else anchor.Position + Vector3.new(0, 5, 0)
+	local ball = Instance.new("Part")
+	ball.Name = "StylePreviewProjectile"
+	ball.Shape = Enum.PartType.Ball
+	ball.Size = Vector3.new(0.7, 0.7, 0.7)
+	ball.Material = Enum.Material.Neon
+	ball.Anchored = true
+	ball.CanCollide = false
+	ball.CanQuery = false
+	ball.CanTouch = false
+	ball.CastShadow = false
+	ball.Position = topPosition - Vector3.new(0, 0.6, 0)
+	ball.Parent = anchor.Parent
+	local ballAttachment = Instance.new("Attachment")
+	ballAttachment.Parent = ball
+	local headAttachment = Instance.new("Attachment")
+	headAttachment.Parent = ball
+	headAttachment.WorldPosition = anchor.Position + Vector3.new(0, 2.2 * scale / 1.3, 0)
+	local beam = Instance.new("Beam")
+	beam.Attachment0 = headAttachment
+	beam.Attachment1 = ballAttachment
+	beam.Width0 = 0.18
+	beam.Width1 = 0.18
+	beam.FaceCamera = true
+	beam.LightEmission = 0.6
+	beam.Parent = ball
+
+	local gui = Instance.new("BillboardGui")
+	gui.Size = UDim2.fromOffset(200, 54)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, 1.1, 0)
+	gui.LightInfluence = 0
+	gui.Adornee = ball
+	gui.Parent = ball
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Font = Theme.FONT_BOLD
+	label.TextScaled = true
+	label.TextStrokeTransparency = 0.3
+	label.Parent = gui
+
+	-- Comète des styles à traînée : petite boule qui tourne autour du grappin en laissant une traînée
+	local comet = Instance.new("Part")
+	comet.Name = "StylePreviewComet"
+	comet.Shape = Enum.PartType.Ball
+	comet.Size = Vector3.new(0.4, 0.4, 0.4)
+	comet.Material = Enum.Material.Neon
+	comet.Anchored = true
+	comet.CanCollide = false
+	comet.CanQuery = false
+	comet.CanTouch = false
+	comet.CastShadow = false
+	comet.Position = anchor.Position
+	comet.Parent = anchor.Parent
+	local tail0 = Instance.new("Attachment")
+	tail0.Position = Vector3.new(0, 0.15, 0)
+	tail0.Parent = comet
+	local tail1 = Instance.new("Attachment")
+	tail1.Position = Vector3.new(0, -0.15, 0)
+	tail1.Parent = comet
+	local trail = Instance.new("Trail")
+	trail.Attachment0 = tail0
+	trail.Attachment1 = tail1
+	trail.Lifetime = 0.45
+	trail.LightEmission = 0.8
+	trail.Transparency = NumberSequence.new(0, 1)
+	trail.Parent = comet
+
+	preview.ball = ball
+	preview.beam = beam
+	preview.label = label
+	preview.comet = comet
+	preview.trail = trail
+	showPreviewStyle(preview)
+end
+
+local function nextPreviewStyle(preview: Preview)
+	preview.index = preview.index % #STYLE_ORDER + 1
+	preview.switchedAt = os.clock()
+	showPreviewStyle(preview)
+end
+
+local function addPreview(instance: Instance)
+	if not instance:IsA("BasePart") or previews[instance] or #STYLE_ORDER == 0 then
+		return
+	end
+	local preview: Preview = { anchor = instance, index = 1, switchedAt = os.clock() }
+	previews[instance] = preview
+	-- Invite locale (jamais vue par le serveur) : passer au style suivant sans attendre
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Style suivant"
+	prompt.ObjectText = "Cabine d'essayage"
+	prompt.HoldDuration = 0
+	prompt.MaxActivationDistance = 8
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = instance
+	prompt.Triggered:Connect(function()
+		nextPreviewStyle(preview)
+	end)
+end
+
+local function refreshAllPreviews()
+	for _, preview in previews do
+		closePreview(preview) -- rouvert avec le nouveau grappin au prochain contrôle des distances
+	end
+end
+
+local function updatePreviews(position: Vector3?)
+	for instance, preview in previews do
+		if instance.Parent == nil then
+			closePreview(preview)
+			previews[instance] = nil
+			continue
+		end
+		local near = position ~= nil and (preview.anchor.Position - position).Magnitude <= PREVIEW_DISTANCE
+		if near and preview.clone == nil then
+			preview.switchedAt = os.clock()
+			openPreview(preview)
+		elseif not near and preview.clone then
+			closePreview(preview)
+		elseif near and os.clock() - preview.switchedAt >= PREVIEW_CYCLE then
+			nextPreviewStyle(preview)
+		end
+	end
+end
+
+local function updateComets()
+	local t = os.clock()
+	for _, preview in previews do
+		local comet = preview.comet
+		if comet and comet.Transparency < 1 then
+			local angle = t * 3
+			local height = 1.4 + math.sin(t * 6) * 0.3
+			comet.Position = preview.anchor.Position
+				+ Vector3.new(math.cos(angle) * COMET_RADIUS, height, math.sin(angle) * COMET_RADIUS)
+		end
+	end
+end
+
+-- Lumières qui pulsent ---------------------------------------------------------------------------------------
+
+local function addPulseLight(instance: Instance)
+	if not instance:IsA("BasePart") or pulseLights[instance] then
+		return
+	end
+	local light = instance:FindFirstChildWhichIsA("Light")
+	if light == nil then
+		return
+	end
+	pulseLights[instance] = {
+		part = instance,
+		light = light,
+		min = num(instance:GetAttribute("MinBrightness"), 0.4),
+		max = num(instance:GetAttribute("MaxBrightness"), 2),
+		period = math.max(num(instance:GetAttribute("Period"), 2.5), 0.1),
+	}
+end
+
+local function updatePulseLights()
+	local camera = Workspace.CurrentCamera
+	if camera == nil then
+		return
+	end
+	local eye = camera.CFrame.Position
+	local maxDistance = QualityManager.getAnimationDistance()
+	local t = os.clock()
+	for instance, pulse in pulseLights do
+		if instance.Parent == nil then
+			pulseLights[instance] = nil
+			continue
+		end
+		if (pulse.part.Position - eye).Magnitude > maxDistance then
+			continue
+		end
+		local wave = 0.5 + 0.5 * math.sin(t * 2 * math.pi / pulse.period)
+		pulse.light.Brightness = pulse.min + (pulse.max - pulse.min) * wave
+	end
+end
+
+-- Confettis ---------------------------------------------------------------------------------------------------
+
+local function addConfettiZone(instance: Instance)
+	if not instance:IsA("BasePart") or confettiZones[instance] then
+		return
+	end
+	local emitter = instance:FindFirstChildWhichIsA("ParticleEmitter")
+	if emitter == nil then
+		return
+	end
+	confettiZones[instance] = { part = instance, emitter = emitter, inside = false, lastBurst = -math.huge }
+end
+
+local function updateConfetti(position: Vector3?)
+	for instance, zone in confettiZones do
+		if instance.Parent == nil then
+			confettiZones[instance] = nil
+			continue
+		end
+		local inside = false
+		if position then
+			local localPosition = zone.part.CFrame:PointToObjectSpace(position)
+			local half = zone.part.Size / 2
+			inside = math.abs(localPosition.X) <= half.X
+				and math.abs(localPosition.Y) <= half.Y
+				and math.abs(localPosition.Z) <= half.Z
+		end
+		-- Une gerbe à l'entrée seulement (pas en continu), et rien en effets réduits
+		if inside and not zone.inside and os.clock() - zone.lastBurst >= CONFETTI_COOLDOWN then
+			zone.lastBurst = os.clock()
+			if not QualityManager.isLow() then
+				zone.emitter:Emit(num(instance:GetAttribute("Burst"), 50))
+			end
+		end
+		zone.inside = inside
+	end
+end
+
+-- PNJ qui saluent -------------------------------------------------------------------------------------------
+
+local function addWavingNpc(instance: Instance)
+	if not instance:IsA("Model") or wavingNpcs[instance] then
+		return
+	end
+	if whenPartsArrive(instance, addWavingNpc) then
+		return
+	end
+	local arm = instance:FindFirstChild("ArmR")
+	local head = instance:FindFirstChild("Head")
+	if not (arm and arm:IsA("BasePart") and head and head:IsA("BasePart")) then
+		return
+	end
+	-- Le visage (Decal de la tête) donne l'avant du PNJ, quelle que soit l'orientation du modèle
+	local decal = head:FindFirstChildWhichIsA("Decal")
+	local forward = if decal
+		then head.CFrame:VectorToWorldSpace(Vector3.FromNormalId(decal.Face))
+		else instance:GetPivot().LookVector
+	forward = Vector3.new(forward.X, 0, forward.Z)
+	if forward.Magnitude < 1e-3 then
+		return
+	end
+	forward = forward.Unit
+	local right = forward:Cross(Vector3.yAxis)
+	local parts: { BasePart } = { arm }
+	local hand = instance:FindFirstChild("HandR")
+	if hand and hand:IsA("BasePart") then
+		table.insert(parts, hand)
+	end
+	local bases: { CFrame } = {}
+	for _, part in parts do
+		table.insert(bases, part.CFrame)
+	end
+	-- Bulle de dialogue (cachée hors du salut)
+	local bubble: BillboardGui? = nil
+	local greeting = instance:GetAttribute("Greeting")
+	if typeof(greeting) == "string" and greeting ~= "" then
+		local gui = Instance.new("BillboardGui")
+		gui.Name = "GreetingBubble"
+		gui.Size = UDim2.fromOffset(190, 46)
+		gui.StudsOffsetWorldSpace = Vector3.new(0, 3.4, 0)
+		gui.LightInfluence = 0
+		gui.MaxDistance = 40
+		gui.Enabled = false
+		gui.Adornee = head
+		local frame = Instance.new("Frame")
+		frame.Size = UDim2.fromScale(1, 1)
+		frame.BackgroundColor3 = Color3.new(1, 1, 1)
+		frame.Parent = gui
+		Theme.corner(frame)
+		Theme.outline(frame)
+		local text = Instance.new("TextLabel")
+		text.Size = UDim2.new(1, -12, 1, -8)
+		text.Position = UDim2.fromOffset(6, 4)
+		text.BackgroundTransparency = 1
+		text.Font = Theme.FONT_BOLD
+		text.TextScaled = true
+		text.TextColor3 = Color3.fromRGB(40, 30, 50)
+		text.Text = greeting
+		text.Parent = frame
+		gui.Parent = head
+		bubble = gui
+	end
+	wavingNpcs[instance] = {
+		bubble = bubble,
+		model = instance,
+		parts = parts,
+		bases = bases,
+		shoulder = arm.Position + Vector3.new(0, arm.Size.Y / 2, 0),
+		forward = forward,
+		side = if (arm.Position - head.Position):Dot(right) < 0 then -1 else 1,
+		near = false,
+		lastWave = -math.huge,
+	}
+end
+
+local function updateWavingNpcs()
+	local now = os.clock()
+	for instance, npc in wavingNpcs do
+		local startedAt = npc.startedAt
+		if startedAt == nil then
+			continue
+		end
+		if instance.Parent == nil then
+			wavingNpcs[instance] = nil
+			continue
+		end
+		local t = (now - startedAt) / WAVE_DURATION
+		if t >= 1 then
+			for index, part in npc.parts do
+				part.CFrame = npc.bases[index]
+			end
+			if now - startedAt >= WAVE_DURATION + BUBBLE_EXTRA then
+				if npc.bubble then
+					npc.bubble.Enabled = false
+				end
+				npc.startedAt = nil
+			end
+			continue
+		end
+		-- Monte, agite la main, redescend
+		local envelope = math.clamp(math.min(t / 0.2, (1 - t) / 0.2), 0, 1)
+		local angle = envelope * (WAVE_ANGLE + math.sin(now * 14) * WAVE_SWING)
+		-- Rotation autour de l'axe avant, au niveau de l'épaule ; le signe envoie le bras vers son côté
+		local rotation = CFrame.new(npc.shoulder)
+			* CFrame.fromAxisAngle(npc.forward, -npc.side * angle)
+			* CFrame.new(-npc.shoulder)
+		for index, part in npc.parts do
+			part.CFrame = rotation * npc.bases[index]
+		end
+	end
+end
+
+local function updateWaveTriggers(position: Vector3?)
+	local now = os.clock()
+	for instance, npc in wavingNpcs do
+		local near = false
+		if position and instance.Parent then
+			local offset = position - npc.shoulder
+			near = Vector3.new(offset.X, 0, offset.Z).Magnitude <= WAVE_DISTANCE and math.abs(offset.Y) <= 6
+		end
+		if near and not npc.near and npc.startedAt == nil and now - npc.lastWave >= WAVE_COOLDOWN then
+			npc.startedAt = now
+			npc.lastWave = now
+			if npc.bubble then
+				npc.bubble.Enabled = true
+			end
+		end
+		npc.near = near
+	end
+end
+
+-- Feux d'artifice ---------------------------------------------------------------------------------------------
+
+local function addLauncher(instance: Instance)
+	if not instance:IsA("BasePart") or launchers[instance] then
+		return
+	end
+	local interval = math.max(num(instance:GetAttribute("Interval"), 30), 5)
+	launchers[instance] = {
+		part = instance,
+		interval = interval,
+		height = num(instance:GetAttribute("Height"), 16),
+		nextAt = os.clock() + math.random() * interval, -- deux lanceurs ne partent pas en même temps
+	}
+end
+
+local function newEffectPart(name: string, position: Vector3, size: number, color: Color3): Part
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Shape = Enum.PartType.Ball
+	part.Size = Vector3.one * size
+	part.Material = Enum.Material.Neon
+	part.Color = color
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.Position = position
+	part.Parent = Workspace
+	return part
+end
+
+local function launchRocket(from: Vector3, height: number)
+	local color = FIREWORK_COLORS[math.random(1, #FIREWORK_COLORS)]
+	local rocket = newEffectPart("FireworkRocket", from, 0.4, color)
+	local a0 = Instance.new("Attachment")
+	a0.Position = Vector3.new(0, 0.2, 0)
+	a0.Parent = rocket
+	local a1 = Instance.new("Attachment")
+	a1.Position = Vector3.new(0, -0.2, 0)
+	a1.Parent = rocket
+	local trail = Instance.new("Trail")
+	trail.Attachment0 = a0
+	trail.Attachment1 = a1
+	trail.Lifetime = 0.4
+	trail.LightEmission = 1
+	trail.Color = ColorSequence.new(color)
+	trail.Transparency = NumberSequence.new(0, 1)
+	trail.Parent = rocket
+	local target = from + Vector3.new(math.random(-30, 30) / 10, height, math.random(-30, 30) / 10)
+	local tween = TweenService:Create(
+		rocket,
+		TweenInfo.new(1.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		{ Position = target }
+	)
+	tween.Completed:Connect(function()
+		rocket.Transparency = 1
+		local burst = Instance.new("ParticleEmitter")
+		burst.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		burst.Enabled = false
+		burst.Color = ColorSequence.new(color, Color3.new(1, 1, 1))
+		burst.LightEmission = 1
+		burst.Size = NumberSequence.new(0.6, 0)
+		burst.Lifetime = NumberRange.new(0.8, 1.3)
+		burst.Speed = NumberRange.new(12, 18)
+		burst.SpreadAngle = Vector2.new(180, 180)
+		burst.Drag = 2.5
+		burst.Acceleration = Vector3.new(0, -6, 0)
+		burst.Parent = rocket
+		burst:Emit(70)
+		Debris:AddItem(rocket, 2)
+	end)
+	tween:Play()
+end
+
+local function updateLaunchers()
+	local camera = Workspace.CurrentCamera
+	if camera == nil then
+		return
+	end
+	local now = os.clock()
+	for instance, launcher in launchers do
+		if instance.Parent == nil then
+			launchers[instance] = nil
+			continue
+		end
+		if now < launcher.nextAt then
+			continue
+		end
+		launcher.nextAt = now + launcher.interval
+		local origin = launcher.part.Position
+		if QualityManager.isLow() or (origin - camera.CFrame.Position).Magnitude > FIREWORK_DISTANCE then
+			continue
+		end
+		-- Une petite salve de trois fusées
+		for shot = 0, 2 do
+			task.delay(shot * 0.35, launchRocket, origin, launcher.height + shot * 2)
+		end
+	end
+end
+
+-- Distances (toutes les CHECK_INTERVAL secondes) --------------------------------------------------------------
+
+local function checkDistances()
+	local position = rootPosition()
+	for _, circle in circles do
+		local active = false
+		if position then
+			local offset = position - circle.part.Position
+			active = Vector3.new(offset.X, 0, offset.Z).Magnitude <= num(circle.part:GetAttribute("Radius"), 10)
+				and math.abs(offset.Y) <= CIRCLE_HEIGHT
+		end
+		setCircleActive(circle, active)
+	end
+	for instance, card in cards do
+		if instance.Parent == nil then
+			cards[instance] = nil
+			continue
+		end
+		card.gui.Enabled = position ~= nil and (card.model:GetPivot().Position - position).Magnitude <= STATS_DISTANCE
+	end
+	updatePreviews(position)
+	updateConfetti(position)
+	updateWaveTriggers(position)
+	updateLaunchers()
+end
+
+local function watchTag(tag: string, added: (Instance) -> (), removed: ((Instance) -> ())?)
+	CollectionService:GetInstanceAddedSignal(tag):Connect(added)
+	if removed then
+		CollectionService:GetInstanceRemovedSignal(tag):Connect(removed)
+	end
+	for _, instance in CollectionService:GetTagged(tag) do
+		added(instance)
+	end
+end
+
+function HubDecorController.init() end
+
+function HubDecorController.start()
+	-- La map arrive par morceaux : un Model tagué peut être vu avant ses pièces. On attend la fin du chargement
+	-- (sinon pivots et fiches de stats seraient calculés sur un modèle vide).
+	if not game:IsLoaded() then
+		game.Loaded:Wait()
+	end
+	watchTag(TAGS.DECOR_SPIN, function(instance)
+		addSpinner(instance)
+	end, removeSpinner)
+	watchTag(TAGS.GRAPPLE_DISPLAY, addDisplay, removeDisplay)
+	watchTag(TAGS.SUMMON_CIRCLE, addCircle)
+	watchTag(TAGS.EQUIPPED_GRAPPLE_SHOWCASE, refreshShowcase)
+	watchTag(TAGS.DECOR_PISTON, addPiston)
+	watchTag(TAGS.UPGRADE_SPARK_POINT, addSparkPoint)
+	watchTag(TAGS.MARQUEE_LIGHTS, addMarquee)
+	watchTag(TAGS.STYLE_PREVIEW, addPreview)
+	watchTag(TAGS.PULSE_LIGHT, addPulseLight)
+	watchTag(TAGS.CONFETTI_ZONE, addConfettiZone)
+	watchTag(TAGS.WAVING_NPC, addWavingNpc)
+	watchTag(TAGS.FIREWORK_LAUNCHER, addLauncher)
+	Remotes.getEvent("ProgressEvent").OnClientEvent:Connect(function(kind: unknown)
+		if kind == "Upgraded" then
+			onUpgraded()
+		end
+	end)
+	player:GetAttributeChangedSignal(Constants.ATTRIBUTES.EQUIPPED_GRAPPLE):Connect(function()
+		refreshAllShowcases()
+		refreshAllPreviews()
+	end)
+	player:GetAttributeChangedSignal(Constants.ATTRIBUTES.GRAPPLE_LEVEL):Connect(refreshAllShowcases)
+
+	RunService.RenderStepped:Connect(function()
+		updateSpinners()
+		updateCirclePulse()
+		updatePistons()
+		updateMarquees()
+		updateComets()
+		updatePulseLights()
+		updateWavingNpcs()
+	end)
+	task.spawn(function()
+		while true do
+			checkDistances()
+			task.wait(CHECK_INTERVAL)
+		end
+	end)
+end
+
+return HubDecorController

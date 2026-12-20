@@ -285,7 +285,7 @@ Nom de l'expérience / place Roblox actuelle : **Hook Hunters** (placeId 1247727
   chemin de dalles, **pont de pierre** vers le camp, trois îlots et deux nappes de brume verte dans le vide.
 - Zone recentrée en `(0, 0.2, -115)`, 130 × 120 (plus de vide autour). **Vide** : le sol de base est découpé en trois
   dalles dans `default.project.json` (`Baseplate`, `BaseplateWest`, `BaseplateEast`) ; `ZoneConfig.VOID` doit rester
-  identique. `Workspace.FallenPartsDestroyHeight = -80` : tomber dans le vide fait réapparaître au camp.
+  identique. `Workspace.FallenPartsDestroyHeight = -300` (−80 avant le 20/12/2026) : tomber dans le vide fait réapparaître au camp.
 - Les anciens arbres et champignons ronds de la forêt sont retirés de `ZoneBuilder` ; les 6 monstres restent (à refaire en voxel).
 
 ### Zone industrielle : la Fonderie abandonnée (`RustFoundry`, branche `feature/industrial-zone`) — **retirée pour l'instant** (19/12/2026, nouvelle map) : zone, portail, chemin et 7 monstres supprimés de la config, ainsi que les aides voxel de `MonsterConfig` devenues inutilisées (`vox`, `voxPair`, `voxelModel`… : à récupérer dans l'historique Git, commit 94945c0). Restent dans le repo : `VoxelModels/Lycanforge.luau`, le décor `Industrial` de `ZoneBuilder`, `wolf-golem/`. La section ci-dessous décrit l'état avant retrait.
@@ -370,7 +370,7 @@ Remplace à terme le camp, l'île flottante et les zones actuelles. Hors des 11 
     Îles célestes bout de l'avenue ouest (−110, 8.6, 0) 215° 300 ; Dimension bord est de la mesa (290, 12.2, −30) −30° 250.
     Collines du sud découpées pour les ponts du Désert et du Volcan. Dessous rocheux du hub : `Hub.Ground.HubUnderside`.
   - **Vide** : en nouvelle map, `MapMode.removeLegacyGround()` (appelé par `LobbyService`) supprime au démarrage les dalles
-    `Baseplate*` de Rojo ; tomber fait réapparaître au hub (`FallenPartsDestroyHeight = -80`). Testé en Play : hub → Désert et
+    `Baseplate*` de Rojo ; tomber renvoie à l'entrée du dernier monde ou au hub (voir « Étape 6, chute dans le vide »). Testé en Play : hub → Désert et
     hub → Îles célestes à pied, aller-retour.
   - **Tags posés** (`CollectionService`) pour les systèmes futurs : `LaneBase`, `LaneDefenseLine`, `LaneSlot` (attributs
     `Lane`, `Slot`), `LaneEnemySpawn`, `PortalMembrane`, `PortalPad`, `ShopCounter`, `BossSpawnPoint`, `WorldEntry`,
@@ -404,6 +404,214 @@ Remplace à terme le camp, l'île flottante et les zones actuelles. Hors des 11 
       de glace, nuages et obélisques, éclats flottants). Allée entrée → lieu remarquable et esplanade d'entrée laissées libres.
       Repère de l'île et couches d'origine gardés en attributs de `Island` (`Frame`, `TopY`, `Layers`). 226 à 311 parts par île.
     - Map : 3 812 parts, 18 lumières. Ponts → entrées testés à pied (Forêt, Îles célestes) ; les 7 portes testées.
+  - **Ponts faits** (version de place 76) : `Worlds/<Id>/Bridge` reconstruit (extrémités gardées en attributs `HubEnd` /
+    `IslandEnd`) : tablier de 16 (14 + bordures relevées) **0.14 au-dessus du sol** des deux bouts (avant : 0.02 dessous,
+    faces qui scintillaient), poteaux tous les 10, lanternes tous les 40 (une sur quatre éclaire), `Belvedere` à mi-chemin
+    (30 × 24 : bancs, colonne-lanterne avec panneaux « → monde » / « → Hub », pyramide renversée dessous), `Gate` côté hub
+    (portique au nom du monde, « Hub » au dos). Matériaux par monde : bois (Forêt), grès (Désert), basalte et métal
+    (Volcan), pierre bleutée et glace (Glace), marbre et or (Îles célestes), ardoise et néon violet (Dimension).
+    Îles célestes : garde-corps à partir de 6 studs et portique sur le tablier (le départ frôle le Magasin de grappins).
+    Les portiques du Désert et du Volcan sont en partie pris dans les collines taillées. ~150 parts par pont ;
+    Map : 4 676 parts, 47 lumières. Testé en Play : aller-retour hub → entrée de chaque île à pied.
+  - **Refonte « style de la planche de référence »** (plan validé le 20/12/2026 ; planche du porteur du projet : bâtiments
+    cartoon imposants, socle en pierre, escalier, colonnes, enseigne 3D au sommet, bannières, braseros, intérieur complet).
+    Disposition : 4 grands bâtiments sur les côtés du plateau (ouest : Magasin de grappins au nord, Salle d'invocation au
+    sud ; est : Atelier au nord, Boutique cosmétique au sud), bord nord : Classements (ouest), arche « CHAMP DE BATAILLE »
+    (centre), Missions (est) ; terrasse : Bestiaire (sud-ouest), Événements (sud-est), cercle des 6 portails au centre.
+    Budget indicatif relevé à ~400 parts par grand bâtiment. Ordre : invocation → magasin, atelier, cosmétique →
+    classements, missions, événements, bestiaire → arche → portails → statue et décor.
+    - **Plateau agrandi** (version de place 79) : X −140 à 140 (280 × 122), falaises `Ledge_PlateauE/W` déplacées +
+      `Ledge_PlateauExt*` ; avenues jusqu'à ±140 ; remblai de la chaussée de l'arène réduit à X 140–151 ; **Îles célestes
+      reculées de 30 vers l'ouest** (pont identique, départ (−140, 8.6, 0)) ; `LobbyConfig.HUB_AREA.minX` = −150.
+    - **Salle d'invocation faite** (`Shops.Hall_Summoning`, remplace `Shop_Summoning`, 295 parts, 2 lumières) : façade vers
+      +X en (−104, 8.6, 32), socle 35 × 34 et 3 marches, porte en arc 8 × 10 avec voile `ForceField` traversable, tours
+      avant à fenêtres lumineuses, porche à colonnes de marbre, enseigne, dôme et cristal géant à deux anneaux ; intérieur :
+      cercle d'invocation, autel au cristal flottant, obélisques, 6 colonnes, comptoirs `SummoningFree` / `SummoningPremium`
+      (tag `ShopCounter`, `ShopId`, `Wing`) avec Sage Lumen et Astra ; parvis dallé jusqu'à l'avenue, braseros (`Fire`),
+      lanternes. Couleur lumineuse `6a4dff` (un violet plus rose devient magenta sous le néon). Testé à pied : parvis, porte,
+      deux comptoirs, fond de la salle, sortie (en contournant l'autel).
+    - **Magasin de grappins fait** (version de place 81, `Shops.Hall_GrappleStore`, `ShopId` = GrappleStore, 266 parts,
+      2 lumières) : façade vers +X en (−104, 8.6, −33) ; remplace `Shop_GrappleStore` **et** `Shop_Upgrades` (l'Atelier sera
+      reconstruit à l'est). Rez-de-chaussée en pierre, vitrines, auvent rayé bleu et blanc, étage à colombages, toit bleu avec
+      avant-corps à enseigne, médaillon et **vrai grappin du jeu géant** au sommet ; intérieur parquet : les 7 grappins sur
+      présentoirs (socle lumineux à la couleur de la rareté, plaque au nom), Fil du destin sous vitre au centre, comptoir
+      `GrappleStoreCounter` avec Corda, écrans, cordes, caisses ; parvis, tonneaux, lanternes. Les grappins exposés sont les
+      MeshParts de `GrappleModelData` (ancrées, sans collision, attribut `DisplayGrapple`). Testé à pied : entrée, comptoir,
+      allée des présentoirs, sortie.
+    - **Atelier d'améliorations fait** (version de place 86, `Shops.Hall_Upgrades`, `ShopId` = Upgrades, 227 parts,
+      1 lumière) : façade vers −X en (104, 8.6, −33) ; remplace `Shop_Missions` et `Shop_Events` (sans système, à
+      reconstruire au bord nord et sur la terrasse) et `ForecourtE_N`. Brique, porte de garage à moitié levée et bandes de
+      sécurité, hublots, étage en tôle, toit en dents de scie, cheminées (fumée), tuyaux de cuivre, **deux engrenages
+      géants qui tournent** au-dessus de l'enseigne ; intérieur : enclume, établis et panneaux d'outils, presse au cœur
+      lumineux, comptoir `UpgradesCounter` avec Maître Boulon ; parvis à engrenage incrusté, bornes, lanternes.
+      Testé à pied : entrée, comptoir, établis (en contournant l'enclume), sortie vers l'avenue.
+    - **Boutique cosmétique faite** (version de place 88, `Shops.Hall_Cosmetics`, `ShopId` = Cosmetics, 205 parts,
+      3 lumières) : façade vers −X en (104, 8.6, 32) ; remplace `Shop_Cosmetics` **et** `Shop_Bestiary` (le Bestiaire sera
+      reconstruit sur la terrasse, PNJ Archiviste Plume) et `ForecourtE_S`. Crème et rose, pilastres, deux vitrines à
+      mannequins habillés aux couleurs des styles de corde (`PremiumConfig`), auvents festonnés, porte en arc, étage lilas à
+      hublots, toit turquoise à gradins, fronton, enseigne à ampoules, **diamant géant qui tourne et flotte** ; intérieur :
+      podium central avec mannequin tournant (style Nébuleuse) sous un projecteur, portants, miroirs, bobines des 6 styles,
+      cabine d'essayage, comptoir `CosmeticsCounter` avec Paillette ; parvis en marbre rose, tapis rouge, pots de fleurs.
+      Testé à pied : entrée, comptoir, portants et miroirs, sortie vers l'avenue. Un parvis ne doit pas déborder sur une
+      avenue (faces au même niveau = scintillement) : celui-ci s'arrête à Z 9.
+    - **Monument des Classements fait** (version de place 90, `Shops.Monument_Leaderboards`, `ShopId` = Leaderboards,
+      146 parts, 1 lumière) : remplace `Board_Leaderboards` (copie dans `ServerStorage.MapBackups.Board_Leaderboards_v88`),
+      même emplacement (centre X −44, bord nord, face au sud). Socle à 3 gradins (8.8 / 9.4 / 10.0 depuis l'herbe à 8.2),
+      tapis rouge, mur en grès avec cadre doré et trois panneaux : `PanelCoins` / `PanelCaptures` (d'origine) et
+      `PanelStreak` (« 🔥 Meilleure série », version 93) (SurfaceGui,
+      lignes `Row1`…`Row5`), bannière « 🏆 CLASSEMENTS » (`TitleBoard`) entre deux lauriers,
+      fronton à gradins et couronne ; deux tours à bannière et étoile portant des **trophées géants** ; podium 1-2-3
+      (or, argent, bronze) avec statues de chasseurs brandissant un grappin ; deux braseros (`Fire`). Les statues sont basses
+      pour ne pas cacher les panneaux depuis la place. Testé à pied : parvis, marches, derrière les tours, retour à la place.
+      **Panneaux branchés** (version 92) : tag `LeaderboardPanel` + attribut `Stat` (`coins`, `captures` ou `streak`) ;
+      `LobbyService` les remplit toutes les 10 s avec les joueurs du serveur (même calcul que l'ancien tableau du camp,
+      `DisplayName`, « 3.  — » si personne). Statue du 1er (`StatueGold`) : lumière qui pulse (tag `DecorPulseLight`) ;
+      podium : volume invisible `ConfettiZone` (tag du même nom, attribut `Burst`) qui lance des confettis côté client.
+    - **Bureau des missions fait** (version de place 92, `Shops.Hall_Missions`, `ShopId` = Missions, 154 parts, 1 lumière) :
+      bord nord-est (X 26 à 66, face au sud), à la place de `Garden_NE` (copie dans `MapBackups.Garden_NE_v90`) ; les deux
+      bancs devant sont gardés. Socle à gradins, soubassement en pierre et colombage, fenêtres, toit vert à gradins,
+      enseigne « 📜 MISSIONS », porche à lanternes avec plaque « BIENTÔT », **tableau des missions** (parchemins épinglés),
+      tour de guet avec drapeau et **boussole dont l'aiguille tourne** (`DecorSpin`) ; intérieur : table des cartes des
+      6 îles, globe, carte murale, coffre, comptoir `MissionsCounter` avec Capitaine Ronce. Aucun système de missions.
+      Battants de porte plaqués contre le mur (ouverts vers l'intérieur, ils coinçaient le personnage). Testé à pied :
+      porche, porte, comptoir, table, globe, sortie. Parchemins du tableau écrits (idées de missions, décor seulement).
+    - **Pavillon des événements fait** (version de place 93, `Shops.Hall_Events`, `ShopId` = Events, 151 parts, 1 lumière) :
+      terrasse sud-est (X 67 à 101, Z 106 à 129.5, entre le portail du Désert et le pont de la Forêt), façade au nord.
+      Chapiteau à rayures rouges et crème, toit à gradins, drapeau et étoile ; enseigne « 🎉 ÉVÉNEMENTS » à ampoules
+      (`MarqueeLights`), rabats relevés, guirlandes de fanions, ballons qui flottent (`DecorSpin` sans rotation), panneau
+      « Prochain événement : bientôt ! » ; intérieur : piste de cirque, gradins, scène à rideau, canons à confettis, cadeau,
+      comptoir `EventsCounter` avec Mélodie. Aucun système d'événements. Testé à pied : parvis, entrée, piste, comptoir,
+      gradins, sortie. Version 95 : piste qui tourne (`RingSpin`, étoile à 8 branches, `DecorSpin`) et lanceur de feux
+      d'artifice au sommet (`FireworkLauncher`, toutes les 30 s).
+    - **Archives du bestiaire faites** (version de place 95, `Shops.Hall_Bestiary`, `ShopId` = Bestiary, 208 parts,
+      1 lumière) : terrasse sud-ouest (X −101 à −67, Z 106 à 129.5, en miroir du chapiteau), façade au nord. Musée en
+      pierre claire : portique à colonnes de marbre (entrée dégagée de 11 studs), frise « 📖 BESTIAIRE », fronton à gradins
+      avec une patte dorée, toit en dôme de cuivre à gradins, **livre géant ouvert qui tourne et flotte** au sommet
+      (étincelles), deux statues de monstres en pierre ; intérieur (sol 0.9 plus haut, marche devant la porte) :
+      bibliothèques, 4 vitrines à monstres miniatures, pupitre au **grand livre qui ouvre la fenêtre Bestiaire**
+      (`ProximityPrompt`, attribut `LobbyAction` = Bestiary, géré par `LobbyController` ; le serveur l'ignore), comptoir
+      `BestiaryCounter` avec Archiviste Plume. Testé à pied : parvis, portique, porte, vitrines, comptoir, bibliothèques,
+      sortie.
+    - **Boutique cosmétique, compléments** : mannequins des vitrines groupés (`VitrineMannequin1`…`4`, `DecorSpin`, vitesses
+      différentes) ; ampoules de l'enseigne dans `Marquee` (tag `MarqueeLights`, attribut `Order` par ampoule, `Speed`) ;
+      **cabine d'essayage** : présentoir `StylePreview` près de la cabine, point `PreviewPoint` (tag `StylePreview`) où le
+      client affiche son grappin équipé avec chaque style de corde (couleur de corde, projectile, nom, rareté), un nouveau
+      toutes les 3 s ou par l'invite locale « Style suivant ». Aperçu uniquement : rien n'est acheté ni équipé. Les styles à
+      traînée (Or royal, Nébuleuse) ont une comète qui tourne autour du grappin.
+    - **Atelier, compléments** : vérin de la presse animé (`PressPiston`, tag `DecorPiston` : `Stroke`, `Period`,
+      `FlashTarget` = `PressCore` qui s'éclaire et crache des étincelles à chaque coup) ; grappin équipé du joueur couché
+      sur l'enclume (`AnvilShowcase`, tag `EquippedGrappleShowcase`, `SpinSpeed` 0) ; gerbe d'étincelles sur l'enclume
+      (`UpgradeSparkPoint`) quand le serveur envoie `ProgressEvent("Upgraded")`.
+    - **Décor animé côté client** (`Controllers/HubDecorController`, aucun remote) :
+      - tag `DecorSpin` : Model qui tourne autour de l'axe Y de son `WorldPivot` (`SpinSpeed` °/s) et flotte (`BobHeight`,
+        `BobSpeed` tours/s). Pour un engrenage de façade, le Y du pivot pointe hors de la façade. Utilisé par : anneaux,
+        cristal géant et cristal de l'autel de l'invocation, grappin géant et Fil du destin du magasin, engrenages de l'atelier ;
+      - tag `SummonCircle` (anneau du cercle d'invocation, attribut `Radius`) : à l'approche, l'anneau pulse, une lumière
+        locale s'allume et les étincelles de `SummonParticles` montent (coupées en effets réduits) ;
+      - tag `GrappleDisplay` (grappins exposés, `DisplayGrapple`, `DisplayScale`, pivot = pied du grappin) : fiche de stats
+        au niveau 1 à moins de 7 studs, en lecture seule ;
+      - tag `EquippedGrappleShowcase` (vitrine gauche du magasin, `Scale`) : copie locale du grappin équipé (tags retirés),
+        avec la fiche « Ton grappin » au niveau du joueur ; mise à jour quand `EquippedGrapple` / `GrappleLevel` changent ;
+      - tags `DecorPiston` et `UpgradeSparkPoint` : voir « Atelier, compléments » ;
+      - tags `MarqueeLights` (vague d'ampoules : 2 allumées, 2 éteintes) et `StylePreview` (aperçu des styles, invite
+        `ProximityPrompt` créée côté client, jamais vue par le serveur) : voir « Boutique cosmétique, compléments » ;
+      - tags `DecorPulseLight` (`MinBrightness`, `MaxBrightness`, `Period`) et `ConfettiZone` : voir le monument ;
+      - tag `WavingNpc` (tous les PNJ en blocs) : le bras droit (`ArmR` + `HandR`) se lève et salue quand on approche
+        (9 studs, une fois par passage) ; l'avant du PNJ est donné par le Decal de sa tête ; attribut `Greeting` = phrase
+        affichée dans une bulle pendant le salut ;
+      - tag `FireworkLauncher` (`Interval`, `Height`) : salve de 3 fusées locales, jusqu'à 300 studs, coupée en effets
+        réduits ;
+      - un Model peut arriver chez le client avant ses MeshParts : le contrôleur attend `game.Loaded` puis réessaie quand
+        les pièces arrivent (sinon pivot et fiche sont calculés sur un modèle vide).
+      - Parvis de l'invocation : deux bancs et un étal de cristaux (`Hall_Summoning.ForecourtDecor`).
+    - **Superpositions et chemins** (versions de place 98 à 100, demande du porteur du projet du 20/12/2026) :
+      - Relevé automatique de toute la map :
+        - dessus **et dessous** des faces horizontales de toutes les pièces, y compris tournées et cylindres debout ;
+        - faces verticales des pièces non tournées.
+        Deux faces de couleur ou de matériau différents, à moins de 0,045 stud l'une de l'autre, qui se recouvrent et
+        restent visibles : la plus petite pièce est agrandie pour dépasser de **0,05 stud** (un écart plus petit
+        scintille encore de loin). Environ 200 corrections, dont :
+        - Invocation : le sol intérieur (`InnerFloor`, au niveau de `PodiumTrim`) et les anneaux de runes ;
+          les toits des bas-côtés (`AisleRoofL/R`) arrêtés contre le mur de la nef (leurs dessous étaient au même
+          niveau) ; les chapiteaux rentrent de 0.2 dans le mur ;
+        - Magasin : 4 poutres verticales (`TimberPost`) retirées, elles passaient au milieu des fenêtres de l'étage ;
+          les festons de l'auvent rattachés à la toile ;
+        - Atelier : 3 nervures (`Rib`) retirées, elles passaient au milieu des fenêtres de l'étage ;
+        - fleurs des jardins, marches, poutres, socles des portiques des ponts.
+        **Règles pour la suite : jamais moins de 0,05 stud entre deux faces parallèles qui se recouvrent (dessus,
+        dessous et côtés) ; jamais de poutre ou de montant au milieu d'une fenêtre.**
+      - Fiche de stats des grappins exposés : posée au-dessus du sommet du modèle (`SizeOffset`) et `AlwaysOnTop`.
+      - **Réseau de chemins** (copie avant : `MapBackups.Paths_v95`) :
+        - Plateau (dessus 8.6) : une allée de 8 de large par grand bâtiment, **dans l'axe de sa porte et de son
+          tapis**, de la place jusqu'au bord du parvis (X ±74) : `WalkW_S2` / `WalkE_S2` (Z 28 à 36, + `WalkW_S2b` /
+          `WalkE_S2b` jusqu'à la bande S3, sans recouvrir la bande S2), `NorthW_A` / `NorthE_A` (Z −37 à −29), avec des
+          embranchements vers le monument des Classements et le bureau des Missions (`NorthW_B` / `NorthE_B`).
+        - **Tous les chemins** (avenues, allées, terrasse, chemin nord) : même pierre que les avenues (Cobblestone
+          `beaa87`) ; les parvis gardent la pierre de leur bâtiment.
+        - Jardins latéraux (`Garden_E_S`, `Garden_W_S`, `Garden_E_N`, `Garden_W_N`) reculés de 4 studs vers l'avenue
+          pour laisser la place aux allées.
+        - Allées retirées : `WalkW_N2`, `WalkE_N2`, `WalkW_S` (elles menaient aux anciennes boutiques) et
+          `WalkW_N1`, `WalkE_N1`, `WalkW_S1`, `WalkE_S1` (elles longeaient l'avenue derrière la haie, en double).
+        - Jardin `Garden_W_S` remplacé par le reflet de `Garden_E_S` (copie : `MapBackups.Garden_W_S_v95`).
+        - Terrasse (`TerracePaths`, segments tournés de 6 de large) : arc entre les 6 aires des portails,
+          embranchements vers le Bestiaire, les Événements et les ponts du Volcan, du Désert, de la Glace et de la Forêt.
+          Hauteurs : arcs à 12.65 / 12.70, embranchements à 12.75 / 12.80 (`Walk_Portals` 12.6, aires 12.8).
+        - Testé à pied en Play : les quatre grands bâtiments (dont l'intérieur de l'Invocation), le monument, les
+          Missions, l'escalier, les 6 aires de portail et les 4 ponts de la terrasse. Les lampadaires des angles de la
+          place, la fontaine et les bancs de la place se contournent.
+    - Copie avant la refonte : `ServerStorage.MapBackups.Map_v76_avant_style_reference` (tags retirés, en `_BackupTags`).
+  - **Monde Forêt enchantée : biome de 4 îles** (commencé le 20/12/2026, d'après l'image « arbre géant sur île flottante »
+    du porteur du projet). Décisions : la grande île unique est remplacée par **4 îles moyennes reliées en boucle par des
+    ponts** (forêt mystique, ruines) ; ambiance **crépuscule** sur les îles (violet, brume verte, local au client, coupé en
+    effets réduits) ; **zone secrète dans le tronc de l'arbre** (salle creuse, entrée par la porte) ; avancement **par morceaux**
+    (1 socles + ponts → 2 Arbre-mère → 3 décor des 3 autres îles → 4 vide : îlots, brume, ambiance).
+    - **Morceau 1 fait** (version de place 105) : `Worlds/EnchantedForest/Island` (attribut `Frame` = repère du monde,
+      +X local vers l'est, le pont du hub arrive en local (−150, 0)) contient `Isle_<Id>` (`Top`, `Underside`, `Edge` ;
+      attributs `Label`, `Tier`, `TopY`, `LocalCenter`, `Radius`, `CenterWorld`) et `Bridges`. Centres locaux, rayon, dessus :
+      `Clearing` Clairière des lucioles (débutante, entrée, EntryPad et portail de retour) (−95, 0) R 56 Y 12.2 ;
+      `Ruins` Ruines moussues (intermédiaire) (5, −92) R 48 Y 18.2 ; `DarkWood` Bois sombre (avancée) (5, 92) R 48 Y 8.2 ;
+      `MotherTree` Île de l'Arbre-mère (lieu remarquable) (145, 0) **R 75** Y 22.2 (agrandie à la demande du porteur
+      du projet, version de place 106 ; paliers de roche plus épais, 7 pointes ; ses 2 ponts refaits, ~44 studs). Socles : herbe 2, terre 3, 4 paliers de roche
+      en cône renversé, pointes, mousse qui déborde, racines qui pendent (495 parts). Ponts `Bridge_<De>_<Vers>` : planches
+      de 8, marches de 1.5 × ≤ 0.6 au milieu, poutres, poteaux et cordes, piliers moussus, une lanterne allumée par pont
+      (282 parts). `LandmarkBlock` déplacé sur l'Arbre-mère. Ancienne île : `MapBackups.EnchantedForest_Island_v100`.
+      Testé à pied en Play : tour complet de la boucle (montées et descentes).
+    - **Gameplay de la Forêt, étape 1 (« fonctionnel avant l'esthétique », 20/12/2026) — testée via le MCP, à valider** : `ZoneConfig.world`
+      (dossier du monde + une entrée par île : monstres et nombre max ; positions **jamais recopiées**) ; `World/WorldAreas`
+      lit les `Isle_<Id>` (`CenterWorld`, `Label`, `Tier`) et mesure au démarrage le rayon marchable du `Top` par raycasts
+      (marge de 4). `MonsterService` travaille par **aires** : rectangle par zone (ancienne map) ou disque par île
+      (nouvelle map) ; les monstres n'en sortent pas (ni ponts ni vide). Seul **Falotin** vit sur la Clairière
+      (6 max) en attendant les nouveaux monstres de la forêt. Menu 🧪 Test : « Afficher / masquer les aires des monstres »
+      (disques roses, `Workspace._DebugSpawnAreas`) et « Aller sur une île » (téléportation au centre d'une île).
+      Les paliers de roche sous les îles s'appellent `Rock` : seule une pièce qui dépasse du sol d'une île compte comme
+      obstacle (sinon toute l'île est « bloquée »). Vérifié via le MCP en Play : 6 Falotin, 90 s sans sortir de l'herbe,
+      captures complètes (pièces, bestiaire), apparition par le menu Test, zone sûre du hub intacte.
+    - **Étape 5, entrée et sortie du monde (20/12/2026) — testée via le MCP, à valider** : `LobbyService.setupWorldPortals`
+      (nouvelle map) pose, pour chaque monde décrit par `ZoneConfig.world` (attribut `WorldId` = `world.folder`), une invite
+      « Voyager » sur la membrane de son arche (tag `PortalMembrane`, sur un Attachment `PortalPromptAnchor` à 3 studs du sol :
+      le centre de la membrane est trop haut pour la portée de 11) et une invite « Retour au hub » sur son `WorldReturnPortal`.
+      Arrivée : dessus de la dalle `WorldEntry`, regard vers l'attribut `Center` du monde ; retour : spawn du hub. Les arches
+      des mondes non décrits restent sans invite. Mêmes garde-fous que le camp (distance revérifiée, pas pendant une capture,
+      délai entre deux voyages, `allowTeleport`). L'invite porte elle-même `ZoneId` (lu par `onPromptTriggered`).
+      Testé en Play : marche jusqu'à l'arche, voyage, arrivée sur EntryPad, retour au spawn, aucune erreur.
+    - **Étape 6, chute dans le vide (20/12/2026) — testée via le MCP, à valider** : `LobbyService` retient le dernier monde
+      visité (`lastWorld`, emprise = boîte orientée du modèle `Island`, remis à zéro dans le hub). Sous `VOID_RESCUE_Y` (−45,
+      vérifié à chaque frame) : retour sur la dalle d'entrée de ce monde, sinon au spawn du hub, avec une notification.
+      **`Workspace.FallenPartsDestroyHeight` passe de −80 à −300** (`default.project.json`) : le client simule son personnage
+      et le détruirait sous −80 avant de recevoir le sauvetage (descendu à −72 en Studio, sans latence). Ancienne map : on
+      tombe plus longtemps avant de réapparaître au camp. Portail de retour : repère provisoire (texte « ↩ Retour au hub »
+      visible jusqu'à 150 studs, lumière). Testé : chute de la Clairière → EntryPad, chute du hub → spawn, même personnage.
+    - **Étape 9, zone secrète (20/12/2026) — testée via le MCP, à valider** : `ZoneConfig.world.secrets` (id unique, nom,
+      récompense) + volume invisible posé dans la map (tag `SecretZone`, attributs `WorldId`, `SecretId`, sans collision ni
+      requête). `SecretService` (aucun remote) vérifie toutes les 0,5 s si un personnage est dans un volume : première
+      entrée = `PlayerData.secretsFound[id] = os.time()` (champ ajouté, complété par `reconcile`, pas de migration),
+      récompense en pièces, `ProgressEvent("SecretFound", nom, récompense)` -> notification. Signale au démarrage un volume
+      sans définition ou une définition sans volume. **Cœur de l'Arbre-mère** (`MotherTreeHollow`, 500 pièces) :
+      `Worlds/EnchantedForest/TrunkPlaceholder` = tronc provisoire creux 20 × 24 × 20, porte 6 × 9 côté −X local (vers les
+      ponts), volume `SecretZone_MotherTreeHollow` à l'intérieur ; **à remplacer par l'Arbre-mère (morceau 2) en gardant le
+      volume**. `LandmarkBlock` rendu traversable (`CanCollide`/`CanQuery`/`CanTouch` à faux, toujours visible).
+      « Aller sur une île » (menu Test) pose maintenant à mi-rayon côté hub, plus au centre. Testé : profil neuf, entrée
+      par la porte -> découverte + 500 pièces ; ressortir et rentrer -> rien de plus.
   - La copie `ServerStorage.MapBackups` n'a plus de tags (gardés dans l'attribut `_BackupTags`) : sinon les futurs
     systèmes qui lisent `GetTagged` compteraient ses comptoirs, voies et portails en double.
   - Sauvegardes : version de place 60 (avant), copie `ServerStorage.MapBackups.Map_v60_avant_reconception`, et
@@ -560,6 +768,7 @@ dev_roblox/
     │   ├── World/
     │   │   ├── LobbyBuilder.luau       # Camp des chasseurs (lobby de spawn) et portails de retour
 │   │   ├── MapMode.luau            # Bascule ancienne map (code) / nouvelle map (Workspace.Map faite à la main)
+    │   │   ├── WorldAreas.luau         # Îles d'un monde de la nouvelle map (lues et mesurées dans Workspace.Map)
     │   │   ├── GrappleModelBuilder.luau # Modèle 3D du grappin équipé dans l'outil (griffes en Motor6D)
     │   │   ├── GrappleModelData.luau   # GÉNÉRÉ : meshes, couleurs, positions et charnières des grappins
     │   │   ├── GrappleModelVariants.luau # Grappins sans modèle propre : modèle de base + couleurs
@@ -581,6 +790,7 @@ dev_roblox/
     │       ├── PurchaseService.luau    # ProcessReceipt idempotent (achats Robux)
     │       ├── PremiumGachaService.luau # Étoiles, styles cosmétiques, bannière Premium, PolicyService
     │       ├── SettingsService.luau    # Options du joueur (validées, sauvegardées)
+    │       ├── SecretService.luau      # Zones secrètes des mondes (découverte, récompense)
     │       ├── CaptureService.luau     # Simulation serveur du mini-jeu de capture (clics + QTE)
     │       ├── DebugTuningService.luau # Réglage de la difficulté en direct (Studio uniquement)
     │       ├── DebugCheatsService.luau # Menu Test : pièces, Étoiles, captures, zones (Studio uniquement)
@@ -600,7 +810,8 @@ dev_roblox/
     │   │   ├── GrappleController.luau  # Visée (clic / toucher / R2), prédiction, tirs des autres
     │   │   ├── CaptureController.luau  # Entrées du mini-jeu (clics, touches QTE), tutoriel, sons
     │   │   ├── DebugController.luau    # Panneau « Réglages » (Studio uniquement)
-    │   │   └── MonsterVisualsController.luau # Animations procédurales, noms, effet de téléportation
+    │   │   ├── MonsterVisualsController.luau # Animations procédurales, noms, effet de téléportation
+    │   │   └── HubDecorController.luau # Décor animé de la map (rotation, cercle d'invocation, stats, vitrine)
     │   ├── Effects/
     │   │   ├── GrappleVisual.luau      # Projectile, corde, impact, surbrillance, attraction
     │   │   ├── GrappleToolAnimator.luau # Animation locale des grappins en main (griffes, lueur)

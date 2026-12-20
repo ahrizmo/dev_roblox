@@ -4,6 +4,28 @@
 -- `unlock.cost` pièces, à condition d'avoir fait `unlock.requiredCaptures` captures. Tant qu'elle est verrouillée,
 -- une zone est entourée d'une barrière et le serveur renvoie dehors tout joueur qui y entrerait.
 
+-- Nouvelle map : une île d'un monde (modèle Isle_<id> dans Workspace.Map.Worlds.<folder>.Island).
+-- Position et taille sont lues dans la map (server/World/WorldAreas), seuls les monstres sont réglés ici.
+export type WorldAreaDef = {
+	id: string,
+	monsters: { string }, -- ids de MonsterConfig (de la même zone) ; poids = spawnWeight de chaque monstre
+	maxMonsters: number, -- monstres présents en même temps sur l'île (0 = aucun pour l'instant)
+}
+
+-- Zone secrète d'un monde : volume invisible posé dans la map (tag SecretZone, attributs WorldId et SecretId).
+-- Y entrer la première fois la découvre (sauvegardé) et rapporte `reward` pièces.
+export type SecretDef = {
+	id: string, -- unique dans tout le jeu (clé de PlayerData.secretsFound)
+	displayName: string,
+	reward: number,
+}
+
+export type WorldDef = {
+	folder: string, -- nom du dossier dans Workspace.Map.Worlds
+	areas: { WorldAreaDef }, -- dans l'ordre d'affichage (menu Test)
+	secrets: { SecretDef },
+}
+
 export type ZoneDef = {
 	id: string,
 	displayName: string,
@@ -15,6 +37,7 @@ export type ZoneDef = {
 	order: number, -- ordre d'affichage (bestiaire)
 	unlock: { cost: number, requiredCaptures: number }?, -- nil = ouverte d'office
 	collectionReward: number, -- pièces quand tous les monstres de la zone sont dans le bestiaire (une fois)
+	world: WorldDef?, -- nouvelle map : îles du monde (nil = zone pas encore présente dans la nouvelle map)
 	decor: {
 		style: "Island" | "Desert" | "Industrial",
 		seed: number, -- décor identique à chaque lancement
@@ -39,6 +62,22 @@ local ZONES: { [string]: ZoneDef } = {
 		order = 1,
 		unlock = nil,
 		collectionReward = 1500,
+		-- Nouvelle map : biome de 4 îles. Seul Falotin y vit pour l'instant ; les nouveaux monstres de la forêt
+		-- rempliront les autres îles (Ruines : peu communs / rares, Bois sombre : épiques / légendaires,
+		-- Arbre-mère : mythique).
+		world = {
+			folder = "EnchantedForest",
+			areas = {
+				{ id = "Clearing", monsters = { "Falotin" }, maxMonsters = 6 },
+				{ id = "Ruins", monsters = {}, maxMonsters = 0 },
+				{ id = "DarkWood", monsters = {}, maxMonsters = 0 },
+				{ id = "MotherTree", monsters = {}, maxMonsters = 0 },
+			},
+			secrets = {
+				-- Salle creuse dans le tronc de l'Arbre-mère (entrée par la porte du tronc)
+				{ id = "MotherTreeHollow", displayName = "Cœur de l'Arbre-mère", reward = 500 },
+			},
+		},
 		decor = {
 			style = "Island", -- île flottante voxel (World/IslandBuilder)
 			seed = 42,

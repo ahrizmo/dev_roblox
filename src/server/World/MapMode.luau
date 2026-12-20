@@ -3,7 +3,7 @@
 -- et la nouvelle map construite à la main dans Studio (chantier « Map », voir CLAUDE.md).
 -- La nouvelle map est active dès que la place contient un dossier Workspace.Map au démarrage du serveur :
 -- l'ancien camp et les anciennes zones ne sont alors plus construits (ils occupent les mêmes emplacements).
--- Les monstres et les zones reviendront avec les mondes (étape 5 du chantier), à leurs nouvelles coordonnées.
+-- Les monstres reviennent monde par monde, sur les îles décrites par ZoneConfig.world (World/WorldAreas).
 
 local Workspace = game:GetService("Workspace")
 

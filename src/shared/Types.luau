@@ -36,6 +36,8 @@ export type PlayerData = {
 	equippedStyle: string, -- "" = style du grappin
 	premiumPity: { [string]: number }, -- par bannière Premium
 	processedReceipts: { [string]: number }, -- PurchaseId -> os.time() : reçus déjà accordés (idempotence)
+	-- Chantier « Map » : zones secrètes des mondes découvertes (ZoneConfig.world.secrets ; id -> os.time())
+	secretsFound: { [string]: number },
 	-- Étape 10 : réglages (SettingsConfig.Settings)
 	settings: {
 		musicVolume: number,

@@ -5,10 +5,17 @@
 --   Tout est décidé ici, à partir des ProximityPrompt déclenchés côté serveur (aucun remote client).
 -- - Zone sûre : attribut InLobby (écrit par le serveur), grappin rangé ; GrappleService refuse les tirs.
 -- - Tableau des meilleurs du serveur (captures totales, meilleure série), mis à jour régulièrement.
+--   Nouvelle map : les panneaux tagués LeaderboardPanel (monument des Classements) sont remplis de la même façon.
+-- - Nouvelle map : l'arche d'un monde décrit par ZoneConfig.world reçoit un prompt « Voyager » (arrivée sur la dalle
+--   WorldEntry du monde) et son portail WorldReturnPortal un prompt « Retour au hub » (arrivée au spawn du hub).
+-- - Nouvelle map : chute dans le vide (sous VOID_RESCUE_Y) -> retour sur la dalle d'entrée du dernier monde visité,
+--   ou au spawn du hub, avant que Roblox ne détruise le personnage (FallenPartsDestroyHeight = -300, default.project.json).
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Constants = require(ReplicatedStorage.Shared.Constants)
@@ -17,15 +24,27 @@ local GrappleConfig = require(ReplicatedStorage.Shared.Config.GrappleConfig)
 local LobbyBuilder = require(script.Parent.Parent.World.LobbyBuilder)
 local LobbyConfig = require(ReplicatedStorage.Shared.Config.LobbyConfig)
 local MapMode = require(script.Parent.Parent.World.MapMode)
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local SecurityService = require(script.Parent.SecurityService)
 local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 local ZoneService = require(script.Parent.ZoneService)
 
 local SAFE_CHECK_INTERVAL = 0.3
+-- Sous cette hauteur, le joueur est tombé dans le vide : plus bas que tout sol où l'on marche (champ de bataille
+-- à 0.2) et que le dessous des îles (~ -45), bien plus haut que FallenPartsDestroyHeight (-300) : le client, qui
+-- simule son personnage, a le temps de recevoir le sauvetage malgré la latence.
+local VOID_RESCUE_Y = -45
+local WORLD_BOUNDS_MARGIN = 10
 
 local LobbyService = {}
 
 local lastTravel: { [Player]: number } = {}
+-- Dernier monde où le joueur se trouvait (remis à zéro dans le hub) : point de retour après une chute.
+local lastWorld: { [Player]: ZoneConfig.ZoneDef } = {}
+-- Emprise des mondes de la nouvelle map : boîte orientée du modèle Island (îles et ponts entre îles).
+type WorldBounds = { zone: ZoneConfig.ZoneDef, frame: CFrame, halfSize: Vector3 }
+local worldBounds: { WorldBounds } = {}
+local progressEvent: RemoteEvent
 local board: LobbyBuilder.Leaderboard? = nil
 
 local function getRoot(player: Player): BasePart?
@@ -60,36 +79,123 @@ end
 
 local PORTAL_REACH = 20 -- distance max au portail déclenché (portée du prompt + tolérance de latence)
 
+-- Zone dont le monde (nouvelle map) porte cet identifiant (attribut WorldId des repères de la map), ou nil.
+local function zoneForWorld(worldId: unknown): ZoneConfig.ZoneDef?
+	if typeof(worldId) ~= "string" then
+		return nil
+	end
+	for _, zone in ZoneConfig.ZONES do
+		local world = zone.world
+		if world and world.folder == worldId then
+			return zone
+		end
+	end
+	return nil
+end
+
+-- Repère tagué d'un monde (WorldEntry, WorldReturnPortal) dans la nouvelle map, ou nil.
+local function findWorldMarker(tag: string, zone: ZoneConfig.ZoneDef): BasePart?
+	local world = zone.world
+	if world == nil then
+		return nil
+	end
+	for _, marker in CollectionService:GetTagged(tag) do
+		if marker:IsA("BasePart") and marker:GetAttribute("WorldId") == world.folder then
+			return marker
+		end
+	end
+	return nil
+end
+
+-- Arrivée dans une zone : dalle d'entrée du monde (nouvelle map) ou bord de la zone côté camp (ancienne map).
+-- Renvoie le point au sol et le point vers lequel le joueur regarde, ou nil si le monde n'a pas d'entrée.
+local function zoneArrival(zone: ZoneConfig.ZoneDef): (Vector3?, Vector3)
+	if not MapMode.isNewMap() then
+		return (LobbyConfig.getZoneEntry(zone)), zone.center
+	end
+	local pad = findWorldMarker(Constants.TAGS.WORLD_ENTRY, zone)
+	if pad == nil then
+		return nil, Vector3.zero
+	end
+	local ground = pad.Position + Vector3.new(0, pad.Size.Y / 2, 0)
+	-- Regarder vers le centre du monde (attribut Center du dossier du monde), sinon vers l'avant de la dalle
+	local worldFolder = pad.Parent
+	local center = worldFolder and worldFolder:GetAttribute("Center")
+	return ground, if typeof(center) == "Vector3" then center else ground + pad.CFrame.LookVector * 10
+end
+
+-- Spawn du hub de la nouvelle map (premier SpawnLocation actif de Workspace.Map), ou nil.
+local function hubSpawn(): SpawnLocation?
+	local mapFolder = MapMode.getMapFolder()
+	if mapFolder == nil then
+		return nil
+	end
+	for _, instance in mapFolder:GetDescendants() do
+		if instance:IsA("SpawnLocation") and instance.Enabled then
+			return instance
+		end
+	end
+	return nil
+end
+
 local function travelToZone(player: Player, zoneId: unknown, portal: Instance?)
 	if typeof(zoneId) ~= "string" then
 		return
 	end
 	local zone = ZoneConfig.get(zoneId)
 	local root = getRoot(player)
-	-- Le joueur doit être près du portail qu'il a déclenché (pas seulement dans le camp)
-	if
-		root == nil
-		or portal == nil
-		or not portal:IsA("BasePart")
-		or (root.Position - portal.Position).Magnitude > PORTAL_REACH
-	then
+	-- Le joueur doit être près du portail qu'il a déclenché (pas seulement dans le camp).
+	-- Le prompt est porté par la surface du portail ou par un Attachment posé dessus (nouvelle map).
+	local portalPosition = if portal == nil
+		then nil
+		elseif portal:IsA("BasePart") then portal.Position
+		elseif portal:IsA("Attachment") then portal.WorldPosition
+		else nil
+	if root == nil or portalPosition == nil or (root.Position - portalPosition).Magnitude > PORTAL_REACH then
 		return
 	end
-	-- Le prompt n'est déclenchable que de près, mais on revérifie : le joueur doit être dans le camp
-	if zone == nil or root == nil or not LobbyConfig.isInside(root.Position) or not canTravel(player) then
+	-- Le prompt n'est déclenchable que de près, mais on revérifie : le joueur doit être dans le camp (ou le hub)
+	if zone == nil or root == nil or not MapMode.isInSafeZone(root.Position) then
+		return
+	end
+	local arrival, lookAt = zoneArrival(zone)
+	if arrival == nil or not canTravel(player) then
 		return
 	end
 	-- Zone verrouillée : le portail tente le déblocage (mêmes conditions que le panneau de la zone)
 	if not ZoneService.tryUnlock(player, zone) then
 		return
 	end
-	local arrival = LobbyConfig.getZoneEntry(zone)
-	teleport(player, arrival, zone.center)
+	teleport(player, arrival, lookAt)
+end
+
+-- Nouvelle map : retour au spawn du hub depuis un portail de retour (WorldReturnPortal) d'un monde.
+local function returnToHub(player: Player, root: BasePart)
+	local nearPortal = false
+	for _, portal in CollectionService:GetTagged(Constants.TAGS.WORLD_RETURN_PORTAL) do
+		if portal:IsA("BasePart") and (root.Position - portal.Position).Magnitude < PORTAL_REACH then
+			nearPortal = true
+			break
+		end
+	end
+	local spawn = hubSpawn()
+	if not nearPortal or spawn == nil or not canTravel(player) then
+		return
+	end
+	local ground = spawn.Position + Vector3.new(0, spawn.Size.Y / 2, 0)
+	teleport(player, ground, ground + spawn.CFrame.LookVector * 10)
 end
 
 local function returnToCamp(player: Player)
 	local root = getRoot(player)
-	if root == nil or LobbyConfig.isInside(root.Position) or not canTravel(player) then
+	if root == nil or MapMode.isInSafeZone(root.Position) then
+		return
+	end
+	if MapMode.isNewMap() then
+		returnToHub(player, root)
+		return
+	end
+	if not canTravel(player) then
 		return
 	end
 	-- Le joueur doit être près d'un portail de retour (prompt de portée limitée, revérifié ici)
@@ -115,7 +221,136 @@ local function onPromptTriggered(prompt: ProximityPrompt, player: Player)
 	elseif action == "Return" then
 		returnToCamp(player)
 	end
-	-- "Gacha" : ouvre seulement la fenêtre côté client (le tirage passe par GachaService)
+	-- "Gacha", "Bestiary" : ouvrent seulement une fenêtre côté client (rien à faire ici)
+end
+
+local function addPrompt(part: Instance, action: string, actionText: string, objectText: string): ProximityPrompt
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = actionText
+	prompt.ObjectText = objectText
+	prompt.HoldDuration = 0.3
+	prompt.MaxActivationDistance = 11
+	prompt.RequiresLineOfSight = false
+	prompt:SetAttribute(Constants.LOBBY_ACTION, action)
+	prompt.Parent = part
+	return prompt
+end
+
+-- Repère provisoire (fonctionnel, pas esthétique) au-dessus d'un portail de retour : texte et lumière visibles de loin.
+local function addReturnMarker(portal: BasePart)
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(120, 220, 255)
+	light.Range = 14
+	light.Brightness = 2
+	light.Parent = portal
+
+	local billboard = Instance.new("BillboardGui")
+	billboard.Name = "ReturnMarker"
+	billboard.Size = UDim2.fromOffset(200, 50)
+	billboard.StudsOffsetWorldSpace = Vector3.new(0, 6, 0)
+	billboard.MaxDistance = 150
+	billboard.LightInfluence = 0
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Text = "↩ Retour au hub"
+	label.TextScaled = true
+	label.TextColor3 = Color3.fromRGB(160, 235, 255)
+	label.TextStrokeTransparency = 0.2
+	label.FontFace = Font.fromName("BuilderSans", Enum.FontWeight.Bold)
+	label.Parent = billboard
+	billboard.Parent = portal
+end
+
+-- Nouvelle map : prompts des arches du hub et des portails de retour, pour les mondes décrits par ZoneConfig.world.
+-- Les autres arches restent sans prompt (mondes pas encore jouables).
+local function setupWorldPortals()
+	for _, membrane in CollectionService:GetTagged(Constants.TAGS.PORTAL_MEMBRANE) do
+		local arch = membrane.Parent
+		local zone = if arch then zoneForWorld(arch:GetAttribute("WorldId")) else nil
+		if zone and membrane:IsA("BasePart") then
+			-- ZoneId + tag LobbyPortal : LobbyController affiche « Voyager » ou « Débloquer » selon la sauvegarde
+			membrane:SetAttribute(Constants.TARGET_ATTRIBUTES.ZONE_ID, zone.id)
+			-- Prompt à hauteur de joueur (le centre de la membrane est à ~12 studs du sol, hors de portée)
+			local anchor = Instance.new("Attachment")
+			anchor.Name = "PortalPromptAnchor"
+			anchor.Position = Vector3.new(0, -membrane.Size.Y / 2 + 3, 0)
+			anchor.Parent = membrane
+			local prompt = addPrompt(anchor, "Portal", "Voyager", zone.displayName)
+			prompt:SetAttribute(Constants.TARGET_ATTRIBUTES.ZONE_ID, zone.id) -- lu par onPromptTriggered
+			CollectionService:AddTag(membrane, Constants.TAGS.LOBBY_PORTAL)
+		end
+	end
+	for _, portal in CollectionService:GetTagged(Constants.TAGS.WORLD_RETURN_PORTAL) do
+		if portal:IsA("BasePart") and zoneForWorld(portal:GetAttribute("WorldId")) then
+			addPrompt(portal, "Return", "Retour au hub", "Portail")
+			addReturnMarker(portal)
+		end
+	end
+	-- Emprise de chaque monde décrit, pour savoir où renvoyer un joueur tombé dans le vide
+	local mapFolder = MapMode.getMapFolder()
+	local worlds = mapFolder and mapFolder:FindFirstChild("Worlds")
+	for _, zone in ZoneConfig.getOrdered() do
+		local world = zone.world
+		local folder = if world and worlds then worlds:FindFirstChild(world.folder) else nil
+		local island = folder and folder:FindFirstChild("Island")
+		if island and island:IsA("Model") then
+			local frame, size = island:GetBoundingBox()
+			table.insert(worldBounds, { zone = zone, frame = frame, halfSize = size / 2 })
+		end
+	end
+end
+
+-- Monde (nouvelle map) dont l'emprise contient cette position (à l'horizontale), ou nil.
+local function worldAt(position: Vector3): ZoneConfig.ZoneDef?
+	for _, bounds in worldBounds do
+		local localPosition = bounds.frame:PointToObjectSpace(position)
+		if
+			math.abs(localPosition.X) <= bounds.halfSize.X + WORLD_BOUNDS_MARGIN
+			and math.abs(localPosition.Z) <= bounds.halfSize.Z + WORLD_BOUNDS_MARGIN
+		then
+			return bounds.zone
+		end
+	end
+	return nil
+end
+
+-- Chute dans le vide : retour sur la dalle d'entrée du dernier monde visité, sinon au spawn du hub.
+-- Aucune limite de voyage ici (c'est un sauvetage), mais jamais pendant une capture (le joueur est immobilisé).
+local function rescueFromVoid(player: Player)
+	if player:GetAttribute(Constants.ATTRIBUTES.IS_CAPTURING) == true then
+		return
+	end
+	local zone = lastWorld[player]
+	if zone then
+		local arrival, lookAt = zoneArrival(zone)
+		if arrival then
+			teleport(player, arrival, lookAt)
+			progressEvent:FireClient(
+				player,
+				"Notice",
+				`Tombé dans le vide : retour à l'entrée de {zone.displayName}.`
+			)
+			return
+		end
+	end
+	local spawn = hubSpawn()
+	if spawn then
+		local ground = spawn.Position + Vector3.new(0, spawn.Size.Y / 2, 0)
+		teleport(player, ground, ground + spawn.CFrame.LookVector * 10)
+		progressEvent:FireClient(player, "Notice", "Tombé dans le vide : retour au hub.")
+	end
+end
+
+-- Chute dans le vide, vérifiée à chaque frame : en chute libre, un personnage descend de plus de 50 studs en 0,3 s
+-- et passerait sous FallenPartsDestroyHeight entre deux vérifications plus espacées.
+local function checkVoid()
+	for _, player in Players:GetPlayers() do
+		local root = getRoot(player)
+		if root and root.Position.Y < VOID_RESCUE_Y then
+			rescueFromVoid(player)
+		end
+	end
 end
 
 -- Zone sûre : attribut InLobby + grappin rangé dans le sac tant que le joueur est dans le camp.
@@ -123,6 +358,13 @@ local function updateSafeZone()
 	for _, player in Players:GetPlayers() do
 		local root = getRoot(player)
 		local inside = root ~= nil and MapMode.isInSafeZone(root.Position)
+		if root and #worldBounds > 0 and root.Position.Y >= VOID_RESCUE_Y then
+			if inside then
+				lastWorld[player] = nil
+			else
+				lastWorld[player] = worldAt(root.Position) or lastWorld[player]
+			end
+		end
 		if player:GetAttribute(Constants.ATTRIBUTES.IN_LOBBY) ~= inside then
 			player:SetAttribute(Constants.ATTRIBUTES.IN_LOBBY, inside)
 		end
@@ -136,15 +378,19 @@ local function updateSafeZone()
 	end
 end
 
-type Row = { name: string, captures: number, streak: number }
+type Row = { name: string, captures: number, streak: number, coins: number }
 
-local function formatColumn(rows: { Row }, valueOf: (Row) -> number): string
+local function sortRows(rows: { Row }, valueOf: (Row) -> number)
 	table.sort(rows, function(a: Row, b: Row)
 		if valueOf(a) ~= valueOf(b) then
 			return valueOf(a) > valueOf(b)
 		end
 		return a.name < b.name
 	end)
+end
+
+local function formatColumn(rows: { Row }, valueOf: (Row) -> number): string
+	sortRows(rows, valueOf)
 	local lines = {}
 	for rank = 1, math.min(#rows, LobbyConfig.LEADERBOARD_SIZE) do
 		local row = rows[rank]
@@ -153,18 +399,69 @@ local function formatColumn(rows: { Row }, valueOf: (Row) -> number): string
 	return if #lines > 0 then table.concat(lines, "\n") else "Aucun chasseur pour l'instant"
 end
 
-local function refreshBoard()
-	local labels = board
-	if labels == nil then
-		return
+local STAT_VALUES: { [string]: (Row) -> number } = {
+	coins = function(row: Row): number
+		return row.coins
+	end,
+	captures = function(row: Row): number
+		return row.captures
+	end,
+	streak = function(row: Row): number
+		return row.streak
+	end,
+}
+
+-- 12345 -> "12 345" (séparateur des milliers à la française)
+local function formatNumber(value: number): string
+	local text = tostring(math.floor(value))
+	while true do
+		local replaced, count = text:gsub("^(%-?%d+)(%d%d%d)", "%1 %2")
+		text = replaced
+		if count == 0 then
+			return text
+		end
 	end
+end
+
+-- Panneaux de la nouvelle map : une ligne par rang (Row1…RowN), « 3.  — » si personne
+local function refreshPanels(rows: { Row })
+	for _, panel in CollectionService:GetTagged(Constants.TAGS.LEADERBOARD_PANEL) do
+		local stat = panel:GetAttribute("Stat")
+		local valueOf = if typeof(stat) == "string" then STAT_VALUES[stat] else nil
+		local gui = panel:FindFirstChildWhichIsA("SurfaceGui")
+		if valueOf == nil or gui == nil then
+			continue
+		end
+		local sorted = table.clone(rows)
+		sortRows(sorted, valueOf)
+		for rank = 1, LobbyConfig.LEADERBOARD_SIZE do
+			local label = gui:FindFirstChild(`Row{rank}`)
+			if label and label:IsA("TextLabel") then
+				local row = sorted[rank]
+				label.Text = if row then `{rank}.  {row.name} — {formatNumber(valueOf(row))}` else `{rank}.  —`
+			end
+		end
+	end
+end
+
+local function refreshBoard()
 	local rows: { Row } = {}
 	for _, player in Players:GetPlayers() do
 		local data = DataService.get(player)
 		if data then
 			-- DisplayName : déjà modéré par Roblox (aucun texte libre saisi dans le jeu)
-			table.insert(rows, { name = player.DisplayName, captures = data.totalCaptures, streak = data.bestStreak })
+			table.insert(rows, {
+				name = player.DisplayName,
+				captures = data.totalCaptures,
+				streak = data.bestStreak,
+				coins = data.coins,
+			})
 		end
+	end
+	refreshPanels(rows)
+	local labels = board
+	if labels == nil then
+		return
 	end
 	labels.captures.Text = formatColumn(rows, function(row: Row): number
 		return row.captures
@@ -175,6 +472,7 @@ local function refreshBoard()
 end
 
 function LobbyService.init()
+	progressEvent = Remotes.getEvent("ProgressEvent")
 	-- Nouvelle map (Workspace.Map, construite à la main) : l'ancien camp n'est pas construit (même emplacement) ;
 	-- seuls les SpawnLocation rangés dans Workspace.Map restent actifs.
 	local mapFolder = MapMode.getMapFolder()
@@ -183,6 +481,7 @@ function LobbyService.init()
 	else
 		print("[LobbyService] Nouvelle map détectée (Workspace.Map) : ancien camp non construit")
 		MapMode.removeLegacyGround()
+		setupWorldPortals()
 	end
 	-- Une place peut contenir un SpawnLocation du modèle de départ de Studio : on le désactive (sans le supprimer)
 	-- pour que tout le monde apparaisse au camp (ou au spawn de la nouvelle map).
@@ -205,8 +504,12 @@ end
 
 function LobbyService.start()
 	ProximityPromptService.PromptTriggered:Connect(onPromptTriggered)
+	if #worldBounds > 0 then
+		RunService.Heartbeat:Connect(checkVoid)
+	end
 	Players.PlayerRemoving:Connect(function(player)
 		lastTravel[player] = nil
+		lastWorld[player] = nil
 		task.defer(refreshBoard)
 	end)
 	DataService.onLoaded(function()
