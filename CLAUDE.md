@@ -560,6 +560,80 @@ Remplace à terme le camp, l'île flottante et les zones actuelles. Hors des 11 
           Missions, l'escalier, les 6 aires de portail et les 4 ponts de la terrasse. Les lampadaires des angles de la
           place, la fontaine et les bancs de la place se contournent.
     - Copie avant la refonte : `ServerStorage.MapBackups.Map_v76_avant_style_reference` (tags retirés, en `_BackupTags`).
+  - **Îles agrandies ×2.5 (version de place 117, 20/12/2026, demande du porteur du projet : « sol seul, décor intact »)** —
+    testé via le MCP, à valider. Copie avant : `ServerStorage.MapBackups.Worlds_v_avant_x2_5`.
+    - Sol (`Top`) : positions et tailles horizontales ×2.5, épaisseur gardée ; dessous (`Underside`) : ×2.5 dans les trois
+      axes à partir de son sommet ; bords de la forêt (`Edge`) : positions ×2.5, seul l'axe le long du bord s'allonge.
+    - Décor (`Relief`, `LandmarkBlock`, Arbre-mère) : taille intacte, éloigné du centre ×2.5 (réparti sur la surface).
+    - 5 grandes îles : ~750 × 750, bord côté pont gardé ; ponts rallongés pour qu'elles ne se touchent pas (segments de 40
+      recopiés de part et d'autre du belvédère, `IslandEnd` mis à jour ; `EntryPad` et `ReturnPortalSpot` suivent le bout
+      du pont ; `Frame` et `Center` mis à jour). Longueurs : Désert et Volcan 700, Glace et Îles célestes 540, Dimension 570,
+      Forêt 300 (inchangé). Écart minimal entre îles voisines : 63 à 77 studs.
+    - Forêt : chaque île agrandie autour de son centre ; les ponts entre îles gardent leur longueur (déplacés, tournés de
+      1 à 5°). Nouveaux centres locaux / rayons : Clairière (−3.9, 0) R 140 (bord côté hub inchangé), Ruines (212, −198.6)
+      R 120, Bois sombre (223.6, 209.3) R 120, Arbre-mère (496, −2.3) R 187.5 (attributs `LocalCenter`, `CenterWorld`,
+      `Radius` à jour).
+    - Testé à pied en Play : boucle complète des 4 îles de la forêt, pont du Désert de bout en bout jusqu'à l'`EntryPad`.
+  - **Hub agrandi ×2.5 (version de place 118, 20/12/2026, choix du porteur du projet : « sol ×2.5, bâtiments écartés »)**
+    — testé via le MCP, à valider. Copie avant : `ServerStorage.MapBackups.Map_v117_avant_hub_x2_5`.
+    - Origine (0, 0) = spawn. Sol (`Hub.Ground`, `Hub.Plaza` et ses motifs) : positions et tailles horizontales ×2.5
+      (falaises `Ledge_*` : épaisseur de 3 gardée) ; `HubUnderside` ×2.5 dans les trois axes. Plateau X ±350, Z −155 à 150 ;
+      terrasse Z 150 à 325 ; place Ø 275 ; avenues jusqu'à X ±350.
+    - Taille intacte, éloignés du centre ×2.5 : bâtiments (`Shops`), arches des portails, monument-fontaine (0, 77.5),
+      jardins, haies, bancs, lampadaires, arbres, poteaux. Spawn inchangé.
+    - Chemins (`Hub.Paths`) : largeur gardée, rallongés entre leurs nouveaux bouts ; un bout posé sur un bâtiment, un portail,
+      l'escalier, le balcon ou un pont suit cet objet (allées toujours dans l'axe des portes).
+    - Déplacés d'un bloc : escalier des portails (+90 en Z, pied à Z 141), champ de bataille + repères `_Guides` + collines
+      latérales (−93 en Z, balcon au bord nord à Z −155), arène des boss (+210 en X, chaussée à X 350), collines du sud
+      (+195 en Z), chaque monde (île, pont, dalles) suit le départ de son pont (`HubEnd` ×2.5 ; Dimension : +210 en X avec
+      l'arène). Départs des ponts : Forêt (275, 237.5), Désert (125, 325), Volcan (−125, 325), Glace (−275, 237.5),
+      Îles célestes (−350, 0), Dimension (500, −30). Plus aucune île à moins de 150 studs d'une autre.
+    - `LobbyConfig.HUB_AREA` (zone sûre) : X −365 à 510, Z −450 à 340.
+    - Testé à pied en Play : les 8 bâtiments, escalier, terrasse, 6 esplanades de portail, départ des 4 ponts de la terrasse,
+      Bestiaire, Événements, balcon et escalier de la voie 4, avenue est jusqu'à l'arène, pont des Îles célestes. Marche de
+      2 studs (mesa 12.2 → plateforme 14.2) à l'entrée de l'arène des boss : il faut sauter (déjà le cas avant).
+  - **Petite ville du hub (version de place 121, 20/12/2026)** — testée via le MCP, à valider. Choix du porteur du projet :
+    bâtiments importants **autour de la place**, maisons **visitables**, « vie de la ville ». Copie avant le hub agrandi :
+    `MapBackups.Map_v117_avant_hub_x2_5` ; état juste avant la ville = version de place 118 (historique des versions).
+    - **Place** ramenée à R 80 (motifs compris), fontaine-monument en (0, 45), 12 lampadaires sur le bord (R 77, hors des
+      rues), poteaux à flèches aux 4 sorties (R ~65).
+    - **Anneau des 8 bâtiments**, façade (parvis compris) à R 84, tournés vers la place ; 4 rues cardinales laissées libres.
+      Angles (0° = +X, 90° = +Z) : Cosmétique 21.5°, Événements 66°, Bestiaire 114°, Invocation 158.5°, Magasin de grappins
+      202°, Classements 248.5°, Missions 290°, Atelier 338°. Bestiaire et Événements descendus de 4 (terrasse → plateau).
+      Anciennes allées vers les bâtiments retirées (`ShopWalks`, `NorthPromenade`, `ToEvents`, `ToBestiary`).
+    - **Rues** : avenues E / O de X ±80 à ±350, `Hub.Paths.TownStreets` (`Street_North` jusqu'à `Path_North`,
+      `Street_South` jusqu'au pied de l'escalier) ; `Hub.Town.Streets` : 4 ruelles (X ±251 à ±259) vers les places et le
+      chemin du nord (Z −125 à −117). Tout en pavés `beaa87`, dessus à 8.6, 0.05 d'écart entre deux pavages.
+    - **`Hub.Town`** (~2 650 parts, ~27 lumières) : `Houses` = 22 maisons (`House_01`…`22`, attribut `TownHouse`), 18 × 14 ou
+      16, 1 ou 2 étages, colombages, toit à deux pans, porte ouverte, intérieur au rez-de-chaussée (lit, armoire, cheminée,
+      table, tapis, tonneau) ; 16 le long des avenues (X ±195, ±225, ±285, ±315, façade à Z ±14) et 6 au nord (X ±30, ±62,
+      ±94, façade à Z −126). Générateur : fonction `house` des scripts MCP (non versionnée, à refaire en module si besoin).
+      `Squares` : places pavées `c9b48f` de 60 × 44 en (±255, ±102) : « Place du puits » au sud (puits, 2 étals, chariot,
+      massifs), « Place des artisans » au nord (arbre et massifs en croix, 2 étals, chariot), bancs, arbres, lampadaires.
+      `Market` : 4 étals au pied de l'escalier des portails (X ±25, Z 114 / 132) + chariot. `NPCs` : 18 PNJ en blocs
+      (copies recolorées, tag `WavingNpc`, `NpcName`, `Greeting`). `Lamps` : 32 lampadaires (un sur deux éclaire).
+    - Testé à pied en Play : 4 maisons (entrée, intérieur, sortie), les 4 places, le chemin du nord, le marché et l'escalier,
+      les parvis et l'intérieur des 8 bâtiments. Relevé des faces superposées : linteaux de porte corrigés.
+  - **Le hub devient une île flottante + 2 îlots (version de place 123, 20/12/2026, choix du porteur du projet :
+    « Hub + 2 îlots reliés »)** — testé via le MCP, à valider. Copie avant : `MapBackups.Map_v121_avant_ile_hub`.
+    - `Hub.Ground` ne contient plus que `Island` (l'ancien sol rectangulaire, ses falaises `Ledge_*` et `HubUnderside`
+      sont supprimés) : contour polaire arrondi et bruité autour de (0, 100) qui englobe tout le contenu (+7 de marge),
+      bord forcé juste derrière les départs de ponts (Forêt, Désert, Volcan, Glace, Îles célestes) et des deux ponts des
+      îlots. `Top` = bandes de 12 en Z (herbe 1 + roche jusqu'à Y 0.2), hauteur 12.2 pour Z ≥ 150 et les ailes
+      (Z 125–150, |X| 150–275), 8.2 ailleurs ; `Edge` = mousse et lianes au bord ; `Underside` = 4 paliers de roche en
+      cône renversé (jusqu'à Y ~−67) + 16 pointes. Emprise X ±360, Z −165 à 366 (les collines centrales du sud
+      `HillS_*C` sont sur l'île ; `HillS_1W/1E/2W/2E` supprimées, elles gênaient les ponts du Désert et du Volcan).
+    - **Îlot du champ de bataille** (`BattleArena.BattleIsland`, dessus à 0.2, sous les sols des voies) : champ de
+      bataille, `_Guides` et collines latérales reculés de 70 en Z (balcon Z −225 à −241). **Îlot de l'arène des boss**
+      (`BossArena.BossIsland`, dessus à 8.2) : arène reculée de 70 en X (chaussée X 420), monde Dimension aussi (+70,
+      départ du pont (570, −30)).
+    - `Hub.IsletBridges` : `Bridge_Battle` (X ±8, Z −155 à −225) et `Bridge_Boss` (Z ±9, X 350 à 420), tablier à 8.6,
+      bordures, garde-corps, lanternes, arche dessous. `Path_North` corrigé (16 de large jusqu'à Z −155 ; il était passé à
+      40 × 7 lors de l'agrandissement ×2.5).
+    - Générateur : bibliothèque `_G.Isle` des scripts MCP (contour, bandes, dessous), non versionnée.
+    - `LobbyConfig.HUB_AREA` : X −370 à 585, Z −530 à 375.
+    - Testé à pied en Play : pont et escalier du champ de bataille, pont et mesa de l'arène, pont des Îles célestes,
+      départ des 4 ponts de la terrasse, marché, escalier ; chute depuis le bord → retour au spawn.
   - **Monde Forêt enchantée : biome de 4 îles** (commencé le 20/12/2026, d'après l'image « arbre géant sur île flottante »
     du porteur du projet). Décisions : la grande île unique est remplacée par **4 îles moyennes reliées en boucle par des
     ponts** (forêt mystique, ruines) ; ambiance **crépuscule** sur les îles (violet, brume verte, local au client, coupé en
@@ -576,6 +650,24 @@ Remplace à terme le camp, l'île flottante et les zones actuelles. Hors des 11 
       de 8, marches de 1.5 × ≤ 0.6 au milieu, poutres, poteaux et cordes, piliers moussus, une lanterne allumée par pont
       (282 parts). `LandmarkBlock` déplacé sur l'Arbre-mère. Ancienne île : `MapBackups.EnchantedForest_Island_v100`.
       Testé à pied en Play : tour complet de la boucle (montées et descentes).
+    - **Morceau 2 fait : l'Arbre-mère** (version de place 116, non testé à pied : vérification par le porteur du projet) :
+      `Island/MotherTree` (525 parts, 7 lumières), base du tronc en local (158, 31.2, 0), porte vers −X local.
+      `Mound` : butte en 3 terrasses (rayons 34 / 25 / 17, dessus 25.2 / 28.2 / 31.2). `Stairs` : 16 marches de 1.5
+      (0.57 de haut) de 22.2 à 31.35, murets moussus, 2 autels-lanternes (`LanternShrine`) au pied. `Trunk` : base creuse
+      18 × 12 × 18 (murs de 3) puis 9 segments qui rétrécissent, dérivent et tournent de 7° (sommet ~79), bosses d'écorce
+      et mousse ; pièces nommées `Trunk` (obstacles des monstres). `Doorway` : porte 6 × 8, cadre de pierre en arc, rideau
+      de lianes (sans collision). `SecretRoom` : sol moussu, cristaux lumineux, racines, champignons, rune
+      `SecretSpawnPoint` (tag `SecretMonsterSpawn`, `WorldId`) pour le futur monstre Secret, et le volume
+      `SecretZone_MotherTreeHollow` (11 × 10 × 11, repris du tronc provisoire). `Roots` : 7 racines qui descendent les
+      terrasses (aucune côté porte). `Branches` + `Canopy` : 7 branches de 6 blocs en parasol, feuillages turquoise et
+      violets, dessous lumineux orange (`LeafGlow`, Neon), lianes. `HangingLanterns` : 7 lanternes à chaînes (3 éclairent).
+      `GlowMushrooms` : champignons lumineux posés par lancer de rayon sur les terrasses.
+      `LandmarkBlock` supprimé ; tronc provisoire supprimé (copie `MapBackups.TrunkPlaceholder_v106`).
+      Suggestions intégrées : **palier** au milieu des 24 marches du pont Bois sombre → Arbre-mère (4 studs, 2 bancs
+      `Seat`, lanterne sur poteau, pile de pierre) ; **pancartes** `BridgeSign` aux deux bouts de chaque pont (nom de l'île
+      de destination + difficulté ★, `SurfaceGui`). Superpositions relevées et corrigées (piliers des ponts prolongés sous les
+      planches, coulures de mousse entrées dans l'herbe, racines, linteau, feuillages) ; restent 2 cas anciens sur le pont du
+      hub (`Belvedere/Border` / `Stringer`, `GatePillar` / socle).
     - **Gameplay de la Forêt, étape 1 (« fonctionnel avant l'esthétique », 20/12/2026) — testée via le MCP, à valider** : `ZoneConfig.world`
       (dossier du monde + une entrée par île : monstres et nombre max ; positions **jamais recopiées**) ; `World/WorldAreas`
       lit les `Isle_<Id>` (`CenterWorld`, `Label`, `Tier`) et mesure au démarrage le rayon marchable du `Top` par raycasts
@@ -607,12 +699,17 @@ Remplace à terme le camp, l'île flottante et les zones actuelles. Hors des 11 
       entrée = `PlayerData.secretsFound[id] = os.time()` (champ ajouté, complété par `reconcile`, pas de migration),
       récompense en pièces, `ProgressEvent("SecretFound", nom, récompense)` -> notification. Signale au démarrage un volume
       sans définition ou une définition sans volume. **Cœur de l'Arbre-mère** (`MotherTreeHollow`, 500 pièces) :
-      `Worlds/EnchantedForest/TrunkPlaceholder` = tronc provisoire creux 20 × 24 × 20, porte 6 × 9 côté −X local (vers les
-      ponts), volume `SecretZone_MotherTreeHollow` à l'intérieur ; **à remplacer par l'Arbre-mère (morceau 2) en gardant le
-      volume**. `LandmarkBlock` rendu traversable (`CanCollide`/`CanQuery`/`CanTouch` à faux, toujours visible).
+      volume `SecretZone_MotherTreeHollow` dans la salle creuse de l'Arbre-mère (`Island/MotherTree/SecretRoom`, voir
+      morceau 2 ; le tronc provisoire qui le portait est supprimé).
       « Aller sur une île » (menu Test) pose maintenant à mi-rayon côté hub, plus au centre. Testé : profil neuf, entrée
       par la porte -> découverte + 500 pièces ; ressortir et rentrer -> rien de plus.
-  - La copie `ServerStorage.MapBackups` n'a plus de tags (gardés dans l'attribut `_BackupTags`) : sinon les futurs
+  - **`MapBackups` n'est plus dans la place (20/12/2026, version de place 125)** : exporté dans
+    `assets/map-backups/MapBackups_v123.rbxm` (11 copies, 27 896 instances, vérifié avec Lune), puis supprimé de
+    `ServerStorage` (il pesait plus de deux fois la map). Toutes les mentions `ServerStorage.MapBackups.<Copie>` de ce
+    fichier désignent maintenant une copie de ce `.rbxm` (Studio : clic droit sur `ServerStorage` > Insérer depuis un
+    fichier, puis ne garder que la copie voulue). Nouvelle copie de secours : l'enregistrer directement en `.rbxm` dans
+    `assets/map-backups/`, sans la garder dans la place.
+  - Les copies de `MapBackups` n'ont plus de tags (gardés dans l'attribut `_BackupTags`) : sinon les futurs
     systèmes qui lisent `GetTagged` compteraient ses comptoirs, voies et portails en double.
   - Sauvegardes : version de place 60 (avant), copie `ServerStorage.MapBackups.Map_v60_avant_reconception`, et
     `assets/map-backups/map_v60.json` (toutes les pièces : classe, CFrame, taille, couleur, matériau, attributs, tags).
@@ -649,7 +746,7 @@ Remplace à terme le camp, l'île flottante et les zones actuelles. Hors des 11 
   gratuit, gacha Premium. Est : classements, missions, événements, inventaire + bestiaire.
 - **Arène des boss** (est) : chaussée X 108 à 165 ; entrée monumentale X 165 ; plateforme Ø 90 en (225, 2.2, 0) ;
   gradins rayon 45 à 60 ; scène d'apparition du boss en (262, 6, 0).
-- **Mondes** : îles 300 × 300 autour du hub, reliées par des ponts (voir plus haut ; remplace « 400 × 400 à X ±5 000 ») ;
+- **Mondes** : îles 300 × 300 (~750 × 750 depuis la version de place 117) autour du hub, reliées par des ponts (voir plus haut ; remplace « 400 × 400 à X ±5 000 ») ;
   entrée + portail de retour, zones débutante / intermédiaire / avancée, zone secrète, lieu remarquable ; forme propre à chaque monde.
 - Explorer : `Workspace.Map` → `Hub`, `BattleArena` (`Lane1`…`Lane6`), `BossArena`, `Portals`, `Shops`, `Worlds`.
   Repères utiles aux systèmes futurs (emplacements, apparitions, lignes de défense) à taguer (`CollectionService`).
