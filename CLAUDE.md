@@ -1237,9 +1237,18 @@ dev_roblox/
 | `roblox-audit` | Audit sécurité / monétisation / sauvegarde / API avant publication (rapport d'abord) — tiers, MIT |
 | `roblox-gamepasses` | Developer Products, `ProcessReceipt`, `PolicyService` — tiers, MIT |
 | `roblox-mcp` | Installation et usage du MCP Roblox Studio — tiers, MIT |
+| `map-building` | Chantier Map : construire / corriger des décors dans `Workspace.Map` via le MCP (avatar max, marches, écart de 0,05, tags, copie `.rbxm`, relevé des superpositions, test à pied, mise à jour de ce fichier) |
 | `roblox-building` | Construire / corriger la map via le MCP : z-fighting, interstices, collisions, assets du Store, éclairage — tiers, MIT |
 
 Skills tiers : source et version dans `.claude/skills/THIRD_PARTY.md` ; en cas de conflit, ce fichier prévaut.
+
+**Plugin `roblox-dev`** (Anthropic Directory, communauté, activé le 21/12/2026 sur le compte claude.ai du porteur du projet) :
+skills Luau qui se déclenchent seuls (`roblox-architecture`, `roblox-security`, `roblox-datastores`, `roblox-performance`,
+`roblox-ui`, `roblox-testing`, `luau-strict-typing`, `new-system`, `review`, `setup`) et agent `roblox-reviewer`.
+**Ce fichier et les skills du projet priment toujours** : architecture (un seul Script / LocalScript, enregistrement
+explicite des modules, remotes déclarés dans `Remotes.luau`), sauvegarde (`DataService` / `SaveLogic`, verrou de session ;
+pas de ProfileService ni d'autre bibliothèque), tests (Lune), conformité du gacha, style d'interface (`UI/Theme`).
+Ne jamais lancer ses commandes `setup` ou `new-system` telles quelles : elles créeraient une autre structure de projet.
 
 `StarterPlayer.EnableMouseLockOption` est à `false` (dans `default.project.json`) : Shift sert au sprint,
 il ne doit pas aussi basculer le Shift Lock.
