@@ -1,6 +1,6 @@
 ---
 name: map-building
-description: Règles et procédure du chantier « Map » de Hook Hunters pour construire, déplacer ou corriger des décors dans Workspace.Map via le MCP Roblox Studio (hub, bâtiments, ponts, îles des mondes, quartiers). Couvre l'avatar de référence, les marches, la hauteur libre, l'écart de 0,05 stud entre faces, les fenêtres, les tags, les copies de secours, le relevé des superpositions, le test à pied et la mise à jour du journal docs/map-log.md. À utiliser quand l'utilisateur dit « construis », « pose », « ajoute un bâtiment / un pont / un quartier », « refais le décor », « agrandis l'île », « corrige le z-fighting », « vérifie qu'on passe », ou pour toute étape du chantier Map.
+description: Règles et procédure du chantier « Map » de Hook Hunters pour construire, déplacer ou corriger des décors dans Workspace.Map via le MCP Roblox Studio (hub, bâtiments, ponts, îles des mondes, quartiers). Couvre l'avatar de référence, les gabarits (tailles) des objets courants, les marches, la hauteur libre, l'écart de 0,05 stud entre faces, les fenêtres, les tags, les copies de secours, le relevé des superpositions, le test à pied et la mise à jour du journal docs/map-log.md. À utiliser quand l'utilisateur dit « construis », « pose », « ajoute un bâtiment / un pont / un quartier », « refais le décor », « agrandis l'île », « corrige le z-fighting », « vérifie qu'on passe », « quelle taille pour… », « c'est trop grand / trop petit », ou pour toute étape du chantier Map.
 ---
 
 # map-building
@@ -45,6 +45,44 @@ Jamais l'avatar du porteur du projet (trop petit). Référence = **R15 standard 
 - Marches : **0.6 de haut au plus, 1.5 de profondeur** (1 × 1 bloque le personnage). Escalier = marches suspendues
   ou pleines, murets de chaque côté si dénivelé.
 - Une marche de 2 studs doit se sauter : à éviter sur un trajet normal (dire quand il en reste une).
+
+### Gabarits des objets
+Tailles en studs (L × H × P), à l'échelle de l'avatar de référence, **mesurées dans la map** (version de place 165,
+21/12/2026 ; comptoirs et porte du Bestiaire mis au gabarit en version 167). Le style cartoon permet d'agrandir un objet (×1,2 à ×1,5), mais **jamais de passer sous un minimum**.
+Un objet qui sort franchement de ces fourchettes : le justifier dans le plan proposé au porteur du projet.
+
+| Objet | Gabarit | Repères |
+|---|---|---|
+| Porte simple | passage **6 × 7.5 minimum**, viser 6 × 8.5 | montants 0.6, linteau 0.6, seuil 0.3 ; battants plaqués au mur |
+| Porte principale / en arc | passage 8 × 10 | cadre 0.6 ; voile `ForceField` si porte magique |
+| Portique monumental | ouverture ≥ 11 de large | colonnes 2.8 à 3 de côté, 17 à 24 de haut |
+| Fenêtre | vitre 3 × 3.5 × 0.2, bas de la vitre ~3 au-dessus du sol | rebord 3.6 × 0.4 × 1.4 ; aucune poutre au milieu |
+| Mur de rez-de-chaussée | 9.6 à 11 de haut, 0.8 d'épaisseur | chaperon 0.4 qui dépasse de 0.1 de chaque côté |
+| Petit bâtiment / boutique | emprise 24 × 18, murs 11 | grand bâtiment : socle 35 × 34 environ |
+| Comptoir | dessus à ~3 du sol, 6 à 10 de long, 2 de profondeur | PNJ derrière, `ProximityPrompt` devant |
+| Table | dessus à 2.4 à 2.8 ; plateau 3.2 × 4 | table des cartes 5 × 2 × 3 |
+| Banc (`Seat`) | 4 à 5 × 3.2 à 3.4 × 1.7 à 1.9 | assise 4 à 5 × 0.4 × 1.6 à 1.8 |
+| Caisse | cube de 1.2 à 2.2 | empiler par 2 au plus près d'un passage |
+| Tonneau | 1.8 à 2.6 de haut, 1.4 à 2 de diamètre | |
+| Lanterne sur poteau | 1.8 × 8.6 × 1.8 | une sur deux ou sur quatre éclaire |
+| Lampadaire de ville | 3 × 11.5 × 3 | |
+| Garde-corps | 2.4 à 3.2 de haut | poteaux tous les 10 sur un pont |
+| Panneau indicateur | 5.6 × 6 × 1.3 | texte lisible de loin : ≥ 1.5 de haut par ligne |
+| Enseigne, linteau, auvent au-dessus d'un passage | dessous **≥ 7.5** du sol | auvent : 3.4 à 6.4 de profondeur |
+| Buisson | 5.5 à 7.5 × 2.8 à 4.6 | au-dessus de 4 : cache un joueur, éviter sur un trajet |
+| Haie de labyrinthe | 11 de haut | bloque la vue |
+| Petit arbre | 7 × 17 × 7 | |
+| Arbre | 9 à 13.5 de large, 19 à 24 de haut | feuillage ≥ 7.5 au-dessus de tout passage |
+| Arbre géant (repère du quartier) | ~70 × 158 × 70 | |
+| Statue sur socle | 2.2 à 2.8 × 4.4 à 5.5 | statue sur la place : plus grande que l'avatar |
+| PNJ | ~6.3 de haut (taille de l'avatar) | |
+| Chemin / allée | 6 à 8 de large ; allée d'un grand bâtiment 8 | avenue plus large que le parvis qui la borde |
+| Tablier de pont | 12 de large | garde-corps des deux côtés |
+| Marche | 0.6 de haut au plus, 1.5 de profondeur | escalier de place : 8 à 14 de large |
+
+- Un objet à utiliser (comptoir, pupitre, levier, invite) : point d'interaction entre **2.5 et 4** du sol, à
+  portée de la main de l'avatar.
+- Un nouveau type d'objet construit et validé : **ajouter sa ligne** au tableau (tailles mesurées, pas estimées).
 
 ### Faces et z-fighting
 - **Jamais moins de 0,05 stud entre deux faces parallèles qui se recouvrent** (dessus, dessous et côtés), si elles
@@ -92,6 +130,8 @@ Jamais l'avatar du porteur du projet (trop petit). Référence = **R15 standard 
    verticales des pièces non tournées ; signaler les faces de couleur / matériau différents, à moins de 0,045 l'une de
    l'autre, qui se recouvrent et restent visibles. Corriger (+0,05) puis relancer jusqu'à **0 cas**.
 2. **Hauteur libre** : raycasts verticaux en grille de 2 studs sur les sols de l'ensemble ; rien sous 6.8, viser 7.5.
+   **Gabarits** : comparer portes, fenêtres, comptoirs, bancs, garde-corps et marches au tableau « Gabarits des
+   objets » ; signaler tout ce qui est sous un minimum (porte < 6 × 7.5, marche > 0.6…).
 3. **Test à pied en Play** avec l'avatar max :
    - côté serveur, `Humanoid:ApplyDescription` avec HeightScale 1.05, BodyTypeScale 1, ProportionScale 1, **et les
      parties du corps par défaut** (`Head`, `Torso`, `LeftArm`, `RightArm`, `LeftLeg`, `RightLeg` = 0) ;
@@ -100,7 +140,9 @@ Jamais l'avatar du porteur du projet (trop petit). Référence = **R15 standard 
      les deux sens. `character_navigation` ou `Humanoid:MoveTo` (si le pathfinding échoue sur portes et marches justes,
      marcher en ligne droite par les portes et le dire) ;
    - pour enchaîner : `Player:LoadCharacter()` puis réappliquer la description (une téléportation est annulée par
-     `SecurityService`) ;
+     `SecurityService`, même après un `require` de `allowTeleport` depuis `execute_luau`, qui n'a pas la même copie du
+     module). Pour partir d'un point précis : `SpawnLocation` temporaire invisible et sans collision au départ,
+     `Player.RespawnLocation` dessus, `LoadCharacter`, puis la supprimer à la fin ;
    - `get_console_output` : aucune erreur ; tester les invites (`ProximityPrompt`) concernées.
 4. Arrêter Play, revenir en Edit. Une capture d'écran peut être noire : le rendu visuel reste **à valider par le
    porteur du projet**.

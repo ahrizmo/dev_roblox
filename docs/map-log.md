@@ -495,6 +495,84 @@ Remplace à terme le camp, l'île flottante et les zones actuelles. Hors des 11 
         6 aires de portail, le pied du monument des Classements, le pupitre du Bestiaire et les départs des 6 ponts
         vers les mondes. `PathfindingService` ne trouve pas seul l'intérieur de l'Atelier, des Missions et du Bestiaire
         (marches et portes justes) : à savoir pour de futurs PNJ qui marchent.
+    - **Relief de l'île du hub (version de place 162, 21/12/2026 ; état avant = version 157, colline seule = 160)** —
+      testé via le MCP, à valider. Choix du porteur du projet parmi 4 propositions : A (couronne de falaises) + D (colline
+      du sud) + suggestions (points d'accroche, île réduite, îlots flottants). ~580 pièces, 2 lumières.
+      - `Hub.SouthHill` (156 pièces) : colline voxel sur la terrasse entre les bandes X ±92, Z 162 à 290 ; deux moitiés
+        (`EastHalf`, `WestHalf`) de 3 paliers de 3 studs (dessus 15.2 / 18.2 / 21.2, retraits de 4 côté gorge), roche
+        `7d7468` + herbe. **Gorge** au centre : `Path_South_Promenade` (X ±8) reste à plat, hill à partir de |X| 9.
+        Montée en lacets par moitié : 3 volées de 5 marches (0.6 × 1.5, 8 de large, murets) en X ±40..48 (Z 162.5–170),
+        ±20..28 (Z 176.5–184), ±36..44 (Z 190.5–198) ; replats de 6.5 devant chaque volée. `Bridge` : pont entre les
+        sommets (X ±18, Z 226–234, dessus 21.25, dessous 20.65 : 8.05 de hauteur libre sur la promenade), garde-corps ;
+        murets le long de la gorge aux sommets. `Belvedere` (sommet est, (38, 230)) : kiosque en marbre à toit bleu à
+        gradins (7.55 sous le toit), lanterne, orbe, 2 longues-vues, 2 bancs, plaque. `AnchorStone` (sommet ouest,
+        (−36, 230)) : pilier et anneau lumineux, tag `GrappleAnchor` (`AnchorId` = SouthHill). `Decor` : massifs,
+        rochers au pied, lanternes et panneaux « ↑ BELVÉDÈRE » / « ↑ PIERRE D'ACCROCHE » au pied des montées.
+      - **Île réduite** : les bandes du `Top` qui dépassaient |X| 306 sont rognées à X ±298–306 (contour irrégulier) ;
+        restent deux **promontoires** de 36 de large (bandes Z −18 à 18, jusqu'à X ±352, épaulement à ±316) pour les
+        départs des ponts de l'arène / belvédère (est) et des Îles célestes (ouest). `Edge` (mousse, lianes) suit le
+        nouveau bord, `Underside.Rock1` rogné à 4 en retrait ; `Island.Promontories` : mousse des flancs et dessous des
+        promontoires. Bords : X ±300 à Z −40 / 40 (avant ±336–352). `LobbyConfig.HUB_AREA` inchangée (plus grande).
+      - `Hub.EdgeCliffs` (248 pièces) : couronne de colonnes voxel 8 × 8 (roche + herbe, attribut `CliffHeight` 3 / 6 / 9)
+        sur les deux cellules du bord, seulement là où le sol est libre (aucune pièce à moins de 3), hors chemins et à plus
+        de 42 studs des 7 départs de ponts ; hauteur en bruit lisse le long du bord, un palier de moins vers l'intérieur.
+      - `Hub.GrappleAnchors` : 6 points d'accroche (pilier + anneau néon tourné vers le centre) sur des falaises de 9,
+        tag `GrappleAnchor` + `AnchorId` (`Cliff1`…`6`). **Décor seulement** : aucun code ne lit ce tag.
+      - `Hub.FloatingIslets` : 8 îlots (herbe, terre, 3 paliers de roche, pointe ; arbre en fleurs ou cristaux néon) dans
+        le vide autour de l'île, hors des axes des ponts ; tag `DecorSpin` (`SpinSpeed` 0, `BobHeight` 1.5) : ils flottent
+        côté client dans la distance d'animation (160 studs, 80 en effets réduits).
+      - Relevé des superpositions : 6 cas (falaises contre le bout des bandes à X 300) corrigés, 0 cas. Testé à pied avec
+        l'avatar max : spawn → grand escalier → gorge → ceinture sud ; montées est et ouest jusqu'aux sommets, kiosque,
+        pont des sommets, pierre d'accroche, descentes ; avenues est et ouest jusqu'aux deux promontoires et ponts.
+    - **Vraies collines en terrain lisse (version de place 164, 21/12/2026 ; état avant = 162)** — testé via le MCP, à
+      valider. Demande du porteur du projet : « des VRAIES collines », « plus grand avec des différences de terrain pour
+      le sol », végétation herbe + buissons. **Remplace** les paliers en Parts de la colline du sud et `Hub.EdgeCliffs`
+      (supprimés, 318 pièces) par du **Smooth Terrain** (premier terrain de la place) :
+      - Relevé en cellules de 4 × 4 sur toute l'île : sol (`Island.Top`), cellules occupées par une pièce (jusqu'à 40 au
+        dessus du sol), distance aux objets et au vide. Hauteur ajoutée = max de : **vallons** (≥ 1.2 partout où c'est
+        libre) et **grandes collines** (bruit, jusqu'à ~25) qui s'effacent à moins de 28 studs de toute pièce (rien à
+        moins de 4 studs : chemins, bâtiments, ponts restent dégagés) ; **montagnes du bord** (18 à 34 près du vide) ;
+        **colline du sud** (profil propre, sommet plat à +15 = 27.2, gorge de la promenade X ±8 laissée libre).
+      - Herbe en surface (herbe animée `Terrain.Decoration`), roche dans les pentes > 0.9 et au-dessus de +26.
+        Couleurs : Grass `6fae4b`, Rock `857c70`, Ground `8a6a45`. **Le terrain s'affiche ~2 studs au-dessus de
+        l'occupation écrite** (`WriteVoxels`, résolution 4) : écrire hauteur − 2.
+      - `Bridge`, `Belvedere`, `AnchorStone` remontés de 6 (sommets à 27.2, 6.8 à 9 sous le pont depuis le terrain voisin,
+        14 au-dessus de la promenade) ; `Decor` de la colline et les 6 `GrappleAnchors` reposés sur le terrain (points
+        d'accroche sur la plus haute bosse à 16 studs près, Y 30 à 44).
+      - `Hub.HillVegetation` (2 349 pièces, sans collision sauf les troncs) : 105 arbres (feuillages roses, verts,
+        turquoise ; sapins sur les hauteurs), 461 buissons, 294 touffes de fleurs, 109 rochers sur la roche.
+      - Vérifié : aucun chemin de `Hub.Paths` ni repère (`ShopCounter`, `PortalPad`, `PortalMembrane`, `WorldEntry`,
+        `LeaderboardPanel`, `BossSpawnPoint`, `LaneSlot`) recouvert (451 points). À pied avec l'avatar max : gorge →
+        ceinture sud ; montée est par la pente → belvédère → pont → pierre ; descente ouest ; avenues jusqu'aux deux
+        promontoires et ponts. Console sans erreur.
+    - **Collines et végétation × 1,5 (version de place 165, 21/12/2026 ; état avant = 164)** — testé via le MCP, à
+      valider. Demande du porteur du projet : « toutes les collines / déco (arbres) en × 1,5 ». Hauteur ajoutée du
+      terrain × 1,5 partout (relief max 50 ; montagnes du bord jusqu'à ~60 de Y ; colline du sud : sommet à 34.7) ;
+      zones dégagées autour des objets inchangées (pentes plus raides près d'eux). `Bridge`, `Belvedere`, `AnchorStone`
+      remontés de 7.5 (dessus du pont 34.75, 22 au-dessus de la promenade) ; `Decor` et `GrappleAnchors` reposés
+      (Y 41 à 61). `HillVegetation` agrandie × 1,5 autour du pied de chaque objet puis reposée ; 16 objets retirés car
+      ils touchaient un bâtiment, un chemin ou un pont (reste 103 arbres, 2 sapins, 447 buissons, 292 fleurs,
+      109 rochers ; 2 313 pièces). Le décor posé sur les sommets (`SouthHill.Decor`) n'est pas agrandi.
+      **Attention** : un Play lancé avant `save_place` a repris l'état enregistré (Team Create) : enregistrer avant de
+      tester une grosse modification du terrain. Mêmes trajets à pied que pour la version 164 : tous OK, console propre.
+    - **Contrôle des gabarits et corrections (version de place 167, 21/12/2026 ; état avant = 165)** — testé via le MCP, à
+      valider. Nouveau tableau « Gabarits des objets » dans le skill `map-building` (tailles mesurées dans la map), puis
+      relevé sur le hub, les boutiques, les portails et les arènes (hauteur libre tous les 1.5 stud, portes à montants,
+      escaliers, comptoirs, bancs). Corrigé à la demande du porteur du projet :
+      - **Comptoirs** des Missions, des Événements et du Bestiaire relevés (dessus à 1.5 / 1.0 / 1.6 du sol → ~3.1, comme
+        les boutiques) ; plateau et objets posés dessus remontés avec eux.
+      - **Porte du Bestiaire** : 5.6 × 7.0 → **6 × 7.5** (montants écartés et allongés, linteau 21.7 à 22.5, bouts des
+        murs de façade raccourcis de 0.25 et cachés dans les montants) ; haut du portique (chapiteaux, plafond,
+        entablement, frise, frontons, patte dorée) **+0.75**, fûts allongés : 6.8 → 7.55 sous l'entablement au seuil.
+      - **Marches d'entrée** du Magasin de grappins, de l'Atelier et de la Cosmétique : 8.6 → 9.02 → 9.44 → 9.85
+        (contremarches de 0.42 au lieu de 0.6 + 0.7).
+      Relevé des superpositions des 50 pièces modifiées : aucune face visible en conflit. Testé à pied (avatar max, HipHeight
+      2.77) : entrée et sortie du Bestiaire, comptoirs des Missions, des Événements et du Bestiaire, marches des trois
+      boutiques dans les deux sens ; console sans erreur.
+      **Restent** (non corrigés) : portes des 9 maisons du village à 5 × 7.45 (façades à refaire, gardé pour une refonte
+      du village) ; porte des Missions et arche du labyrinthe à 5.9 / 5.8 de large ; torches du corps de garde de l'arène
+      à 6.4 au bord du chemin ; giron de 1.4 des escaliers des voies ; largeur des portes sans montants nommés, fenêtres
+      et intérieur des îles des mondes non contrôlés.
     - **Le porteur du projet autorise à réduire la taille de l'île si besoin (20/12/2026)** : à proposer quand un quartier
       reste vide ; les départs des ponts vers les mondes devront alors suivre le nouveau bord.
   - **Monde Forêt enchantée : biome de 4 îles** (commencé le 20/12/2026, d'après l'image « arbre géant sur île flottante »

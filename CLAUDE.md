@@ -371,10 +371,12 @@ quartier, ce qui est en réserve) et le compléter à chaque étape (skill `map-
 - **Bascule** (`World/MapMode`) : si `Workspace.Map` existe au démarrage, l'ancien camp et les anciennes zones ne sont pas
   construits, seuls les `SpawnLocation` de `Workspace.Map` restent actifs, les dalles `Baseplate*` sont supprimées
   (vide), et la zone sûre = `LobbyConfig.HUB_AREA`.
-- **État** (21/12/2026, version de place 157) : hub = île flottante refaite en **quartiers** autour de la place
+- **État** (21/12/2026, version de place 167 ; gabarits contrôlés et corrigés : comptoirs, porte du Bestiaire, marches) : hub = île flottante refaite en **quartiers** autour de la place
   centrale (0, 60) (cristal, spawn en (0, 9.15, 110)) : portails (NO), village (NE), arène des boss (O), rue marchande
   des boutiques (E), administratif (terrasse SE), jardins + Bestiaire (terrasse SO) ; îlot du champ de bataille au nord ;
-  belvédère sur l'îlot est (départ du pont de la Dimension) ; réserve dans `ServerStorage.HubChantier`. 6 îles des mondes
+  belvédère sur l'îlot est (départ du pont de la Dimension) ; relief en **Smooth Terrain** (vallons, grandes collines,
+  montagnes du bord, colline du sud à gorge et belvédère ; végétation `HillVegetation`), île réduite à X ±300 (promontoires vers les ponts est / ouest), 8 îlots flottants, points d'accroche décoratifs
+  (tag `GrappleAnchor`, lu par aucun code) ; réserve dans `ServerStorage.HubChantier`. 6 îles des mondes
   (~750 × 750) reliées au hub par des ponts ; **Forêt enchantée** = 4 îles en boucle (Clairière, Ruines, Bois sombre,
   Arbre-mère avec sous-sol secret). Le porteur autorise à réduire l'île du hub si un quartier reste vide.
 - **Code lié à la nouvelle map** : `ZoneConfig.world` + `World/WorldAreas` (îles d'un monde, rayon marchable mesuré ;
@@ -603,7 +605,7 @@ dev_roblox/
 | `roblox-audit` | Audit sécurité / monétisation / sauvegarde / API avant publication (rapport d'abord) — tiers, MIT |
 | `roblox-gamepasses` | Developer Products, `ProcessReceipt`, `PolicyService` — tiers, MIT |
 | `roblox-mcp` | Installation et usage du MCP Roblox Studio — tiers, MIT |
-| `map-building` | Chantier Map : construire / corriger des décors dans `Workspace.Map` via le MCP (avatar max, marches, écart de 0,05, tags, copie `.rbxm`, relevé des superpositions, test à pied, mise à jour de `docs/map-log.md`) |
+| `map-building` | Chantier Map : construire / corriger des décors dans `Workspace.Map` via le MCP (avatar max, gabarits des objets, marches, écart de 0,05, tags, copie `.rbxm`, relevé des superpositions, test à pied, mise à jour de `docs/map-log.md`) |
 | `roblox-building` | Construire / corriger la map via le MCP : z-fighting, interstices, collisions, assets du Store, éclairage — tiers, MIT |
 
 Skills tiers : source et version dans `.claude/skills/THIRD_PARTY.md` ; en cas de conflit, ce fichier prévaut.
