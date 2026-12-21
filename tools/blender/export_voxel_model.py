@@ -12,8 +12,8 @@ Conventions attendues dans le .blend :
 - Chaque bloc est un objet maillage (cube de côté 1 mis à l'échelle), enfant d'un groupe vide « <Nom>_Grp »
   (Legs, Torso, Head, Arms, Tail) ; suffixe _L / _R pour les blocs d'un côté.
 - Repère Blender : Z vers le haut, le modèle regarde vers -Y, pieds à Z = 0.
-- Le premier matériau de chaque bloc donne son nom de matériau ; la couleur vient de la table HEX ci-dessous
-  (ou de la couleur de base du matériau s'il n'y figure pas).
+- Le premier matériau de chaque bloc donne son nom de matériau ; la couleur vient de la couleur de base du
+  matériau (diffuse_color), sauf pour Lycanforge (table HEX ci-dessous).
 
 Repère Roblox : Y vers le haut, avant vers -Z. Changement de repère M(x, y, z) = (-x, z, y) (rotation propre).
 """
@@ -22,6 +22,9 @@ import sys
 
 import bpy
 
+# Couleurs forcées par nom de matériau : réservées à Lycanforge (son .blend n'a pas de couleur de base fiable).
+# Les autres modèles prennent la couleur de base de leurs matériaux (sinon « eye », « claw »... seraient écrasés).
+LEGACY_HEX_MODELS = {"Lycanforge"}
 HEX = {
     "fur_dark": "262038", "fur": "3b315c", "fur_light": "55497e", "face": "7f78a0", "face_lt": "9a93b8",
     "gold": "a07a3c", "gold_dk": "6e5128", "gold_lt": "c49c55", "metal": "2b2830", "pipe": "45414c",
@@ -34,13 +37,27 @@ def to_roblox(v, scale):
     return (-v[0] * scale, v[2] * scale, v[1] * scale)
 
 
-def material_hex(mat):
+def material_hex(mat, model_id):
     if mat is None:
         return "ff00ff"
-    if mat.name in HEX:
+    if model_id in LEGACY_HEX_MODELS and mat.name in HEX:
         return HEX[mat.name]
     c = mat.diffuse_color
     return "%02x%02x%02x" % tuple(int(max(0, min(1, x)) ** (1 / 2.2) * 255) for x in c[:3])
+
+
+def material_surface(mat):
+    """Neon si le matériau émet de la lumière, Metal s'il est métallique, sinon Plastic."""
+    if mat is None or mat.node_tree is None:
+        return "Plastic"
+    bsdf = next((n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
+    if bsdf is None:
+        return "Plastic"
+    if bsdf.inputs["Emission Strength"].default_value > 0 and not bsdf.inputs["Base Color"].is_linked:
+        return "Neon"
+    if bsdf.inputs["Metallic"].default_value > 0.3:
+        return "Metal"
+    return "Plastic"
 
 
 def fmt(values):
@@ -59,9 +76,11 @@ def main():
         group = ob.parent.name.replace("_Grp", "") if ob.parent else "Body"
         mat = ob.data.materials[0] if ob.data.materials else None
         cols = [to_roblox([m[r][c] for r in range(3)], scale) for c in range(3)]
+        pivot = ob.parent.matrix_world.translation if ob.parent else m.translation
         blocks.append({
-            "name": ob.name, "group": group, "mat": mat.name if mat else "?", "hex": material_hex(mat),
-            "pos": to_roblox(m.translation, scale), "cols": cols,
+            "name": ob.name, "group": group, "mat": mat.name if mat else "?", "hex": material_hex(mat, model_id),
+            "surface": material_surface(mat), "pos": to_roblox(m.translation, scale), "cols": cols,
+            "pivot": to_roblox(pivot, scale),
         })
 
     lines = [
@@ -74,16 +93,29 @@ def main():
         "\tname: string,",
         "\tgroup: string, -- Legs, Torso, Head, Arms, Tail",
         "\tmaterial: string,",
+        "\tsurface: string, -- Neon (lumineux), Metal ou Plastic",
         "\tcolor: string, -- hexadécimal",
         "\tposition: Vector3,",
         "\tx: Vector3,",
         "\ty: Vector3,",
         "\tz: Vector3,",
+        "\tpivot: Vector3, -- origine du groupe Blender du bloc (articulation de l'animation)",
         "}",
         "",
-        "local function b(name: string, group: string, material: string, color: string, p: Vector3, x: Vector3, "
-        "y: Vector3, z: Vector3): Block",
-        "\treturn { name = name, group = group, material = material, color = color, position = p, x = x, y = y, z = z }",
+        "local function b(name: string, group: string, material: string, surface: string, color: string, p: Vector3, "
+        "x: Vector3, y: Vector3, z: Vector3, pivot: Vector3): Block",
+        "\treturn {",
+        "\t\tname = name,",
+        "\t\tgroup = group,",
+        "\t\tmaterial = material,",
+        "\t\tsurface = surface,",
+        "\t\tcolor = color,",
+        "\t\tposition = p,",
+        "\t\tx = x,",
+        "\t\ty = y,",
+        "\t\tz = z,",
+        "\t\tpivot = pivot,",
+        "\t}",
         "end",
         "",
         "local v = Vector3.new",
@@ -92,8 +124,9 @@ def main():
     ]
     for blk in blocks:
         c = blk["cols"]
-        lines.append('\tb("%s", "%s", "%s", "%s", v(%s), v(%s), v(%s), v(%s)),' % (
-            blk["name"], blk["group"], blk["mat"], blk["hex"], fmt(blk["pos"]), fmt(c[0]), fmt(c[1]), fmt(c[2])))
+        lines.append('\tb("%s", "%s", "%s", "%s", "%s", v(%s), v(%s), v(%s), v(%s), v(%s)),' % (
+            blk["name"], blk["group"], blk["mat"], blk["surface"], blk["hex"], fmt(blk["pos"]), fmt(c[0]), fmt(c[1]),
+            fmt(c[2]), fmt(blk["pivot"])))
     lines += ["}", "", "return table.freeze(BLOCKS)", ""]
     with open(out_path, "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(lines))

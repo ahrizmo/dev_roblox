@@ -12,16 +12,50 @@
 -- - Blink  : se promène, et se téléporte un peu plus loin quand un joueur approche (recharge blinkCooldown).
 -- Après une fuite pendant le mini-jeu, le monstre panique quelques secondes (fuite rapide).
 
+local BrierBoar = require(script.Parent.VoxelModels.BrierBoar)
+local ElderwoodStag = require(script.Parent.VoxelModels.ElderwoodStag)
 local Falotin = require(script.Parent.VoxelModels.Falotin)
+local Grimopaille = require(script.Parent.VoxelModels.Grimopaille)
+local PrimordialWyrm = require(script.Parent.VoxelModels.PrimordialWyrm)
 local RarityConfig = require(script.Parent.RarityConfig)
+local RuneOwl = require(script.Parent.VoxelModels.RuneOwl)
 
 export type Behavior = "Wander" | "Flee" | "Blink"
-export type AnimStyle = "Hop" | "Bob" | "Float"
+-- Hop : petits bonds ; Bob : dandinement ; Float : flotte ; Gallop : foulées en arc ; Fly : se pose au repos,
+-- s'envole en se déplaçant ; Twitch : flotte en se tordant par saccades (pantin).
+export type AnimStyle = "Hop" | "Bob" | "Float" | "Gallop" | "Fly" | "Twitch"
 -- Rôle d'une part pour l'animation : body (suit le mouvement global), head (balancement), wingL / wingR
 -- (battement), legA / legB (marche, en opposition), orbit (tourne autour du centre), glow (lumière qui pulse).
 -- swing : se balance d'avant en arrière autour de son pivot (lanterne suspendue) ; blink : rentre un instant
 -- dans le corps (clignement des yeux voxel : un Motor6D ne peut pas écraser une part).
-export type PartRole = "body" | "head" | "wingL" | "wingR" | "legA" | "legB" | "orbit" | "glow" | "swing" | "blink"
+-- Rôles des monstres voxel (MonsterVisualsController réagit aussi à l'accroche et à la fuite) :
+-- headTurn (tête de hibou qui pivote par saccades), wingFoldL / wingFoldR (ailes posées au repos, battent en vol),
+-- legFL / legFR / legBL / legBR (quatre pattes), armL / armR (bras), tail (queue articulée, voir PartDef.chain),
+-- circle (tourne autour de l'axe vertical de son pivot), pageL / pageR (grimoire en orbite qui s'ouvre et se ferme).
+export type PartRole =
+	"body"
+	| "head"
+	| "wingL"
+	| "wingR"
+	| "legA"
+	| "legB"
+	| "orbit"
+	| "glow"
+	| "swing"
+	| "blink"
+	| "headTurn"
+	| "wingFoldL"
+	| "wingFoldR"
+	| "legFL"
+	| "legFR"
+	| "legBL"
+	| "legBR"
+	| "armL"
+	| "armR"
+	| "tail"
+	| "circle"
+	| "pageL"
+	| "pageR"
 export type PartShape = "Block" | "Ball" | "Cylinder" | "Wedge"
 
 export type PartDef = {
@@ -37,6 +71,8 @@ export type PartDef = {
 	-- Point (repère du Root) autour duquel tourne la part pour son rôle (head, legA…). Par défaut : son centre.
 	-- Indispensable en voxel : tous les blocs d'une patte tournent ensemble autour de la hanche.
 	pivot: Vector3?,
+	-- Rôle tail : rang dans la queue (0 = attaché au corps). Un segment suit les rotations de tous ceux d'avant.
+	chain: number?,
 }
 
 export type MonsterDef = {
@@ -95,62 +131,50 @@ local function eyes(y: number, z: number, spacing: number, size: number): { Part
 	}
 end
 
--- Matériaux des modèles voxel exportés de Blender (tools/blender/export_voxel_model.py).
-local VOXEL_GLOW = { spot = true, eye = true, lamp = true }
-local VOXEL_METAL = { iron = true, iron_dk = true }
+-- Groupe Blender -> rôle d'animation, pour les modèles voxel exportés (tools/blender/export_voxel_model.py).
+-- `chain` donne la place d'un groupe dans une queue articulée (0 = attaché au corps) ; `lights` : noms des blocs
+-- qui portent une lumière (peu nombreux : une PointLight par bloc).
+export type VoxelRig = {
+	roles: { [string]: PartRole },
+	chain: { [string]: number }?,
+	lights: { [string]: Color3 }?,
+	-- Groupe qui tourne autour de l'articulation d'un autre (ex. les yeux, groupe enfant de la tête).
+	pivotFrom: { [string]: string }?,
+}
 
--- Convertit les blocs d'un modèle voxel exporté en parts animables (repère « depuis le sol » -> repère du Root) :
--- Head -> head (pivot en bas du groupe), Extras -> swing (pivot en haut : crochet), Eyes -> blink,
--- bloc `glowMaterial` -> glow avec une lumière. Le reste suit le corps.
-local function voxelModel(
-	blocks: { Falotin.Block },
-	rootHeight: number,
-	glowMaterial: string,
-	glowLight: Color3
-): { PartDef }
-	type Extent = { minY: number, maxY: number, sumX: number, sumZ: number, count: number }
-	local extents: { [string]: Extent } = {}
-	for _, block in blocks do
-		if block.group == "Head" or block.group == "Extras" then
-			local e = extents[block.group] or { minY = math.huge, maxY = -math.huge, sumX = 0, sumZ = 0, count = 0 }
-			local p = block.position
-			e.minY = math.min(e.minY, p.Y)
-			e.maxY = math.max(e.maxY, p.Y)
-			e.sumX += p.X
-			e.sumZ += p.Z
-			e.count += 1
-			extents[block.group] = e
-		end
-	end
+local SURFACES: { [string]: Enum.Material } = {
+	Neon = Enum.Material.Neon,
+	Metal = Enum.Material.Metal,
+	Plastic = Enum.Material.SmoothPlastic,
+}
+
+-- Convertit les blocs d'un modèle voxel exporté en parts animables (repère « depuis le sol » -> repère du Root).
+-- Chaque bloc tourne autour de l'origine de son groupe Blender (pivot exporté) ; groupe absent de `rig.roles` = body.
+local function voxelModel(blocks: { Falotin.Block }, rootHeight: number, rig: VoxelRig): { PartDef }
 	local shift = Vector3.new(0, rootHeight, 0)
+	local chain = rig.chain or {}
+	local lights = rig.lights or {}
+	local pivotFrom = rig.pivotFrom or {}
+	local groupPivots: { [string]: Vector3 } = {}
+	for _, block in blocks do
+		groupPivots[block.group] = block.pivot
+	end
 	local parts: { PartDef } = {}
 	for _, block in blocks do
-		local e = extents[block.group]
-		local role: PartRole = if block.group == "Head"
-			then "head"
-			elseif block.group == "Extras" then "swing"
-			elseif block.group == "Eyes" then "blink"
-			elseif block.material == glowMaterial then "glow"
-			else "body"
-		local material = if VOXEL_GLOW[block.material]
-			then Enum.Material.Neon
-			elseif VOXEL_METAL[block.material] then Enum.Material.Metal
-			else Enum.Material.SmoothPlastic
 		local def = part(
 			block.name,
 			"Block",
 			Vector3.new(block.x.Magnitude, block.y.Magnitude, block.z.Magnitude),
 			CFrame.new(-shift) * CFrame.fromMatrix(block.position, block.x.Unit, block.y.Unit, block.z.Unit),
 			Color3.fromHex(block.color),
-			material,
-			role,
+			SURFACES[block.surface] or Enum.Material.SmoothPlastic,
+			rig.roles[block.group] or "body",
 			nil,
-			if block.material == glowMaterial then glowLight else nil
+			lights[block.name]
 		)
-		if e then
-			local y = if block.group == "Head" then e.minY else e.maxY
-			def.pivot = Vector3.new(e.sumX / e.count, y, e.sumZ / e.count) - shift
-		end
+		local from = pivotFrom[block.group]
+		def.pivot = (if from then groupPivots[from] or block.pivot else block.pivot) - shift
+		def.chain = chain[block.group]
 		table.insert(parts, def)
 	end
 	return parts
@@ -168,42 +192,6 @@ end
 
 local MONSTERS: { MonsterDef } = {
 	{
-		-- Petite boule de mousse curieuse, une feuille sur la tête.
-		id = "Mousselin",
-		displayName = "Mousselin",
-		rarity = "Common",
-		zone = "EnchantedForest",
-		spawnWeight = 50,
-		behavior = "Wander",
-		walkSpeed = 6,
-		fleeSpeed = 12,
-		detectRadius = 0,
-		blinkDistance = NumberRange.new(0),
-		blinkCooldown = 0,
-		hitbox = Vector3.new(4.2, 3.8, 4.2),
-		rootHeight = 1.7,
-		anim = { style = "Hop", speed = 3.2, amplitude = 0.6 },
-		parts = concat({
-			part(
-				"Body",
-				"Ball",
-				Vector3.one * 3.2,
-				CFrame.new(0, 0, 0),
-				Color3.fromRGB(96, 168, 74),
-				Enum.Material.Grass
-			),
-			part(
-				"Leaf",
-				"Block",
-				Vector3.new(0.15, 1.1, 0.7),
-				CFrame.new(0.2, 1.9, 0.1) * CFrame.Angles(0, 0, math.rad(-20)),
-				Color3.fromRGB(150, 220, 90),
-				nil,
-				"head"
-			),
-		}, eyes(0.4, -1.35, 0.6, 0.7)),
-	},
-	{
 		-- Petit champignon violet aux taches lumineuses, une lanterne pendue dans le dos ; modèle voxel
 		-- de tools/blender/build_falotin.py (assets/monsters/falotin/).
 		id = "Falotin",
@@ -220,7 +208,10 @@ local MONSTERS: { MonsterDef } = {
 		hitbox = Vector3.new(4.4, 4.2, 4.4),
 		rootHeight = 2.1,
 		anim = { style = "Hop", speed = 3, amplitude = 0.4 },
-		parts = voxelModel(Falotin, 2.1, "lamp", Color3.fromHex("ffb444")),
+		parts = voxelModel(Falotin, 2.1, {
+			roles = { Head = "head", Extras = "swing", Eyes = "blink" },
+			lights = { LampCore = Color3.fromHex("ffb444") },
+		}),
 	},
 	{
 		-- Gland dodu qui se dandine, chapeau en écorce.
@@ -266,10 +257,11 @@ local MONSTERS: { MonsterDef } = {
 			),
 		}, eyes(-0.2, -1.3, 0.55, 0.6)),
 	},
+	-- Désert mystérieux
 	{
-		-- Luciole flottante qui brille ; elle fuit quand on approche.
-		id = "Lucioline",
-		displayName = "Lucioline",
+		-- Hibou d'écorce moussue, ailes de feuilles, runes cyan ; modèle voxel de tools/blender/build_rune_owl.py.
+		id = "RuneOwl",
+		displayName = "Rune-Owl",
 		rarity = "Rare",
 		zone = "EnchantedForest",
 		spawnWeight = 13,
@@ -279,48 +271,20 @@ local MONSTERS: { MonsterDef } = {
 		detectRadius = 22,
 		blinkDistance = NumberRange.new(0),
 		blinkCooldown = 0,
-		hitbox = Vector3.new(3.6, 3.2, 3.6),
-		rootHeight = 3.6,
-		anim = { style = "Float", speed = 2, amplitude = 0.7 },
-		parts = concat({
-			part(
-				"Body",
-				"Ball",
-				Vector3.one * 1.8,
-				CFrame.new(0, -0.1, 0.3),
-				Color3.fromRGB(220, 255, 120),
-				Enum.Material.Neon,
-				"glow",
-				nil,
-				Color3.fromRGB(210, 255, 120)
-			),
-			part("Head", "Ball", Vector3.one * 1.2, CFrame.new(0, 0.3, -0.9), Color3.fromRGB(45, 50, 70)),
-			part(
-				"WingL",
-				"Block",
-				Vector3.new(1.8, 0.08, 0.9),
-				CFrame.new(-1.1, 0.7, 0.1),
-				Color3.fromRGB(210, 240, 255),
-				Enum.Material.Glass,
-				"wingL",
-				0.35
-			),
-			part(
-				"WingR",
-				"Block",
-				Vector3.new(1.8, 0.08, 0.9),
-				CFrame.new(1.1, 0.7, 0.1),
-				Color3.fromRGB(210, 240, 255),
-				Enum.Material.Glass,
-				"wingR",
-				0.35
-			),
-		}, eyes(0.4, -1.4, 0.3, 0.35)),
+		hitbox = Vector3.new(4.6, 5, 4.6),
+		rootHeight = 2.3,
+		anim = { style = "Fly", speed = 3, amplitude = 1.2 },
+		parts = voxelModel(RuneOwl, 2.3, {
+			roles = { Head = "headTurn", Eyes = "headTurn", WingL = "wingFoldL", WingR = "wingFoldR", Tail = "tail" },
+			chain = { Tail = 0 },
+			pivotFrom = { Eyes = "Head" },
+			lights = { ForeheadRune = Color3.fromHex("49f0c8") },
+		}),
 	},
 	{
-		-- Champignon farceur au chapeau tacheté, qui détale en sautillant.
-		id = "Champignard",
-		displayName = "Champignard",
+		-- Sanglier violet-noir enserré de ronces, épines et baies ; modèle voxel de tools/blender/build_brier_boar.py.
+		id = "BrierBoar",
+		displayName = "Brier-Boar",
 		rarity = "Epic",
 		zone = "EnchantedForest",
 		spawnWeight = 7,
@@ -330,27 +294,27 @@ local MONSTERS: { MonsterDef } = {
 		detectRadius = 24,
 		blinkDistance = NumberRange.new(0),
 		blinkCooldown = 0,
-		hitbox = Vector3.new(4.4, 5, 4.4),
-		rootHeight = 2.5,
-		anim = { style = "Hop", speed = 2.6, amplitude = 0.9 },
-		parts = concat({
-			part(
-				"Stem",
-				"Cylinder",
-				Vector3.new(2.6, 1.8, 1.8),
-				CFrame.new(0, -1.1, 0) * VERTICAL,
-				Color3.fromRGB(245, 232, 205)
-			),
-			part("Cap", "Ball", Vector3.one * 3.8, CFrame.new(0, 0.9, 0), Color3.fromRGB(200, 60, 160)),
-			part("Spot1", "Ball", Vector3.one * 0.8, CFrame.new(0.9, 2.3, -0.8), Color3.fromRGB(255, 250, 240)),
-			part("Spot2", "Ball", Vector3.one * 0.7, CFrame.new(-1.1, 2.1, 0.4), Color3.fromRGB(255, 250, 240)),
-			part("Spot3", "Ball", Vector3.one * 0.6, CFrame.new(0.2, 2.7, 0.9), Color3.fromRGB(255, 250, 240)),
-		}, eyes(-0.9, -0.95, 0.4, 0.5)),
+		hitbox = Vector3.new(5, 6, 8.5),
+		rootHeight = 2.8,
+		anim = { style = "Gallop", speed = 9, amplitude = 0.3 },
+		parts = voxelModel(BrierBoar, 2.8, {
+			roles = {
+				Head = "head",
+				LegFL = "legFL",
+				LegFR = "legFR",
+				LegBL = "legBL",
+				LegBR = "legBR",
+				Tail = "tail",
+			},
+			chain = { Tail = 0 },
+			lights = { Eye_L = Color3.fromHex("ff5a1e") },
+		}),
 	},
 	{
-		-- Esprit-cerf aux bois lumineux ; il se téléporte quand on s'approche.
-		id = "Cerfeuillu",
-		displayName = "Cerfeuillu",
+		-- Cerf de bois vivant, ramure fleurie, runes dorées, lucioles ; modèle voxel de
+		-- tools/blender/build_elderwood_stag.py.
+		id = "ElderwoodStag",
+		displayName = "Elderwood-Stag",
 		rarity = "Legendary",
 		zone = "EnchantedForest",
 		spawnWeight = 4,
@@ -360,107 +324,28 @@ local MONSTERS: { MonsterDef } = {
 		detectRadius = 26,
 		blinkDistance = NumberRange.new(16, 26),
 		blinkCooldown = 4,
-		hitbox = Vector3.new(3.4, 5.4, 5.6),
-		rootHeight = 2.7,
-		anim = { style = "Bob", speed = 5, amplitude = 0.15 },
-		parts = concat({
-			part(
-				"Body",
-				"Block",
-				Vector3.new(2, 1.8, 3.6),
-				CFrame.new(0, 0.2, 0.2),
-				Color3.fromRGB(236, 230, 210),
-				Enum.Material.Marble
-			),
-			part(
-				"Head",
-				"Block",
-				Vector3.new(1.4, 1.4, 1.6),
-				CFrame.new(0, 1.5, -1.9),
-				Color3.fromRGB(236, 230, 210),
-				Enum.Material.Marble,
-				"head"
-			),
-			part(
-				"Snout",
-				"Block",
-				Vector3.new(0.9, 0.7, 0.6),
-				CFrame.new(0, 1.2, -2.9),
-				Color3.fromRGB(205, 195, 170),
-				nil,
-				"head"
-			),
-			part(
-				"AntlerL",
-				"Block",
-				Vector3.new(0.25, 1.6, 0.25),
-				CFrame.new(-0.6, 2.8, -1.8) * CFrame.Angles(0, 0, math.rad(25)),
-				Color3.fromRGB(120, 255, 240),
-				Enum.Material.Neon,
-				"head"
-			),
-			part(
-				"AntlerR",
-				"Block",
-				Vector3.new(0.25, 1.6, 0.25),
-				CFrame.new(0.6, 2.8, -1.8) * CFrame.Angles(0, 0, math.rad(-25)),
-				Color3.fromRGB(120, 255, 240),
-				Enum.Material.Neon,
-				"head"
-			),
-			part(
-				"Leg1",
-				"Cylinder",
-				Vector3.new(1.8, 0.5, 0.5),
-				CFrame.new(-0.7, -1.6, -1.1) * VERTICAL,
-				Color3.fromRGB(200, 190, 165),
-				nil,
-				"legA"
-			),
-			part(
-				"Leg2",
-				"Cylinder",
-				Vector3.new(1.8, 0.5, 0.5),
-				CFrame.new(0.7, -1.6, -1.1) * VERTICAL,
-				Color3.fromRGB(200, 190, 165),
-				nil,
-				"legB"
-			),
-			part(
-				"Leg3",
-				"Cylinder",
-				Vector3.new(1.8, 0.5, 0.5),
-				CFrame.new(-0.7, -1.6, 1.5) * VERTICAL,
-				Color3.fromRGB(200, 190, 165),
-				nil,
-				"legB"
-			),
-			part(
-				"Leg4",
-				"Cylinder",
-				Vector3.new(1.8, 0.5, 0.5),
-				CFrame.new(0.7, -1.6, 1.5) * VERTICAL,
-				Color3.fromRGB(200, 190, 165),
-				nil,
-				"legA"
-			),
-			part(
-				"Tail",
-				"Ball",
-				Vector3.one * 0.7,
-				CFrame.new(0, 0.8, 2.1),
-				Color3.fromRGB(120, 255, 240),
-				Enum.Material.Neon,
-				"glow",
-				nil,
-				Color3.fromRGB(120, 255, 240)
-			),
-		}, eyes(1.7, -2.7, 0.45, 0.4)),
+		hitbox = Vector3.new(4.5, 10, 7.5),
+		rootHeight = 5,
+		anim = { style = "Gallop", speed = 7, amplitude = 0.9 },
+		parts = voxelModel(ElderwoodStag, 5, {
+			roles = {
+				Head = "head",
+				Fireflies = "circle",
+				LegFL = "legFL",
+				LegFR = "legFR",
+				LegBL = "legBL",
+				LegBR = "legBR",
+				Tail = "tail",
+			},
+			chain = { Tail = 0 },
+			lights = { Firefly0 = Color3.fromHex("ffe680"), ChestRune2 = Color3.fromHex("ffd24a") },
+		}),
 	},
 	{
-		-- Feu follet de cristal, des éclats en orbite ; flotte et se téléporte.
-		id = "Sylvaure",
-		displayName = "Sylvaure",
+		-- Chat-épouvantail encapuchonné qui lévite, grimoire et chat fantôme en orbite, queue-lanterne ;
+		-- modèle voxel de tools/blender/build_grimopaille.py.
+		id = "Grimopaille",
+		displayName = "Grimopaille",
 		rarity = "Mythic",
 		zone = "EnchantedForest",
 		spawnWeight = 1,
@@ -470,61 +355,57 @@ local MONSTERS: { MonsterDef } = {
 		detectRadius = 30,
 		blinkDistance = NumberRange.new(18, 30),
 		blinkCooldown = 3,
-		hitbox = Vector3.new(3.8, 4.4, 3.8),
+		hitbox = Vector3.new(5.5, 7, 4.5),
 		rootHeight = 4.2,
-		anim = { style = "Float", speed = 1.4, amplitude = 0.9 },
-		parts = concat({
-			part(
-				"Core",
-				"Ball",
-				Vector3.one * 1.8,
-				CFrame.new(0, 0, 0),
-				Color3.fromRGB(255, 110, 220),
-				Enum.Material.Neon,
-				"glow",
-				nil,
-				Color3.fromRGB(255, 120, 230)
-			),
-			part(
-				"Shell",
-				"Ball",
-				Vector3.one * 2.8,
-				CFrame.new(0, 0, 0),
-				Color3.fromRGB(200, 240, 255),
-				Enum.Material.Glass,
-				"body",
-				0.6
-			),
-			part(
-				"Shard1",
-				"Block",
-				Vector3.new(0.4, 1.3, 0.4),
-				CFrame.new(2.2, 0.3, 0),
-				Color3.fromRGB(140, 230, 255),
-				Enum.Material.Neon,
-				"orbit"
-			),
-			part(
-				"Shard2",
-				"Block",
-				Vector3.new(0.4, 1.3, 0.4),
-				CFrame.new(-1.1, -0.2, 1.9),
-				Color3.fromRGB(140, 230, 255),
-				Enum.Material.Neon,
-				"orbit"
-			),
-			part(
-				"Shard3",
-				"Block",
-				Vector3.new(0.4, 1.3, 0.4),
-				CFrame.new(-1.1, 0.5, -1.9),
-				Color3.fromRGB(140, 230, 255),
-				Enum.Material.Neon,
-				"orbit"
-			),
-		}, eyes(0.2, -1.2, 0.35, 0.45)),
+		anim = { style = "Twitch", speed = 1.6, amplitude = 0.6 },
+		parts = voxelModel(Grimopaille, 4.2, {
+			roles = {
+				Head = "head",
+				ArmL = "armL",
+				ArmR = "armR",
+				Tail = "tail",
+				TailLamp = "tail",
+				BookL = "pageL",
+				BookR = "pageR",
+				Ghost = "circle",
+			},
+			chain = { Tail = 0, TailLamp = 1 },
+			lights = { TLCore = Color3.fromHex("ff8a3a"), Grin3 = Color3.fromHex("ff5a30") },
+		}),
 	},
-	-- Désert mystérieux
+	{
+		-- Secret : dragon de la forêt primordiale, ailes de canopée, ramure de racines, longue queue articulée ;
+		-- modèle voxel de tools/blender/build_primordial_wyrm.py.
+		id = "PrimordialWyrm",
+		displayName = "Primordial-Wyrm",
+		rarity = "Secret",
+		zone = "EnchantedForest",
+		spawnWeight = 0.1,
+		behavior = "Blink",
+		walkSpeed = 6,
+		fleeSpeed = 14,
+		detectRadius = 32,
+		blinkDistance = NumberRange.new(20, 32),
+		blinkCooldown = 4,
+		hitbox = Vector3.new(12, 12, 13),
+		rootHeight = 6,
+		anim = { style = "Fly", speed = 1.6, amplitude = 3 },
+		parts = voxelModel(PrimordialWyrm, 6, {
+			roles = {
+				Head = "head",
+				WingL = "wingFoldL",
+				WingR = "wingFoldR",
+				Tail0 = "tail",
+				Tail1 = "tail",
+				Tail2 = "tail",
+				Tail3 = "tail",
+				Tail4 = "tail",
+				Tail5 = "tail",
+			},
+			chain = { Tail0 = 0, Tail1 = 1, Tail2 = 2, Tail3 = 3, Tail4 = 4, Tail5 = 5 },
+			lights = { Eye_L = Color3.fromHex("40f0c0"), TailMushCap = Color3.fromHex("40e0b0") },
+		}),
+	},
 	{
 		-- Petite boule de sable curieuse, une fleur de cactus sur la tête.
 		id = "Sablotin",

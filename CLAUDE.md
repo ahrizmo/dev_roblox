@@ -120,6 +120,7 @@ Nom de l'expérience / place Roblox actuelle : **Hook Hunters** (placeId 1247727
 ### Choix de conception de l'étape 4 (monstres)
 - **6 monstres originaux** dans la Forêt enchantée (un par rareté, Commun à Mythique ; le Secret viendra plus tard) :
   Mousselin, Glandouille, Lucioline, Champignard, Cerfeuillu, Sylvaure. Tout est dans `MonsterConfig`.
+  *Remplacés le 21/12/2026 par la faune voxel (voir « Faune voxel de la Forêt enchantée ») ; seul Glandouille reste.*
 - **Modèles** (`World/MonsterBuilder`) : un `Root` invisible (hitbox plus grande que le corps pour faciliter la visée,
   `PrimaryPart`, ancré, déplacé par le serveur) + des parts reliées par des `Motor6D` (attribut `Role`).
   - **Modèles Blender (prioritaires)** : générés par `tools/blender/generate_monsters.py` (lisses et détaillés ; environ 2 000 triangles max par morceau ; un objet par
@@ -304,22 +305,42 @@ Nom de l'expérience / place Roblox actuelle : **Hook Hunters** (placeId 1247727
   indispensable en voxel (tous les blocs d'une patte tournent autour de la hanche). Sans pivot : centre de la part.
 - Aperçu `Workspace.WolfGolem_Preview` (posé dans Studio pendant les essais, hors repo) : supprimé de la place le 19/12/2026.
 
-### Falotin, premier monstre voxel de la forêt (19/12/2026, d'après une image « champignon-lanterne » du porteur du projet) — à tester
-- **Falotin** (Commun, Forêt enchantée, poids 40, `Wander`, `Hop`) : champignon violet à taches cyan lumineuses, pied crème
-  moussu, yeux carrés, lanterne pendue dans le dos. ~4 studs, 92 blocs.
-- Source : `tools/blender/build_falotin.py` (re-exécutable ; `--anim` rend aussi l'animation Blender, `--norender` pour aller vite) ->
-  `assets/monsters/falotin/` (`.blend`, rendus, planche d'animation). Export :
-  `& "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" --background --factory-startup assets\monsters\falotin\falotin.blend --python tools\blender\export_voxel_model.py -- src\shared\Config\VoxelModels\Falotin.luau Falotin Falotin 1.8`
-  puis `stylua src` (le fichier généré n'est pas formaté).
-- `MonsterConfig.voxelModel(blocs, rootHeight, matériauLumineux, couleur)` (version simplifiée de l'ancienne aide de la Fonderie) :
-  groupe Blender `Head` -> rôle `head` (pivot en bas), `Extras` -> `swing` (pivot en haut), `Eyes` -> `blink`, matériau lumineux -> `glow`.
-  Matériaux `spot` / `eye` / `lamp` en Neon, `iron*` en Metal.
-- Nouveaux rôles d'animation (`MonsterVisualsController`) : `swing` (balancement autour du pivot, plus ample en marchant) et
-  `blink` (les yeux rentrent 0,15 s toutes les 4 s : un Motor6D ne peut pas écraser une part).
-- L'animation Blender (saut écrasé, rebond du chapeau, lanterne, clignement) sert d'aperçu ; en jeu, c'est l'animation en code.
-- Vérifié dans Studio (19/12/2026, via le MCP, en Play) : modèle construit (93 pièces), posé au sol, lanterne et yeux animés côté
-  client, aucune erreur. Capture d'écran impossible (vue noire) : **rendu visuel à valider par le porteur du projet**.
-  Nouvelle map : aucun monstre ne s'y promène encore (`MapMode`), il n'apparaît que dans l'ancienne forêt.
+### Faune voxel de la Forêt enchantée (21/12/2026, d'après les planches du porteur du projet) — à tester
+- **Remplace** Mousselin, Lucioline, Champignard, Cerfeuillu et Sylvaure (retirés de `MonsterConfig`, récupérables dans
+  l'historique Git). Glandouille (Peu commun, ancien style) reste en attendant un modèle voxel.
+- Monstres (zone : poids, comportement, style d'animation) : **Falotin** (Commun, 40, `Wander`, `Hop`, ~4 studs),
+  **Rune-Owl** (Rare, 13, `Flee`, `Fly`, ~4,5), **Brier-Boar** (Épique, 7, `Flee`, `Gallop`, ~5,6 × 8),
+  **Elderwood-Stag** (Légendaire, 4, `Blink`, `Gallop`, ~10), **Grimopaille** (Mythique, 1, `Blink`, `Twitch`, ~6,7),
+  **Primordial-Wyrm** (**Secret**, 0,1, `Blink`, `Fly`, ~13 de haut, 18 d'envergure).
+  Noms anglais choisis par le porteur ; « Grimopaille » remplace le nom d'origine (personnages d'une autre franchise).
+- Nouvelle map : Clairière = Falotin (6) ; Ruines = Glandouille + Rune-Owl (5) ; Bois sombre = Brier-Boar + Elderwood-Stag (4) ;
+  Arbre-mère = Grimopaille + Primordial-Wyrm (2 ; le Wyrm y a 9,1 %). Un joueur qui avait déjà reçu la
+  récompense de collection de la forêt ne la reçoit pas une seconde fois (`claimedCollections`).
+- **Sources Blender** : `tools/blender/build_<monstre>.py` (`rune_owl`, `brier_boar`, `elderwood_stag`, `grimopaille`,
+  `primordial_wyrm`, `falotin`), boîte à outils commune `tools/blender/voxel_kit.py` (blocs, groupes = articulations, pixel
+  textures, effets dans une collection `_FX` jamais exportée, 4 animations d'aperçu Move / Idle / Hook / Attack de 48 images ;
+  **image 1 = pose de repos exportée**). Sorties dans `assets/monsters/<monstre>/` (`.blend`, rendus, `anim_sheet.png`).
+  Lancer (racine) : `& "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" --background --factory-startup --python tools\blender\build_rune_owl.py -- --out assets\monsters\rune_owl`
+  (`--norender`, `--noanim` pour aller vite ; Falotin : `--anim` pour la planche).
+- **Export** : `blender ... <monstre>.blend --python tools\blender\export_voxel_model.py -- src\shared\Config\VoxelModels\<Id>.luau <Id> <Collection> <échelle>`
+  puis `stylua src`. Échelles : Falotin 1.8, RuneOwl 1.8, BrierBoar 2.2, ElderwoodStag 1.7, Grimopaille 1.9, PrimordialWyrm 2.4.
+  Chaque bloc porte `surface` (Neon si le matériau émet, Metal, Plastic) et `pivot` (origine de son groupe Blender).
+  Couleur = couleur de base du matériau (la table HEX de l'exporteur ne sert plus qu'à Lycanforge : elle forçait les yeux en
+  rouge, y compris ceux de Falotin avant le 21/12/2026).
+- `MonsterConfig.voxelModel(blocs, rootHeight, rig)` : `rig.roles` (groupe Blender -> rôle), `rig.chain` (rang des segments
+  de queue), `rig.lights` (blocs qui portent une PointLight), `rig.pivotFrom` (groupe qui tourne avec un autre, ex. yeux du hibou).
+- **Animations en jeu** (`MonsterVisualsController`, Motor6D en local) : rôles `headTurn` (tête de hibou par saccades),
+  `wingFoldL/R`, `legFL/FR/BL/BR`, `armL/R`, `tail` (queue articulée : un segment suit les précédents ; attribut `Chain`),
+  `circle` (lucioles, chat fantôme), `pageL/R` (grimoire en orbite) ; styles `Gallop`, `Fly`, `Twitch`. Trois états :
+  marche, **accroché** (`IsHooked` : se penche en arrière, tremble, ailes frénétiques, pattes plantées, queue enroulée, bras qui
+  griffent, grimoire affolé) et **réaction** 1,2 s après une fuite du mini-jeu ou une téléportation (tête levée, ailes / bras
+  déployés, patte qui frappe, coup de queue, lumières ×4, charge en `Gallop`). Les effets de particules des planches
+  (spores, pétales, ondes) ne sont pas reproduits en jeu (simple éclat de la couleur de rareté).
+- Vérifié dans Studio (21/12/2026, MCP, en Play) : chances par île affichées, aucun monstre manquant, aucune erreur ;
+  Grimopaille et Wyrm 100 % des Motor6D animés ; Brier-Boar et Elderwood-Stag visibles et animés, pose d'accroche simulée
+  (attribut posé par le serveur). Non vérifié : Rune-Owl à l'écran, une vraie capture au grappin, la réaction après fuite.
+- Ancien pipeline Falotin (source : `build_falotin.py`, utilise maintenant `voxel_kit` pour ses animations ; anciens rôles
+  `swing` / `blink` inchangés).
 
 ### Lobby de spawn : le camp des chasseurs (hors feuille de route, demandé le 19/12/2026)
 - Choix du porteur du projet : style **camp de chasseurs** ; portails vers les zones, autel d'invocation, tableau des

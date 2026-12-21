@@ -4,7 +4,7 @@ Re-exécutable (racine du repo) :
   & "C:\\Program Files\\Blender Foundation\\Blender 5.3\\blender.exe" --background --factory-startup \
       --python tools\\blender\\build_falotin.py -- --out assets\\monsters\\falotin [--norender] [--anim]
 
-Construit le modèle (collection « Falotin »), le studio, les lumières, la caméra, l'animation (48 images, boucle),
+Construit le modèle (collection « Falotin »), le studio, les lumières, la caméra, 4 animations (voxel_kit),
 rend les vues de contrôle et sauve falotin.blend. Repère : Z en haut, le monstre regarde vers -Y, pieds à Z = 0.
 Unités : 1.0 = largeur du pied (tronc). Exporter en Luau avec export_voxel_model.py (image 1 = pose de repos).
 """
@@ -296,40 +296,73 @@ bpy.context.view_layer.update()
 print("ground offset:", -minz, "mesh blocks:", sum(1 for o in col.objects if o.type == "MESH"))
 
 
-# =================================================================== ANIMATION (48 images à 24 i/s, boucle)
-def key(ob, path, frame, value, idx=None):
-    if idx is None:
-        setattr(ob, path, value)
-        ob.keyframe_insert(path, frame=frame)
-    else:
-        getattr(ob, path)[idx] = value
-        ob.keyframe_insert(path, index=idx, frame=frame)
+# =================================================================== ANIMATIONS (voxel_kit : 4 séquences de 48 images)
+# Image 1 = pose de repos (exportée). Move (petits bonds, spores dorées), Idle (oscille, lanterne qui clignote ambre /
+# émeraude), Hook (se plaque au sol, chapeau gonflé, puis rebondit en tournant), Attack (flash du chapeau, spores).
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import voxel_kit as vk  # noqa: E402
 
+GLOW["fx_spore"] = ("ffd75a", 2.0)
+vk.S.update(scene=scene, col=col, root=root, hex=HEX, glow=GLOW, texel=TEXEL)
+vk.S["fx"] = bpy.data.collections.new("Falotin_FX")
+scene.collection.children.link(vk.S["fx"])
+vk.MATS.update(MATS)
+vk.GROUPS.clear()
+k, km = vk.k, vk.km
+head, lamp, eyes = (GROUPS[n] for n in ("Head_Grp", "Extras_Grp", "Eyes_Grp"))
+spores = vk.fx_burst("FX_Spores", (0, 0.3, 0.15), 10, 0.05, "fx_spore", radius=0.6, spread_z=0.1, seed=1)
+cloud = vk.fx_burst("FX_SporeCloud", (0, -0.2, 1.2), 22, 0.07, "fx_spore", radius=1.0, spread_z=0.6, seed=2)
 
-scene.render.fps = 24
-scene.frame_start, scene.frame_end = 1, 48
-torso, head, lamp, eyes = (GROUPS[n] for n in ("Torso_Grp", "Head_Grp", "Extras_Grp", "Eyes_Grp"))
-hz, rz = head.location.z, root.location.z
-# petit saut sur place : écrasement, envol, atterrissage
-for f, z, sq in ((1, 0, 1.0), (8, 0, 0.9), (14, 0.22, 1.06), (20, 0.0, 0.88), (26, 0, 1.0), (48, 0, 1.0)):
-    key(root, "location", f, rz + z, 2)
-    key(root, "scale", f, sq, 2)
-    key(root, "scale", f, 1 + (1 - sq) * 0.5, 0)
-    key(root, "scale", f, 1 + (1 - sq) * 0.5, 1)
-# le chapeau suit avec un léger retard (rebond)
-for f, z in ((1, 0), (10, -0.04), (16, 0.05), (22, -0.06), (28, 0.02), (34, 0), (48, 0)):
-    key(head, "location", f, hz + z, 2)
-# la lanterne se balance autour de son crochet
-for f, a in ((1, 0), (12, -10), (22, 12), (32, -7), (40, 4), (48, 0)):
-    key(lamp, "rotation_euler", f, math.radians(a), 0)
-# clignement des yeux
-for f, s in ((1, 1), (38, 1), (40, 0.1), (42, 1), (48, 1)):
-    key(eyes, "scale", f, s, 2)
-for ob in (root, head, lamp, eyes):
-    for fc in ob.animation_data.action.fcurves if hasattr(ob.animation_data.action, "fcurves") else []:
-        for kp in fc.keyframe_points:
-            kp.interpolation = "BEZIER"
-scene.frame_set(1)
+# Move : trois petits bonds rebondissants, spores dorées à chaque atterrissage
+for h, f0 in enumerate((0, 16, 32)):
+    for f, z, sq in ((0, 0, 1.0), (3, 0, 0.86), (8, 0.32, 1.08), (13, 0.0, 0.9), (15, 0, 1.0)):
+        if f0 + f > 47:
+            continue
+        k(root, "Move", f0 + f, loc=(0, 0, z), scl=(1 + (1 - sq) * 0.5, 1 + (1 - sq) * 0.5, sq))
+    for f, z in ((2, -0.04), (9, 0.05), (14, -0.06)):
+        k(head, "Move", f0 + f, loc=(0, 0, z))
+    for f, a in ((4, -12), (10, 10), (15, 0)):
+        k(lamp, "Move", f0 + f, rot=(a, 0, 0))
+    vk.fx_pop(spores, "Move", f0 + 13, f0 + 15 + 6 if f0 < 32 else 46, grow=1.6, rise=(0, 0.3, 0.15))
+
+# Idle : oscille doucement de droite à gauche, lanterne et taches qui clignotent en alternance, clignement des yeux
+for f, a in ((0, 0), (12, 6), (24, 0), (36, -6), (47, 0)):
+    k(root, "Idle", f, rot=(0, a, 0))
+    k(lamp, "Idle", f, rot=(0, -a * 1.5, 0))
+for f, s in ((0, 6.0), (6, 9.0), (12, 3.0), (18, 9.0), (24, 3.0), (30, 9.0), (36, 3.0), (42, 9.0), (47, 6.0)):
+    km("lamp", "Idle", f, s)
+for f, s in ((0, 1.3), (6, 0.6), (12, 3.0), (18, 0.6), (24, 3.0), (30, 0.6), (36, 3.0), (42, 0.6), (47, 1.3)):
+    km("spot", "Idle", f, s)
+for f, s in ((0, 1), (36, 1), (38, 0.1), (40, 1)):
+    k(eyes, "Idle", f, scl=(1, 1, s))
+
+# Hook : se plaque au sol en gonflant son chapeau comme un coussin, puis rebondit en tournant, tiré vers -Y
+for f, sq, hs in ((0, 1.0, 1.0), (5, 0.72, 1.25), (22, 0.7, 1.28), (26, 1.1, 1.0)):
+    k(root, "Hook", f, scl=(1 + (1 - sq) * 0.6, 1 + (1 - sq) * 0.6, sq))
+    k(head, "Hook", f, scl=(hs, hs, 1 + (hs - 1) * 0.6))
+for f in range(6, 22, 3):
+    k(root, "Hook", f, loc=(0.03 if (f // 3) % 2 else -0.03, 0, 0))
+for f, z, y, r in ((22, 0, 0, 0), (28, 0.5, -0.5, 180), (34, 0.0, -0.9, 360), (38, 0.25, -1.2, 450),
+                   (42, 0, -1.4, 540), (47, 0, 0, 0)):
+    k(root, "Hook", f, loc=(0, y, z), rot=(0, 0, r))
+k(root, "Hook", 34, scl=(1.12, 1.12, 0.85))
+k(root, "Hook", 37, scl=1.0)
+for f, a in ((24, 0), (28, 25), (32, -25), (36, 18), (42, 0)):
+    k(lamp, "Hook", f, rot=(a, 0, 0))
+
+# Attack : flash bref du chapeau pour éblouir et nuage de poussière de spores
+for f, sq, hs in ((0, 1.0, 1.0), (6, 0.85, 0.95), (10, 1.12, 1.18), (14, 0.95, 1.0), (20, 1.0, 1.0)):
+    k(root, "Attack", f, scl=(1 + (1 - sq) * 0.5, 1 + (1 - sq) * 0.5, sq))
+    k(head, "Attack", f, scl=(hs, hs, hs))
+for f, s in ((0, 1.3), (8, 1.3), (10, 14.0), (16, 10.0), (24, 1.3)):
+    km("spot", "Attack", f, s)
+for f, s in ((0, 6.0), (8, 6.0), (10, 16.0), (18, 6.0)):
+    km("lamp", "Attack", f, s)
+for f, s in ((0, 2.6), (8, 2.6), (10, 8.0), (20, 2.6)):
+    km("eye", "Attack", f, s)
+vk.fx_pop(cloud, "Attack", 10, 34, grow=2.2, rise=(0, -0.3, 0.6), spin=(0, 0, 60))
+
+vk.finalize_anim()
 
 # =================================================================== STUDIO
 world = bpy.data.worlds.new("Studio")
@@ -437,15 +470,9 @@ if RENDER:
         bpy.ops.render.render(write_still=True)
         print("rendered", nm)
 if ANIM:
-    aim(VIEWS["front34"])
-    scene.render.resolution_x = scene.render.resolution_y = 320
-    scene.cycles.samples = 16
-    for f in range(1, 49, 2):
-        scene.frame_set(f)
-        scene.render.filepath = os.path.join(OUT, "anim", f"f{f:02d}.png")
-        bpy.ops.render.render(write_still=True)
-    scene.render.resolution_x = scene.render.resolution_y = RES
-    scene.cycles.samples = 40
+    vk.S["cam"] = cam
+    vk.S["bounds"] = vk.bounds()
+    vk.anim_sheet(OUT)
 scene.frame_set(1)
 aim(VIEWS["front34"])
 bpy.ops.wm.save_as_mainfile(filepath=blend)

@@ -62,16 +62,15 @@ local ZONES: { [string]: ZoneDef } = {
 		order = 1,
 		unlock = nil,
 		collectionReward = 1500,
-		-- Nouvelle map : biome de 4 îles. Seul Falotin y vit pour l'instant ; les nouveaux monstres de la forêt
-		-- rempliront les autres îles (Ruines : peu communs / rares, Bois sombre : épiques / légendaires,
-		-- Arbre-mère : mythique).
+		-- Nouvelle map : biome de 4 îles. Clairière : commun ; Ruines : peu commun / rare ; Bois sombre : épique /
+		-- légendaire ; Arbre-mère : mythique et secret (sur cette île, le Wyrm a 1 chance sur 11).
 		world = {
 			folder = "EnchantedForest",
 			areas = {
 				{ id = "Clearing", monsters = { "Falotin" }, maxMonsters = 6 },
-				{ id = "Ruins", monsters = {}, maxMonsters = 0 },
-				{ id = "DarkWood", monsters = {}, maxMonsters = 0 },
-				{ id = "MotherTree", monsters = {}, maxMonsters = 0 },
+				{ id = "Ruins", monsters = { "Glandouille", "RuneOwl" }, maxMonsters = 5 },
+				{ id = "DarkWood", monsters = { "BrierBoar", "ElderwoodStag" }, maxMonsters = 4 },
+				{ id = "MotherTree", monsters = { "Grimopaille", "PrimordialWyrm" }, maxMonsters = 2 },
 			},
 			secrets = {
 				-- Salle creuse dans le tronc de l'Arbre-mère (entrée par la porte du tronc)
