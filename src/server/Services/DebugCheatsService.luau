@@ -85,7 +85,8 @@ local function findLandingSpot(area: { center: Vector3, radius: number, shape: s
 			local k = math.ceil(step / 2) * (if step % 2 == 1 then 1 else -1)
 			local angle = baseAngle + k * (2 * math.pi / ANGLE_STEPS)
 			local spot = area.center + Vector3.new(math.cos(angle), 0, math.sin(angle)) * area.radius * fraction
-			local hit = Workspace:Raycast(spot + Vector3.new(0, 300, 0), Vector3.new(0, -600, 0), rayParams)
+			-- départ à 30 studs au-dessus du sol : le feuillage d'un grand arbre ne cache pas le sol en dessous
+			local hit = Workspace:Raycast(spot + Vector3.new(0, 30, 0), Vector3.new(0, -60, 0), rayParams)
 			if hit and hit.Normal.Y > 0.7 and math.abs(hit.Position.Y - area.center.Y) < 3 then
 				local boxCenter = hit.Position + Vector3.new(0, AVATAR_BOX.Y / 2 + 0.2, 0)
 				if #Workspace:GetPartBoundsInBox(CFrame.new(boxCenter), AVATAR_BOX, overlap) == 0 then

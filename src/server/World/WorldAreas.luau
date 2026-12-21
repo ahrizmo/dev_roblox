@@ -24,8 +24,9 @@ export type WorldArea = {
 local ANGLE_STEPS = 72 -- tous les 5°
 local RADIUS_STEP = 1
 local EDGE_MARGIN = 4 -- distance minimale au bord mesuré
-local GROUND_TOLERANCE = 0.6
-local COVER_HEIGHT = 40 -- un décor plus haut (feuillage) ne « bouche » pas un trou du sol -- un impact plus haut ou plus bas que TopY n'est pas le sol de l'île
+local GROUND_TOLERANCE = 0.6 -- un impact plus haut ou plus bas que TopY n'est pas le sol de l'île
+local COVER_HEIGHT = 40 -- un décor plus haut (feuillage) ne « bouche » pas un trou du sol
+local MAX_GAP = 2 -- studs sans sol tolérés d'affilée : un rayon pile sur la jointure de deux bandes passe au travers
 
 local WorldAreas = {}
 
@@ -47,6 +48,7 @@ local function measureRadius(top: Instance, cover: Instance, center: Vector3, ma
 		local angle = step / ANGLE_STEPS * 2 * math.pi
 		local direction = Vector3.new(math.cos(angle), 0, math.sin(angle))
 		local reached = 0
+		local missed = 0
 		for distance = 0, maxRadius, RADIUS_STEP do
 			local origin = Vector3.new(center.X, center.Y + 20, center.Z) + direction * distance
 			local hit = Workspace:Raycast(origin, Vector3.new(0, -40, 0), params)
@@ -57,9 +59,14 @@ local function measureRadius(top: Instance, cover: Instance, center: Vector3, ma
 					coverParams
 				)
 				if roof == nil or roof.Position.Y < center.Y + GROUND_TOLERANCE then
-					break
+					missed += RADIUS_STEP
+					if missed > MAX_GAP then
+						break
+					end
+					continue
 				end
 			end
+			missed = 0
 			reached = distance
 		end
 		shortest = math.min(shortest, reached)
