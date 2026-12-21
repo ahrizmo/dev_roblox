@@ -20,6 +20,9 @@ export type SoundName =
 	| "UiClick"
 	| "CaptureSuccess"
 	| "CaptureEscape"
+	| "MonsterRoar"
+	| "MonsterSlam"
+	| "MonsterCast"
 
 export type SoundDef = {
 	id: string, -- "rbxassetid://..." ou "" (muet)
@@ -43,6 +46,10 @@ local SOUNDS: { [SoundName]: SoundDef } = {
 	UiClick = { id = "", volume = 0.4, file = "ui_click.wav" },
 	CaptureSuccess = { id = "", volume = 0.7, file = "capture_success.wav" },
 	CaptureEscape = { id = "", volume = 0.6, file = "capture_escape.wav" },
+	-- Attaques des monstres (MonsterAttackFx) : sons placés dans le monde, sur la tête ou le Root du monstre
+	MonsterRoar = { id = "", volume = 0.8, file = "monster_roar.wav" },
+	MonsterSlam = { id = "", volume = 0.9, file = "monster_slam.wav" },
+	MonsterCast = { id = "", volume = 0.7, file = "monster_cast.wav" },
 }
 
 -- Musique d'ambiance : à choisir dans le Creator Store (onglet Audio, musiques sous licence Roblox).

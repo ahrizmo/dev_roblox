@@ -12,6 +12,25 @@ export type OwnedGrapple = {
 	level: number, -- niveau d'amélioration (1 = de base)
 }
 
+export type CampaignStats = {
+	wave: number, -- vague à jouer (>= 1)
+	bossesDefeated: number,
+	coinsEarned: number,
+	fragmentsEarned: number,
+	milestonesPaid: number, -- plus haut palier de vagues déjà récompensé (prime unique)
+}
+
+export type InfiniteStats = {
+	bestTime: number, -- secondes
+	bestKills: number,
+	bestBosses: number,
+	totalKills: number,
+	totalBosses: number,
+	coinsEarned: number,
+	fragmentsEarned: number,
+	runs: number,
+}
+
 -- Données sauvegardées d'un joueur (DataStore). Ajouter un champ = l'ajouter aussi au modèle de DataService
 -- (les profils existants le reçoivent automatiquement au chargement) ; changer un format = migration (version).
 export type PlayerData = {
@@ -38,14 +57,26 @@ export type PlayerData = {
 	processedReceipts: { [string]: number }, -- PurchaseId -> os.time() : reçus déjà accordés (idempotence)
 	-- Chantier « Map » : zones secrètes des mondes découvertes (ZoneConfig.world.secrets ; id -> os.time())
 	secretsFound: { [string]: number },
-	-- Champ de bataille : meilleure vague réussie (BattleService)
+	-- Champ de bataille : meilleure vague de campagne validée (BattleService)
 	bestWave: number,
+	-- Base individuelle : niveau (1 à BaseConfig.MAX_LEVEL) et monstres posés (numéro du socle en texte -> espèce)
+	baseLevel: number,
+	basePlacements: { [string]: string },
+	-- Champ de bataille, mode Campagne (vague en cours = reprise après une déconnexion ; repart à 1 après une défaite)
+	campaign: CampaignStats,
+	-- Champ de bataille, mode Infini (records et statistiques de farming)
+	infinite: InfiniteStats,
+	-- Missions quotidiennes (MissionService ; day = jour UTC, liste tirée par le serveur)
+	missions: { day: number, list: { { id: string, progress: number, claimed: boolean } }, bonusClaimed: boolean },
+	-- Événement hebdomadaire (EventService ; key = édition en cours)
+	event: { key: string, progress: number, claimedTiers: number },
 	-- Étape 10 : réglages (SettingsConfig.Settings)
 	settings: {
 		musicVolume: number,
 		sfxVolume: number,
 		effects: string,
 		showNames: boolean,
+		cameraShake: boolean,
 	},
 }
 

@@ -86,6 +86,21 @@ local function defaultData(): PlayerData
 		processedReceipts = {},
 		secretsFound = {},
 		bestWave = 0,
+		baseLevel = 1,
+		basePlacements = {},
+		campaign = { wave = 1, bossesDefeated = 0, coinsEarned = 0, fragmentsEarned = 0, milestonesPaid = 0 },
+		infinite = {
+			bestTime = 0,
+			bestKills = 0,
+			bestBosses = 0,
+			totalKills = 0,
+			totalBosses = 0,
+			coinsEarned = 0,
+			fragmentsEarned = 0,
+			runs = 0,
+		},
+		missions = { day = 0, list = {}, bonusClaimed = false },
+		event = { key = "", progress = 0, claimedTiers = 0 },
 		settings = table.clone(SettingsConfig.DEFAULTS) :: any,
 	}
 end

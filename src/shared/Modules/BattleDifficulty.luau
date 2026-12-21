@@ -1,0 +1,205 @@
+--!strict
+-- BattleDifficulty : règles PURES de difficulté des deux modes du champ de bataille.
+-- - Campagne : composition de chaque vague et boss de fin de vague, selon le numéro de vague (sans limite).
+-- - Infini : niveau de difficulté (temps, éliminations, boss), type de chaque apparition, intervalle, boss.
+-- Les deux modes partagent les formules de base (BattleConfig) : un ennemi du niveau infini L a les stats d'un
+-- ennemi de la vague de campagne 1 + L × WAVE_PER_LEVEL. Tout est plafonné (PV, vitesse, dégâts, résistance).
+-- Aucune API Roblox : testé automatiquement (Lune, CI). Le hasard est injecté (rng() dans [0, 1[).
+
+local BattleConfig = require(script.Parent.Parent.Config.BattleConfig)
+local BossConfig = require(script.Parent.Parent.Config.BossConfig)
+local CampaignConfig = require(script.Parent.Parent.Config.CampaignConfig)
+local InfiniteConfig = require(script.Parent.Parent.Config.InfiniteConfig)
+
+export type EnemySpec = {
+	kind: string, -- clé de BattleConfig.ENEMY_KINDS, ou "Boss"
+	hp: number,
+	speed: number, -- studs/s
+	damage: number, -- PV retirés à la base s'il passe la ligne
+	armor: number, -- part des dégâts ignorée (0..ARMOR_MAX)
+	size: number,
+	boss: boolean,
+	family: string, -- id de BossConfig si boss, sinon ""
+}
+
+export type BaseStats = {
+	hp: number,
+	speed: number,
+	damage: number,
+	armor: number,
+}
+
+type KindWeight = { read kind: string, read weight: number, read from: number }
+
+local BattleDifficulty = {}
+
+-- Stats d'un ennemi « normal » à la vague (ou vague effective) w >= 1, plafonnées
+function BattleDifficulty.baseStats(w: number): BaseStats
+	local n = math.max(0, w - 1)
+	local hp = BattleConfig.ENEMY_HP * (1 + BattleConfig.HP_LINEAR * n + BattleConfig.HP_QUADRATIC * n * n)
+	return {
+		hp = math.min(BattleConfig.HP_MAX, math.floor(hp + 0.5)),
+		speed = math.min(BattleConfig.SPEED_MAX, BattleConfig.ENEMY_SPEED + BattleConfig.SPEED_GROWTH * n),
+		damage = math.min(
+			BattleConfig.DAMAGE_MAX,
+			BattleConfig.ENEMY_DAMAGE + math.floor(n / BattleConfig.DAMAGE_STEP)
+		),
+		armor = math.min(BattleConfig.ARMOR_BASE_MAX, BattleConfig.ARMOR_GROWTH * n),
+	}
+end
+
+-- Ennemi d'un type donné à la vague effective w
+function BattleDifficulty.enemy(kind: string, w: number): EnemySpec
+	local def = BattleConfig.ENEMY_KINDS[kind] or BattleConfig.ENEMY_KINDS.Normal
+	local base = BattleDifficulty.baseStats(w)
+	return {
+		kind = if BattleConfig.ENEMY_KINDS[kind] then kind else "Normal",
+		hp = math.max(1, math.floor(base.hp * def.hpMult + 0.5)),
+		speed = math.min(BattleConfig.SPEED_MAX * 2, base.speed * def.speedMult),
+		damage = math.floor(base.damage * def.damageMult + 0.5),
+		armor = math.min(BattleConfig.ARMOR_MAX, base.armor + def.armorBonus),
+		size = def.size,
+		boss = false,
+		family = "",
+	}
+end
+
+-- Tirage pondéré d'un type parmi ceux débloqués au niveau `level`
+function BattleDifficulty.pickKind(weights: { KindWeight }, level: number, roll: number): string
+	local total = 0
+	for _, entry in weights do
+		if level >= entry.from then
+			total += entry.weight
+		end
+	end
+	local target = roll * total
+	local fallback = "Normal"
+	for _, entry in weights do
+		if level >= entry.from then
+			fallback = entry.kind
+			target -= entry.weight
+			if target < 0 then
+				return entry.kind
+			end
+		end
+	end
+	return fallback
+end
+
+-- Chances exactes de chaque type au niveau `level` (affichage et tests)
+function BattleDifficulty.kindOdds(weights: { KindWeight }, level: number): { [string]: number }
+	local total = 0
+	for _, entry in weights do
+		if level >= entry.from then
+			total += entry.weight
+		end
+	end
+	local odds = {}
+	for _, entry in weights do
+		if level >= entry.from and total > 0 then
+			odds[entry.kind] = entry.weight / total
+		end
+	end
+	return odds
+end
+
+local function bossSpec(familyIndex: number, w: number, hpMult: number, speedMult: number, damage: number): EnemySpec
+	local families = BossConfig.FAMILIES
+	local family = families[(familyIndex - 1) % #families + 1]
+	local base = BattleDifficulty.baseStats(w)
+	return {
+		kind = "Boss",
+		hp = math.max(1, math.floor(base.hp * hpMult * family.hpMult + 0.5)),
+		speed = base.speed * speedMult * family.speedMult,
+		damage = damage,
+		armor = base.armor,
+		size = family.size,
+		boss = true,
+		family = family.id,
+	}
+end
+
+-- ===== Campagne =====
+
+function BattleDifficulty.campaignCount(wave: number): number
+	return math.min(
+		CampaignConfig.COUNT_MAX,
+		math.floor(CampaignConfig.COUNT_BASE + CampaignConfig.COUNT_PER_WAVE * (wave - 1))
+	)
+end
+
+function BattleDifficulty.campaignSpawnInterval(wave: number): number
+	return math.max(
+		CampaignConfig.SPAWN_INTERVAL_MIN,
+		CampaignConfig.SPAWN_INTERVAL - CampaignConfig.SPAWN_INTERVAL_STEP * (wave - 1)
+	)
+end
+
+-- Ennemis de la vague (hors boss), dans l'ordre d'apparition
+function BattleDifficulty.campaignWave(wave: number, rng: () -> number): { EnemySpec }
+	local list = {}
+	for _ = 1, BattleDifficulty.campaignCount(wave) do
+		local kind = BattleDifficulty.pickKind(CampaignConfig.KIND_WEIGHTS, wave, rng())
+		table.insert(list, BattleDifficulty.enemy(kind, wave))
+	end
+	return list
+end
+
+-- Famille du boss de la vague : change toutes les BOSS_FAMILY_EVERY vagues, puis recommence
+function BattleDifficulty.campaignBossIndex(wave: number): number
+	return math.floor((wave - 1) / CampaignConfig.BOSS_FAMILY_EVERY) + 1
+end
+
+function BattleDifficulty.campaignBoss(wave: number): EnemySpec
+	return bossSpec(
+		BattleDifficulty.campaignBossIndex(wave),
+		wave,
+		CampaignConfig.BOSS_HP_MULT,
+		CampaignConfig.BOSS_SPEED_MULT,
+		CampaignConfig.BOSS_DAMAGE
+	)
+end
+
+-- ===== Infini =====
+
+function BattleDifficulty.infiniteLevel(elapsed: number, kills: number, bosses: number): number
+	local level = elapsed / 60 * InfiniteConfig.LEVEL_PER_MINUTE
+		+ kills * InfiniteConfig.LEVEL_PER_KILL
+		+ bosses * InfiniteConfig.LEVEL_PER_BOSS
+	return math.clamp(level, 0, InfiniteConfig.LEVEL_MAX)
+end
+
+-- Vague de campagne équivalente au niveau infini L
+function BattleDifficulty.infiniteWave(level: number): number
+	return 1 + level * InfiniteConfig.WAVE_PER_LEVEL
+end
+
+function BattleDifficulty.infiniteSpawnInterval(level: number): number
+	return math.max(
+		InfiniteConfig.SPAWN_INTERVAL_MIN,
+		InfiniteConfig.SPAWN_INTERVAL - InfiniteConfig.SPAWN_STEP * level
+	)
+end
+
+function BattleDifficulty.infiniteEnemy(level: number, roll: number): EnemySpec
+	local kind = BattleDifficulty.pickKind(InfiniteConfig.KIND_WEIGHTS, level, roll)
+	return BattleDifficulty.enemy(kind, BattleDifficulty.infiniteWave(level))
+end
+
+-- Secondes de jeu auxquelles le boss n° rank (1, 2, 3…) arrive
+function BattleDifficulty.infiniteBossTime(rank: number): number
+	return InfiniteConfig.BOSS_FIRST + InfiniteConfig.BOSS_INTERVAL * (rank - 1)
+end
+
+function BattleDifficulty.infiniteBoss(level: number, rank: number): EnemySpec
+	local effective = math.min(InfiniteConfig.LEVEL_MAX, level + rank * InfiniteConfig.BOSS_RANK_LEVELS)
+	return bossSpec(
+		rank,
+		BattleDifficulty.infiniteWave(effective),
+		InfiniteConfig.BOSS_HP_MULT,
+		InfiniteConfig.BOSS_SPEED_MULT,
+		InfiniteConfig.BOSS_DAMAGE
+	)
+end
+
+return table.freeze(BattleDifficulty)

@@ -1,0 +1,92 @@
+--!strict
+-- BattleFx : effets locaux du champ de bataille (aucun remote envoyé, purement visuel).
+-- - Destruction d'une base (BattleEvent "BaseDestroyed", vu par tous les joueurs proches) : éclair, cubes de débris
+--   projetés, base masquée localement (LocalTransparencyModifier) jusqu'à "BaseRebuilt".
+-- - Reconstruction : la base réapparaît avec quelques cubes qui montent.
+-- Effets réduits (QualityManager) : moins de cubes. Rien au-delà de MAX_DISTANCE de la caméra.
+
+local Debris = game:GetService("Debris")
+local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
+
+local QualityManager = require(script.Parent.QualityManager)
+
+local MAX_DISTANCE = 350
+local DEBRIS_COUNT = 26
+local DEBRIS_LIFETIME = 2.5
+
+local BattleFx = {}
+
+local function nearCamera(position: Vector3): boolean
+	local camera = Workspace.CurrentCamera
+	return camera ~= nil and (camera.CFrame.Position - position).Magnitude <= MAX_DISTANCE
+end
+
+local function cube(position: Vector3, size: number, color: Color3, neon: boolean): Part
+	local part = Instance.new("Part")
+	part.Size = Vector3.one * size
+	part.CFrame = CFrame.new(position)
+	part.Color = color
+	part.Material = if neon then Enum.Material.Neon else Enum.Material.SmoothPlastic
+	part.CanCollide = false
+	part.CanTouch = false
+	part.CanQuery = false
+	part.CastShadow = false
+	return part
+end
+
+function BattleFx.baseDestroyed(base: BasePart)
+	base.LocalTransparencyModifier = 1
+	local center = base.Position
+	if not nearCamera(center) then
+		return
+	end
+	-- Éclair
+	local flash = cube(center, 2, Color3.fromRGB(255, 170, 60), true)
+	flash.Shape = Enum.PartType.Ball
+	flash.Anchored = true
+	flash.Transparency = 0.2
+	flash.Parent = Workspace
+	TweenService:Create(flash, TweenInfo.new(0.5), { Size = Vector3.one * 22, Transparency = 1 }):Play()
+	Debris:AddItem(flash, 0.6)
+	-- Débris aux couleurs de la base
+	local random = Random.new()
+	for _ = 1, QualityManager.burstCount(DEBRIS_COUNT) do
+		local offset = Vector3.new(
+			random:NextNumber(-0.5, 0.5) * base.Size.X,
+			random:NextNumber(0, 0.5) * base.Size.Y,
+			random:NextNumber(-0.5, 0.5) * base.Size.Z
+		)
+		local piece = cube(center + offset, random:NextNumber(0.6, 1.8), base.Color, random:NextNumber() < 0.2)
+		piece.Anchored = false
+		piece.AssemblyLinearVelocity =
+			Vector3.new(random:NextNumber(-25, 25), random:NextNumber(25, 55), random:NextNumber(-25, 25))
+		piece.AssemblyAngularVelocity = random:NextUnitVector() * 10
+		piece.Parent = Workspace
+		Debris:AddItem(piece, DEBRIS_LIFETIME)
+	end
+end
+
+function BattleFx.baseRebuilt(base: BasePart)
+	base.LocalTransparencyModifier = 0
+	local center = base.Position
+	if not nearCamera(center) then
+		return
+	end
+	local random = Random.new()
+	for _ = 1, QualityManager.burstCount(10) do
+		local start = center
+			+ Vector3.new(random:NextNumber(-0.5, 0.5) * base.Size.X, -1, random:NextNumber(-0.5, 0.5) * base.Size.Z)
+		local piece = cube(start, 0.8, Color3.fromRGB(140, 255, 160), true)
+		piece.Anchored = true
+		piece.Parent = Workspace
+		TweenService:Create(
+			piece,
+			TweenInfo.new(0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+			{ Position = start + Vector3.new(0, 8, 0), Transparency = 1 }
+		):Play()
+		Debris:AddItem(piece, 0.9)
+	end
+end
+
+return BattleFx

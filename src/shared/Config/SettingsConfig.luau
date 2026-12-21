@@ -9,6 +9,7 @@ export type Settings = {
 	sfxVolume: number, -- 0 à 1
 	effects: Effects, -- "auto" : réduits sur téléphone / tablette, complets sur PC et console
 	showNames: boolean, -- noms des monstres au-dessus d'eux
+	cameraShake: boolean, -- tremblement de caméra (coups de queue, sabots...) ; désactivable par confort
 }
 
 local DEFAULTS: Settings = {
@@ -16,6 +17,7 @@ local DEFAULTS: Settings = {
 	sfxVolume = 1,
 	effects = "auto",
 	showNames = true,
+	cameraShake = true,
 }
 
 local SettingsConfig = {
@@ -34,7 +36,7 @@ function SettingsConfig.validate(key: unknown, value: unknown): boolean
 		return isVolume(value)
 	elseif key == "effects" then
 		return value == "auto" or value == "full" or value == "low"
-	elseif key == "showNames" then
+	elseif key == "showNames" or key == "cameraShake" then
 		return typeof(value) == "boolean"
 	end
 	return false

@@ -237,7 +237,7 @@ Nom de l'expérience / place Roblox actuelle : **Hook Hunters** (placeId 1247727
   clients bornés à 32 caractères. Audit de tous les handlers : types, valeurs, droits, débit.
 
 ### Choix de conception de l'étape 10 (finitions, mobile) — première partie
-- **Options** (menu « ⚙ Options », `SettingsController`, `UI/SettingsPanel`) : volume musique et effets (pas de 10 %),
+- **Options** (menu « ⚙ Options », `SettingsController`, `UI/SettingsPanel`) : volume musique et effets (pas de 10 %), tremblement de caméra,
   effets visuels Auto / Complets / Réduits, noms des monstres. Appliquées tout de suite côté client, validées et
   sauvegardées par `SettingsService` (champ `settings` du profil, `SettingsConfig` pur et testé).
 - **Effets réduits** (`Effects/QualityManager`, local au client) : particules, feux et lumières coupés, monstres animés
@@ -311,7 +311,8 @@ Nom de l'expérience / place Roblox actuelle : **Hook Hunters** (placeId 1247727
 - Monstres (zone : poids, comportement, style d'animation) : **Falotin** (Commun, 40, `Wander`, `Hop`, ~4 studs),
   **Rune-Owl** (Rare, 13, `Flee`, `Fly`, ~4,5), **Brier-Boar** (Épique, 7, `Flee`, `Gallop`, ~5,6 × 8),
   **Elderwood-Stag** (Légendaire, 4, `Blink`, `Gallop`, ~10), **Grimopaille** (Mythique, 1, `Blink`, `Twitch`, ~6,7),
-  **Primordial-Wyrm** (**Secret**, 0,1, `Blink`, `Fly`, ~13 de haut, 18 d'envergure).
+  **Primordial-Wyrm** (**Secret**, 0,1, `Blink`, `Fly`, ~20 studs de haut, 27 d'envergure, 25 de long ; refait le
+  21/12/2026 au plus près de la planche du porteur, 393 blocs, échelle d'export 2.4 ; en jeu : maillages texturés, voir plus bas).
   Noms anglais choisis par le porteur ; « Grimopaille » remplace le nom d'origine (personnages d'une autre franchise).
 - Nouvelle map : Clairière = Falotin (6) ; Ruines = Glandouille + Rune-Owl (5) ; Bois sombre = Brier-Boar + Elderwood-Stag (4) ;
   Arbre-mère = Grimopaille + Primordial-Wyrm (2 ; le Wyrm y a 9,1 %). Un joueur qui avait déjà reçu la
@@ -335,33 +336,190 @@ Nom de l'expérience / place Roblox actuelle : **Hook Hunters** (placeId 1247727
   marche, **accroché** (`IsHooked` : se penche en arrière, tremble, ailes frénétiques, pattes plantées, queue enroulée, bras qui
   griffent, grimoire affolé) et **réaction** 1,2 s après une fuite du mini-jeu ou une téléportation (tête levée, ailes / bras
   déployés, patte qui frappe, coup de queue, lumières ×4, charge en `Gallop`). Les effets de particules des planches
-  (spores, pétales, ondes) ne sont pas reproduits en jeu (simple éclat de la couleur de rareté).
+  (spores, pétales, ondes) ne sont pas reproduits en jeu (simple éclat de la couleur de rareté), **sauf pour le
+  Primordial-Wyrm** (voir ci-dessous).
+- **Effets d'attaque du Primordial-Wyrm** (21/12/2026, demandés par le porteur, à valider à l'écran) :
+  `Effects/MonsterAttackFx` (profils par monstre, couleurs de la planche : sève `9aff6a`, feuilles `6ab84a`, runes `60ffc0`),
+  appelé par `MonsterVisualsController` et `BattleController`. **Réaction** : éclat de runes + lumière à la tête (0,15 s),
+  puis au coup de queue (0,85 s) onde de choc de cubes de sève au sol (rayon 18) + cubes de lianes projetés ; **accroché** :
+  spirale de 28 cubes feuilles / sève autour du monstre ; **champ de bataille** : projectile de sève avec traînée + impact
+  (le serveur ajoute l'id du monstre en 4e argument de `BattleShot`). Cubes Neon (style voxel) dans `Workspace.MonsterFx`,
+  40 % des cubes en effets réduits. Vérifié en Play (MCP) : les 3 effets à l'écran, sol trouvé sous la queue, aucune pièce
+  restante, aucune erreur, effets réduits (12 et 13 cubes). Ajouter un autre monstre = une entrée dans `PROFILES`.
+- **Effets d'attaque étendus** (21/12/2026, demandés par le porteur, **non testés dans Studio**) : chaque profil de
+  `PROFILES` est une liste d'**événements datés** (point d'ancrage `head` / `tail` / `legFL` / `root` / `front`, projeté au sol
+  ou non ; éclat, lumière, onde de choc, gerbe de cubes, racines, secousse, son) + une bourrasque (accroché) + un projectile
+  (champ de bataille). **Brier-Boar** : terre soulevée, puis coup de boutoir et gerbe d'épines vers l'avant (0,6 s) ;
+  **Elderwood-Stag** : runes dorées, puis sabot abattu (0,55 s) avec racines lumineuses en cercle et pétales ;
+  **Grimopaille** : gueule éblouissante, puis corbeaux de paille qui s'envolent et runes violettes.
+  **Secousse de caméra** (`Effects/CameraShake`, appliquée après la caméra de Roblox puis retirée, jamais de dérive) aux
+  impacts au sol, atténuée avec la distance (Wyrm 45 studs, Cerf 28, Sanglier 22) ; option « Tremblement de caméra »
+  (`settings.cameraShake`, activée par défaut, complétée dans les anciens profils par `reconcile`).
+  **Sons** `MonsterRoar`, `MonsterSlam`, `MonsterCast` (générés : `monster_*.wav`, ids à renseigner dans `SoundConfig`), joués
+  en 3D sur la tête ou le Root.
 - Vérifié dans Studio (21/12/2026, MCP, en Play) : chances par île affichées, aucun monstre manquant, aucune erreur ;
   Grimopaille et Wyrm 100 % des Motor6D animés ; Brier-Boar et Elderwood-Stag visibles et animés, pose d'accroche simulée
   (attribut posé par le serveur). Non vérifié : Rune-Owl à l'écran, une vraie capture au grappin, la réaction après fuite.
+- **Monstres en maillages texturés** (Primordial-Wyrm, 21/12/2026, demandé « au plus près » de la planche) : le même
+  `.blend` est exporté par `tools/blender/export_monster_mesh.py` en **un maillage par articulation** (blocs joints, sans
+  biseau) + un maillage `_Glow` (blocs lumineux, Neon en jeu), la texture pixel de tous les blocs cuite dans **un atlas
+  1024** (`assets/monsters/<monstre>/mesh/` : `.glb`, `_atlas.png`, `_mesh.json`). Publié en asset Model par Open Cloud sur
+  le compte du porteur (Wyrm : asset 131299934701294, texture 131247581726275), inséré une fois dans Studio pour relever les
+  ids (`mesh/mesh_ids.json`), puis `py tools/blender/make_monster_mesh_data.py src/server/World/MonsterMeshData.luau <_mesh.json> <mesh_ids.json>`
+  (généré, ne pas éditer ; repère identique à `export_voxel_model.py`, aucune rotation à l'import). `World/MonsterMeshBuilder`
+  précharge les meshes au démarrage (`MonsterService.start`) et construit 16 MeshParts au lieu de 393 Parts ; rôles
+  d'animation pris dans `MonsterDef.rig`. Pas encore chargé ou mesh introuvable : repli sur les blocs (`VoxelModels`).
+  **Toute retouche du modèle = ré-exporter, republier (nouvel asset) et régénérer les ids.** Proportions calées sur les
+  silhouettes de la planche (tête remontée, ailes resserrées). Vérifié en Play : 16 maillages animés, texture visible,
+  pose d'accroche ; rendu à valider par le porteur.
 - Ancien pipeline Falotin (source : `build_falotin.py`, utilise maintenant `voxel_kit` pour ses animations ; anciens rôles
   `swing` / `blink` inchangés).
 
-### Champ de bataille : défense de voie (21/12/2026, version fonctionnelle, branche `feature/battlefield`) — à tester
-- Demandé par le porteur du projet (« purement fonctionnel, pas besoin d'esthétique ») ; lève, pour ce mode, la règle
-  « aucun système de combat pendant le chantier Map ». Nouvelle map seulement (`Workspace.Map.BattleArena`, 6 voies).
-- **Prendre une voie** : invite « Défendre cette voie » sur la base (`LaneBase`) ; une voie par joueur, un joueur par voie.
-  S'éloigner à plus de 220 studs de sa base pendant 5 s (retour au hub, mort, chute) libère la voie.
-- **Poser** : invite de chaque emplacement (`LaneSlot`, visible seulement sur sa voie, réglage local) -> fenêtre de choix.
-  Seules les **espèces capturées** (bestiaire) sont posables, chacune une fois par voie ; force selon la rareté
-  (`BattleConfig.DEFENDERS` : dégâts, portée, recharge). Les défenseurs réutilisent `MonsterBuilder` (tag `Grabbable` retiré).
-- **Vagues** (bouton « Lancer la vague ») : ennemis en Parts unies, apparus sur `LaneEnemySpawn`, en ligne droite jusqu'à
-  `LaneDefenseLine` (vitesse et PV croissants ; gros ennemi en dernier toutes les 5 vagues). Chaque monstre frappe l'ennemi
-  à portée le plus avancé (coup instantané, trait local `BattleShot`). Ennemi qui passe = PV de la base en moins
-  (20 au départ) ; base à 0 = partie remise à zéro (monstres gardés).
-- **Récompenses** : pièces à chaque vague réussie (`waveReward`) + meilleure vague sauvegardée (`bestWave`, champ ajouté
-  avec sa valeur par défaut, sans migration).
-- Code : `Config/BattleConfig`, `Modules/BattleLogic` (pur, 6 tests Lune), `Services/BattleService`,
-  `Controllers/BattleController`, `UI/BattleHud` ; remotes `RequestBattleAction`, `BattleUpdated`, `BattleShot` (non fiable) ;
-  ennemis et défenseurs dans `Workspace.BattleRuntime`. Menu « 🧪 Test » : bouton « Bestiaire complet ».
-- Vérifié dans Studio (21/12/2026, MCP, en Play) : prise de voie, invites des emplacements, refus des poses invalides,
-  vagues 1 à 5 (gros ennemi), pièces et record, défaite, Quitter, fenêtre de choix. Non vérifié : à plusieurs joueurs,
-  sur mobile, le ressenti (équilibrage des vagues).
+### Champ de bataille : modes Campagne et Infini (21/12/2026, architecture validée par le porteur) — code fait, **à tester**
+Remplace la version fonctionnelle à vagues manuelles (branche `feature/battlefield`). Choix du porteur : ressources =
+pièces + fragments seulement ; ennemis normaux qui passent = PV de la base en moins, base détruite à 0 PV **ou** dès qu'un
+boss passe ; campagne reprise à la vague sauvegardée ; plus d'invite « Défendre cette voie » (accès par les entrées du hub).
+- **Rejoindre** : entrée du hub taguée `BattleModeEntrance` (BasePart ou Model avec PrimaryPart, attribut `Mode` =
+  `Campaign` | `Infinite`) -> invite « Rejoindre » -> première voie libre, téléportation devant sa base ; « Quitter » ramène
+  à l'entrée. Une voie par joueur, un joueur par voie, autant de voies que de `LaneBase` (8 prévues). Entrées
+  construites le 21/12/2026 (`Hub.BattleEntrances`, deux portiques dans le vallon de l'allée nord, Z −100 ; détail dans
+  `docs/map-log.md`) ; aussi dans le menu « 🧪 Test » : « Rejoindre : Campagne / Mode infini ».
+- **Règle commune** : les monstres posés ne meurent jamais, n'ont pas de PV, ne sont jamais ciblés ; ennemis et boss ne
+  font qu'avancer vers la base. Pose inchangée (espèces capturées, une fois par voie, force selon la rareté).
+- **Campagne** : Setup -> Commencer -> vague (ennemis un par un, types débloqués au fil des vagues) -> tous éliminés ou
+  passés -> annonce + **boss obligatoire** -> boss vaincu = vague validée (récompenses, `campaign.wave` + 1, `bestWave`) ->
+  pause de 5 s (« Vague suivante » pour passer) -> vague suivante. Base remise à 20 PV à chaque vague. Défaite : animation
+  de destruction, ennemis supprimés, reconstruction 4 s, retour à la vague 1. Formules sans limite de vague (PV en
+  polynôme du 2e degré, plafonds de vitesse, dégâts, résistance).
+- **Infini** : apparitions continues (type tiré selon le niveau, 25 ennemis vivants au plus par voie), niveau = temps +
+  éliminations + boss (plafonné à 100), boss à 2 min puis toutes les 3 min (annoncé 10 s avant, familles en rotation,
+  +5 PV à la base quand il tombe). Défaite -> écran de résultat (durée, éliminations, boss, pièces, fragments, records) ->
+  « Rejouer ». Gains versés pendant la partie (pièces par paquets de 3 s, fragments tout de suite) : rien n'est perdu.
+  Anti-farm passif : 30 min sans action ni déplacement = gains × 0,25, sans fragments.
+- **Boss** (`BossConfig`, 5 familles originales en blocs) : Roc-Titan (armure par moments), Ruchemère (sbires),
+  Brumorphe (intouchable par moments), Verdhydre (régénération), Tonnebélier (charge). Capacités limitées au camp ennemi.
+- **Récompenses** (`BattleRewardConfig`) : campagne = chaque boss (pièces selon la vague, fragments toutes les 5 vagues,
+  butin rare 5 à 15 %, chance affichée) + **prime unique par palier de 10 vagues** (`campaign.milestonesPaid`) ; infini =
+  chaque élimination (2 à 15 pièces × type ; élite × 5, Chapardeur doré × 25 + fragments), boss (100 à 2 500 pièces,
+  fragments, rare 15 %). Pièces : `CurrencyService` ; fragments : `InventoryService.addFragments`.
+- **Sauvegarde** (champs ajoutés avec valeurs par défaut, sans migration) : `campaign` = { wave, bossesDefeated, coinsEarned,
+  fragmentsEarned, milestonesPaid } ; `infinite` = { bestTime, bestKills, bestBosses, totalKills, totalBosses, coinsEarned,
+  fragmentsEarned, runs } ; `bestWave` gardé (meilleure vague de campagne).
+- **Code** : configs `BattleConfig` (commun : types d'ennemis, formules, défenseurs), `CampaignConfig`, `InfiniteConfig`,
+  `BossConfig`, `BattleRewardConfig` ; règles pures `BattleLogic`, `BattleDifficulty`, `BattleRewards` (11 tests Lune :
+  fréquences = chances affichées, plafonds, palier payé une fois) ; serveur `Services/BattleService` (voies, entrées,
+  pose, coups, base) + `Battle/` (`EnemyRuntime` ennemis et capacités, `CampaignMode`, `InfiniteMode`, `BattleNet`
+  messages et versements, `BattleTypes`) ; client `BattleController`, `UI/BattleHud` (bandeau par mode, barre du boss,
+  annonces, résultats), `Effects/BattleFx` (destruction / reconstruction de la base, vue par tous). Remotes :
+  `RequestBattleAction` (Place, Remove, Start, Next, Restart, Leave), `BattleUpdated`, `BattleEvent` (nouveau), `BattleShot`.
+  `BattleService.WaveCleared` (missions) est déclenché à chaque vague de campagne validée.
+- **Lien avec « Bases individuelles »** (section suivante, autre chantier) : les voies sont lues par les mêmes tags, donc
+  les bases générées remplaceront les voies sans changer ce code. À trancher avec le porteur : `SLOTS_PER_LANE` (6) passe
+  à 8 et les socles débloqués par niveau ; « attribution automatique de la base à l'arrivée » contre entrées du hub.
+- Vérifié : preflight complet (StyLua, Selene, 48 tests Lune, sourcemap, luau-lsp strict). **Testé en Play via le MCP
+  (21/12/2026, à valider par le porteur)** : rejoindre par les deux portiques, pose, vague 1 (5 ennemis) -> boss Roc-Titan
+  -> vague validée (+60 pièces) -> pause -> vague 2 ; défaite (ennemis qui passent = PV en moins, boss qui passe = base
+  détruite) -> reconstruction -> vague 1 ; Infini : apparitions continues, 24 éliminations, niveau 2, pièces versées
+  pendant la partie, boss annoncé à 110 s, défaite -> résultat + « Rejouer » (refusé sans défenseur) ; « Quitter » ;
+  aucune erreur. Non testé : capacités des 4 autres boss, paliers de 10 vagues, butin rare, inactivité, plusieurs
+  joueurs, effets visuels à l'écran. Équilibrage : le boss (vitesse × 0.55) marche ~35 s avant d'être à portée.
+
+### Bases individuelles + mécanicien (demande du 21/12/2026) — plan global et base **validés**, **chantier terminé et validé** (étapes 1 à 7, 21/12/2026)
+Méthode imposée par le porteur : analyse → plan global → base détaillée → 1 base construite → améliorations →
+reproduction → tests ; **attendre la validation à chaque étape**. Remplace les 6 voies actuelles de `BattleArena`.
+- **Plan validé** : 8 parcelles parallèles nord → sud de 56 × 300 studs, entraxe 60 (centres X −210 à 210), séparation 4 ;
+  extension à 12 : X ±270 et ±330. Par parcelle : grotte d'apparition (Z −503…−523), route droite de 10 de large jusqu'à la
+  ligne de défense (Z −271), 8 socles 12 × 12 en 2 colonnes de 4 de part et d'autre de la route (X ±16, Z −280 / −298 /
+  −316 / −334, jamais sur la route), base Z −271…−241 avec atelier du mécanicien au coin ouest, promenade existante (Y 8.2).
+  Îlot à agrandir, `LobbyConfig.HUB_AREA` à repousser vers Z −560.
+- Niveaux 1 à 8 = 1 à 8 socles utilisables ; prix proposés (pièces, niveaux 2 à 8) : 250, 800, 2 000, 5 000, 12 000,
+  28 000, 60 000. Attribution automatique de la base à l'arrivée ; propriétaire décidé par le serveur seul
+  (`RequestBaseUpgrade` sans argument) ; champs de sauvegarde prévus `baseLevel`, `basePlacements`.
+- Architecture prévue : `BaseConfig` + `BaseLogic` (purs, testés), `BaseService`, `BattleService` adapté, `BaseController`,
+  `UI/BaseUpgradePanel`. Proposé (non tranché) : monstres posés plafonnés à 12 studs ; mode Campagne = chantier séparé.
+- **Conception d'une base validée** (21/12/2026) : estrade Y 2.65 (4 marches de 0.6 de chaque côté du cœur), cœur sur la
+  ligne de défense, escalier de 10 marches vers la promenade sous une arche + enseigne « BASE N » / propriétaire, atelier
+  + mécanicien au coin sud-ouest, jardin à l'est ; socles débloqués en alternant gauche / droite depuis la base ; décors de
+  niveau dans `Tiers/Tier2…Tier8` (attribut `Tier`).
+- **Générateur** : `tools/studio/build_base.luau` (hors Rojo, ne tourne pas en jeu) construit `Workspace.Map.Bases.Base<N>`
+  à l'identique pour chaque parcelle (~335 pièces, 9 lumières). À lancer via le MCP `execute_luau` en Edit :
+  `local BaseBuilder = (function() <fichier> end)() ; return BaseBuilder.build(N)` (`{ replace = true }` pour refaire) ;
+  aussi `overlaps(N)` (ce qui gêne dans `Workspace.Map`, sans rien modifier), `audit(N)` (faces superposées),
+  `clearance(N)` (hauteur libre < 7.5). Tags posés : `LaneBase`, `LaneSlot` (+ `Slot`), `LaneDefenseLine`,
+  `LaneEnemySpawn`, `BaseCore`, `BaseMechanic`, `BaseArrival`, `DecorSpin` ; attribut `Lane` sur `Base<N>`.
+  Vérifié hors ligne (Lune + émulation Roblox) : 8 bases construites, 0 face superposée, rien sur la route ni hors
+  parcelle. **Base 4 construite dans Studio** (21/12/2026, version de place 191, validée par le porteur le 21/12/2026) :
+  `Lane2`…`Lane4` et `Walls.Separator_2/3` de `BattleArena` supprimés, balcon et `EnemyCliff` coupés en `_W` / `_E`
+  autour de la parcelle (X −60…0) ; état d'avant = version de place 189 (pas de copie `.rbxm`). Contrôles : 0 face
+  superposée, hauteur libre seulement sous des objets hors passage, test à pied OK (avatar max). `BattleService` voit
+  maintenant 4 voies (1, 5, 6 + base 4). Lancement : générateur mappé temporairement par Rojo dans `ServerStorage`
+  (Studio refuse `HttpService` vers 127.0.0.1), puis `require`.
+
+- **Étape 5 : améliorations (21/12/2026, choix du porteur : base attribuée à l'arrivée)** :
+  - `BaseConfig` (niveaux 1 à 8, prix 250 / 800 / 2 000 / 5 000 / 12 000 / 28 000 / 60 000 pièces, décor de chaque niveau) et
+    `BaseLogic` (pur : `clampLevel`, `slotsFor`, `isSlotUnlocked`, `nextCost`, `canUpgrade`, `sanitizePlacements` ; 4 tests Lune).
+  - `BaseService` (enregistré après `BattleService`) : lit `Workspace.Map.Bases.Base<N>` (attribut `Lane`), attribue la base libre
+    de plus petit numéro au chargement du profil, la libère au départ. Attributs répliqués `OwnerUserId` (0 = libre) et
+    `BaseLevel` ; enseigne = `DisplayName` ; décors `Tier2…TierN` et anneaux des socles débloqués visibles, cadenas des autres ;
+    ce qui est caché est rangé dans `ServerStorage.HiddenBaseDecor` (non répliqué).
+  - **Mécanicien privé** : invite `MechanicPrompt` (attribut `BaseAction` = `Mechanic`) ; le serveur vérifie que celui qui la
+    déclenche est le propriétaire, puis envoie `BaseUpdated` avec `open = true`. `RequestBaseUpgrade` **sans argument**
+    (tout argument est ignoré) : base = `baseOf[player]`, distance au mécanicien ≤ 25, solde, débit par
+    `CurrencyService.spend`, `baseLevel` + 1, débit limité (3 / 4 s).
+  - Sauvegarde : `baseLevel` (1) et `basePlacements` (numéro du socle en texte -> espèce), sans migration.
+  - `BattleService` : la voie d'un joueur = celle de SA base (plus de « première voie libre ») ; `SLOTS_PER_LANE` = 8 ; pose
+    refusée au-delà de `BaseService.slotsFor` ; poses mémorisées et rétablies en rejoignant un mode ; `BattleState.unlockedSlots`.
+  - Client : `BaseController` (masque les invites des mécaniciens des autres bases, fenêtre cachée `base`),
+    `UI/BaseUpgradePanel` ; `BattleController` ne montre que les invites des socles débloqués de sa voie.
+  - **Testé en Play via le MCP (un joueur)** : base 4 attribuée (propriétaire, niveau 1, 7 cadenas, aucun décor), amélioration
+    refusée sans pièces puis accordée (250, Tier2 visible, cadenas 2 retiré), 5 demandes d'affilée sans solde suffisant
+    refusées, demande loin du mécanicien refusée (avec de faux arguments), socle 3 refusé au niveau 2, poses sur 1 et 2
+    gardées après « Quitter » puis rétablies, seules les invites des socles 1 et 2 visibles, aucune erreur.
+    **Non testé** : ouverture de la fenêtre par l'invite (à faire à la main), plusieurs joueurs (une seule base construite),
+    sauvegarde réelle (Studio sans accès aux API).
+  - Étape 5 validée par le porteur le 21/12/2026.
+- **Étape 6 : reproduction (21/12/2026, version de place 195 ; avant : 193)** : bases 1, 2, 3, 5, 6, 7, 8 générées par
+  `build(N)` (335 pièces chacune, 0 face superposée), dessous rocheux `Bases.Underside` (`buildUnderside()`, 10 pièces) sous
+  les parties qui dépassent de `BattleIsland` (X ±167, Z −523). Retirés : `BattleArena.Lane1/5/6`, `Walls`, `Balcony`,
+  `EnemyCliff_W/E` et les terrasses `Surroundings.HillW_1…3` / `HillE_1…3` (copie
+  `assets/map-backups/BattleArena_v193_old_lanes.rbxm`, tags dans `_BackupTags`, vérifiée avec Lune). `BattleArena` ne
+  contient plus que `BattleIsland`. `LobbyConfig.HUB_AREA.minZ` = −560 (fond des bases). Promenade continue de X −240 à 240,
+  le pont du hub y arrive en X 0. 8 `LaneBase`, 64 `LaneSlot`, 8 mécaniciens. Testé en Play : marche avec l'avatar max du
+  pont à la promenade, base 1 (escalier, mécanicien, marches avant, champ, grotte), promenade entière jusqu'à la base 8
+  (escalier, socles, grotte) ; base 1 attribuée au joueur, campagne lancée sur sa voie (vague 1, 5 ennemis) ; aucune
+  erreur.
+- **Étape 7 : tests multijoueur (21/12/2026, Studio « Clients and Servers », 2 joueurs, pilotés par le MCP)** : bases 1 et 2
+  attribuées (enseignes Player1 / Player2), chacun ne voit que l'invite de SON mécanicien ; Player2 devant le mécanicien de
+  la base 1 : amélioration avec faux arguments refusée (« Parle au mécanicien de ta base »), invite forcée et déclenchée
+  refusée par le serveur (« Ce mécanicien travaille pour Player1. », aucune fenêtre) ; Player1 : fenêtre ouverte par
+  l'invite, niveau 2 (base 2 inchangée, décor Tier2 seulement chez lui) ; Campagne (base 1) et Infini (base 2) en même temps,
+  ennemis et défenseurs chacun sur sa voie, socle verrouillé refusé chez Player2 ; départ de Player2 : base 2 « Libre »,
+  décors retirés, voie vidée, partie de Player1 continue ; aucune erreur. Non testé : 8 joueurs, 9e joueur sans base,
+  sauvegarde réelle (accès aux API désactivé dans Studio).
+
+### Comptoirs des boutiques, missions et événements (21/12/2026, demandés par le porteur) — code fait, **à tester dans Studio**
+- **Invites des comptoirs** : `LobbyService` pose une invite `ShopPrompt` (attribut `LobbyAction` = `Shop`, + `ShopId` / `Wing`)
+  sur chaque pièce taguée `ShopCounter` de la nouvelle map ; `LobbyController` ouvre la fenêtre indiquée par
+  `LobbyConfig.SHOP_COUNTERS` (clé `ShopId` ou `ShopId:Wing`). Le serveur ignore l'action (aucun achat par l'invite).
+  Fenêtres sans bouton dans la barre (`MenuEntry.hidden`) : `grappleStore`, `upgrades`, `cosmetics`, `missions`, `events` ;
+  invocation gratuite -> `gacha`, Premium -> `shop`, Bestiaire -> `bestiary`. Monument des classements : pas de comptoir.
+- **Magasin de grappins** (`UI/GrappleStorePanel`) : catalogue des 7 grappins, stats, équiper, échange de fragments
+  (achat direct, sans hasard) ; lien vers l'invocation. **Atelier** (`UI/UpgradesPanel`) : grappins possédés, équipé en
+  premier, stats niveau actuel -> suivant, coût. **Boutique cosmétique** (`ShopPanel.renderCosmetics`) : styles en achat
+  direct seulement (aucune probabilité à afficher : rien d'aléatoire ici).
+- **Missions quotidiennes** (`MissionConfig`, `Modules/MissionLogic` purs et testés, `MissionService`) : 3 missions par jour
+  (minuit UTC, vrai délai), au plus une par groupe, tirées par le serveur ; progression via `CaptureService.Captured`,
+  `GachaService.Pulled`, `BattleService.WaveCleared`, `InventoryService.Upgraded` ; récompense en pièces par mission +
+  coffre (500 pièces + 10 fragments) quand les trois sont réclamées. Champ `missions` du profil.
+- **Événement hebdomadaire** (`EventConfig`, `Modules/EventLogic` purs et testés, `EventService`) : un événement par semaine
+  (lundi 00:00 UTC), en rotation (Grande chasse, Nuit des raretés, Festival des séries, Semaine des légendes) ; les
+  captures qui correspondent rapportent un bonus de pièces et font avancer 3 paliers (pièces + fragments) réclamés dans
+  l'ordre. Champ `event` du profil (`key` = édition en cours, remise à zéro à la semaine suivante).
+- Remotes `RequestMissionClaim` (index 1..3, 0 = coffre), `RequestEventClaim` ; état par `ProgressUpdated` (`Missions`,
+  `Event`), notifications `MissionDone` / `EventTier`. Client : `MissionsController`, `UI/MissionsPanel`,
+  `Window.progressBar`. Lève, pour ces deux systèmes, la règle « aucune mission pendant le chantier Map ».
+- Vérifié : StyLua, Selene, 5 tests Lune (48 au total), luau-lsp strict. **Non vérifié dans Studio** (Play occupé par
+  d'autres sessions).
 
 ### Lobby de spawn : le camp des chasseurs (hors feuille de route, demandé le 19/12/2026)
 - Choix du porteur du projet : style **camp de chasseurs** ; portails vers les zones, autel d'invocation, tableau des
@@ -408,7 +566,7 @@ quartier, ce qui est en réserve) et le compléter à chaque étape (skill `map-
   `HubDecorController` (décor animé local : `DecorSpin`, `SummonCircle`, `GrappleDisplay`, `EquippedGrappleShowcase`,
   `DecorPiston`, `UpgradeSparkPoint`, `MarqueeLights`, `StylePreview`, `DecorPulseLight`, `ConfettiZone`, `WavingNpc`,
   `FireworkLauncher`, `PortalGlowTile`). Repères pour les systèmes futurs : `LaneBase`, `LaneDefenseLine`, `LaneSlot`,
-  `LaneEnemySpawn`, `PortalPad`, `ShopCounter` (+ `ShopId`, `Wing`), `BossSpawnPoint`, `SecretMonsterSpawn`.
+  `LaneEnemySpawn`, `BattleModeEntrance` (+ `Mode`), `PortalPad`, `ShopCounter` (+ `ShopId`, `Wing`), `BossSpawnPoint`, `SecretMonsterSpawn`.
 - **Règles de construction** (détail dans la skill `map-building`) :
   - repères : nord = −Z (regard à l'apparition) ;
   - **avatar de référence = R15 standard à l'échelle max** (3.82 × 6.34, HipHeight 2.77), jamais celui du porteur ;
@@ -513,15 +671,19 @@ dev_roblox/
 │   └── models/             # .rbxm sauvés depuis Studio -> ServerStorage.MonsterModels (Rojo)
 ├── tools/
 │   ├── generate_sounds.py  # Synthèse des effets sonores : py tools/generate_sounds.py assets/sounds
+│   ├── studio/build_base.luau # Générateur des bases individuelles (lancé dans Studio via le MCP, hors Rojo)
 │   └── blender/
 │       ├── generate_monsters.py   # Modèles lisses des monstres (ancien style, Blender en ligne de commande)
 │       ├── build_falotin.py       # Falotin (monstre voxel) : modèle, rendus, animation Blender
-│       └── export_voxel_model.py  # Modèle voxel .blend -> module Luau de blocs (Config/VoxelModels)
+│       ├── export_voxel_model.py  # Modèle voxel .blend -> module Luau de blocs (Config/VoxelModels)
+│       ├── export_monster_mesh.py # Modèle voxel .blend -> maillages par articulation + atlas cuit (.glb)
+│       └── make_monster_mesh_data.py # ids publiés -> World/MonsterMeshData.luau
 ├── docs/map-log.md        # Journal détaillé du chantier « Map » (sorti de ce fichier)
 ├── tests/run.luau          # Tests de la logique pure (Lune) : probabilités du gacha, pity, tirage pondéré
 └── src/
     ├── server/                         # -> ServerScriptService.Server
     │   ├── init.server.luau            # Crée les remotes, init()/start() des services
+    │   ├── Battle/                     # Champ de bataille : EnemyRuntime, CampaignMode, InfiniteMode, BattleNet, BattleTypes
     │   ├── World/
     │   │   ├── LobbyBuilder.luau       # Camp des chasseurs (lobby de spawn) et portails de retour
 │   │   ├── MapMode.luau            # Bascule ancienne map (code) / nouvelle map (Workspace.Map faite à la main)
@@ -529,7 +691,9 @@ dev_roblox/
     │   │   ├── GrappleModelBuilder.luau # Modèle 3D du grappin équipé dans l'outil (griffes en Motor6D)
     │   │   ├── GrappleModelData.luau   # GÉNÉRÉ : meshes, couleurs, positions et charnières des grappins
     │   │   ├── GrappleModelVariants.luau # Grappins sans modèle propre : modèle de base + couleurs
-    │   │   ├── MonsterBuilder.luau     # Construit le Model d'un monstre (modèle Blender importé ou Parts)
+    │   │   ├── MonsterBuilder.luau     # Construit le Model d'un monstre (maillages, modèle Blender importé ou Parts)
+    │   │   ├── MonsterMeshBuilder.luau # Monstre en maillages texturés (préchargés), repli sur les blocs
+    │   │   ├── MonsterMeshData.luau    # GÉNÉRÉ : meshes, atlas, positions et pivots des monstres en maillages
     │   │   ├── MonsterModelStyle.luau  # GÉNÉRÉ par le script Blender : couleurs / rôles des morceaux
     │   │   ├── IslandBuilder.luau      # Île flottante voxel de la Forêt enchantée (sol, arbre géant, ruines, pont)
     │   │   └── ZoneBuilder.luau        # Sol et décor généré d'une zone
@@ -548,7 +712,10 @@ dev_roblox/
     │       ├── PremiumGachaService.luau # Étoiles, styles cosmétiques, bannière Premium, PolicyService
     │       ├── SettingsService.luau    # Options du joueur (validées, sauvegardées)
     │       ├── SecretService.luau      # Zones secrètes des mondes (découverte, récompense)
-    │       ├── BattleService.luau      # Champ de bataille : voies, défenseurs, vagues, récompenses
+    │       ├── MissionService.luau     # Missions quotidiennes (Bureau des missions)
+    │       ├── EventService.luau       # Événement hebdomadaire (Pavillon des événements)
+    │       ├── BaseService.luau        # Bases individuelles : attribution, propriétaire, mécanicien, niveaux
+    │       ├── BattleService.luau      # Champ de bataille : voies, entrées du hub, pose, coups, base (modes dans Battle/)
     │       ├── CaptureService.luau     # Simulation serveur du mini-jeu de capture (clics + QTE)
     │       ├── DebugTuningService.luau # Réglage de la difficulté en direct (Studio uniquement)
     │       ├── DebugCheatsService.luau # Menu Test : pièces, Étoiles, captures, zones (Studio uniquement)
@@ -563,7 +730,8 @@ dev_roblox/
     │   │   ├── GachaController.luau    # Menu Invocation, demandes de tirage, révélation
     │   │   ├── LobbyController.luau    # Panneaux des portails, autel, indicateur de zone sûre
     │   │   ├── BattleController.luau   # Champ de bataille : état de sa voie, invites des emplacements, coups
-    │   │   ├── ShopController.luau     # Menu Boutique (Premium)
+    │   │   ├── ShopController.luau     # Menu Boutique (Premium) + fenêtre Boutique cosmétique
+    │   │   ├── MissionsController.luau # Fenêtres Missions et Événement (comptoirs de la map)
     │   │   ├── SettingsController.luau # Menu Options (volumes, effets, noms)
     │   │   ├── SprintController.luau   # Entrées (Shift / bouton tactile / L3), FOV
     │   │   ├── GrappleController.luau  # Visée (clic / toucher / R2), prédiction, tirs des autres
@@ -574,6 +742,9 @@ dev_roblox/
     │   ├── Effects/
     │   │   ├── GrappleVisual.luau      # Projectile, corde, impact, surbrillance, attraction
     │   │   ├── GrappleToolAnimator.luau # Animation locale des grappins en main (griffes, lueur)
+    │   │   ├── BattleFx.luau           # Destruction / reconstruction d'une base du champ de bataille
+    │   │   ├── MonsterAttackFx.luau    # Effets d'attaque par monstre (événements datés, bourrasque, projectile)
+    │   │   ├── CameraShake.luau        # Secousse brève de la caméra (impacts proches, désactivable)
     │   │   ├── SoundPlayer.luau        # Lecture des effets sonores de SoundConfig (volumes du joueur)
     │   │   └── QualityManager.luau     # Effets réduits (mobile), noms des monstres
     │   └── UI/
@@ -585,7 +756,10 @@ dev_roblox/
     │       ├── GachaPanel.luau         # Fenêtre Invocation (probabilités exactes, pity, résultats)
     │       ├── ShopPanel.luau          # Fenêtre Boutique (Étoiles, bannière Premium, achat direct)
     │       ├── SettingsPanel.luau      # Fenêtre Options
-    │       ├── BattleHud.luau          # Bandeau du champ de bataille + choix du monstre d'un emplacement
+    │       ├── GrappleStorePanel.luau  # Fenêtre Magasin de grappins (catalogue, échange de fragments)
+    │       ├── UpgradesPanel.luau      # Fenêtre Atelier (niveau actuel -> suivant)
+    │       ├── MissionsPanel.luau      # Fenêtres Missions quotidiennes et Événement de la semaine
+    │       ├── BattleHud.luau          # Bandeau Campagne / Infini, barre du boss, annonces, résultats, choix du monstre
     │       ├── LoadingScreen.luau      # Écran de chargement (jusqu'au chargement du profil)
     │       ├── StaminaBar.luau         # Barre d'endurance (construite en code)
     │       ├── GrappleHud.luau         # Surbrillance de visée + barre de recharge
@@ -599,7 +773,14 @@ dev_roblox/
         │   ├── EconomyConfig.luau      # Monnaie, récompenses de capture, bonus de série
         │   ├── GachaConfig.luau        # Bannières, poids, pity, fragments (module pur, testé)
         │   ├── LobbyConfig.luau        # Camp : position, portails, autel, tableau, zone sûre
-        │   ├── BattleConfig.luau       # Champ de bataille : vagues, ennemis, force des monstres, récompenses (pur)
+        │   ├── BaseConfig.luau         # Bases individuelles : niveaux, prix, décors (pur, testé)
+        │   ├── BattleConfig.luau       # Champ de bataille (commun) : types d'ennemis, formules, force des monstres (pur)
+        │   ├── CampaignConfig.luau     # Mode Campagne : vagues, boss de fin de vague (pur)
+        │   ├── InfiniteConfig.luau     # Mode Infini : niveau, apparitions, boss à intervalle (pur)
+        │   ├── BossConfig.luau         # Familles de boss : apparence, stats, capacité (pur)
+        │   ├── BattleRewardConfig.luau # Récompenses distinctes Campagne / Infini (pur)
+        │   ├── MissionConfig.luau      # Missions quotidiennes : liste, récompenses, coffre (pur, testé)
+        │   ├── EventConfig.luau        # Événements hebdomadaires : rotation, filtres, paliers (pur, testé)
         │   ├── PremiumConfig.luau      # Produits Robux, styles cosmétiques, bannière Premium (module pur, testé)
         │   ├── SettingsConfig.luau     # Options du joueur : défauts et validation (module pur, testé)
         │   ├── GrappleConfig.luau      # Stats des grappins, portée, recharge, visuel
@@ -615,7 +796,12 @@ dev_roblox/
             ├── GachaLogic.luau         # Règles du tirage : pool, probabilités exactes, pity (pur, testé)
             ├── SaveLogic.luau          # Règles de sauvegarde : format, verrou, migrations (pur, testé)
             ├── ReceiptLedger.luau      # Reçus Robux en cours de traitement (pur, testé)
-            ├── BattleLogic.luau        # Règles du champ de bataille : vagues, ciblage, pose (pur, testé)
+            ├── BaseLogic.luau          # Règles des bases : socles débloqués, coût, poses sauvegardées (pur, testé)
+            ├── BattleLogic.luau        # Règles du champ de bataille : ciblage, résistance, pose (pur, testé)
+            ├── MissionLogic.luau       # Règles des missions : tirage du jour, progression, réclamation (pur, testé)
+            ├── EventLogic.luau         # Règles des événements : édition en cours, bonus, paliers (pur, testé)
+            ├── BattleDifficulty.luau   # Difficulté des deux modes (pur, testé)
+            ├── BattleRewards.luau      # Récompenses des deux modes (pur, testé)
             └── WeightedRandom.luau     # Tirage pondéré + probabilités exactes (spawn, gachas)
 ```
 
@@ -632,6 +818,7 @@ dev_roblox/
 | `roblox-gamepasses` | Developer Products, `ProcessReceipt`, `PolicyService` — tiers, MIT |
 | `roblox-mcp` | Installation et usage du MCP Roblox Studio — tiers, MIT |
 | `map-building` | Chantier Map : construire / corriger des décors dans `Workspace.Map` via le MCP (avatar max, gabarits des objets, marches, écart de 0,05, tags, copie `.rbxm`, relevé des superpositions, test à pied, mise à jour de `docs/map-log.md`) |
+| `roblox-vfx` | Effets visuels (particules, Beam, Trail, lumières, Highlight) : côté client, déclenchés par le serveur, compatibles avec les effets réduits (`QualityManager`, `Emit` ignore `Enabled`), couleurs de rareté, recettes, vérification dans Studio |
 | `roblox-building` | Construire / corriger la map via le MCP : z-fighting, interstices, collisions, assets du Store, éclairage — tiers, MIT |
 
 Skills tiers : source et version dans `.claude/skills/THIRD_PARTY.md` ; en cas de conflit, ce fichier prévaut.

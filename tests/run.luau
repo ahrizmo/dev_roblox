@@ -48,6 +48,14 @@ local SettingsConfig = loadModule("src/shared/Config/SettingsConfig.luau")
 local ReceiptLedger = loadModule("src/shared/Modules/ReceiptLedger.luau")
 local BattleConfig = loadModule("src/shared/Config/BattleConfig.luau")
 local BattleLogic = loadModule("src/shared/Modules/BattleLogic.luau")
+local BattleDifficulty = loadModule("src/shared/Modules/BattleDifficulty.luau")
+local BattleRewards = loadModule("src/shared/Modules/BattleRewards.luau")
+local MissionConfig = loadModule("src/shared/Config/MissionConfig.luau")
+local MissionLogic = loadModule("src/shared/Modules/MissionLogic.luau")
+local EventConfig = loadModule("src/shared/Config/EventConfig.luau")
+local EventLogic = loadModule("src/shared/Modules/EventLogic.luau")
+local BaseConfig = loadModule("src/shared/Config/BaseConfig.luau")
+local BaseLogic = loadModule("src/shared/Modules/BaseLogic.luau")
 
 local failures = 0
 local passed = 0
@@ -381,6 +389,7 @@ test("le serveur refuse clés inconnues, types et bornes invalides", function()
 		{ "sfxVolume", "1" },
 		{ "effects", "ultra" },
 		{ "showNames", 1 },
+		{ "cameraShake", "oui" },
 		{ nil, true },
 	}
 	for _, case in rejected do
@@ -445,43 +454,179 @@ test("reçu accordé une seule fois, plus aucun achat en cours ensuite", functio
 	assert(simulateGrant(ledger, profile, 7, "R2", true) == "PurchaseGranted" and profile.stars == 100, "doublon")
 end)
 
-print("Champ de bataille (BattleLogic)")
-test("vagues : plus nombreuses, plus solides, plafonnées", function()
-	for wave = 1, 60 do
-		local count = BattleLogic.waveCount(wave)
-		assert(count >= 1 and count <= BattleConfig.COUNT_MAX, `nombre d'ennemis vague {wave} : {count}`)
-		assert(count >= BattleLogic.waveCount(math.max(1, wave - 1)), `moins d'ennemis à la vague {wave}`)
-		assert(BattleLogic.enemyHp(wave, false) > BattleLogic.enemyHp(math.max(1, wave - 1), false) or wave == 1, "PV")
-		local speed = BattleLogic.enemySpeed(wave, false)
-		assert(speed > 0 and speed <= BattleConfig.SPEED_MAX, `vitesse vague {wave} : {speed}`)
+print("Champ de bataille (BattleLogic, BattleDifficulty, BattleRewards)")
+local function rngFn(seed: number): () -> number
+	local generator = seededRng(seed)
+	return function()
+		return generator:NextNumber()
 	end
+end
+test("stats de base : croissantes, entières, plafonnées, au-delà de la vague 100", function()
+	local previous = BattleDifficulty.baseStats(1)
+	assert(previous.hp == BattleConfig.ENEMY_HP and previous.armor == 0, "vague 1")
+	for wave = 2, 1000 do
+		local stats = BattleDifficulty.baseStats(wave)
+		assert(stats.hp % 1 == 0 and stats.hp >= previous.hp and stats.hp <= BattleConfig.HP_MAX, `PV vague {wave}`)
+		assert(stats.speed >= previous.speed and stats.speed <= BattleConfig.SPEED_MAX, `vitesse vague {wave}`)
+		assert(stats.damage >= previous.damage and stats.damage <= BattleConfig.DAMAGE_MAX, `dégâts vague {wave}`)
+		assert(stats.armor >= previous.armor and stats.armor <= BattleConfig.ARMOR_BASE_MAX, `résistance {wave}`)
+		previous = stats
+	end
+	assert(BattleDifficulty.baseStats(100).hp > BattleDifficulty.baseStats(10).hp * 5, "vague 100 trop facile")
 end)
-test("un seul gros ennemi, en dernier, aux vagues multiples de BOSS_EVERY", function()
-	for wave = 1, 20 do
-		local enemies = BattleLogic.buildWave(wave)
-		assert(#enemies == BattleLogic.waveCount(wave), `taille de la vague {wave}`)
-		local bosses = 0
-		for i, enemy in enemies do
-			if enemy.boss then
-				bosses += 1
-				assert(i == #enemies, "le gros ennemi doit être le dernier")
-				assert(
-					enemy.hp == BattleLogic.enemyHp(wave, true) and enemy.damage == BattleConfig.BOSS_DAMAGE,
-					"stats"
-				)
-			end
+test("types d'ennemis : stats valides, résistance plafonnée", function()
+	for kind in BattleConfig.ENEMY_KINDS do
+		for _, wave in { 1, 50, 500 } do
+			local spec = BattleDifficulty.enemy(kind, wave)
+			assert(spec.kind == kind and spec.hp >= 1 and spec.speed > 0 and spec.damage >= 0, `{kind} vague {wave}`)
+			assert(spec.armor >= 0 and spec.armor <= BattleConfig.ARMOR_MAX, `résistance {kind}`)
+			assert(not spec.boss and spec.family == "", `{kind} marqué boss`)
 		end
-		local expected = if wave % BattleConfig.BOSS_EVERY == 0 then 1 else 0
-		assert(bosses == expected, `vague {wave} : {bosses} gros ennemi(s)`)
 	end
+	assert(BattleDifficulty.enemy("Inconnu", 1).kind == "Normal", "type inconnu")
+	near(BattleLogic.applyArmor(100, 0.25), 75, 1e-9, "résistance 25 %")
+	near(BattleLogic.applyArmor(100, 5), 100 * (1 - BattleConfig.ARMOR_MAX), 1e-9, "résistance plafonnée")
 end)
-test("récompenses entières, positives, croissantes et plafonnées", function()
+test("tirage du type : chances affichées = fréquences réelles, types verrouillés exclus", function()
+	local CampaignConfig = loadModule("src/shared/Config/CampaignConfig.luau")
+	local odds = BattleDifficulty.kindOdds(CampaignConfig.KIND_WEIGHTS, 1)
+	assert(odds.Normal == 1 and odds.Elite == nil, "vague 1 : seulement des Rôdeurs")
+	local level = 20
+	odds = BattleDifficulty.kindOdds(CampaignConfig.KIND_WEIGHTS, level)
+	local total = 0
+	for _, p in odds do
+		total += p
+	end
+	near(total, 1, 1e-9, "somme des chances")
+	local rng = rngFn(7)
+	local counts: { [string]: number } = {}
+	local n = 100_000
+	for _ = 1, n do
+		local kind = BattleDifficulty.pickKind(CampaignConfig.KIND_WEIGHTS, level, rng())
+		counts[kind] = (counts[kind] or 0) + 1
+	end
+	for kind, p in odds do
+		local sigma = math.sqrt(n * p * (1 - p))
+		near(counts[kind] or 0, n * p, 5 * sigma + 1, `fréquence {kind}`)
+	end
+	assert(BattleDifficulty.pickKind(CampaignConfig.KIND_WEIGHTS, level, 0.999999) ~= nil, "borne haute")
+end)
+test("campagne : vagues plus nombreuses (plafonnées), boss toujours présent et plus fort", function()
+	local CampaignConfig = loadModule("src/shared/Config/CampaignConfig.luau")
+	local rng = rngFn(3)
+	local previousCount = 0
+	for wave = 1, 150 do
+		local list = BattleDifficulty.campaignWave(wave, rng)
+		assert(#list == BattleDifficulty.campaignCount(wave), `taille vague {wave}`)
+		assert(#list >= previousCount and #list <= CampaignConfig.COUNT_MAX, `nombre vague {wave}`)
+		previousCount = #list
+		for _, spec in list do
+			assert(not spec.boss, "boss dans la vague")
+		end
+		local boss = BattleDifficulty.campaignBoss(wave)
+		assert(boss.boss and boss.family ~= "" and boss.damage >= BattleConfig.BASE_HP, `boss vague {wave}`)
+		assert(boss.hp > BattleDifficulty.baseStats(wave).hp, `boss vague {wave} trop faible`)
+		local interval = BattleDifficulty.campaignSpawnInterval(wave)
+		assert(interval >= CampaignConfig.SPAWN_INTERVAL_MIN, "intervalle")
+	end
+	assert(
+		BattleDifficulty.campaignBoss(1).family ~= BattleDifficulty.campaignBoss(11).family,
+		"nouvelle famille de boss toutes les 10 vagues"
+	)
+end)
+test("infini : niveau plafonné, apparitions jamais plus rapides que le plancher, boss réguliers", function()
+	local InfiniteConfig = loadModule("src/shared/Config/InfiniteConfig.luau")
+	assert(BattleDifficulty.infiniteLevel(0, 0, 0) == 0, "niveau de départ")
+	assert(BattleDifficulty.infiniteLevel(10 ^ 7, 10 ^ 7, 10 ^ 4) == InfiniteConfig.LEVEL_MAX, "plafond")
+	assert(BattleDifficulty.infiniteLevel(600, 0, 0) > BattleDifficulty.infiniteLevel(60, 0, 0), "monte avec le temps")
+	for level = 0, InfiniteConfig.LEVEL_MAX do
+		assert(BattleDifficulty.infiniteSpawnInterval(level) >= InfiniteConfig.SPAWN_INTERVAL_MIN, "intervalle")
+	end
+	assert(BattleDifficulty.infiniteBossTime(1) == InfiniteConfig.BOSS_FIRST, "premier boss")
+	near(
+		BattleDifficulty.infiniteBossTime(3) - BattleDifficulty.infiniteBossTime(2),
+		InfiniteConfig.BOSS_INTERVAL,
+		1e-9,
+		"intervalle des boss"
+	)
+	local first = BattleDifficulty.infiniteBoss(0, 1)
+	local later = BattleDifficulty.infiniteBoss(30, 6)
+	assert(first.boss and later.boss and later.hp > first.hp, "boss plus forts avec le temps")
+	assert(first.family ~= BattleDifficulty.infiniteBoss(0, 2).family, "familles variées")
+	local capped = BattleDifficulty.infiniteBoss(InfiniteConfig.LEVEL_MAX, 10 ^ 6)
+	assert(capped.hp <= BattleConfig.HP_MAX * 100, "boss plafonné")
+end)
+test("récompenses de campagne : entières, croissantes, palier payé une seule fois, rare non garanti", function()
+	local never = function()
+		return 0.999
+	end
+	local always = function()
+		return 0
+	end
 	local previous = 0
-	for wave = 1, 500 do
-		local reward = BattleLogic.waveReward(wave)
-		assert(reward % 1 == 0 and reward > 0 and reward <= BattleConfig.REWARD_MAX, `récompense vague {wave}`)
-		assert(reward >= previous, "récompense en baisse")
-		previous = reward
+	for wave = 1, 300 do
+		local reward = BattleRewards.campaignBoss(wave, "", wave, never)
+		assert(reward.coins % 1 == 0 and reward.coins > 0 and reward.fragments % 1 == 0, `entiers vague {wave}`)
+		assert(reward.coins >= previous, `pièces en baisse vague {wave}`)
+		assert(not reward.rare and reward.milestone == 0, `rare ou palier imprévu vague {wave}`)
+		previous = reward.coins
+		local chance = BattleRewards.campaignRareChance(wave)
+		assert(chance > 0 and chance < 1, "chance de butin rare")
+	end
+	local first = BattleRewards.campaignBoss(10, "", 0, never)
+	local again = BattleRewards.campaignBoss(10, "", 1, never)
+	assert(first.milestone == 1 and first.coins > again.coins, "prime du palier 10")
+	assert(again.milestone == 0, "palier payé deux fois")
+	assert(BattleRewards.campaignBoss(3, "", 0, always).rare, "butin rare jamais possible")
+	local rng = rngFn(11)
+	local rares, n = 0, 20_000
+	for _ = 1, n do
+		if BattleRewards.campaignBoss(20, "", 99, rng).rare then
+			rares += 1
+		end
+	end
+	local p = BattleRewards.campaignRareChance(20)
+	near(rares, n * p, 5 * math.sqrt(n * p * (1 - p)), "fréquence du butin rare = chance affichée")
+end)
+test("récompenses infinies : par type, plafonnées, réduites si inactif, boss plus généreux", function()
+	local BattleRewardConfig = loadModule("src/shared/Config/BattleRewardConfig.luau")
+	local never = function()
+		return 0.999
+	end
+	for level = 0, 100 do
+		local coins = BattleRewards.infiniteKillCoins("Normal", level)
+		assert(coins >= 1 and coins <= BattleRewardConfig.INFINITE.KILL_COINS_MAX, `pièces niveau {level}`)
+	end
+	assert(
+		BattleRewards.infiniteKillCoins("Elite", 10) > BattleRewards.infiniteKillCoins("Normal", 10),
+		"élite pas plus rentable"
+	)
+	local active = BattleRewards.infiniteKill("Normal", 50, false, never)
+	local idle = BattleRewards.infiniteKill("Normal", 50, true, never)
+	assert(idle.coins < active.coins and idle.fragments == 0, "inactif non pénalisé")
+	assert(BattleRewards.infiniteKill("Treasure", 5, false, never).fragments > 0, "trésor sans fragments")
+	local boss = BattleRewards.infiniteBoss(1, 0, "", false, never)
+	assert(boss.coins > BattleRewards.infiniteKillCoins("Elite", 0) and not boss.rare, "boss")
+	assert(
+		BattleRewards.infiniteBoss(10 ^ 6, 100, "", false, never).coins
+			<= BattleRewardConfig.INFINITE.BOSS_COINS_MAX * 2,
+		"boss plafonné"
+	)
+	assert(BattleRewards.idleMultiplier(0) == 1, "actif")
+	assert(BattleRewards.idleMultiplier(BattleRewardConfig.INFINITE.IDLE_AFTER) < 1, "inactif")
+end)
+test("boss : familles valides, capacités connues, identifiants uniques", function()
+	local BossConfig = loadModule("src/shared/Config/BossConfig.luau")
+	local seen = {}
+	local known = { Armor = true, Summon = true, Phase = true, Regen = true, Rush = true }
+	assert(#BossConfig.FAMILIES >= 4, "pas assez de familles")
+	for _, family in BossConfig.FAMILIES do
+		assert(not seen[family.id], `id en double {family.id}`)
+		seen[family.id] = true
+		assert(known[family.ability.kind], `capacité inconnue {family.ability.kind}`)
+		assert(family.hpMult > 0 and family.speedMult > 0 and family.coinMult > 0, `stats {family.id}`)
+		assert(family.ability.text ~= "" and family.displayName ~= "", `textes {family.id}`)
+		assert(BossConfig.get(family.id) == family, "get")
 	end
 end)
 test("chaque rareté de monstre a des stats valides, croissantes", function()
@@ -500,7 +645,7 @@ end)
 test("ciblage : ennemi vivant à portée le plus avancé", function()
 	local enemies = {
 		{ x = 0, z = 10, progress = 50, alive = true },
-		{ x = 0, z = 5, progress = 80, alive = false }, -- mort
+		{ x = 0, z = 5, progress = 80, alive = false }, -- mort ou intouchable
 		{ x = 0, z = 30, progress = 99, alive = true }, -- hors de portée
 		{ x = 3, z = 4, progress = 60, alive = true }, -- à portée, le plus avancé
 	}
@@ -515,9 +660,145 @@ test("pose : emplacement valide, espèce capturée, une seule fois par voie", fu
 	assert(BattleLogic.canPlace(slots, owned, 1, "Falotin") == "ok", "reposer au même endroit")
 	assert(BattleLogic.canPlace(slots, owned, 2, "Falotin") == "alreadyPlaced", "doublon accepté")
 	assert(BattleLogic.canPlace(slots, owned, 2, "Grimopaille") == "notOwned", "espèce non capturée acceptée")
-	for _, bad in { 0, 7, 1.5, -1, 0 / 0 } do
+	for _, bad in { 0, BattleConfig.SLOTS_PER_LANE + 1, 1.5, -1, 0 / 0 } do
 		assert(BattleLogic.canPlace(slots, owned, bad, "RuneOwl") == "badSlot", `emplacement {bad} accepté`)
 	end
+	assert(BattleLogic.isMode("Campaign") and BattleLogic.isMode("Infinite") and not BattleLogic.isMode("x"), "modes")
+end)
+
+print("Missions quotidiennes")
+test("tirage du jour : 3 missions, groupes distincts, ids connus", function()
+	for seed = 1, 200 do
+		local state = MissionLogic.newState(10, seededRng(seed))
+		assert(#state.list == MissionConfig.DAILY_COUNT, "nombre de missions")
+		local groups = {}
+		for _, entry in state.list do
+			local def = MissionConfig.BY_ID[entry.id]
+			assert(def, `mission inconnue {entry.id}`)
+			assert(not groups[def.group], `groupe en double {def.group}`)
+			groups[def.group] = true
+			assert(def.target > 0 and def.reward > 0, `cible ou récompense nulle : {def.id}`)
+		end
+	end
+end)
+test("nouveau jour = nouvelles missions ; même jour = état gardé", function()
+	local day = MissionConfig.RESET_PERIOD
+	local state = MissionLogic.newState(MissionLogic.dayIndex(day * 5 + 10), seededRng(3))
+	local same, replaced = MissionLogic.ensureCurrent(state, day * 5 + 80000, seededRng(4))
+	assert(same == state and not replaced, "état remplacé le même jour")
+	local _, replacedNext = MissionLogic.ensureCurrent(state, day * 6 + 1, seededRng(4))
+	assert(replacedNext, "pas de nouvelles missions le lendemain")
+	state.list[1].id = "Retiree"
+	local _, replacedBad = MissionLogic.ensureCurrent(state, day * 5 + 100, seededRng(4))
+	assert(replacedBad, "mission retirée de la config gardée")
+	near(MissionLogic.secondsUntilReset(day * 5 + 100), day - 100, 0, "temps avant minuit")
+end)
+test("progression : rareté minimale, série, plafond, réclamation", function()
+	local state = {
+		day = 0,
+		bonusClaimed = false,
+		list = {
+			{ id = "CaptureRare2", progress = 0, claimed = false },
+			{ id = "Streak3", progress = 0, claimed = false },
+			{ id = "Pull3", progress = 0, claimed = false },
+		},
+	}
+	MissionLogic.apply(state, { kind = "Capture", rarity = "Uncommon", streak = 1 })
+	assert(state.list[1].progress == 0, "Peu commun compté pour Rare")
+	MissionLogic.apply(state, { kind = "Capture", rarity = "Epic", streak = 2 })
+	local done = MissionLogic.apply(state, { kind = "Capture", rarity = "Rare", streak = 5 })
+	assert(state.list[1].progress == 2 and state.list[2].progress == 3, "progression")
+	assert(#done == 2, "missions accomplies non signalées")
+	MissionLogic.apply(state, { kind = "Pull", amount = 10 })
+	assert(state.list[3].progress == 3, "plafond de la cible")
+	assert(MissionLogic.canClaim(state, 1) == "ok", "réclamation refusée")
+	assert(MissionLogic.canClaimBonus(state) == "notDone", "coffre avant les missions")
+	for i = 1, 3 do
+		state.list[i].claimed = true
+	end
+	assert(MissionLogic.canClaim(state, 1) == "claimed", "double réclamation")
+	assert(MissionLogic.canClaimBonus(state) == "ok", "coffre refusé")
+	for _, bad in { 0, 4, 1.5, -1, 0 / 0, "1" } do
+		assert(MissionLogic.canClaim(state, bad) == "badIndex", `index {bad} accepté`)
+	end
+end)
+
+print("Événements hebdomadaires")
+test("rotation : un événement par semaine, fin le lundi suivant", function()
+	local week = EventConfig.PERIOD
+	local seen = {}
+	for i = 0, #EventConfig.EVENTS - 1 do
+		local now = EventConfig.EPOCH + (3000 + i) * week + 12345
+		local event, _, endsAt = EventLogic.current(now)
+		seen[event.id] = true
+		assert(endsAt > now and endsAt - now <= week, "fin incohérente")
+		assert((endsAt - EventConfig.EPOCH) % week == 0, "fin pas en début de semaine")
+	end
+	for _, event in EventConfig.EVENTS do
+		assert(seen[event.id], `événement jamais programmé : {event.id}`)
+		local previous = 0
+		for _, tier in event.tiers do
+			assert(tier.goal > previous and tier.coins + tier.fragments > 0, `paliers de {event.id}`)
+			previous = tier.goal
+		end
+	end
+end)
+test("filtres, bonus, paliers dans l'ordre et remise à zéro", function()
+	local rare = EventConfig.BY_ID.RareNight
+	assert(not EventLogic.matches(rare, "Uncommon", 9), "Peu commun compté")
+	assert(EventLogic.matches(rare, "Mythic", 0), "Mythique refusé")
+	assert(not EventLogic.matches(EventConfig.BY_ID.StreakFestival, "Rare", 2), "série trop courte comptée")
+	assert(EventLogic.bonusCoins(rare, 100) == 25, "bonus")
+	local state = { key = "", progress = 0, claimedTiers = 0 }
+	local now = EventConfig.EPOCH + 3000 * EventConfig.PERIOD
+	assert(EventLogic.ensureCurrent(state, now), "nouvelle édition non initialisée")
+	assert(not EventLogic.ensureCurrent(state, now + 3600), "remise à zéro dans la même semaine")
+	local event = EventLogic.current(now)
+	assert(EventLogic.claimableTier(event, state) == nil, "palier sans progression")
+	state.progress = event.tiers[2].goal
+	assert(EventLogic.claimableTier(event, state) == 1, "palier 1 d'abord")
+	state.claimedTiers = 1
+	assert(EventLogic.claimableTier(event, state) == 2, "palier 2")
+	assert(EventLogic.ensureCurrent(state, now + EventConfig.PERIOD), "semaine suivante non remise à zéro")
+	assert(state.progress == 0 and state.claimedTiers == 0, "progression gardée")
+end)
+
+print("\nBases individuelles")
+test("prix croissants, définis pour chaque niveau, aucun après le maximum", function()
+	local previous = 0
+	for level = 2, BaseConfig.MAX_LEVEL do
+		local cost = BaseConfig.UPGRADE_COST[level]
+		assert(typeof(cost) == "number" and cost % 1 == 0 and cost > previous, `prix du niveau {level}`)
+		previous = cost
+		assert(BaseConfig.LEVEL_DECOR[level], `décor du niveau {level}`)
+	end
+	assert(BaseLogic.nextCost(BaseConfig.MAX_LEVEL) == nil, "prix au-delà du maximum")
+	assert(BaseLogic.nextCost(1) == BaseConfig.UPGRADE_COST[2], "prix du niveau 2")
+end)
+test("niveau N = N socles ; niveaux corrompus bornés", function()
+	for level = 1, BaseConfig.MAX_LEVEL do
+		assert(BaseLogic.slotsFor(level) == level, `socles au niveau {level}`)
+		assert(BaseLogic.isSlotUnlocked(level, level), `socle {level} verrouillé`)
+		assert(not BaseLogic.isSlotUnlocked(level, level + 1), `socle {level + 1} ouvert`)
+	end
+	assert(BaseLogic.clampLevel(0 / 0) == 1 and BaseLogic.clampLevel("8") == 1, "valeur invalide")
+	assert(BaseLogic.clampLevel(99) == BaseConfig.MAX_LEVEL and BaseLogic.clampLevel(-3) == 1, "bornes")
+	assert(not BaseLogic.isSlotUnlocked(8, 1.5) and not BaseLogic.isSlotUnlocked(8, 0), "socle invalide")
+end)
+test("amélioration : solde insuffisant, exact, niveau maximal", function()
+	local cost = BaseConfig.UPGRADE_COST[3]
+	assert(BaseLogic.canUpgrade(2, cost - 1) == "funds", "solde insuffisant accepté")
+	assert(BaseLogic.canUpgrade(2, cost) == "ok", "solde exact refusé")
+	assert(BaseLogic.canUpgrade(BaseConfig.MAX_LEVEL, 1e9) == "max", "au-delà du maximum")
+end)
+test("monstres posés sauvegardés : socles verrouillés, espèces non possédées et doublons retirés", function()
+	local saved = { ["1"] = "A", ["2"] = "B", ["3"] = "A", ["4"] = "C", ["9"] = "D" }
+	local out = BaseLogic.sanitizePlacements(saved, 4, { A = true, B = true, D = true })
+	assert(out[1] == "A" and out[2] == "B", "poses valides perdues")
+	assert(out[3] == nil, "doublon gardé")
+	assert(out[4] == nil, "espèce non possédée gardée")
+	assert(out[9] == nil, "socle verrouillé gardé")
+	assert(BaseLogic.sanitizePlacements(saved, 1, { A = true })[2] == nil, "socle 2 au niveau 1")
 end)
 
 print(`\n{passed} réussis, {failures} échoués`)

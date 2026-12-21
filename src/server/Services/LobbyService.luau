@@ -233,7 +233,7 @@ local function onPromptTriggered(prompt: ProximityPrompt, player: Player)
 		local name = prompt.ObjectText
 		progressEvent:FireClient(player, "Notice", `🚧 {name} : bientôt disponible !`)
 	end
-	-- "Gacha", "Bestiary" : ouvrent seulement une fenêtre côté client (rien à faire ici)
+	-- "Gacha", "Bestiary", "Shop" : ouvrent seulement une fenêtre côté client (rien à faire ici)
 end
 
 local function addPrompt(part: Instance, action: string, actionText: string, objectText: string): ProximityPrompt
@@ -246,6 +246,27 @@ local function addPrompt(part: Instance, action: string, actionText: string, obj
 	prompt:SetAttribute(Constants.LOBBY_ACTION, action)
 	prompt.Parent = part
 	return prompt
+end
+
+-- Nouvelle map : invite sur chaque comptoir de boutique (tag ShopCounter). Elle ouvre une fenêtre côté client
+-- (LobbyController) ; tout achat passe ensuite par les remotes vérifiés des services concernés.
+local function setupShopCounter(counter: Instance)
+	if not counter:IsA("BasePart") or counter:FindFirstChild("ShopPrompt") then
+		return
+	end
+	local shopId, wing = counter:GetAttribute("ShopId"), counter:GetAttribute("Wing")
+	local info = LobbyConfig.getShopCounter(shopId, wing)
+	if info == nil then
+		warn(`[LobbyService] Comptoir sans boutique connue : {counter:GetFullName()}`)
+		return
+	end
+	local prompt = addPrompt(counter, "Shop", info.actionText, info.objectText)
+	prompt.Name = "ShopPrompt"
+	prompt.HoldDuration = 0
+	prompt:SetAttribute("ShopId", shopId)
+	if wing ~= nil then
+		prompt:SetAttribute("Wing", wing)
+	end
 end
 
 -- Repère provisoire (fonctionnel, pas esthétique) au-dessus d'un portail de retour : texte et lumière visibles de loin.
@@ -501,6 +522,10 @@ function LobbyService.init()
 		print("[LobbyService] Nouvelle map détectée (Workspace.Map) : ancien camp non construit")
 		MapMode.removeLegacyGround()
 		setupWorldPortals()
+		for _, counter in CollectionService:GetTagged(Constants.TAGS.SHOP_COUNTER) do
+			setupShopCounter(counter)
+		end
+		CollectionService:GetInstanceAddedSignal(Constants.TAGS.SHOP_COUNTER):Connect(setupShopCounter)
 	end
 	-- Une place peut contenir un SpawnLocation du modèle de départ de Studio : on le désactive (sans le supprimer)
 	-- pour que tout le monde apparaisse au camp (ou au spawn de la nouvelle map).

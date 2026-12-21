@@ -70,6 +70,15 @@ local function onResult(results: unknown)
 		if best and bestOrder >= RarityConfig.get("Legendary").order then
 			Window.toast(`✨ {RarityConfig.get(best).displayName} obtenu !`, RarityConfig.get(best).color, 5)
 		end
+		if not Window.isOpen(MENU_ID) then
+			-- Échange fait depuis le Magasin de grappins : simple notification, la fenêtre du magasin se met à jour
+			for _, result in list do
+				local base = GrappleConfig.GRAPPLES[result.id]
+				if result.isNew and base then
+					Window.toast(`★ Nouveau grappin : {base.displayName} !`, RarityConfig.get(base.rarity).color, 4)
+				end
+			end
+		end
 		if Window.isOpen(MENU_ID) then
 			Window.clear()
 			local container = Window.open(MENU_ID, "Invocation")

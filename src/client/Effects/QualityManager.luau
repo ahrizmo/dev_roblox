@@ -15,6 +15,7 @@ local QualityManager = {}
 QualityManager.NAME_TAG = "MonsterNameTag" -- tag LOCAL des étiquettes de nom (créées par le client)
 
 local LOW_ANIMATION_DISTANCE = 80
+local LOW_BURST_FACTOR = 1 / 3 -- part des particules gardée pour un éclat en effets réduits
 
 local low = false
 local showNames = true
@@ -74,6 +75,13 @@ end
 
 function QualityManager.isLow(): boolean
 	return low
+end
+
+-- Nombre de particules d'un éclat ponctuel. ParticleEmitter:Emit() émet même si l'émetteur est désactivé :
+-- couper Enabled (voir setEffects) ne suffit pas pour les éclats, on en réduit donc le nombre ici.
+-- Réduits au tiers plutôt que supprimés : ces éclats signalent une action de jeu (accroche, raté, téléportation).
+function QualityManager.burstCount(count: number): number
+	return if low then math.max(1, math.ceil(count * LOW_BURST_FACTOR)) else count
 end
 
 function QualityManager.getAnimationDistance(): number

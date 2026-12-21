@@ -1,8 +1,9 @@
 --!strict
--- Champ de bataille (ReplicatedStorage.Shared.Config.BattleConfig) : défense de voie.
--- Un joueur prend une voie (Workspace.Map.BattleArena.LaneN), pose ses monstres capturés sur les 6 emplacements,
--- puis lance des vagues d'ennemis qui descendent la route vers la ligne de défense. Toutes les valeurs sont ici ;
--- les règles sont dans Modules/BattleLogic (pur, testé) ; seul BattleService (serveur) les applique.
+-- Champ de bataille (ReplicatedStorage.Shared.Config.BattleConfig) : valeurs COMMUNES aux deux modes.
+-- Un joueur rejoint un mode (Campagne ou Infini) depuis une entrée du hub ; le serveur lui donne une voie libre
+-- (Workspace.Map.BattleArena.LaneN), il y pose ses monstres capturés, puis les ennemis descendent la route vers sa base.
+-- Valeurs propres à chaque mode : CampaignConfig, InfiniteConfig ; boss : BossConfig ; récompenses : BattleRewardConfig.
+-- Règles : Modules/BattleLogic (pose, ciblage), Modules/BattleDifficulty, Modules/BattleRewards (purs, testés).
 -- Module PUR (aucune API Roblox) : chargé par les tests Lune.
 
 export type DefenderStats = {
@@ -11,38 +12,110 @@ export type DefenderStats = {
 	cooldown: number, -- secondes entre deux coups
 }
 
+-- Type d'ennemi : multiplicateurs appliqués aux stats de base de la vague / du niveau
+export type EnemyKind = {
+	displayName: string,
+	hpMult: number,
+	speedMult: number,
+	damageMult: number, -- dégâts contre la base
+	armorBonus: number, -- ajouté à la résistance de base (part des dégâts ignorée)
+	size: number,
+	color: { number }, -- RGB
+	neon: boolean, -- halo lumineux (élite, trésor)
+}
+
 local BattleConfig = {
-	SLOTS_PER_LANE = 6,
-	BASE_HP = 20, -- PV de la base au début d'une partie
+	MODES = table.freeze({ "Campaign", "Infinite" }),
+	MODE_NAMES = table.freeze({ Campaign = "Campagne", Infinite = "Mode infini" } :: { [string]: string }),
 
-	-- Vagues : la vague n (1, 2, 3…) contient COUNT_BASE + COUNT_PER_WAVE × (n - 1) ennemis, plafonné.
-	COUNT_BASE = 5,
-	COUNT_PER_WAVE = 2,
-	COUNT_MAX = 30,
-	SPAWN_INTERVAL = 1.0, -- secondes entre deux apparitions d'une même vague
+	SLOTS_PER_LANE = 8,
+	BASE_HP = 20, -- PV de la base au début d'une partie (et à chaque vague en campagne)
+	MAX_ENEMIES_PER_LANE = 25, -- ennemis vivants au plus sur une voie (les apparitions attendent)
+	ARMOR_MAX = 0.75, -- résistance plafonnée : un coup fait toujours au moins 25 % de ses dégâts
+	REBUILD_TIME = 4, -- secondes entre la destruction de la base et sa reconstruction
 
-	-- Ennemi de base : PV × HP_GROWTH^(n - 1) ; vitesse + SPEED_GROWTH par vague, plafonnée.
+	-- Stats de base d'un ennemi « normal » à la vague / au niveau effectif w (BattleDifficulty.baseStats) :
+	-- PV = ENEMY_HP × (1 + HP_LINEAR × (w - 1) + HP_QUADRATIC × (w - 1)²), plafonné à HP_MAX
 	ENEMY_HP = 30,
-	HP_GROWTH = 1.2,
-	ENEMY_SPEED = 8, -- studs/s
-	SPEED_GROWTH = 0.25,
+	HP_LINEAR = 0.12,
+	HP_QUADRATIC = 0.004,
+	HP_MAX = 250_000,
+	-- vitesse = ENEMY_SPEED + SPEED_GROWTH × (w - 1), plafonnée à SPEED_MAX (studs/s)
+	ENEMY_SPEED = 8,
+	SPEED_GROWTH = 0.08,
 	SPEED_MAX = 16,
-	ENEMY_DAMAGE = 1, -- PV retirés à la base quand un ennemi passe la ligne de défense
-	ENEMY_SIZE = 3,
+	-- dégâts contre la base = ENEMY_DAMAGE + 1 toutes les DAMAGE_STEP vagues, plafonnés
+	ENEMY_DAMAGE = 1,
+	DAMAGE_STEP = 15,
+	DAMAGE_MAX = 6,
+	-- résistance de base = ARMOR_GROWTH × (w - 1), plafonnée à ARMOR_BASE_MAX
+	ARMOR_GROWTH = 0.004,
+	ARMOR_BASE_MAX = 0.4,
 
-	-- Gros ennemi : le dernier de chaque vague multiple de BOSS_EVERY
-	BOSS_EVERY = 5,
-	BOSS_HP_MULT = 8,
-	BOSS_SPEED_MULT = 0.6,
-	BOSS_DAMAGE = 5,
-	BOSS_SIZE = 6,
+	ENEMY_KINDS = table.freeze({
+		Normal = table.freeze({
+			displayName = "Rôdeur",
+			hpMult = 1,
+			speedMult = 1,
+			damageMult = 1,
+			armorBonus = 0,
+			size = 3,
+			color = { 200, 60, 60 },
+			neon = false,
+		}),
+		Fast = table.freeze({
+			displayName = "Filou",
+			hpMult = 0.6,
+			speedMult = 1.6,
+			damageMult = 1,
+			armorBonus = 0,
+			size = 2.4,
+			color = { 240, 200, 60 },
+			neon = false,
+		}),
+		Tank = table.freeze({
+			displayName = "Carapace",
+			hpMult = 2.2,
+			speedMult = 0.7,
+			damageMult = 1,
+			armorBonus = 0.25,
+			size = 3.8,
+			color = { 110, 120, 140 },
+			neon = false,
+		}),
+		Brute = table.freeze({
+			displayName = "Cogneur",
+			hpMult = 1.5,
+			speedMult = 0.9,
+			damageMult = 3,
+			armorBonus = 0.05,
+			size = 3.6,
+			color = { 150, 60, 40 },
+			neon = false,
+		}),
+		Elite = table.freeze({
+			displayName = "Élite",
+			hpMult = 4,
+			speedMult = 1.05,
+			damageMult = 3,
+			armorBonus = 0.15,
+			size = 4.4,
+			color = { 230, 90, 255 },
+			neon = true,
+		}),
+		Treasure = table.freeze({
+			displayName = "Chapardeur doré",
+			hpMult = 1.2,
+			speedMult = 1.9,
+			damageMult = 0, -- ne fait rien à la base : il s'enfuit avec son butin
+			armorBonus = 0,
+			size = 2.6,
+			color = { 255, 210, 60 },
+			neon = true,
+		}),
+	} :: { [string]: EnemyKind }),
 
-	-- Pièces à la fin d'une vague réussie : REWARD_BASE + REWARD_PER_WAVE × n, plafonné
-	REWARD_BASE = 20,
-	REWARD_PER_WAVE = 10,
-	REWARD_MAX = 2_000,
-
-	-- Force d'un monstre posé, selon sa rareté
+	-- Force d'un monstre posé, selon sa rareté. Les monstres posés ne prennent jamais de dégâts.
 	DEFENDERS = table.freeze({
 		Common = table.freeze({ damage = 6, range = 40, cooldown = 1.0 }),
 		Uncommon = table.freeze({ damage = 9, range = 45, cooldown = 0.95 }),
@@ -58,6 +131,7 @@ local BattleConfig = {
 	LEAVE_DISTANCE = 220, -- au-delà de cette distance à sa base (studs), le joueur quitte sa voie…
 	LEAVE_GRACE = 5, -- … après ce délai (secondes)
 	PROMPT_DISTANCE = 12,
+	ENTRANCE_DISTANCE = 14, -- portée de l'invite d'une entrée du hub
 }
 
 return table.freeze(BattleConfig)

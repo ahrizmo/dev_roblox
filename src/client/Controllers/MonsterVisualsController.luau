@@ -12,6 +12,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Constants = require(ReplicatedStorage.Shared.Constants)
+local MonsterAttackFx = require(script.Parent.Parent.Effects.MonsterAttackFx)
 local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
 local QualityManager = require(script.Parent.Parent.Effects.QualityManager)
 local RarityConfig = require(ReplicatedStorage.Shared.Config.RarityConfig)
@@ -50,6 +51,7 @@ type Animated = {
 	chainPivots: { [number]: Vector3 },
 	chainLength: number,
 	connections: { RBXScriptConnection },
+	fx: MonsterAttackFx.Instance_?, -- effets propres au monstre (rugissement, bourrasque...), nil sinon
 }
 
 local REACT_DURATION = 1.2 -- s
@@ -83,7 +85,7 @@ local function emitBurst(position: Vector3, color: Color3)
 	emitter.SpreadAngle = Vector2.new(180, 180)
 	emitter.Rate = 0
 	emitter.Parent = anchor
-	emitter:Emit(30)
+	emitter:Emit(QualityManager.burstCount(30))
 	Debris:AddItem(anchor, 1.5)
 end
 
@@ -120,6 +122,10 @@ local function untrack(model: Model)
 	animated[model] = nil
 	for _, connection in entry.connections do
 		connection:Disconnect()
+	end
+	local fx = entry.fx
+	if fx then
+		fx:destroy()
 	end
 end
 
@@ -167,7 +173,8 @@ local function track(instance: Instance)
 				chain = if typeof(child:GetAttribute("Chain")) == "number"
 					then child:GetAttribute("Chain") :: number
 					else nil,
-				light = if part then part:FindFirstChildOfClass("PointLight") else nil,
+				-- lumière directe ou portée par un Attachment (monstres en maillages)
+				light = if part then part:FindFirstChildWhichIsA("PointLight", true) :: PointLight? else nil,
 			})
 		end
 	end
@@ -197,6 +204,7 @@ local function track(instance: Instance)
 		chainPivots = chainPivots,
 		chainLength = chainLength,
 		connections = {},
+		fx = MonsterAttackFx.new(model, root, def),
 	}
 	table.insert(
 		entry.connections,
@@ -206,6 +214,9 @@ local function track(instance: Instance)
 				emitBurst(from, rarityColor)
 			end
 			entry.reactStart = os.clock()
+			if entry.fx then
+				entry.fx:react()
+			end
 			task.defer(function() -- après réplication de la nouvelle position
 				emitBurst(root.Position, rarityColor)
 			end)
@@ -225,6 +236,9 @@ local function track(instance: Instance)
 				then
 					entry.reactStart = os.clock()
 					emitBurst(root.Position, rarityColor)
+					if entry.fx then
+						entry.fx:react()
+					end
 				end
 			end)
 		end)
@@ -372,6 +386,10 @@ local function animate(entry: Animated, now: number, dt: number)
 	}
 	local t = pose.t
 	local body = bodyOffset(entry, pose)
+	local fx = entry.fx
+	if fx then
+		fx:update(now, entry.hooked)
+	end
 
 	-- Queue articulée : chaque segment suit les rotations de ceux qui le précèdent.
 	local chainFrames: { [number]: CFrame } = {}
@@ -425,6 +443,10 @@ local function onRenderStep(dt: number)
 			animate(entry, now, dt)
 		else
 			entry.lastPosition = entry.root.Position
+			local fx = entry.fx
+			if fx then
+				fx:update(now, 0) -- trop loin : pas de bourrasque figée sur place
+			end
 		end
 	end
 end

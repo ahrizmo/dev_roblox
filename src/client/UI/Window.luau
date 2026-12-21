@@ -74,6 +74,33 @@ function Window.button(parent: Instance, spec: Button): TextButton
 	return b
 end
 
+-- Barre de progression graduée (missions, paliers d'événement) : creux sombre, remplissage coloré, texte centré.
+function Window.progressBar(parent: Instance, fraction: number, color: Color3, text: string): Frame
+	local back = Instance.new("Frame")
+	back.Size = UDim2.new(1, 0, 0, 22)
+	back.BackgroundColor3 = COLORS.PANEL_DARK
+	back.Parent = parent
+	Theme.corner(back)
+	Theme.outline(back, nil, 2)
+	local fill = Instance.new("Frame")
+	fill.Size = UDim2.fromScale(math.clamp(fraction, 0, 1), 1)
+	fill.BackgroundColor3 = color
+	fill.BorderSizePixel = 0
+	fill.Parent = back
+	Theme.corner(fill)
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.fromScale(1, 1)
+	label.Font = Theme.FONT_BOLD
+	label.TextSize = 15
+	label.TextColor3 = COLOR_TEXT
+	label.Text = text
+	label.ZIndex = 2
+	label.Parent = back
+	Theme.textOutline(label, 0.2)
+	return back
+end
+
 -- Carte de taille fixe : bloc avec bandeau de couleur (rareté) en haut ; ses enfants s'empilent verticalement.
 function Window.card(parent: Instance, accent: Color3, height: number, dimmed: boolean?): Frame
 	local c = Instance.new("Frame")

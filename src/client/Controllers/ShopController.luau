@@ -15,6 +15,7 @@ local SoundPlayer = require(script.Parent.Parent.Effects.SoundPlayer)
 local Window = require(script.Parent.Parent.UI.Window)
 
 local MENU_ID = "shop"
+local COSMETICS_MENU_ID = "cosmetics"
 
 local ShopController = {}
 
@@ -30,9 +31,8 @@ local state: ShopPanel.PremiumState = {
 local prices: { [number]: number } = {}
 local showingResults = false
 
-local function render(container: Instance)
-	showingResults = false
-	ShopPanel.render(container, state, prices, {
+local function makeActions(): ShopPanel.Actions
+	return {
 		buyProduct = function(productId)
 			if productId ~= 0 then
 				MarketplaceService:PromptProductPurchase(player, productId)
@@ -48,7 +48,19 @@ local function render(container: Instance)
 		equipStyle = function(styleId)
 			Remotes.getEvent("RequestEquipStyle"):FireServer(styleId)
 		end,
-	})
+	}
+end
+
+local function render(container: Instance)
+	showingResults = false
+	ShopPanel.render(container, state, prices, makeActions())
+end
+
+-- Fenêtre de la Boutique cosmétique (comptoir de la map) : styles en achat direct seulement
+local function renderCosmetics(container: Instance)
+	ShopPanel.renderCosmetics(container, state, makeActions(), function()
+		MenuController.open(MENU_ID)
+	end)
 end
 
 -- Prix en Robux affichés depuis Roblox (le prix se règle dans le Creator Dashboard, pas dans le code).
@@ -99,6 +111,14 @@ function ShopController.start()
 		order = 4,
 		render = render,
 	})
+	MenuController.addEntry({
+		id = COSMETICS_MENU_ID,
+		label = "Cosmétiques",
+		title = "Boutique cosmétique",
+		order = 52,
+		hidden = true,
+		render = renderCosmetics,
+	})
 	Remotes.getEvent("PremiumResult").OnClientEvent:Connect(onResult)
 	Remotes.getEvent("ProgressUpdated").OnClientEvent:Connect(function(section: unknown, payload: unknown)
 		if section ~= "Premium" or typeof(payload) ~= "table" then
@@ -116,6 +136,7 @@ function ShopController.start()
 		if not showingResults then
 			MenuController.refresh(MENU_ID)
 		end
+		MenuController.refresh(COSMETICS_MENU_ID)
 	end)
 	loadPrices()
 end

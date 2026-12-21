@@ -31,8 +31,15 @@ export type EventName =
 	| "PremiumResult" -- serveur -> joueur : (results: { { id: string, isNew: boolean, refund: number } })
 	| "RequestSaveSetting" -- client -> serveur : (key: string, value: number | string | boolean)
 	| "DebugGrant" -- client -> serveur, STUDIO UNIQUEMENT : (action: string, argument: string?) outils de test
-	| "RequestBattleAction" -- client -> serveur : ("Place", slot, monsterId) | ("Remove", slot) | ("Start") | ("Leave")
+	| "RequestBattleAction" -- client -> serveur : ("Place", slot, monsterId) | ("Remove", slot) | ("Start") | ("Next")
+	-- | ("Restart") | ("Leave")
 	| "BattleUpdated" -- serveur -> joueur : (state: BattleState) état complet de sa voie
+	| "BattleEvent" -- serveur -> joueur(s) : (kind: string, ...) annonces (BossIncoming, BossSpawned, WaveCleared,
+	-- BossDefeated, Defeat, RunOver) ; "BaseDestroyed" / "BaseRebuilt" (laneIndex) à tous les clients
+	| "RequestMissionClaim" -- client -> serveur : (index: number) 1..3 = mission du jour, 0 = bonus des trois
+	| "RequestEventClaim" -- client -> serveur : () prochain palier de l'événement en cours
+	| "RequestBaseUpgrade" -- client -> serveur : () niveau suivant de SA base (le serveur sait laquelle)
+	| "BaseUpdated" -- serveur -> joueur : (state: BaseState) sa base ; open = ouvrir la fenêtre du mécanicien
 
 -- UnreliableRemoteEvents (messages fréquents, perte acceptable : seul le dernier compte)
 export type UnreliableEventName =
@@ -76,17 +83,58 @@ export type QtePrompt = {
 	final: boolean, -- true = QTE final (jauge pleine)
 }
 
+-- Boss en cours sur la voie d'un joueur
+export type BattleBossState = {
+	name: string,
+	hp: number,
+	maxHp: number,
+	ability: string, -- description de sa capacité
+	shielded: boolean, -- capacité active (armure, brume, charge)
+}
+
+-- Partie en mode Infini
+export type InfiniteRunState = {
+	elapsed: number, -- secondes de survie
+	kills: number,
+	bosses: number,
+	coins: number, -- pièces gagnées pendant la partie
+	fragments: number,
+	level: number, -- niveau de difficulté (0..LEVEL_MAX)
+	nextBossIn: number, -- secondes avant le prochain boss
+	idle: boolean, -- gains réduits (inactif trop longtemps)
+}
+
 -- État de la voie d'un joueur au champ de bataille ("BattleUpdated"). lane = 0 : le joueur n'a pas de voie.
+-- phase : "Setup" (pose des monstres) | "Wave" | "Boss" | "Pause" (campagne) | "Running" (infini)
+--       | "Destroyed" (base détruite, reconstruction) | "Over" (fin de partie en infini)
+-- État de la base du joueur ("BaseUpdated")
+export type BaseState = {
+	lane: number, -- 0 = aucune base (toutes prises, ou ancienne map)
+	level: number,
+	maxLevel: number,
+	nextCost: number?, -- nil au niveau maximal
+	open: boolean?, -- ouvrir la fenêtre du mécanicien
+	upgraded: boolean?, -- amélioration réussie (annonce)
+}
+
 export type BattleState = {
 	lane: number,
-	wave: number, -- dernière vague lancée (0 = aucune)
-	running: boolean, -- une vague est en cours
+	mode: string, -- "" | "Campaign" | "Infinite"
+	phase: string,
+	wave: number, -- campagne : vague en cours (ou à jouer)
+	waveTotal: number, -- campagne : ennemis de la vague (hors boss)
+	enemiesLeft: number, -- campagne : ennemis de la vague pas encore éliminés ni passés
+	pauseLeft: number, -- campagne : secondes avant la vague suivante
 	baseHp: number,
 	maxHp: number,
-	enemiesLeft: number, -- ennemis de la vague en cours pas encore tués ni passés
+	boss: BattleBossState?,
+	run: InfiniteRunState?,
 	slots: { string }, -- espèce posée par emplacement ("" = libre)
+	unlockedSlots: number, -- socles utilisables (niveau de la base ; 0 = aucune base)
 	owned: { string }, -- espèces capturées, posables
 	bestWave: number,
+	campaignBosses: number,
+	infiniteBest: { time: number, kills: number, bosses: number },
 }
 
 export type CaptureSnapshot = {
@@ -118,6 +166,11 @@ local EVENT_NAMES: { EventName } = {
 	"DebugGrant",
 	"RequestBattleAction",
 	"BattleUpdated",
+	"BattleEvent",
+	"RequestMissionClaim",
+	"RequestEventClaim",
+	"RequestBaseUpgrade",
+	"BaseUpdated",
 }
 
 local UNRELIABLE_EVENT_NAMES: { UnreliableEventName } = {

@@ -11,12 +11,14 @@ local BestiaryPanel = require(script.Parent.Parent.UI.BestiaryPanel)
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local EconomyConfig = require(ReplicatedStorage.Shared.Config.EconomyConfig)
 local GrappleConfig = require(ReplicatedStorage.Shared.Config.GrappleConfig)
+local GrappleStorePanel = require(script.Parent.Parent.UI.GrappleStorePanel)
 local GrapplesPanel = require(script.Parent.Parent.UI.GrapplesPanel)
 local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
 local RarityConfig = require(ReplicatedStorage.Shared.Config.RarityConfig)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local SoundPlayer = require(script.Parent.Parent.Effects.SoundPlayer)
 local Theme = require(script.Parent.Parent.UI.Theme)
+local UpgradesPanel = require(script.Parent.Parent.UI.UpgradesPanel)
 local Window = require(script.Parent.Parent.UI.Window)
 local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 
@@ -28,6 +30,7 @@ export type MenuEntry = {
 	title: string,
 	order: number,
 	render: (container: Instance) -> (),
+	hidden: boolean?, -- fenêtre sans bouton dans la barre (ouverte par un comptoir de la map)
 }
 
 local player = Players.LocalPlayer
@@ -84,6 +87,9 @@ local function rebuildBar()
 		return a.order < b.order
 	end)
 	for index, entry in entries do
+		if entry.hidden then
+			continue
+		end
 		local button = Instance.new("TextButton")
 		button.LayoutOrder = index
 		button.Size = UDim2.fromOffset(128, 46)
@@ -137,6 +143,8 @@ local function onProgressUpdated(section: unknown, state: unknown)
 	if section == "Inventory" then
 		inventory = state :: any
 		MenuController.refresh("grapples")
+		MenuController.refresh("grappleStore")
+		MenuController.refresh("upgrades")
 	elseif section == "Bestiary" then
 		bestiary = state :: any
 		MenuController.refresh("bestiary")
@@ -175,6 +183,20 @@ local function onProgressEvent(kind: unknown, a: unknown, b: unknown)
 		local reward = if b > 0 then ` (+{b} {EconomyConfig.CURRENCY_ICON})` else ""
 		Window.toast(`🔍 Zone secrète découverte : {a} !{reward}`, Color3.fromRGB(140, 255, 200), 5)
 		SoundPlayer.play("GachaReveal")
+	elseif kind == "MissionDone" and typeof(a) == "string" then
+		Window.toast(
+			`📜 Mission accomplie : {a} ! Récompense au Bureau des missions.`,
+			Color3.fromRGB(140, 220, 255),
+			4
+		)
+		SoundPlayer.play("Upgrade")
+	elseif kind == "EventTier" and typeof(a) == "string" then
+		Window.toast(
+			`🎉 {a} : palier atteint ! Récompense au Pavillon des événements.`,
+			Color3.fromRGB(255, 160, 220),
+			4
+		)
+		SoundPlayer.play("Upgrade")
 	elseif kind == "Notice" and typeof(a) == "string" then
 		Window.toast(a, Color3.fromRGB(240, 200, 120))
 	end
@@ -231,12 +253,49 @@ function MenuController.start()
 		end,
 	})
 
+	-- Fenêtres des comptoirs de la map (sans bouton dans la barre)
+	MenuController.addEntry({
+		id = "grappleStore",
+		label = "Magasin",
+		title = "Magasin de grappins",
+		order = 50,
+		hidden = true,
+		render = function(container)
+			GrappleStorePanel.render(container, inventory, {
+				equip = function(id)
+					requestEquip:FireServer(id)
+				end,
+				exchange = function(id)
+					Remotes.getEvent("RequestFragmentExchange"):FireServer(id)
+				end,
+				openSummoning = function()
+					MenuController.open("gacha")
+				end,
+			})
+		end,
+	})
+	MenuController.addEntry({
+		id = "upgrades",
+		label = "Atelier",
+		title = "Atelier d'améliorations",
+		order = 51,
+		hidden = true,
+		render = function(container)
+			UpgradesPanel.render(container, inventory, coins(), {
+				upgrade = function(id)
+					requestUpgrade:FireServer(id)
+				end,
+			})
+		end,
+	})
+
 	Remotes.getEvent("ProgressUpdated").OnClientEvent:Connect(onProgressUpdated)
 	Remotes.getEvent("ProgressEvent").OnClientEvent:Connect(onProgressEvent)
 	CollectionService:GetInstanceAddedSignal(Constants.TAGS.ZONE_BARRIER):Connect(applyBarrier)
 	-- Le solde change : les boutons « Améliorer » doivent se réactiver / se griser
 	player:GetAttributeChangedSignal(Constants.ATTRIBUTES.COINS):Connect(function()
 		MenuController.refresh("grapples")
+		MenuController.refresh("upgrades")
 	end)
 end
 

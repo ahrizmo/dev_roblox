@@ -16,6 +16,7 @@ local Constants = require(ReplicatedStorage.Shared.Constants)
 local MapMode = require(script.Parent.Parent.World.MapMode)
 local MonsterBuilder = require(script.Parent.Parent.World.MonsterBuilder)
 local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
+local MonsterMeshBuilder = require(script.Parent.Parent.World.MonsterMeshBuilder)
 local WeightedRandom = require(ReplicatedStorage.Shared.Modules.WeightedRandom)
 local WorldAreas = require(script.Parent.Parent.World.WorldAreas)
 local ZoneBuilder = require(script.Parent.Parent.World.ZoneBuilder)
@@ -576,6 +577,8 @@ function MonsterService.init()
 end
 
 function MonsterService.start()
+	-- Maillages texturés (Wyrm…) : quelques secondes ; les monstres apparus avant sont en blocs (repli).
+	task.spawn(MonsterMeshBuilder.preload)
 	CaptureService.Captured:Connect(onCaptured)
 	RunService.Heartbeat:Connect(onHeartbeat)
 	-- Hors de start() : la mesure des îles attend entre deux îles, les autres services démarrent sans attendre.

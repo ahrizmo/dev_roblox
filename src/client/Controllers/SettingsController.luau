@@ -4,6 +4,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local CameraShake = require(script.Parent.Parent.Effects.CameraShake)
 local MenuController = require(script.Parent.MenuController)
 local QualityManager = require(script.Parent.Parent.Effects.QualityManager)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
@@ -21,6 +22,7 @@ local function apply()
 	SoundPlayer.setVolumes(settings.sfxVolume, settings.musicVolume)
 	QualityManager.setEffects(settings.effects)
 	QualityManager.setShowNames(settings.showNames)
+	CameraShake.setEnabled(settings.cameraShake)
 end
 
 local function set(key: string, value: any)

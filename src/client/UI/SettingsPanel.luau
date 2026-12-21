@@ -1,5 +1,6 @@
 --!strict
--- SettingsPanel : contenu de la fenêtre « Options » (volumes, qualité des effets, noms des monstres).
+-- SettingsPanel : contenu de la fenêtre « Options » (volumes, qualité des effets, noms des monstres,
+-- tremblement de caméra).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -83,6 +84,22 @@ function SettingsPanel.render(
 		color = Color3.fromRGB(70, 170, 110),
 		onClick = function()
 			actions.set("showNames", not settings.showNames)
+		end,
+	})
+	Window.label(container, "Tremblement de caméra", 16)
+	Window.label(
+		container,
+		"Secousse brève quand un gros monstre frappe le sol près de toi. À couper en cas d'inconfort.",
+		13,
+		Window.COLOR_MUTED
+	)
+	local shake = Window.grid(container, 40)
+	Window.button(shake, {
+		text = if settings.cameraShake then "Activé ✓ (couper)" else "Coupé (activer)",
+		enabled = true,
+		color = Color3.fromRGB(70, 170, 110),
+		onClick = function()
+			actions.set("cameraShake", not settings.cameraShake)
 		end,
 	})
 	Window.label(container, "Les options sont sauvegardées avec ta progression.", 13, Window.COLOR_MUTED)

@@ -4,7 +4,8 @@
 -- (un Motor6D par part, nommé comme elle, attribut « Role » pour l'animation côté client ;
 -- attribut « JointCount » sur le Root pour que le client sache quand tout est répliqué).
 --
--- Deux sources de modèle :
+-- Sources de modèle, dans l'ordre :
+-- 0. Maillages texturés publiés (MonsterMeshData, voir MonsterMeshBuilder), une fois préchargés.
 -- 1. Modèle Blender importé : ServerStorage.MonsterModels.<Id> (fichier assets/monsters/models/<Id>.rbxm).
 --    Couleurs, matériaux et rôles viennent de MonsterModelStyle (généré par tools/blender/generate_monsters.py).
 --    Les marqueurs MarkerOrigin / MarkerFront / MarkerUp donnent le repère et l'échelle d'origine.
@@ -16,6 +17,7 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
+local MonsterMeshBuilder = require(script.Parent.MonsterMeshBuilder)
 local MonsterModelStyle = require(script.Parent.MonsterModelStyle)
 
 local MARKER_SPACING = 2 -- distance (studs) entre MarkerOrigin et MarkerFront / MarkerUp dans le script Blender
@@ -163,7 +165,10 @@ function MonsterBuilder.build(def: MonsterConfig.MonsterDef, pivot: CFrame): Mod
 	local templates = ServerStorage:FindFirstChild("MonsterModels")
 	local template = if templates then templates:FindFirstChild(def.id) else nil
 	local styles = (MonsterModelStyle :: any)[def.id]
-	local jointCount = if template and styles then buildFromTemplate(template, styles, root, model) else nil
+	local jointCount = MonsterMeshBuilder.build(def, root, model, addJoint, prepareVisual)
+	if jointCount == nil and template and styles then
+		jointCount = buildFromTemplate(template, styles, root, model)
+	end
 	if jointCount == nil then
 		jointCount = 0
 		for _, partDef in def.parts do

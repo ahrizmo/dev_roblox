@@ -3,6 +3,7 @@
 -- - Panneaux et prompts des portails mis à jour localement (« Voyager » si la zone est débloquée, sinon prix).
 -- - Autel d'invocation : ouvre la fenêtre Invocation (le tirage reste décidé par GachaService).
 -- - Grand livre des Archives (nouvelle map) : ouvre la fenêtre Bestiaire (lecture seule).
+-- - Comptoirs des boutiques (nouvelle map) : ouvrent la fenêtre de leur boutique (LobbyConfig.SHOP_COUNTERS).
 -- - Indicateur « zone sûre » quand le joueur entre dans le camp (attribut InLobby écrit par le serveur).
 
 local CollectionService = game:GetService("CollectionService")
@@ -12,6 +13,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local EconomyConfig = require(ReplicatedStorage.Shared.Config.EconomyConfig)
+local LobbyConfig = require(ReplicatedStorage.Shared.Config.LobbyConfig)
 local MenuController = require(script.Parent.MenuController)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Window = require(script.Parent.Parent.UI.Window)
@@ -83,6 +85,11 @@ function LobbyController.start()
 	ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt, who: Player)
 		local action = prompt:GetAttribute(Constants.LOBBY_ACTION)
 		local menuId = if typeof(action) == "string" then MENU_ACTIONS[action] else nil
+		if action == "Shop" then
+			-- Comptoir de boutique : fenêtre de la boutique (ShopId, Wing copiés sur l'invite par LobbyService)
+			local info = LobbyConfig.getShopCounter(prompt:GetAttribute("ShopId"), prompt:GetAttribute("Wing"))
+			menuId = if info then info.menu else nil
+		end
 		if who == player and menuId then
 			MenuController.open(menuId)
 		end

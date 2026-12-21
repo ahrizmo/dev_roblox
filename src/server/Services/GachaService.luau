@@ -14,9 +14,13 @@ local GrappleConfig = require(ReplicatedStorage.Shared.Config.GrappleConfig)
 local InventoryService = require(script.Parent.InventoryService)
 local RateLimiter = require(ReplicatedStorage.Shared.Modules.RateLimiter)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local Signal = require(ReplicatedStorage.Shared.Modules.Signal)
 local Types = require(ReplicatedStorage.Shared.Types)
 
 local GachaService = {}
+
+-- Tirage effectué (joueur, nombre de tirages) : missions quotidiennes
+GachaService.Pulled = Signal.new() :: Signal.Signal<Player, number>
 
 local rng = Random.new()
 local limiter = RateLimiter.new(2, 3)
@@ -84,6 +88,7 @@ local function onPull(player: Player, bannerId: unknown, count: unknown, free: u
 	InventoryService.refresh(player) -- un seul envoi de l'inventaire pour tout le tirage
 	publish(player, data)
 	gachaResult:FireClient(player, results)
+	GachaService.Pulled:Fire(player, pulls)
 end
 
 local function onExchange(player: Player, grappleId: unknown)

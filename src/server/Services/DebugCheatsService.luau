@@ -165,6 +165,13 @@ local ACTIONS: { [string]: (Player) -> () } = {
 			BattleService.refresh(player)
 		end
 	end,
+	-- Rejoindre un mode du champ de bataille sans passer par une entrée du hub
+	BattleCampaign = function(player)
+		BattleService.debugJoin(player, "Campaign")
+	end,
+	BattleInfinite = function(player)
+		BattleService.debugJoin(player, "Infinite")
+	end,
 	FreeSpin = function(player)
 		local data = DataService.get(player)
 		if data then

@@ -11,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 local CaptureConfig = require(ReplicatedStorage.Shared.Config.CaptureConfig)
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local GrappleConfig = require(ReplicatedStorage.Shared.Config.GrappleConfig)
+local QualityManager = require(script.Parent.QualityManager)
 
 type GrappleStats = GrappleConfig.GrappleStats
 type Phase = "Flying" | "Waiting" | "Hooked" | "Reeling" | "Retracting" | "Destroyed"
@@ -214,7 +215,7 @@ function GrappleVisual.new(
 		phase = "Hooked"
 		hookedTarget = newTarget
 		projectile.CFrame = CFrame.new(goalPosition())
-		burst:Emit(30)
+		burst:Emit(QualityManager.burstCount(30))
 		light.Brightness = 4
 		light.Range = 10
 
@@ -246,7 +247,7 @@ function GrappleVisual.new(
 		reelElapsed = 0
 		copy.Parent = getEffectsFolder()
 		ghost = copy
-		burst:Emit(20)
+		burst:Emit(QualityManager.burstCount(20))
 	end
 
 	function visual.retract(_self: GrappleVisual)
@@ -300,7 +301,7 @@ function GrappleVisual.new(
 				projectile.Transparency = 1
 				beam.Enabled = false
 				light.Enabled = false
-				burst:Emit(25)
+				burst:Emit(QualityManager.burstCount(25))
 				task.delay(0.5, function()
 					projectile:Destroy()
 				end)
@@ -317,7 +318,7 @@ function GrappleVisual.new(
 		end
 	end)
 
-	burst:Emit(8)
+	burst:Emit(QualityManager.burstCount(8))
 	return visual
 end
 

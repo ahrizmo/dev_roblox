@@ -51,6 +51,60 @@ local function swatch(parent: Instance, rgb: { number })
 	corner.Parent = box
 end
 
+-- Cartes des styles : probabilité exacte si `odds` est donné (bannière disponible), achat direct, équiper.
+-- Renvoie vrai si une probabilité affichée est arrondie.
+local function renderStyleCards(
+	container: Instance,
+	state: PremiumState,
+	actions: Actions,
+	odds: { [string]: number }?
+): boolean
+	local anyRounded = false
+	local grid = Window.grid(container, 175)
+	for order, styleId in PremiumConfig.STYLE_ORDER do
+		local style = PremiumConfig.STYLES[styleId]
+		local rarity = RarityConfig.get(style.rarity)
+		local owned = state.styles[styleId] == true
+		local card = Window.card(grid, rarity.color, 175)
+		card.LayoutOrder = order
+		Window.label(card, `{style.displayName}{if owned then " ✓" else ""}`, 16, Window.COLOR_TEXT, true)
+		swatch(card, style.rope)
+		local oddsText = ""
+		if odds then
+			local text, rounded = percentText(odds[styleId] or 0)
+			anyRounded = anyRounded or rounded
+			oddsText = ` · <b>{text}</b>`
+		end
+		Window.label(
+			card,
+			`{rarity.displayName}{oddsText}{if style.trail then " · ✨ traînée" else ""}`,
+			14,
+			rarity.color
+		)
+		if owned then
+			local equipped = state.equippedStyle == styleId
+			Window.button(card, {
+				text = if equipped then "Retirer" else "Équiper",
+				enabled = true,
+				color = Color3.fromRGB(70, 170, 110),
+				onClick = function()
+					actions.equipStyle(if equipped then "" else styleId)
+				end,
+			})
+		else
+			Window.button(card, {
+				text = `Acheter · {style.directPrice} {ICON}`,
+				enabled = state.stars >= style.directPrice,
+				color = Color3.fromRGB(230, 160, 50),
+				onClick = function()
+					actions.buyStyle(styleId)
+				end,
+			})
+		end
+	end
+	return anyRounded
+end
+
 function ShopPanel.render(container: Instance, state: PremiumState, prices: { [number]: number }, actions: Actions)
 	Window.label(
 		container,
@@ -123,49 +177,7 @@ function ShopPanel.render(container: Instance, state: PremiumState, prices: { [n
 	end
 
 	-- Styles : probabilité exacte (si bannière disponible), achat direct, équiper
-	local anyRounded = false
-	local grid = Window.grid(container, 175)
-	for order, styleId in PremiumConfig.STYLE_ORDER do
-		local style = PremiumConfig.STYLES[styleId]
-		local rarity = RarityConfig.get(style.rarity)
-		local owned = state.styles[styleId] == true
-		local card = Window.card(grid, rarity.color, 175)
-		card.LayoutOrder = order
-		Window.label(card, `{style.displayName}{if owned then " ✓" else ""}`, 16, Window.COLOR_TEXT, true)
-		swatch(card, style.rope)
-		local oddsText = ""
-		if state.randomAllowed then
-			local text, rounded = percentText(odds[styleId] or 0)
-			anyRounded = anyRounded or rounded
-			oddsText = ` · <b>{text}</b>`
-		end
-		Window.label(
-			card,
-			`{rarity.displayName}{oddsText}{if style.trail then " · ✨ traînée" else ""}`,
-			14,
-			rarity.color
-		)
-		if owned then
-			local equipped = state.equippedStyle == styleId
-			Window.button(card, {
-				text = if equipped then "Retirer" else "Équiper",
-				enabled = true,
-				color = Color3.fromRGB(70, 170, 110),
-				onClick = function()
-					actions.equipStyle(if equipped then "" else styleId)
-				end,
-			})
-		else
-			Window.button(card, {
-				text = `Acheter · {style.directPrice} {ICON}`,
-				enabled = state.stars >= style.directPrice,
-				color = Color3.fromRGB(230, 160, 50),
-				onClick = function()
-					actions.buyStyle(styleId)
-				end,
-			})
-		end
-	end
+	local anyRounded = renderStyleCards(container, state, actions, if state.randomAllowed then odds else nil)
 	if state.randomAllowed then
 		Window.label(
 			container,
@@ -177,6 +189,24 @@ function ShopPanel.render(container: Instance, state: PremiumState, prices: { [n
 			Window.COLOR_MUTED
 		)
 	end
+end
+
+-- Fenêtre de la Boutique cosmétique (comptoir de la rue marchande) : styles de corde en achat direct seulement
+-- (aucun objet aléatoire ici, donc aucune probabilité à afficher), équiper / retirer.
+function ShopPanel.renderCosmetics(container: Instance, state: PremiumState, actions: Actions, openShop: () -> ())
+	Window.label(
+		container,
+		`Solde : <b>{state.stars} {ICON}</b> · Styles de corde <b>cosmétiques uniquement</b> (aucun effet sur les stats), achetés directement, sans hasard.`,
+		15,
+		Window.COLOR_MUTED
+	)
+	Window.button(container, {
+		text = `{ICON} Obtenir des {PremiumConfig.CURRENCY_NAME}`,
+		enabled = true,
+		color = Color3.fromRGB(0, 160, 90),
+		onClick = openShop,
+	})
+	renderStyleCards(container, state, actions, nil)
 end
 
 function ShopPanel.renderResults(container: Instance, results: { Result }, onBack: () -> ())

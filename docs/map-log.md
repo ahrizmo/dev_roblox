@@ -580,6 +580,27 @@ Remplace à terme le camp, l'île flottante et les zones actuelles. Hors des 11 
       et intérieur des îles des mondes non contrôlés.
     - **Le porteur du projet autorise à réduire la taille de l'île si besoin (20/12/2026)** : à proposer quand un quartier
       reste vide ; les départs des ponts vers les mondes devront alors suivre le nouveau bord.
+    - **Entrées des modes du champ de bataille (21/12/2026, demandées par le porteur avec les modes Campagne et Infini ;
+      construites via le MCP, à valider)** : `Hub.BattleEntrances` (73 pièces, 2 lumières, aucun `Fire` ni émetteur).
+      - Emplacement : dans le vallon de `Path_North_Battle` (X ±8, sol 8.2 entre deux collines de Smooth Terrain), à
+        Z −100, à mi-chemin entre la place et le pont du champ de bataille. **Deux alcôves creusées dans le terrain**
+        (`FillBlock` Air, X ±8.05 à ±25, Y 8.2 à 44, Z −110 à −90 ; l'herbe en Parts dessous reste le sol). Pour les
+        reboucher : remplir ces deux boîtes en `Grass`.
+      - `Entrance_Campaign` (ouest, centre (−14.55, −100), façade vers +X) et `Entrance_Infinite` (est, centre
+        (14.55, −100), façade vers −X) : estrade 13 × 0.45 × 11 (dessus 8.65, marche de 0.25 devant et derrière),
+        piliers 1.8 × 11 sur socles, linteau 12.2 × 1.4 (dessous 21.45 : **passage 7.6 × 12.8**), enseigne 11 × 3 lisible
+        des deux côtés (police Arcade, « CAMPAGNE » / « MODE INFINI ») + sous-titre sur le linteau, torche Neon sur chaque
+        pilier (une sur deux éclaire). Décor : Campagne = bannières rouges, boucliers, épées croisées sur l'enseigne ;
+        Infini = anneau de 12 cubes Neon (tag `DecorSpin`, `SpinSpeed` 0.25) au-dessus de l'enseigne, cristaux.
+      - **Zone d'accès** : dalle Neon translucide `AccessPad` 6.4 × 6 sous le portique (dessus 8.8, sans collision),
+        PrimaryPart du modèle, tag **`BattleModeEntrance`** + attribut `Mode` = `Campaign` / `Infinite` (lue par
+        `BattleService`, invite « Rejoindre »).
+      - **Version de place 188** (état avant : 187). Relevé des superpositions (entrées + allée + herbe) : 0 cas. Hauteur
+        libre sous les linteaux : 12.8. Terrain restant dans les alcôves : 0 voxel. Testé en Play via le MCP : invites
+        « Rejoindre : Campagne / Mode infini » (portée 14), traversée à pied d'un portique à l'autre (estrades et marches),
+        « Quitter » ramène au portique d'origine. Pas de copie `.rbxm` (ajout seul, rien de déplacé ni supprimé).
+        Premier essai à l'arrivée du pont (Z −138) abandonné : le vallon n'y fait que X ±16 de large, les portiques
+        étaient enfouis dans les collines.
   - **Monde Forêt enchantée : biome de 4 îles** (commencé le 20/12/2026, d'après l'image « arbre géant sur île flottante »
     du porteur du projet). Décisions : la grande île unique est remplacée par **4 îles moyennes reliées en boucle par des
     ponts** (forêt mystique, ruines) ; ambiance **crépuscule** sur les îles (violet, brume verte, local au client, coupé en
@@ -768,6 +789,23 @@ Remplace à terme le camp, l'île flottante et les zones actuelles. Hors des 11 
     secret de l'Arbre-mère. Restent (sans gêne en jeu normal) : dessous des voies du champ de bataille (seulement après
     une chute), dessous du pont du champ de bataille (6.4), lits des maisons, quelques surplombs de collines dans les
     mondes et recoins entre poteaux, garde-corps et pancartes.
+  - **Base individuelle 4 (21/12/2026, version de place 191 ; avant : 189)** : générée par `tools/studio/build_base.luau`
+    (`build(4)`) dans `Workspace.Map.Bases.Base4`, parcelle X −60…0, Z −540…−225 : 335 pièces, 9 lumières, 7 modèles
+    `Tier2`…`Tier8`. Retirés de `BattleArena` : `Lane2`, `Lane3`, `Lane4`, `Walls.Separator_2`, `Walls.Separator_3` ;
+    `Balcony.Grass`, `Balcony.Rock` et `EnemyCliff` coupés en `_W` (… X −60) et `_E` (X 0 …). Aucune copie `.rbxm` :
+    l'état d'avant est la version de place 189. `BattleIsland` (sous le sol, dessus Y 0.2) gardé.
+    Contrôles : `audit(4)` 0 face superposée ; `clearance(4)` (sols recouverts ignorés) : hauteur libre < 7.5 seulement
+    sous l'établi, le toit de l'atelier (coin du mécanicien), les braseros, le linteau de cristal (Tier6) et la couronne
+    (Tier8), hors des passages. Test à pied (avatar max, HipHeight 2.77) : promenade → escalier → estrade → mécanicien →
+    cœur → marches avant → socles 1 et 7 → route → fond de la grotte, puis retour par l'escalier : tout OK. Rendu
+    visuel non vérifié (capture d'écran impossible) : **à valider par le porteur**.
+  - **Bases 1 à 8 (21/12/2026, version de place 195 ; avant : 193)** : les 7 autres bases générées à l'identique
+    (`build(N)`, 335 pièces chacune, 0 face superposée), plus `Bases.Underside` (`buildUnderside()`, roches en gradins sous
+    les bandes X −240…−160, X 162…240 et Z −540…−517 qui dépassent de `BattleIsland`). Retirés de la place (copie
+    `assets/map-backups/BattleArena_v193_old_lanes.rbxm`) : `BattleArena.Lane1/5/6`, `Walls`, `Balcony`, `EnemyCliff_W/E`,
+    `Surroundings.HillW_1…3` et `HillE_1…3`. Total `Workspace.Map.Bases` : 2 690 pièces. Hauteur libre : comme la base 4.
+    Test à pied (avatar max) : pont → promenade → base 1 entière → promenade jusqu'à la base 8 → escalier, socles,
+    grotte de la base 8 : tout passe (en ligne droite, le cœur au centre de l'estrade barre le chemin : le contourner).
 - Explorer : `Workspace.Map` → `Hub`, `BattleArena` (`Lane1`…`Lane6`), `BossArena`, `Portals`, `Shops`, `Worlds`.
   Repères utiles aux systèmes futurs (emplacements, apparitions, lignes de défense) à taguer (`CollectionService`).
 - **La map construite à la main vit dans le fichier de place** (pas dans Rojo) : sauvegarder la place souvent et exporter

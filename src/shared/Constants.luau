@@ -13,6 +13,8 @@ local Constants = {
 		MONSTER = "Monster", -- monstre géré par MonsterService (animé par MonsterVisualsController)
 		ZONE_BARRIER = "ZoneBarrier", -- mur d'une zone verrouillée (attribut ZoneId ; rendu traversable localement)
 		LOBBY_PORTAL = "LobbyPortal", -- portail du camp vers une zone (attribut ZoneId ; panneau mis à jour localement)
+		-- Comptoir d'une boutique de la map (attributs ShopId, Wing) : invite qui ouvre la fenêtre de la boutique
+		SHOP_COUNTER = "ShopCounter",
 		-- Décor de la map faite à la main (Workspace.Map), animé localement par HubDecorController
 		DECOR_SPIN = "DecorSpin", -- Model qui tourne (SpinSpeed °/s) et flotte (BobHeight, BobSpeed) autour de son pivot
 		SUMMON_CIRCLE = "SummonCircle", -- cercle d'invocation : lumière et particules quand on s'en approche (Radius)
@@ -41,11 +43,14 @@ local Constants = {
 		LANE_DEFENSE_LINE = "LaneDefenseLine",
 		LANE_SLOT = "LaneSlot",
 		LANE_ENEMY_SPAWN = "LaneEnemySpawn",
+		-- Entrée d'un mode du champ de bataille dans le hub (attribut Mode = "Campaign" | "Infinite") : le serveur y
+		-- pose l'invite « Rejoindre » ; une BasePart (zone d'accès) ou un Model (sa PrimaryPart)
+		BATTLE_ENTRANCE = "BattleModeEntrance",
 	}),
 
 	-- Attribut des ProximityPrompt du camp : ce que fait le prompt ("Portal", "Return", "Soon", "Gacha", "Bestiary")
 	LOBBY_ACTION = "LobbyAction",
-	-- Attribut des ProximityPrompt du champ de bataille : "Claim" (base d'une voie) ou "Slot" (emplacement) ;
+	-- Attribut des ProximityPrompt du champ de bataille : "Join" (entrée d'un mode dans le hub) ou "Slot" (emplacement) ;
 	-- le prompt porte aussi Lane et Slot
 	BATTLE_ACTION = "BattleAction",
 

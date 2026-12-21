@@ -91,6 +91,9 @@ export type MonsterDef = {
 	rootHeight: number,
 	anim: { style: AnimStyle, speed: number, amplitude: number },
 	parts: { PartDef },
+	-- Articulations du modèle voxel (groupes Blender -> rôles) : sert aussi à la version en maillages texturés
+	-- (World/MonsterMeshBuilder), quand elle existe.
+	rig: VoxelRig?,
 }
 
 local VERTICAL = CFrame.Angles(0, 0, math.rad(90)) -- un Cylinder a son axe sur X : ceci le met debout
@@ -189,6 +192,23 @@ local function concat(...: { PartDef }): { PartDef }
 	end
 	return result
 end
+
+-- Articulations du Primordial-Wyrm : partagées par ses blocs (repli) et ses maillages texturés.
+local WYRM_RIG: VoxelRig = {
+	roles = {
+		Head = "head",
+		WingL = "wingFoldL",
+		WingR = "wingFoldR",
+		Tail0 = "tail",
+		Tail1 = "tail",
+		Tail2 = "tail",
+		Tail3 = "tail",
+		Tail4 = "tail",
+		Tail5 = "tail",
+	},
+	chain = { Tail0 = 0, Tail1 = 1, Tail2 = 2, Tail3 = 3, Tail4 = 4, Tail5 = 5 },
+	lights = { Eye_L = Color3.fromHex("40f0c0"), TailMushCap = Color3.fromHex("40e0b0") },
+}
 
 local MONSTERS: { MonsterDef } = {
 	{
@@ -374,7 +394,8 @@ local MONSTERS: { MonsterDef } = {
 		}),
 	},
 	{
-		-- Secret : dragon de la forêt primordiale, ailes de canopée, ramure de racines, longue queue articulée ;
+		-- Secret : grand dragon de la forêt primordiale (~20 studs de haut, 27 d'envergure, 25 de long), ailes de canopée,
+		-- ramure de racines, longue queue articulée ;
 		-- modèle voxel de tools/blender/build_primordial_wyrm.py.
 		id = "PrimordialWyrm",
 		displayName = "Primordial-Wyrm",
@@ -384,27 +405,14 @@ local MONSTERS: { MonsterDef } = {
 		behavior = "Blink",
 		walkSpeed = 6,
 		fleeSpeed = 14,
-		detectRadius = 32,
-		blinkDistance = NumberRange.new(20, 32),
+		detectRadius = 36,
+		blinkDistance = NumberRange.new(24, 36),
 		blinkCooldown = 4,
-		hitbox = Vector3.new(12, 12, 13),
-		rootHeight = 6,
+		hitbox = Vector3.new(14, 20, 22),
+		rootHeight = 10,
 		anim = { style = "Fly", speed = 1.6, amplitude = 3 },
-		parts = voxelModel(PrimordialWyrm, 6, {
-			roles = {
-				Head = "head",
-				WingL = "wingFoldL",
-				WingR = "wingFoldR",
-				Tail0 = "tail",
-				Tail1 = "tail",
-				Tail2 = "tail",
-				Tail3 = "tail",
-				Tail4 = "tail",
-				Tail5 = "tail",
-			},
-			chain = { Tail0 = 0, Tail1 = 1, Tail2 = 2, Tail3 = 3, Tail4 = 4, Tail5 = 5 },
-			lights = { Eye_L = Color3.fromHex("40f0c0"), TailMushCap = Color3.fromHex("40e0b0") },
-		}),
+		parts = voxelModel(PrimordialWyrm, 10, WYRM_RIG),
+		rig = WYRM_RIG,
 	},
 	{
 		-- Petite boule de sable curieuse, une fleur de cactus sur la tête.
