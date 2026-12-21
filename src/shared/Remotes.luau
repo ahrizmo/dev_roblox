@@ -31,9 +31,13 @@ export type EventName =
 	| "PremiumResult" -- serveur -> joueur : (results: { { id: string, isNew: boolean, refund: number } })
 	| "RequestSaveSetting" -- client -> serveur : (key: string, value: number | string | boolean)
 	| "DebugGrant" -- client -> serveur, STUDIO UNIQUEMENT : (action: string, argument: string?) outils de test
+	| "RequestBattleAction" -- client -> serveur : ("Place", slot, monsterId) | ("Remove", slot) | ("Start") | ("Leave")
+	| "BattleUpdated" -- serveur -> joueur : (state: BattleState) état complet de sa voie
 
 -- UnreliableRemoteEvents (messages fréquents, perte acceptable : seul le dernier compte)
-export type UnreliableEventName = "CaptureSnapshot" -- serveur -> joueur : (snapshot: CaptureSnapshot)
+export type UnreliableEventName =
+	"CaptureSnapshot" -- serveur -> joueur : (snapshot: CaptureSnapshot)
+	| "BattleShot" -- serveur -> clients : (from: Vector3, to: Vector3, rarity: string) coup d'un monstre posé
 
 -- Types d'événements envoyés par "GrappleEvent"
 export type GrappleEventKind =
@@ -72,6 +76,19 @@ export type QtePrompt = {
 	final: boolean, -- true = QTE final (jauge pleine)
 }
 
+-- État de la voie d'un joueur au champ de bataille ("BattleUpdated"). lane = 0 : le joueur n'a pas de voie.
+export type BattleState = {
+	lane: number,
+	wave: number, -- dernière vague lancée (0 = aucune)
+	running: boolean, -- une vague est en cours
+	baseHp: number,
+	maxHp: number,
+	enemiesLeft: number, -- ennemis de la vague en cours pas encore tués ni passés
+	slots: { string }, -- espèce posée par emplacement ("" = libre)
+	owned: { string }, -- espèces capturées, posables
+	bestWave: number,
+}
+
 export type CaptureSnapshot = {
 	gauge: number, -- 0..1
 	phase: string, -- "Reel" | "Qte" | "Final"
@@ -99,10 +116,13 @@ local EVENT_NAMES: { EventName } = {
 	"PremiumResult",
 	"RequestSaveSetting",
 	"DebugGrant",
+	"RequestBattleAction",
+	"BattleUpdated",
 }
 
 local UNRELIABLE_EVENT_NAMES: { UnreliableEventName } = {
 	"CaptureSnapshot",
+	"BattleShot",
 }
 
 local Remotes = {}

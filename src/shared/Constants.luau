@@ -36,10 +36,18 @@ local Constants = {
 		WORLD_ENTRY = "WorldEntry", -- dalle d'arrivée d'un monde
 		WORLD_RETURN_PORTAL = "WorldReturnPortal", -- portail de retour au hub, sur le monde
 		SECRET_ZONE = "SecretZone", -- volume invisible d'une zone secrète (attribut SecretId, voir ZoneConfig)
+		-- Champ de bataille (Workspace.Map.BattleArena.LaneN, attribut Lane sur le Model de la voie ; Slot sur LaneSlot)
+		LANE_BASE = "LaneBase",
+		LANE_DEFENSE_LINE = "LaneDefenseLine",
+		LANE_SLOT = "LaneSlot",
+		LANE_ENEMY_SPAWN = "LaneEnemySpawn",
 	}),
 
 	-- Attribut des ProximityPrompt du camp : ce que fait le prompt ("Portal", "Return", "Soon", "Gacha", "Bestiary")
 	LOBBY_ACTION = "LobbyAction",
+	-- Attribut des ProximityPrompt du champ de bataille : "Claim" (base d'une voie) ou "Slot" (emplacement) ;
+	-- le prompt porte aussi Lane et Slot
+	BATTLE_ACTION = "BattleAction",
 
 	-- Noms des attributs répliqués sur l'objet Player (écrits uniquement par le serveur).
 	ATTRIBUTES = table.freeze({

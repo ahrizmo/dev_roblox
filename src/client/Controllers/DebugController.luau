@@ -147,6 +147,7 @@ function DebugController.start()
 		{ "Captures", "+10 captures" },
 		{ "UnlockZones", "Débloquer les zones" },
 		{ "FreeSpin", "Tirage gratuit disponible" },
+		{ "Bestiary", "Bestiaire complet (champ de bataille)" },
 		{ "ToggleAreas", "Afficher / masquer les aires des monstres" },
 	}
 	MenuController.addEntry({

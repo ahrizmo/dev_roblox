@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
+local BattleService = require(script.Parent.BattleService)
 local CurrencyService = require(script.Parent.CurrencyService)
 local DataService = require(script.Parent.DataService)
 local GachaService = require(script.Parent.GachaService)
@@ -149,6 +150,19 @@ local ACTIONS: { [string]: (Player) -> () } = {
 			end
 			DataService.markDirty(player)
 			ZoneService.refresh(player)
+		end
+	end,
+	-- Toutes les espèces au bestiaire (pour tester le champ de bataille sans tout capturer)
+	Bestiary = function(player)
+		local data = DataService.get(player)
+		if data then
+			for _, def in MonsterConfig.MONSTERS do
+				if data.bestiary[def.id] == nil then
+					data.bestiary[def.id] = { count = 1, firstCapturedAt = os.time() }
+				end
+			end
+			DataService.markDirty(player)
+			BattleService.refresh(player)
 		end
 	end,
 	FreeSpin = function(player)

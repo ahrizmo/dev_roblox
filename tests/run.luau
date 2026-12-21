@@ -15,13 +15,15 @@ local function loadModule(path: string)
 		return cache[path]
 	end
 	local folder = path:match("^(.*)/[^/]+$")
+	-- Instance simulée : chemin du fichier (`__path`), `.Parent` et enfants à n'importe quelle profondeur
+	-- (ex. script.Parent.Parent.Config.BattleConfig)
 	local function child(dir: string)
-		return setmetatable({}, {
+		return setmetatable({ __path = `{dir}.luau` }, {
 			__index = function(_, name)
 				if name == "Parent" then
 					return child(dir:match("^(.*)/[^/]+$"))
 				end
-				return { __path = `{dir}/{name}.luau` }
+				return child(`{dir}/{name}`)
 			end,
 		})
 	end
@@ -44,6 +46,8 @@ local WeightedRandom = loadModule("src/shared/Modules/WeightedRandom.luau")
 local SaveLogic = loadModule("src/shared/Modules/SaveLogic.luau")
 local SettingsConfig = loadModule("src/shared/Config/SettingsConfig.luau")
 local ReceiptLedger = loadModule("src/shared/Modules/ReceiptLedger.luau")
+local BattleConfig = loadModule("src/shared/Config/BattleConfig.luau")
+local BattleLogic = loadModule("src/shared/Modules/BattleLogic.luau")
 
 local failures = 0
 local passed = 0
@@ -439,6 +443,81 @@ test("reçu accordé une seule fois, plus aucun achat en cours ensuite", functio
 	assert(pendingDuringSave, "achat en cours non signalé pendant la sauvegarde")
 	assert(not ReceiptLedger.hasPending(ledger, 7), "achat encore marqué en cours")
 	assert(simulateGrant(ledger, profile, 7, "R2", true) == "PurchaseGranted" and profile.stars == 100, "doublon")
+end)
+
+print("Champ de bataille (BattleLogic)")
+test("vagues : plus nombreuses, plus solides, plafonnées", function()
+	for wave = 1, 60 do
+		local count = BattleLogic.waveCount(wave)
+		assert(count >= 1 and count <= BattleConfig.COUNT_MAX, `nombre d'ennemis vague {wave} : {count}`)
+		assert(count >= BattleLogic.waveCount(math.max(1, wave - 1)), `moins d'ennemis à la vague {wave}`)
+		assert(BattleLogic.enemyHp(wave, false) > BattleLogic.enemyHp(math.max(1, wave - 1), false) or wave == 1, "PV")
+		local speed = BattleLogic.enemySpeed(wave, false)
+		assert(speed > 0 and speed <= BattleConfig.SPEED_MAX, `vitesse vague {wave} : {speed}`)
+	end
+end)
+test("un seul gros ennemi, en dernier, aux vagues multiples de BOSS_EVERY", function()
+	for wave = 1, 20 do
+		local enemies = BattleLogic.buildWave(wave)
+		assert(#enemies == BattleLogic.waveCount(wave), `taille de la vague {wave}`)
+		local bosses = 0
+		for i, enemy in enemies do
+			if enemy.boss then
+				bosses += 1
+				assert(i == #enemies, "le gros ennemi doit être le dernier")
+				assert(
+					enemy.hp == BattleLogic.enemyHp(wave, true) and enemy.damage == BattleConfig.BOSS_DAMAGE,
+					"stats"
+				)
+			end
+		end
+		local expected = if wave % BattleConfig.BOSS_EVERY == 0 then 1 else 0
+		assert(bosses == expected, `vague {wave} : {bosses} gros ennemi(s)`)
+	end
+end)
+test("récompenses entières, positives, croissantes et plafonnées", function()
+	local previous = 0
+	for wave = 1, 500 do
+		local reward = BattleLogic.waveReward(wave)
+		assert(reward % 1 == 0 and reward > 0 and reward <= BattleConfig.REWARD_MAX, `récompense vague {wave}`)
+		assert(reward >= previous, "récompense en baisse")
+		previous = reward
+	end
+end)
+test("chaque rareté de monstre a des stats valides, croissantes", function()
+	local order = { "Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic", "Secret" }
+	local previous = nil
+	for _, rarity in order do
+		local stats = BattleConfig.DEFENDERS[rarity]
+		assert(stats and stats.damage > 0 and stats.range > 0 and stats.cooldown > 0, `stats {rarity}`)
+		if previous then
+			assert(stats.damage / stats.cooldown > previous.damage / previous.cooldown, `{rarity} moins fort`)
+		end
+		previous = stats
+	end
+	assert(BattleLogic.defenderStats("Inconnu") == BattleConfig.DEFENDERS.Common, "rareté inconnue")
+end)
+test("ciblage : ennemi vivant à portée le plus avancé", function()
+	local enemies = {
+		{ x = 0, z = 10, progress = 50, alive = true },
+		{ x = 0, z = 5, progress = 80, alive = false }, -- mort
+		{ x = 0, z = 30, progress = 99, alive = true }, -- hors de portée
+		{ x = 3, z = 4, progress = 60, alive = true }, -- à portée, le plus avancé
+	}
+	assert(BattleLogic.pickTarget(0, 0, 20, enemies) == 4, "mauvaise cible")
+	assert(BattleLogic.pickTarget(0, 0, 2, enemies) == nil, "cible hors de portée")
+	assert(BattleLogic.pickTarget(0, 0, 5, enemies) == 4, "portée exacte (distance 5) refusée")
+end)
+test("pose : emplacement valide, espèce capturée, une seule fois par voie", function()
+	local owned = { Falotin = true, RuneOwl = true }
+	local slots = { [1] = "Falotin", [2] = "", [3] = "", [4] = "", [5] = "", [6] = "" }
+	assert(BattleLogic.canPlace(slots, owned, 2, "RuneOwl") == "ok", "pose valide refusée")
+	assert(BattleLogic.canPlace(slots, owned, 1, "Falotin") == "ok", "reposer au même endroit")
+	assert(BattleLogic.canPlace(slots, owned, 2, "Falotin") == "alreadyPlaced", "doublon accepté")
+	assert(BattleLogic.canPlace(slots, owned, 2, "Grimopaille") == "notOwned", "espèce non capturée acceptée")
+	for _, bad in { 0, 7, 1.5, -1, 0 / 0 } do
+		assert(BattleLogic.canPlace(slots, owned, bad, "RuneOwl") == "badSlot", `emplacement {bad} accepté`)
+	end
 end)
 
 print(`\n{passed} réussis, {failures} échoués`)

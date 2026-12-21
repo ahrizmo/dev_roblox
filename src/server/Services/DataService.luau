@@ -85,6 +85,7 @@ local function defaultData(): PlayerData
 		premiumPity = {},
 		processedReceipts = {},
 		secretsFound = {},
+		bestWave = 0,
 		settings = table.clone(SettingsConfig.DEFAULTS) :: any,
 	}
 end

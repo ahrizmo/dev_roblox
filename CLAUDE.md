@@ -342,6 +342,27 @@ Nom de l'expérience / place Roblox actuelle : **Hook Hunters** (placeId 1247727
 - Ancien pipeline Falotin (source : `build_falotin.py`, utilise maintenant `voxel_kit` pour ses animations ; anciens rôles
   `swing` / `blink` inchangés).
 
+### Champ de bataille : défense de voie (21/12/2026, version fonctionnelle, branche `feature/battlefield`) — à tester
+- Demandé par le porteur du projet (« purement fonctionnel, pas besoin d'esthétique ») ; lève, pour ce mode, la règle
+  « aucun système de combat pendant le chantier Map ». Nouvelle map seulement (`Workspace.Map.BattleArena`, 6 voies).
+- **Prendre une voie** : invite « Défendre cette voie » sur la base (`LaneBase`) ; une voie par joueur, un joueur par voie.
+  S'éloigner à plus de 220 studs de sa base pendant 5 s (retour au hub, mort, chute) libère la voie.
+- **Poser** : invite de chaque emplacement (`LaneSlot`, visible seulement sur sa voie, réglage local) -> fenêtre de choix.
+  Seules les **espèces capturées** (bestiaire) sont posables, chacune une fois par voie ; force selon la rareté
+  (`BattleConfig.DEFENDERS` : dégâts, portée, recharge). Les défenseurs réutilisent `MonsterBuilder` (tag `Grabbable` retiré).
+- **Vagues** (bouton « Lancer la vague ») : ennemis en Parts unies, apparus sur `LaneEnemySpawn`, en ligne droite jusqu'à
+  `LaneDefenseLine` (vitesse et PV croissants ; gros ennemi en dernier toutes les 5 vagues). Chaque monstre frappe l'ennemi
+  à portée le plus avancé (coup instantané, trait local `BattleShot`). Ennemi qui passe = PV de la base en moins
+  (20 au départ) ; base à 0 = partie remise à zéro (monstres gardés).
+- **Récompenses** : pièces à chaque vague réussie (`waveReward`) + meilleure vague sauvegardée (`bestWave`, champ ajouté
+  avec sa valeur par défaut, sans migration).
+- Code : `Config/BattleConfig`, `Modules/BattleLogic` (pur, 6 tests Lune), `Services/BattleService`,
+  `Controllers/BattleController`, `UI/BattleHud` ; remotes `RequestBattleAction`, `BattleUpdated`, `BattleShot` (non fiable) ;
+  ennemis et défenseurs dans `Workspace.BattleRuntime`. Menu « 🧪 Test » : bouton « Bestiaire complet ».
+- Vérifié dans Studio (21/12/2026, MCP, en Play) : prise de voie, invites des emplacements, refus des poses invalides,
+  vagues 1 à 5 (gros ennemi), pièces et record, défaite, Quitter, fenêtre de choix. Non vérifié : à plusieurs joueurs,
+  sur mobile, le ressenti (équilibrage des vagues).
+
 ### Lobby de spawn : le camp des chasseurs (hors feuille de route, demandé le 19/12/2026)
 - Choix du porteur du projet : style **camp de chasseurs** ; portails vers les zones, autel d'invocation, tableau des
   meilleurs, zone sûre ; branche `feature/spawn-lobby` (partie de `feature/step7-gacha`).
@@ -527,6 +548,7 @@ dev_roblox/
     │       ├── PremiumGachaService.luau # Étoiles, styles cosmétiques, bannière Premium, PolicyService
     │       ├── SettingsService.luau    # Options du joueur (validées, sauvegardées)
     │       ├── SecretService.luau      # Zones secrètes des mondes (découverte, récompense)
+    │       ├── BattleService.luau      # Champ de bataille : voies, défenseurs, vagues, récompenses
     │       ├── CaptureService.luau     # Simulation serveur du mini-jeu de capture (clics + QTE)
     │       ├── DebugTuningService.luau # Réglage de la difficulté en direct (Studio uniquement)
     │       ├── DebugCheatsService.luau # Menu Test : pièces, Étoiles, captures, zones (Studio uniquement)
@@ -540,6 +562,7 @@ dev_roblox/
     │   │   ├── MenuController.luau     # Barre de menus, fenêtres, notifications, barrières locales
     │   │   ├── GachaController.luau    # Menu Invocation, demandes de tirage, révélation
     │   │   ├── LobbyController.luau    # Panneaux des portails, autel, indicateur de zone sûre
+    │   │   ├── BattleController.luau   # Champ de bataille : état de sa voie, invites des emplacements, coups
     │   │   ├── ShopController.luau     # Menu Boutique (Premium)
     │   │   ├── SettingsController.luau # Menu Options (volumes, effets, noms)
     │   │   ├── SprintController.luau   # Entrées (Shift / bouton tactile / L3), FOV
@@ -562,6 +585,7 @@ dev_roblox/
     │       ├── GachaPanel.luau         # Fenêtre Invocation (probabilités exactes, pity, résultats)
     │       ├── ShopPanel.luau          # Fenêtre Boutique (Étoiles, bannière Premium, achat direct)
     │       ├── SettingsPanel.luau      # Fenêtre Options
+    │       ├── BattleHud.luau          # Bandeau du champ de bataille + choix du monstre d'un emplacement
     │       ├── LoadingScreen.luau      # Écran de chargement (jusqu'au chargement du profil)
     │       ├── StaminaBar.luau         # Barre d'endurance (construite en code)
     │       ├── GrappleHud.luau         # Surbrillance de visée + barre de recharge
@@ -575,6 +599,7 @@ dev_roblox/
         │   ├── EconomyConfig.luau      # Monnaie, récompenses de capture, bonus de série
         │   ├── GachaConfig.luau        # Bannières, poids, pity, fragments (module pur, testé)
         │   ├── LobbyConfig.luau        # Camp : position, portails, autel, tableau, zone sûre
+        │   ├── BattleConfig.luau       # Champ de bataille : vagues, ennemis, force des monstres, récompenses (pur)
         │   ├── PremiumConfig.luau      # Produits Robux, styles cosmétiques, bannière Premium (module pur, testé)
         │   ├── SettingsConfig.luau     # Options du joueur : défauts et validation (module pur, testé)
         │   ├── GrappleConfig.luau      # Stats des grappins, portée, recharge, visuel
@@ -590,6 +615,7 @@ dev_roblox/
             ├── GachaLogic.luau         # Règles du tirage : pool, probabilités exactes, pity (pur, testé)
             ├── SaveLogic.luau          # Règles de sauvegarde : format, verrou, migrations (pur, testé)
             ├── ReceiptLedger.luau      # Reçus Robux en cours de traitement (pur, testé)
+            ├── BattleLogic.luau        # Règles du champ de bataille : vagues, ciblage, pose (pur, testé)
             └── WeightedRandom.luau     # Tirage pondéré + probabilités exactes (spawn, gachas)
 ```
 
@@ -814,7 +840,8 @@ Pour **chaque** handler `OnServerEvent` / `OnServerInvoke` :
 - Tester côté serveur les cas abusifs : arguments invalides, appels répétés, joueur qui quitte en pleine action.
 - Developer Console (F9) pour les erreurs côté client en jeu publié.
 - Tests automatisés : `lune run tests/run` (logique pure : gacha gratuit et Premium, tirage pondéré, sauvegarde), aussi lancés par la CI. Les modules
-  testés ne doivent utiliser aucune API Roblox (le chargeur de `tests/run.luau` ne simule que `script.Parent`).
+  testés ne doivent utiliser aucune API Roblox (le chargeur de `tests/run.luau` simule `script.Parent` et les chemins
+  d'instances à toute profondeur, ex. `script.Parent.Parent.Config.X`).
 - Toujours signaler une erreur avec sa cause ; ne jamais déclarer une fonctionnalité testée sans l'avoir réellement exécutée.
 
 ---

@@ -41,6 +41,11 @@ Remplace à terme le camp, l'île flottante et les zones actuelles. Hors des 11 
   - **Tags posés** (`CollectionService`) pour les systèmes futurs : `LaneBase`, `LaneDefenseLine`, `LaneSlot` (attributs
     `Lane`, `Slot`), `LaneEnemySpawn`, `PortalMembrane`, `PortalPad`, `ShopCounter`, `BossSpawnPoint`, `WorldEntry`,
     `WorldReturnPortal`.
+  - **21/12/2026 : les repères du champ de bataille sont lus par `BattleService`** (défense de voie, voir CLAUDE.md) :
+    numéro de voie = attribut `Lane` du Model `LaneN` (absent de `Base`, `DefenseLine`, `EnemySpawn`) ; emplacements
+    numérotés `Slot` 1 à 6 sans trou ; route = du centre de `EnemySpawn` (Z −473, dessus 0.6) au centre de
+    `DefenseLine` (Z −263). Les emplacements 2 et 5 sont sur l'axe de la route : les ennemis les traversent.
+    Ne pas déplacer ni renommer ces repères sans relancer un test du champ de bataille.
 - **Reconception visuelle (plan validé le 19/12/2026)** : style voxel cartoon ; les arches de la terrasse restent un raccourci
   de téléportation (à réassigner d'est en ouest : Dimension, Forêt, Désert, Volcan, Glace, Îles célestes, sans les déplacer) ;
   bâtiments : ouest Atelier (−40), Magasin de grappins (−18), Salle d'invocation (deux lots fusionnés, porte Z 26) ;
