@@ -26,6 +26,9 @@ local Constants = {
 		CONFETTI_ZONE = "ConfettiZone", -- volume invisible : entrer dedans lance une gerbe de confettis (Burst)
 		WAVING_NPC = "WavingNpc", -- PNJ en blocs (ArmR / HandR, visage = Decal de Head) qui salue à l'approche
 		FIREWORK_LAUNCHER = "FireworkLauncher", -- pièce d'où partent des feux d'artifice locaux (Interval, Height)
+		-- Dalle du quartier des portails (attribut WorldId) : s'allume quand on est devant l'arche de ce monde
+		PORTAL_GLOW_TILE = "PortalGlowTile",
+		PORTAL_PAD = "PortalPad", -- esplanade devant une arche du hub (enfant de l'arche, qui porte WorldId)
 		-- Panneau de classement de la map (SurfaceGui avec Row1…Row5) ; attribut Stat = "coins", "captures" ou "streak"
 		LEADERBOARD_PANEL = "LeaderboardPanel",
 		-- Repères des mondes posés dans la map (attribut WorldId = ZoneConfig.world.folder) :
@@ -35,7 +38,7 @@ local Constants = {
 		SECRET_ZONE = "SecretZone", -- volume invisible d'une zone secrète (attribut SecretId, voir ZoneConfig)
 	}),
 
-	-- Attribut des ProximityPrompt du camp : ce que fait le prompt ("Portal", "Return", "Gacha")
+	-- Attribut des ProximityPrompt du camp : ce que fait le prompt ("Portal", "Return", "Soon", "Gacha", "Bestiary")
 	LOBBY_ACTION = "LobbyAction",
 
 	-- Noms des attributs répliqués sur l'objet Player (écrits uniquement par le serveur).

@@ -8,6 +8,7 @@
 --   Nouvelle map : les panneaux tagués LeaderboardPanel (monument des Classements) sont remplis de la même façon.
 -- - Nouvelle map : l'arche d'un monde décrit par ZoneConfig.world reçoit un prompt « Voyager » (arrivée sur la dalle
 --   WorldEntry du monde) et son portail WorldReturnPortal un prompt « Retour au hub » (arrivée au spawn du hub).
+--   Les arches des mondes pas encore jouables reçoivent un prompt « Bientôt » (simple notification, aucun voyage).
 -- - Nouvelle map : chute dans le vide (sous VOID_RESCUE_Y) -> retour sur la dalle d'entrée du dernier monde visité,
 --   ou au spawn du hub, avant que Roblox ne détruise le personnage (FallenPartsDestroyHeight = -300, default.project.json).
 
@@ -39,6 +40,8 @@ local WORLD_BOUNDS_MARGIN = 10
 local LobbyService = {}
 
 local lastTravel: { [Player]: number } = {}
+local lastSoonNotice: { [Player]: number } = {}
+local SOON_NOTICE_COOLDOWN = 2
 -- Dernier monde où le joueur se trouvait (remis à zéro dans le hub) : point de retour après une chute.
 local lastWorld: { [Player]: ZoneConfig.ZoneDef } = {}
 -- Emprise des mondes de la nouvelle map : boîte orientée du modèle Island (îles et ponts entre îles).
@@ -220,6 +223,15 @@ local function onPromptTriggered(prompt: ProximityPrompt, player: Player)
 		travelToZone(player, prompt:GetAttribute(Constants.TARGET_ATTRIBUTES.ZONE_ID), prompt.Parent)
 	elseif action == "Return" then
 		returnToCamp(player)
+	elseif action == "Soon" then
+		-- Monde ou lieu pas encore jouable : simple notification (nom lu sur le prompt posé dans la map, jamais un texte du client)
+		local now = os.clock()
+		if now - (lastSoonNotice[player] or -math.huge) < SOON_NOTICE_COOLDOWN then
+			return
+		end
+		lastSoonNotice[player] = now
+		local name = prompt.ObjectText
+		progressEvent:FireClient(player, "Notice", `🚧 {name} : bientôt disponible !`)
 	end
 	-- "Gacha", "Bestiary" : ouvrent seulement une fenêtre côté client (rien à faire ici)
 end
@@ -263,7 +275,7 @@ local function addReturnMarker(portal: BasePart)
 end
 
 -- Nouvelle map : prompts des arches du hub et des portails de retour, pour les mondes décrits par ZoneConfig.world.
--- Les autres arches restent sans prompt (mondes pas encore jouables).
+-- Les autres arches reçoivent un prompt « Bientôt » (mondes pas encore jouables).
 local function setupWorldPortals()
 	for _, membrane in CollectionService:GetTagged(Constants.TAGS.PORTAL_MEMBRANE) do
 		local arch = membrane.Parent
@@ -279,6 +291,13 @@ local function setupWorldPortals()
 			local prompt = addPrompt(anchor, "Portal", "Voyager", zone.displayName)
 			prompt:SetAttribute(Constants.TARGET_ATTRIBUTES.ZONE_ID, zone.id) -- lu par onPromptTriggered
 			CollectionService:AddTag(membrane, Constants.TAGS.LOBBY_PORTAL)
+		elseif arch and membrane:IsA("BasePart") then
+			local anchor = Instance.new("Attachment")
+			anchor.Name = "PortalPromptAnchor"
+			anchor.Position = Vector3.new(0, -membrane.Size.Y / 2 + 3, 0)
+			anchor.Parent = membrane
+			local displayName = arch:GetAttribute("DisplayName")
+			addPrompt(anchor, "Soon", "Bientôt", if typeof(displayName) == "string" then displayName else "Monde")
 		end
 	end
 	for _, portal in CollectionService:GetTagged(Constants.TAGS.WORLD_RETURN_PORTAL) do
@@ -509,6 +528,7 @@ function LobbyService.start()
 	end
 	Players.PlayerRemoving:Connect(function(player)
 		lastTravel[player] = nil
+		lastSoonNotice[player] = nil
 		lastWorld[player] = nil
 		task.defer(refreshBoard)
 	end)

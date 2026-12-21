@@ -634,6 +634,203 @@ Remplace à terme le camp, l'île flottante et les zones actuelles. Hors des 11 
     - `LobbyConfig.HUB_AREA` : X −370 à 585, Z −530 à 375.
     - Testé à pied en Play : pont et escalier du champ de bataille, pont et mesa de l'arène, pont des Îles célestes,
       départ des 4 ponts de la terrasse, marché, escalier ; chute depuis le bord → retour au spawn.
+  - **Refonte du hub en quartiers (plan validé le 20/12/2026, d'après le texte du porteur du projet : son image de
+    référence, différente, a été écartée par lui)**. Nord en haut (−Z), contour et deux niveaux de l'île gardés (sol 8.2 au
+    nord de Z 149, terrasse 12.2 au sud), ponts vers les mondes et champ de bataille inchangés. Quartiers :
+    place centrale (0, 60) R 80 (cristal monumental, spawn) ; **portails** nord-ouest (X −340 à −40, Z −160 à −20,
+    plateforme circulaire à 12.2 centrée vers (−190, −85)) ; **village** nord-est (X 40 à 340, Z −160 à −20, place vers
+    (190, −85)) ; **arène des boss** ouest (X −340 à −95, Z 15 à 150, centre vers (−225, 80), entrée à l'est) ;
+    **services** est (rue marchande Z 72 à 88 : Magasin de grappins et Atelier au nord, Invocation et Cosmétiques au sud) ;
+    **administratif** sud-est sur la terrasse (X 100 à 330, Z 155 à 250 : Missions, Classements, Événements) ;
+    **jardins + Bestiaire** sud-ouest (proposition, absent du texte) ; sud : grand escalier et promenade. L'îlot de l'est
+    (ancienne arène) deviendra un belvédère d'où part le pont de la Dimension. Bannières au nom de **Hook Hunters**.
+    Ordre : 1 sol et chemins → 2 place et cristal → 3 portails → 4 services → 5 arène → 6 village → 7 administratif →
+    8 sud-ouest et décor. Une étape validée avant la suivante.
+    - **Étape 1 faite (version de place 139 ; avant : version 137)** — testée via le MCP, à valider :
+      - **En réserve** dans `ServerStorage.HubChantier` (rien de supprimé, tags gardés) : `Shops` (les 8 bâtiments),
+        `Hub` (`Monument`, `Props`, `Gardens`), `Town` (maisons, places, marché, lampadaires, PNJ), `OldPaths`
+        (anciens chemins). Les 6 arches des portails (voyage vers la Forêt) et l'arène des boss restent en place jusqu'à
+        leurs étapes. Pendant le chantier, les comptoirs, le pupitre du Bestiaire et les panneaux de classement sont
+        donc absents de la map.
+      - 14 trous de la terrasse comblés (restes des collines supprimées, X ±56 à ±186, Z 245 à 340 : on voyait le vide à
+        travers l'île) : herbe + roche, attribut `FilledHole`.
+      - Place (bandes + motifs) et spawn déplacés de +60 en Z et +0.05 en Y (dessus 8.65) : spawn en (0, 9.15, 60).
+      - `Hub.Paths.QuarterPaths` (pavés `beaa87`, escaliers `d6c4a0`) : vers le pont du champ de bataille (X ±8), portails
+        et village (diagonales de 12), arène (Z 72 à 88), rue marchande jusqu'à X 340 + raccord vers l'avenue est et
+        l'îlot, avenues est / ouest prolongées jusque sous la place (X ±31), pied du grand escalier ; deux escaliers de
+        7 marches (0.57 × 1.57, X ±92 à ±108, Z 138 à 149) vers la terrasse ; sur la terrasse : promenade (X ±8), bandes
+        X ±92 à ±108, ceinture sud (Z 302 à 318), allées vers les ponts de la Forêt et de la Glace, raccords dans l'axe
+        des ponts du Désert, du Volcan, de la Forêt et de la Glace. Hauteurs : avenues et chemins droits 8.6, place 8.65,
+        diagonales 8.7 ; terrasse 12.6 / 12.65 / 12.7. Les chemins des portails, du village et de l'arène s'arrêtent
+        là où ces quartiers seront construits.
+      - Le bord de la terrasse est à **Z 149** (et non 150) : dernière marche de l'escalier existant ramenée à Z 149.
+      - Testé à pied avec l'avatar max (6.34, HipHeight 2.77) : les 11 trajets depuis le spawn (pont du champ de
+        bataille, bouts des chemins des portails / du village / de l'arène, pont des Îles célestes, îlot est, ponts du
+        Désert, du Volcan, de la Forêt et de la Glace), les 3 escaliers dans les deux sens. Relevé des faces
+        superposées : 0 cas.
+    - **Étape 2 faite (version de place 143)** — testée via le MCP, à valider. Demande du porteur du projet : intégrer
+      aussi les suggestions de l'assistant à chaque étape. `Hub.Plaza` :
+      - `Pattern` : anneau intérieur R 31.5 (ardoise, 1 bloc sur 5 en néon violet, dessus 8.75), anneau extérieur R 59.5
+        (brique), 9 **rayons aux couleurs des quartiers** de R 33.6 à 57.4 qui pointent vers les sorties (pas de rayon
+        sud : le spawn est dessus). Anciens motifs en réserve (`HubChantier.Hub.PlazaInlays_old`).
+      - `CrystalMonument` (52 pièces) : socle octogonal à 3 gradins (« HOOK HUNTERS » sur les 4 faces, liseré néon),
+        **grand cristal flottant** (verre + cœur néon `6a4dff`, pointes, lumière, étincelles ; sommet ~46) qui tourne et
+        flotte (`DecorSpin`), 6 éclats fixes penchés, 2 anneaux flottants qui tournent en sens inverse. Sans collision
+        au-dessus du socle.
+      - `WorldSockets` : **6 socles des mondes** à R 23, chacun tourné vers le départ de son pont (nom sur la face
+        extérieure, liseré et gemme tournante à la couleur du monde, attribut `WorldId`).
+      - Spawn déplacé en **(0, 9.15, 110)**, au sud du cristal, tourné vers lui (nord).
+      - `IslandMapBoard` : panneau **« Plan de l'île »** en (22, 98), devant à droite du spawn (`SurfaceGui` : quartiers,
+        ponts, « Tu es ici »). Emplacement choisi pour ne couper aucun trajet du spawn vers une sortie.
+      - `Decor` : 4 jardins dans les espaces libres entre les sorties (−11°, 54°, 126°, 191° ; plate-bande, arbre en
+        fleurs roses, buissons, fleurs, cristaux lumineux), 4 bancs (`Seat`, jardins nord seulement : ceux du sud
+        coupaient le trajet spawn → escaliers sud-est / sud-ouest), 6 lanternes, **8 bannières Hook Hunters**.
+      - `Thresholds` : **seuil coloré à l'entrée de chaque quartier** (dalle de 12 à la couleur du quartier, lanternes de
+        la même couleur, panneau au nom du quartier côté place et « Place centrale » côté quartier). Couleurs : champ de
+        bataille `8a8f99`, portails `8e7cc3`, Îles célestes `e2d6a8`, arène `c0563f`, village `d9a45b`, Dimension
+        `9b6bd6`, boutiques `4fb3a9`, administratif `5b86c4`, sud `e8d8b0`, jardins `7fb069`. Les seuils des avenues
+        sont à X ±112–124, après le croisement avec les diagonales ; les diagonales des portails et du village n'ont de
+        lanterne que du côté opposé à l'avenue.
+      - Place : ~640 pièces, 22 lumières. Boîte à outils des scripts MCP : `_G.HB` (non versionnée).
+      - Testé à pied avec l'avatar max : apparition (regard au nord), les 10 sorties depuis les passages du spawn, tour
+        du cristal, banc. Côté client : le cristal, les anneaux et les gemmes tournent. Relevé des superpositions : 0 cas.
+    - **Étape 3 faite (version de place 144)** — testée via le MCP, à valider. `Hub.PortalQuarter` (attributs `Center`
+      = (−192, 12.2, −80), `Radius` = 52) :
+      - `Platform` : disque Ø 104 en bandes (roche + dessus pavé `c9c2dc` à 12.2) et avancée dans l'axe de la diagonale ;
+        `Stairs` : 6 marches de 0.59 × 1.5 (14 de large) du chemin (8.7) à 12.25 ; `Path_NW_Portals` raccourci jusqu'au
+        pied de l'escalier. `Balustrade` (R 51, gemmes violettes sur les poteaux), ouverte devant l'escalier (31.8°).
+      - `EntranceArch` : grande arche « PORTAILS » au-dessus de la diagonale (passage 17 × ~22), cristaux au sommet.
+      - **Les 6 arches** (`Map.Portals.Portal_<Id>`, déplacées depuis la terrasse) sur un cercle R 40, tournées vers le
+        centre, esplanade (`PortalPad`) devant ; ordre (sens horaire depuis l'escalier, même ordre que les ponts) :
+        Dimension 61.8°, Forêt 121.8°, Désert 181.8°, Volcan 241.8°, Glace 301.8°, Îles célestes 1.8°. Attributs
+        ajoutés : `DisplayName`, `PlatformAngle`. Sous-modèle `Dressing` : liserés lumineux, clé de voûte éclairée et
+        décor du monde de chaque côté (champignons, cactus, basalte et lave, pics de glace, colonnes et nuages,
+        obélisques à éclats flottants `DecorSpin`). L'arrière des arches n'est pas un passage (décor et lanternes).
+      - `GlowRing` : 6 arcs de 7 dalles en verre à R 18 (tag `PortalGlowTile`, attribut `WorldId`) : celles d'un monde
+        passent en néon quand le joueur est sur l'esplanade de son arche (`HubDecorController`, local).
+      - `CompassDais` : socle à 2 gradins, cristal-boussole flottant qui tourne, 6 pointeurs fixes aux couleurs des mondes.
+        `Lanterns` : 5 lanternes entre les arches.
+      - **Arches des mondes pas encore jouables** : invite « Bientôt » (`LobbyAction` = `Soon`, `LobbyService`) qui
+        affiche « 🚧 <nom> : bientôt disponible ! » (2 s minimum entre deux notifications ; tout `ProximityPrompt` posé dans la map avec l'attribut `LobbyAction` = `Soon` fait de même, nom = `ObjectText`). Forêt : « Voyager ».
+      - Testé à pied avec l'avatar max : spawn → arche d'entrée → escalier → les 6 esplanades → dais → sortie ;
+        invite « Bientôt » de la Dimension (notification reçue), dalles allumées sur l'esplanade, voyage vers la Forêt
+        depuis la nouvelle arche. Relevé des superpositions : corrigé (marches, linteau). Terrasse sud libérée.
+    - **Étape 4 faite (version de place 146)** — testée via le MCP, à valider. Rue marchande (quartier des boutiques) :
+      - **Rue déplacée** : `Path_East_Market` en Z 60.5 à 76.5 (au lieu de 72 à 88), de la place à X 298 (au-delà, le bord
+        de l'île passe sous la rue) ; `Path_East_Link` déplacé en X 282 à 298 (Z 9 à 68.5) vers l'avenue est ;
+        `Threshold_Services` suit la rue. Raison : au sud, les **ailes de la terrasse** (12.2) commencent à Z 125 pour
+        X 150 à 275, et le bord de l'île est à X ~295 dès Z 80 : les bâtiments du sud doivent s'arrêter avant Z 125.
+      - **4 grands bâtiments** sortis de `HubChantier.Shops` vers `Map.Shops`, portes face à face :
+        nord (façade au sud, Z 44.45) `Hall_GrappleStore` (porte en X 150) et `Hall_Upgrades` (X 250) ; sud (façade au
+        nord, Z 92.55) `Hall_Summoning` (X 150) et `Hall_Cosmetics` (X 250). **Parvis raccourcis à 16 studs** devant la
+        façade (dalles et bordures recoupées, lampadaires avancés de 10, incrustations avancées de 5, étal de
+        l'Invocation et incrustations au-delà supprimés, bancs de l'Invocation avancés). Restent en réserve : Missions,
+        Classements, Événements, Bestiaire.
+      - `Hub.MarketStreet` (~170 pièces) : `StreetArch` « RUE DES CHASSEURS » à X 108 (enseigne des deux côtés, linteau à
+        ~27, lanternes) ; `Garlands` : 4 paires de lampadaires (X 120, 182, 218, 282) reliées par des guirlandes d'ampoules
+        au-dessus de la rue (≥ 18 du sol) ; `FountainSquare` : place pavée R 18 en (200, 68.5) **sur l'axe de la rue**
+        (on contourne la fontaine), fontaine à 3 vasques avec jets d'eau et **grappin doré qui tourne** (`DecorSpin`),
+        4 bancs en diagonale à R 15.5 (à R 12, ils fermaient le tour de la fontaine), 2 étals au bord nord et sud.
+      - Testé à pied avec l'avatar max : spawn → arche → les 5 comptoirs (grappins, invocation gratuite et Premium,
+        atelier, cosmétique), tour complet de la fontaine, bout de la rue → avenue est → place. Relevé des
+        superpositions entre éléments assemblés : 0 cas.
+    - **Étape 5 faite (version de place 148)** — testée via le MCP, à valider. `Hub.BossQuarter` (attribut `Center` =
+      (−212, 0, 78) ; ~630 pièces) : amphithéâtre de pierre rouge **R 46**, entrée à l'est (le bord ouest de l'île est à
+      X ~−310 et l'aile sud de la terrasse commence à Z 125 : l'arène s'arrête à Z 124).
+      - `Amphitheater` : piste de sable R 22 (dessus 8.6) avec emblème, 3 gradins de 2 studs (10.6 / 12.6 / 14.6 : on les
+        monte en sautant), **chemin de ronde** R 37 à 43.5 (16.6), parapet en brique (19.6) à créneaux, couloir de la porte
+        (12 de large, murs `PassageWalls` qui ferment aussi les deux bouts du chemin de ronde : on en fait le tour par
+        l'ouest).
+      - `Stairs` : 2 escaliers extérieurs à ±35° (14 marches de 0.57 × 1.5, 8 de large, murets) du sol au chemin de ronde,
+        d'où l'on voit la piste : c'est la tribune ouverte.
+      - `Gatehouse` : 2 tours crénelées, linteau « ARÈNE DES BOSS », œil lumineux, torches (`Fire`), **herse fermée**,
+        panneau « Combats de boss bientôt ! » et invite « Bientôt » (prompt posé dans la map, `LobbyAction` = `Soon`).
+      - `Banners` (6 bannières de boss sur la façade), `Braziers` (7 braseros sur les créneaux), `BossStage` : estrade à
+        l'ouest de la piste ; **`BossSpawnPoint` (tag) déplacé ici** depuis l'ancienne arène.
+      - `Path_West_Arena` recentré sur Z 78 (Z 70 à 86) et `Threshold_Arena` avec lui.
+      - **Ancienne arène** de l'îlot est rangée dans `ServerStorage.HubChantier.OldBossArena` (entrée, plateforme, gradins,
+        scène) ; restent sur l'îlot : `Mesa`, `Causeway`, `BossIsland` (départ du pont de la Dimension, futur belvédère).
+      - Testé à pied avec l'avatar max : spawn → porte, escalier sud-est, tour complet du chemin de ronde, escalier
+        nord-est, descente des gradins jusqu'à la piste, remontée en sautant, retour à la place ; invite « Bientôt » de la
+        herse (notification reçue). Relevé des superpositions : braseros posés sur les créneaux, 0 cas.
+    - **Étape 6 faite (version de place 151)** — testée via le MCP, à valider. `Hub.Village` (attribut `SquareCenter` =
+      (200, 0, −75) ; ~1 170 pièces) :
+      - `WellSquare` : place du puits de la réserve (pavage 60 × 44, dessus 8.6, puits, 2 étals, chariot, massifs, bancs),
+        déplacée en (200, −75) ; l'étal ouest est dans le coin sud-ouest (il bloquait l'arrivée de la diagonale), les deux
+        arbres sont sur l'herbe à côté des maisons 06 et 05 (ils bloquaient leurs portes).
+      - `Houses` : 9 maisons visitables de la réserve, façade vers la place : rangée nord (Z −110, X 116 à 228 :
+        `House_01`, `02`, `17`, `03`, `04`), sud (Z −40 : `House_06` X 176, `House_05` X 224), est (X 252 : `House_18`
+        Z −88, `House_07` Z −62). Restent 13 maisons en réserve (`HubChantier.Town.Houses`).
+      - `NPCs` : 6 PNJ de la réserve (Rosalie, Tobin, Gaspard, Mila, Fenouil, Odette), `WavingNpc` gardé. `Lamps` : 8
+        lampadaires.
+      - `Garden` : **potager** clôturé (X 64 à 108, Z −95 à −68, entrée à l'est) : 4 planches de légumes (citrouilles,
+        choux, carottes, baies ; légumes sans collision, on traverse), épouvantail, cabane à outils, panneau « 🥕 Potager ».
+      - `Pen` : **enclos des petits monstres** (X 240 à 278, Z −126 à −104, entrée au sud) : abreuvoir, bottes de foin,
+        clapier, panneau ; 4 petits monstres apprivoisés en décor (`Critters` : Moussette, Champichou, Luciolon, Cailloux,
+        tag `DecorSpin` : ils tournent sur eux-mêmes et flottent ; aucun système, pas des monstres capturables).
+      - Chemins : `Path_NE_Village` prolongé jusqu'à la place (X 170) ; `Path_Village_Lane` (X 194 à 206, Z −53 à −9)
+        relie la place à l'avenue est.
+      - **Belvédère de l'îlot est** (`Map.BossArena.Belvedere`, 241 pièces, sur la `Mesa`, dessus 12.2) : allée depuis la
+        chaussée, place ronde R 18 en (505, 0), kiosque octogonal en marbre à toit bleu (lanterne, orbe violet), 4 bancs
+        tournés vers le large, 3 longues-vues, poteau « BELVÉDÈRE » (→ Dimension (bientôt), → Hub), 3 jardinières,
+        garde-corps sur le pourtour (ouvert vers la chaussée et le pont), allée jusqu'au portique du pont de la Dimension.
+      - Testé à pied avec l'avatar max : spawn → diagonale → place, maisons 03, 07 et 06 (entrée, intérieur, sortie),
+        enclos, potager, ruelle → avenue est → pont de l'îlot → belvédère → kiosque → départ du pont de la Dimension,
+        longue-vue, retour. Petits monstres animés côté client. Relevé des superpositions : 0 cas visible.
+    - **Étape 7 faite (version de place 153)** — testée via le MCP, à valider. Quartier administratif sur la terrasse
+      sud-est (dessus 12.2), autour de l'esplanade `Hub.AdminQuarter` (attribut `Center` = (180, 12.2, 207), 132 pièces),
+      posée sur `Path_SE_Forest` (la diagonale vers le pont de la Forêt la traverse) :
+      - Sortis de `HubChantier.Shops` vers `Map.Shops`, montés de 4 (plateau → terrasse) et tournés vers l'esplanade :
+        `Hall_Missions` (centre (132, 168), façade au sud, porte en Z ~171), `Monument_Leaderboards` (centre (198, 168),
+        façade au sud), `Hall_Events` (centre (172, 243), façade au nord). Le bord de la terrasse (X ~240 à Z 160, X ~200
+        à Z 260) limite l'emprise. Reste en réserve : `Hall_Bestiary` (étape 8).
+      - `Esplanade` : disque pavé R 22 (dessus 12.8), bordure bleue (dessus 12.62 : sous les allées et la diagonale),
+        anneau bleu, rose des vents dorée. `ClockTower` : tour de l'horloge au centre (base en marbre, fût en brique,
+        4 cadrans à 10 h 10, toit bleu à gradins, flèche et drapeau « HH », plaques « HOOK HUNTERS »). `Decor` : 4 bancs
+        (65°, 155°, 245°, 285°), 4 lampadaires (deux éclairent), 3 mâts à drapeaux bleu / or / rouge entre les Missions
+        et le monument.
+      - Allées (`Hub.Paths.QuarterPaths`) : `Walk_Missions` (X 128 à 136, dessus 12.65, de la porte à la diagonale),
+        `Walk_Leaderboards` (X 194 à 202) et `Walk_Events` (X 168 à 176) jusqu'à l'esplanade (dessus 12.75).
+      - Testé à pied avec l'avatar max : spawn → escalier sud-est → terrasse → Bureau des missions (comptoir), tour de
+        l'horloge, marches et tapis du monument, entrée et piste des Événements, pont de la Forêt, promenade sud. Les
+        3 panneaux de classement se remplissent (tag `LeaderboardPanel`). Relevé des superpositions : 0 cas visible.
+    - **Étape 8 faite (version de place 155)** — testée via le MCP, à valider. Jardins + Bestiaire sur la terrasse
+      sud-ouest, en miroir du quartier administratif, autour de `Hub.GardenQuarter` (attribut `Center` =
+      (−180, 12.2, 207), ~330 pièces), posé sur `Path_SW_Ice` (la diagonale vers le pont de la Glace la traverse) :
+      - `Hall_Bestiary` sorti de la réserve vers `Map.Shops`, monté de 4 : centre (−172, 243), façade au nord (marche
+        en Z ~236), pupitre « Ouvrir le bestiaire » (`LobbyAction` = Bestiary) et comptoir intacts. `HubChantier.Shops`
+        est maintenant vide.
+      - `WorldGarden` : disque pavé R 22 (dessus 12.8, bordure verte à 12.62), **cadran solaire** au centre, **6 parterres
+        aux couleurs des mondes** à R 13.5 (Forêt champignon, Désert cactus, Volcan basalte et braise, Glace cristaux,
+        Îles célestes nuages, Dimension éclat lumineux ; pancarte au nom du monde). `Decor` : 3 bancs, 4 lampadaires.
+      - `Greenhouse` : **serre** en verre et métal blanc (X −147 à −117, Z 160 à 176, porte au sud 7 × 9, toit à deux
+        pans de 28°, enseigne « 🌿 SERRE ») ; intérieur : table de semis, tables latérales à champignons lumineux, arbre
+        tropical au centre, lumière.
+      - `HedgeMaze` : **labyrinthe de haies** 6 × 3 cases de 7 (X −219.5 à −176.5, Z 157 à 179, couloirs de 6, haies de
+        6.5 de haut, sol en gravier à 12.3), labyrinthe parfait généré une fois (graine 1207, figé dans la place), arche
+        fleurie « 🌳 Labyrinthe » au sud ; au fond (case nord-ouest), **coin caché** : banc, lanterne, roses, plaque
+        « Bravo, tu as trouvé le coin caché ! ». Décor seulement (aucune récompense, aucun système).
+      - Allées : `Walk_Greenhouse` (X −136 à −128, dessus 12.65, de la porte à la diagonale), `Walk_Maze` (X −199 à
+        −191) et `Walk_Bestiary` (X −176 à −168) jusqu'au jardin (dessus 12.75).
+      - Testé à pied avec l'avatar max : spawn → escalier sud-ouest → serre (tour des tables et de l'arbre), tour du
+        cadran solaire, labyrinthe jusqu'au coin caché et retour, portique et pupitre du Bestiaire (invite à portée),
+        pont de la Glace, promenade sud. Relevé des superpositions : 0 face visible.
+    - **Relevé complet du hub (version de place 157, 21/12/2026)** — après les 8 étapes :
+      - Pièces : Map 11 550 (Hub 3 960, Shops 1 635, Worlds 4 928, BattleArena 458, BossArena 418, Portals 138),
+        164 lumières, 7 émetteurs, 14 feux. `StreamingEnabled` déjà actif. Réserve `HubChantier` : 2 147 pièces
+        (`Shops` vide ; restent 13 maisons, anciens décors et chemins).
+      - Faces superposées (Hub, Shops, Portals, BossArena, BattleArena ; dessus, dessous et côtés des pièces alignées,
+        visibles seulement) : 20 + 58 cas corrigés (mousse des bords des 3 îles, dessous rocheux, bases et zones
+        d'apparition des voies, panneaux de l'enclos et du potager, façade et imposte de la serre, chaussée de l'îlot).
+        Relevé final : 0 cas.
+      - Hauteur libre : rien sous 6.8 sur un sol ; maisons du village 7.45 sous le plafond (le linteau de porte empêche
+        de monter le plafond), porte de la Cosmétique 7.0. Auvents des étals de la place du puits +0.6 (7.0 → 7.6).
+      - Accès à pied (Play, avatar max, PathfindingService puis ligne droite par les portes) : les 8 comptoirs, les
+        6 aires de portail, le pied du monument des Classements, le pupitre du Bestiaire et les départs des 6 ponts
+        vers les mondes. `PathfindingService` ne trouve pas seul l'intérieur de l'Atelier, des Missions et du Bestiaire
+        (marches et portes justes) : à savoir pour de futurs PNJ qui marchent.
+    - **Le porteur du projet autorise à réduire la taille de l'île si besoin (20/12/2026)** : à proposer quand un quartier
+      reste vide ; les départs des ponts vers les mondes devront alors suivre le nouveau bord.
   - **Monde Forêt enchantée : biome de 4 îles** (commencé le 20/12/2026, d'après l'image « arbre géant sur île flottante »
     du porteur du projet). Décisions : la grande île unique est remplacée par **4 îles moyennes reliées en boucle par des
     ponts** (forêt mystique, ruines) ; ambiance **crépuscule** sur les îles (violet, brume verte, local au client, coupé en
@@ -692,16 +889,29 @@ Remplace à terme le camp, l'île flottante et les zones actuelles. Hors des 11 
       **Sous-sol baissé et agrandi de 50 % (version de place 132, 20/12/2026, demande du porteur du projet)** — testé à
       pied via le MCP avec l'avatar max (île → escalier extérieur → porte → 4 volées → autel, découverte + 500 pièces), à valider. Salle 60 × 24 × 60 : local x 544.1–604.1,
       z −37.6–22.4, **sol à 17** (15.5 plus bas, 5 sous le sol de l'île : la butte, le `Top` et l'`Underside` de
-      l'île sont découpés autour du vide), plafond à 41. Puits de l'escalier sous le hall : x 554.1–594.1, z −27.6 à −12.6,
-      de 41 au sol du hall (parois `ShaftWall*`). `SecretStairs` en zigzag, couloirs de 6.6 séparés par des murs pleins
-      (`StairWall`, garde-corps) : volée 1 (17 marches, hall 52.56 → palier 1 à 42.5, vers +X, z −27.3 à −20.8), volée A
-      (16, → palier 2 à 33, vers −X), volée B (16, → palier 3 à 23.5, vers +X), volée C (10, → sol, vers −X, pied à
-      x 569) ; marches de 1.5 × ≤ 0.6, piliers sous les paliers, poutres, 3 lanternes murales. Hauteur libre ≥ 7.5
-      partout (paliers 2 et 3 sous le plafond : 8.0). Parement : dalles du sol, murs en rangées, plafond à poutres
-      (aucune au-dessus de l'escalier). Décor ×1.5 dans la partie sud : autel (cristal, lumière 55), rune
-      `SecretSpawnPoint` 12 × 12, 4 piliers moussus, 5 grappes de cristaux, mare, racines, champignons. Volume secret
-      58 × 13 × 19 au sud (z 3–22) : la découverte se fait en arrivant vers l'autel. Deux racines de l'arbre remontées de
-      2.5 (elles entraient dans le haut du puits). Attributs de `SecretRoom` : `Size`, `FloorY`.
+      l'île sont découpés autour du vide), plafond à 41. Le premier accès était un escalier en zigzag sous le hall.
+      **Échelle à la place de l'escalier (version de place 135, demande du porteur du projet : l'escalier prenait la moitié
+      de la salle)** : trappe de 6 × 5.8 dans le sol du hall (x 560.1–566.1, z −27.4 à −21.6, ouverte au sud), petit puits (`ShaftWall*`) jusqu'au plafond de la salle ; le reste de l'ancien puits
+      est rebouché (blocs `Dirt` dans `Mound`) et le plafond refermé. `SecretLadder` : `TrussPart` 2 × 36 × 2 (grimpé
+      nativement sur PC, mobile et manette), de 17 à 53, **collée au mur nord** de la trappe (version 136 ; en haut on se tient
+      sur l'échelle, à fleur du sol, et on se retourne vers le hall), mur de pierre derrière elle dans la salle (`LadderWall` :
+      elle ne se grimpe plus par l'autre face), lianes et feuilles sans collision, lanternes dans le puits et au pied. Descente : on saute dans la
+      trappe (pas de dégâts de chute). Testé à pied avec l'avatar max : chute dans la trappe, tour de la salle, découverte
+      (+500 pièces), montée en 3.5 s.
+      **Entrée cachée derrière un tableau (version 137, demande du porteur du projet)** : `TrunkHall.SecretPainting` =
+      faux mur en bois du tronc dans l'angle nord-ouest du hall (`FalseWall` : x 554.3–569.6, z −27.4 à −20.6, jusqu'à 66,
+      veines d'écorce, mousse) qui enferme la trappe et l'échelle ; ouverture de 8 × 9 fermée par un **tableau en pixel art
+      traversable** (`Painting` : 16 × 18 pixels de 0.5, création originale « l'Arbre-mère sous la lune », cadre en bois,
+      tout en `CanCollide` / `CanQuery` faux, légère lueur). Les runes `HintRune` et le coin de racines de la version 136
+      sont retirés. **Hall mystique** (`TrunkHall.MysticDecor`) : cercle runique lumineux au centre (575, −3.5), **cœur de
+      l'arbre** flottant à 68 (`TreeHeart` : boule Neon dans une coque ForceField, deux anneaux, tag `DecorSpin`, lumière 45)
+      et rayon de lumière translucide jusqu'au cercle, veines de sève Neon qui montent les murs (`SapVeins`), 26 spores
+      lumineuses, lianes à feuilles lumineuses, grappes de champignons bioluminescents. Tout le décor est sans collision.
+      Testé à pied avec l'avatar max : hall, cercle, traversée du tableau, chute, découverte, remontée, sortie par le tableau.
+      Toute la salle est libre : parement (dalles, murs en rangées, plafond à poutres), autel
+      (cristal, lumière 55), rune `SecretSpawnPoint` 12 × 12, 4 piliers moussus, 7 grappes de cristaux, 2 rochers, mare,
+      racines, champignons. Volume secret 58 × 13 × 37 (z −15 à 22, tout sauf le pied de l'échelle). Deux racines de
+      l'arbre remontées de 2.5 (elles entraient dans le haut de l'ancien puits). Attributs de `SecretRoom` : `Size`, `FloorY`.
     - **Gameplay de la Forêt, étape 1 (« fonctionnel avant l'esthétique », 20/12/2026) — testée via le MCP, à valider** : `ZoneConfig.world`
       (dossier du monde + une entrée par île : monstres et nombre max ; positions **jamais recopiées**) ; `World/WorldAreas`
       lit les `Isle_<Id>` (`CenterWorld`, `Label`, `Tier`) et mesure au démarrage le rayon marchable du `Top` par raycasts
@@ -738,7 +948,10 @@ Remplace à terme le camp, l'île flottante et les zones actuelles. Hors des 11 
       « Aller sur une île » (menu Test) cherche un point libre (version de place 133) : sol de l'île (pas la butte), place pour
       un avatar max (4 × 7 × 4), d'abord à mi-rayon côté hub puis en tournant autour du centre à 5 distances.
       `WorldAreas` : un trou du sol recouvert par le décor de l'île (moins de 40 studs au-dessus, ex. le sous-sol sous la
-      butte) ne compte plus comme le bord dans la mesure du rayon (sinon l'Arbre-mère tombait à ~40 de rayon). Testé : profil neuf, entrée
+      butte) ne compte plus comme le bord dans la mesure du rayon, et jusqu'à 2 studs sans sol d'affilée sont tolérés
+      (un rayon pile sur la jointure de deux bandes du `Top` passait au travers : rayons mesurés avant 12 / 19 / 64 / 64,
+      maintenant Clairière 115, Ruines 92, Bois sombre 99, Arbre-mère 147). **Les Falotin occupent donc toute la
+      Clairière** (avant : un disque de 12 autour du centre). Testé : profil neuf, entrée
       par la porte -> découverte + 500 pièces ; ressortir et rentrer -> rien de plus.
   - **`MapBackups` n'est plus dans la place (20/12/2026, version de place 125)** : exporté dans
     `assets/map-backups/MapBackups_v123.rbxm` (11 copies, 27 896 instances, vérifié avec Lune), puis supprimé de
@@ -790,7 +1003,11 @@ Remplace à terme le camp, l'île flottante et les zones actuelles. Hors des 11 
   marches). Référence = **R15 standard à l'échelle maximale** (HeightScale 1.05, BodyType 1, Proportion 1 :
   3.82 × 6.34, HipHeight 2.77). Règles : hauteur libre **≥ 7.5** sur tout passage (jamais < 6.8), largeur ≥ 5, enseignes
   et panneaux suspendus au-dessus d'un passage à ≥ 7.5 du sol. Tests à pied via le MCP : appliquer d'abord au personnage
-  une `HumanoidDescription` avec ces échelles (`Humanoid:ApplyDescription`, côté serveur).
+  une `HumanoidDescription` avec ces échelles (`Humanoid:ApplyDescription`, côté serveur) **et les parties du corps par
+  défaut** (`Head`, `Torso`, `LeftArm`, `RightArm`, `LeftLeg`, `RightLeg` = 0 : avec celles de l'avatar de test, on obtient
+  5.6 de haut et un HipHeight de 0.96 malgré les échelles) ; vérifier HipHeight 2.77 avant de tester. Pour enchaîner des
+  trajets, faire réapparaître le personnage (`Player:LoadCharacter()`, puis réappliquer la description) plutôt que de le
+  téléporter : `SecurityService` le renvoie à sa position précédente.
   - **Relevé automatique (version de place 129)** : grille de 2 studs sur toute la map, sols par raycast (plusieurs
     étages), hauteur libre au-dessus, test d'une boîte 3.9 × 6.6 (avatar max) contre 2.6 × 5.8 (petit avatar), puis
     parcours des sols atteignables à pied depuis les spawns et les `EntryPad` (marche ≤ 1.2, chute ≤ 10, mur testé

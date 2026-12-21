@@ -15,6 +15,8 @@
 -- - WavingNpc : le PNJ lève le bras et salue quand on s'approche (une fois par passage) ; s'il a un attribut
 --   Greeting, une bulle affiche sa phrase pendant le salut.
 -- - FireworkLauncher : feux d'artifice locaux à intervalle régulier (Interval, Height), coupés en effets réduits.
+-- - PortalGlowTile : dalles du quartier des portails ; celles d'un monde s'allument quand on est sur l'esplanade
+--   (PortalPad) de son arche.
 -- Purement visuel : rien n'est envoyé au serveur (seul ProgressEvent, déjà existant, est écouté).
 
 local CollectionService = game:GetService("CollectionService")
@@ -50,6 +52,7 @@ local WAVE_COOLDOWN = 6 -- s : délai minimal entre deux saluts d'un même PNJ
 local WAVE_ANGLE = math.rad(150) -- bras levé
 local WAVE_SWING = math.rad(18) -- amplitude du geste de la main
 local BUBBLE_EXTRA = 1.5 -- s : la bulle reste un peu après la fin du salut
+local PORTAL_PAD_HEIGHT = 6 -- studs : tolérance verticale pour être « sur » l'esplanade d'un portail
 local FIREWORK_DISTANCE = 300 -- studs : au-delà, pas de feu d'artifice (inutile de le calculer)
 local FIREWORK_COLORS = {
 	Color3.fromRGB(255, 77, 109),
@@ -111,6 +114,9 @@ local wavingNpcs: { [Instance]: WavingNpc } = {}
 
 type Launcher = { part: BasePart, interval: number, height: number, nextAt: number }
 local launchers: { [Instance]: Launcher } = {}
+
+type GlowTile = { part: BasePart, worldId: string, material: Enum.Material, transparency: number, lit: boolean }
+local glowTiles: { [Instance]: GlowTile } = {}
 
 -- Styles de corde du moins cher au plus cher (ordre stable : prix puis id)
 local STYLE_ORDER: { string } = {}
@@ -1145,6 +1151,63 @@ local function updateLaunchers()
 	end
 end
 
+-- Dalles du quartier des portails ------------------------------------------------------------------------------
+
+local function addGlowTile(instance: Instance)
+	local worldId = instance:GetAttribute("WorldId")
+	if not instance:IsA("BasePart") or typeof(worldId) ~= "string" or glowTiles[instance] then
+		return
+	end
+	glowTiles[instance] = {
+		part = instance,
+		worldId = worldId,
+		material = instance.Material,
+		transparency = instance.Transparency,
+		lit = false,
+	}
+end
+
+-- Monde dont le joueur occupe l'esplanade (PortalPad, enfant d'une arche portant WorldId), ou nil.
+local function portalUnder(position: Vector3?): string?
+	if position == nil then
+		return nil
+	end
+	for _, pad in CollectionService:GetTagged(TAGS.PORTAL_PAD) do
+		if pad:IsA("BasePart") then
+			local localPosition = pad.CFrame:PointToObjectSpace(position)
+			local worldId = pad.Parent and pad.Parent:GetAttribute("WorldId")
+			if
+				typeof(worldId) == "string"
+				and math.abs(localPosition.X) <= pad.Size.X / 2
+				and math.abs(localPosition.Z) <= pad.Size.Z / 2
+				and math.abs(localPosition.Y) <= PORTAL_PAD_HEIGHT
+			then
+				return worldId
+			end
+		end
+	end
+	return nil
+end
+
+local function updateGlowTiles(position: Vector3?)
+	if next(glowTiles) == nil then
+		return
+	end
+	local active = portalUnder(position)
+	for instance, tile in glowTiles do
+		if instance.Parent == nil then
+			glowTiles[instance] = nil
+			continue
+		end
+		local lit = tile.worldId == active
+		if lit ~= tile.lit then
+			tile.lit = lit
+			tile.part.Material = if lit then Enum.Material.Neon else tile.material
+			tile.part.Transparency = if lit then 0 else tile.transparency
+		end
+	end
+end
+
 -- Distances (toutes les CHECK_INTERVAL secondes) --------------------------------------------------------------
 
 local function checkDistances()
@@ -1169,6 +1232,7 @@ local function checkDistances()
 	updateConfetti(position)
 	updateWaveTriggers(position)
 	updateLaunchers()
+	updateGlowTiles(position)
 end
 
 local function watchTag(tag: string, added: (Instance) -> (), removed: ((Instance) -> ())?)
@@ -1203,6 +1267,7 @@ function HubDecorController.start()
 	watchTag(TAGS.CONFETTI_ZONE, addConfettiZone)
 	watchTag(TAGS.WAVING_NPC, addWavingNpc)
 	watchTag(TAGS.FIREWORK_LAUNCHER, addLauncher)
+	watchTag(TAGS.PORTAL_GLOW_TILE, addGlowTile)
 	Remotes.getEvent("ProgressEvent").OnClientEvent:Connect(function(kind: unknown)
 		if kind == "Upgraded" then
 			onUpgraded()
