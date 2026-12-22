@@ -52,12 +52,14 @@ local BattleConfig = loadModule("src/shared/Config/BattleConfig.luau")
 local BattleLogic = loadModule("src/shared/Modules/BattleLogic.luau")
 local BattleDifficulty = loadModule("src/shared/Modules/BattleDifficulty.luau")
 local BattleRewards = loadModule("src/shared/Modules/BattleRewards.luau")
+local EnemyAbilities = loadModule("src/shared/Modules/EnemyAbilities.luau")
 local MissionConfig = loadModule("src/shared/Config/MissionConfig.luau")
 local MissionLogic = loadModule("src/shared/Modules/MissionLogic.luau")
 local EventConfig = loadModule("src/shared/Config/EventConfig.luau")
 local EventLogic = loadModule("src/shared/Modules/EventLogic.luau")
 local BaseConfig = loadModule("src/shared/Config/BaseConfig.luau")
 local BaseLogic = loadModule("src/shared/Modules/BaseLogic.luau")
+local ParkourLogic = loadModule("src/shared/Modules/ParkourLogic.luau")
 
 local failures = 0
 local passed = 0
@@ -648,6 +650,126 @@ test("boss : familles valides, capacités connues, identifiants uniques", functi
 		assert(BossConfig.get(family.id) == family, "get")
 	end
 end)
+test("ouverture : slimes seulement jusqu'à la vague 15, un nouveau toutes les deux vagues, Roi dès la 10", function()
+	local CampaignConfig = loadModule("src/shared/Config/CampaignConfig.luau")
+	local slimes = {}
+	for _, entry in CampaignConfig.OPENING.KIND_WEIGHTS do
+		slimes[entry.kind] = true
+		assert(BattleConfig.ENEMY_KINDS[entry.kind], `type inconnu {entry.kind}`)
+	end
+	local rng = rngFn(21)
+	for wave = 1, 15 do
+		for _, spec in BattleDifficulty.campaignWave(wave, rng) do
+			assert(slimes[spec.kind], `{spec.kind} à la vague {wave}`)
+		end
+		local family = BattleDifficulty.campaignBoss(wave).family
+		assert((family == "TitanSlimeKing") == (wave >= 10), `boss {family} à la vague {wave}`)
+	end
+	for _, spec in BattleDifficulty.campaignWave(16, rng) do
+		assert(not slimes[spec.kind], "slime après la vague 15")
+	end
+	assert(BattleDifficulty.campaignBoss(16).family == "Ruchemere", "rotation habituelle après la vague 15")
+	assert(BattleDifficulty.campaignNewKind(1) == "RedSlime", "premier slime")
+	assert(
+		BattleDifficulty.campaignNewKind(2) == nil and BattleDifficulty.campaignNewKind(9) == "PurpleSlime",
+		"annonce"
+	)
+end)
+test("slimes : une capacité différente chacun, sbires existants", function()
+	local BossConfig = loadModule("src/shared/Config/BossConfig.luau")
+	local CampaignConfig = loadModule("src/shared/Config/CampaignConfig.luau")
+	local seen = {}
+	for _, entry in CampaignConfig.OPENING.KIND_WEIGHTS do
+		local ability = BattleConfig.ENEMY_KINDS[entry.kind].ability
+		assert(ability and ability.text ~= "" and not seen[ability.kind], `capacité de {entry.kind}`)
+		seen[ability.kind] = true
+	end
+	for _, entry in CampaignConfig.OPENING.BOSSES do
+		local family = BossConfig.get(entry.family)
+		assert(family and family.model, `boss {entry.family}`)
+		local minion = family.ability.minion
+		assert(minion == nil or BattleConfig.ENEMY_KINDS[minion], `sbire {entry.family}`)
+	end
+	local EnemyModelConfig = loadModule("src/shared/Config/EnemyModelConfig.luau")
+	for kind, def in BattleConfig.ENEMY_KINDS do
+		assert(def.model == nil or EnemyModelConfig.get(def.model), `modèle de {kind}`)
+	end
+	for _, family in BossConfig.SLIMES do
+		assert(EnemyModelConfig.get(family.model), `modèle de {family.id}`)
+	end
+	for id, model in EnemyModelConfig.MODELS do
+		assert(#model.parts >= 5 and #model.parts <= 120, `{id} : {#model.parts} pièces`)
+		for index, part in model.parts do
+			assert(#part.color == 6 and tonumber(part.color, 16), `{id} pièce {index} : couleur`)
+			for axis = 1, 3 do
+				assert(part.size[axis] > 0, `{id} pièce {index} : taille`)
+			end
+		end
+	end
+end)
+local function unit(kind: string, progress: number)
+	local spec = BattleDifficulty.enemy(kind, 1)
+	return { spec = spec, hp = spec.hp, maxHp = spec.hp, progress = progress, alive = true, abilityLeft = 0 }
+end
+test("Division : deux mini-slimes, qui ne se divisent plus", function()
+	local red = unit("RedSlime", 50)
+	local pieces = EnemyAbilities.split(red)
+	assert(#pieces == 2 and pieces[1].kind == "RedMini", "morceaux")
+	assert(pieces[1].hp < red.maxHp / 2 and pieces[1].hp >= 1, "PV des morceaux")
+	assert(#EnemyAbilities.split(unit("RedMini", 50)) == 0, "un mini-slime se divise encore")
+	assert(EnemyAbilities.splitProgress(red, 2, 2, 50) <= 49, "morceau au-delà de la ligne")
+end)
+test("Ruée : plus rapide seulement pendant la capacité", function()
+	local yellow = unit("YellowSlime", 0)
+	assert(EnemyAbilities.speed(yellow) == yellow.spec.speed, "vitesse normale")
+	yellow.abilityLeft = 1
+	assert(EnemyAbilities.speed(yellow) > yellow.spec.speed * 1.5, "ruée")
+end)
+test("Rempart : protège les autres à portée, pas lui-même, sans cumul", function()
+	local red, near1, near2, far =
+		unit("RedSlime", 50), unit("BlueSlime", 55), unit("BlueSlime", 45), unit("BlueSlime", 90)
+	local bonus = BattleConfig.ENEMY_KINDS.BlueSlime.ability.amount
+	near(EnemyAbilities.armor(red, { red, far }), red.spec.armor, 1e-9, "hors de portée")
+	near(EnemyAbilities.armor(red, { red, near1, near2 }), red.spec.armor + bonus, 1e-9, "un seul bonus")
+	near(EnemyAbilities.armor(far, { far }), far.spec.armor, 1e-9, "se protège lui-même")
+	near1.alive = false
+	near(EnemyAbilities.armor(red, { red, near1 }), red.spec.armor, 1e-9, "mort mais protège encore")
+end)
+test("Venin : la base perd exactement montant × durée, sans cumul", function()
+	local ability = BattleConfig.ENEMY_KINDS.GreenSlime.ability
+	local poison = EnemyAbilities.newPoison()
+	assert(not EnemyAbilities.applyLeak(poison, unit("RedSlime", 0).spec), "slime rouge toxique")
+	assert(EnemyAbilities.applyLeak(poison, unit("GreenSlime", 0).spec), "slime vert non toxique")
+	EnemyAbilities.applyLeak(poison, unit("GreenSlime", 0).spec)
+	local total = 0
+	for _ = 1, 200 do
+		total += EnemyAbilities.stepPoison(poison, 0.07)
+	end
+	near(total, ability.amount * ability.duration, 1e-6, "dégâts du poison")
+end)
+test("Onde de vie : soigne les proches sans dépasser le maximum, jamais les boss", function()
+	local healer, hurt, scratched, far =
+		unit("PurpleSlime", 50), unit("RedSlime", 55), unit("RedSlime", 52), unit("RedSlime", 90)
+	hurt.hp, scratched.hp, far.hp = 1, scratched.maxHp - 0.1, 1
+	local bossSpec = BattleDifficulty.campaignBoss(9)
+	local boss = { spec = bossSpec, hp = 1, maxHp = bossSpec.hp, progress = 50, alive = true, abilityLeft = 0 }
+	local healed = EnemyAbilities.heal(healer, { healer, hurt, scratched, far, boss }, EnemyAbilities.of(healer.spec))
+	assert(healed == 2, `{healed} soignés`)
+	assert(hurt.hp > 1 and scratched.hp == scratched.maxHp and far.hp == 1 and boss.hp == 1, "PV")
+end)
+test("Cour royale : sujets fragiles, absorption plafonnée aux PV max", function()
+	local spec = BattleDifficulty.campaignBoss(10)
+	local king = { spec = spec, hp = spec.hp / 2, maxHp = spec.hp, progress = 10, alive = true, abilityLeft = 0 }
+	local ability = EnemyAbilities.of(spec)
+	local courtier = EnemyAbilities.courtier(king, ability)
+	assert(courtier.kind == "Courtier" and courtier.hp < king.maxHp / 5 and courtier.speed == spec.speed, "sujet")
+	EnemyAbilities.absorb(king, 0, ability)
+	assert(king.hp == spec.hp / 2, "soin sans sujet absorbé")
+	EnemyAbilities.absorb(king, 2, ability)
+	near(king.hp, spec.hp / 2 + 2 * ability.heal * spec.hp, 1e-6, "soin")
+	EnemyAbilities.absorb(king, 999, ability)
+	assert(king.hp == king.maxHp, "au-delà du maximum")
+end)
 test("chaque rareté de monstre a des stats valides, croissantes", function()
 	local order = { "Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic", "Secret" }
 	local previous = nil
@@ -683,6 +805,16 @@ test("pose : emplacement valide, espèce capturée, une seule fois par voie", fu
 		assert(BattleLogic.canPlace(slots, owned, bad, "RuneOwl") == "badSlot", `emplacement {bad} accepté`)
 	end
 	assert(BattleLogic.isMode("Campaign") and BattleLogic.isMode("Infinite") and not BattleLogic.isMode("x"), "modes")
+end)
+
+test("fiche au survol : rayon et boîte du monstre", function()
+	local RayBox = loadModule("src/shared/Modules/RayBox.luau")
+	local half = { 1, 2, 3 }
+	assert(RayBox.hit({ 0, 0, -10 }, { 0, 0, 1 }, half) == 7, "face avant")
+	assert(RayBox.hit({ 1.5, 0, -10 }, { 0, 0, 1 }, half) == nil, "à côté")
+	assert(RayBox.hit({ 0, 0, -10 }, { 0, 0, -1 }, half) == nil, "derrière la caméra")
+	assert(RayBox.hit({ 0, 0, 0 }, { 0, 1, 0 }, half) == 0, "depuis l'intérieur")
+	assert(RayBox.hit({ -10, -10, 0 }, { 1, 1, 0 }, half) ~= nil, "en diagonale")
 end)
 
 print("Missions quotidiennes")
@@ -843,30 +975,77 @@ test("défenseurs : niveau 1 = stats de base, croissants par niveau, niveaux inv
 		assert(BattleLogic.defenderStats(rarity, -4) == base, `sous 1 {rarity}`)
 	end
 end)
-test("niveaux des espèces : captures croissantes, prix croissants, réclamation", function()
+test("niveaux des espèces : EXP et prix croissants, conditions exactes", function()
+	local previousGain = 0
 	for _, rarity in LEVEL_RARITIES do
-		local captures = MonsterLevelConfig.CAPTURES[rarity]
-		assert(captures and #captures == MonsterLevelConfig.LEVEL_MAX, `captures {rarity}`)
-		assert(captures[1] == 1, `niveau 1 = première capture ({rarity})`)
-		for level = 2, MonsterLevelConfig.LEVEL_MAX do
-			assert(captures[level] >= captures[level - 1], `captures décroissantes {rarity} {level}`)
-		end
-		local previousCost = 0
+		local gain = MonsterLevelLogic.captureXp(rarity, 1)
+		assert(gain > previousGain, `une rareté plus haute doit rapporter plus d'EXP ({rarity})`)
+		previousGain = gain
+		local previousCost, previousXp = 0, 0
 		for level = 1, MonsterLevelConfig.LEVEL_MAX - 1 do
 			local cost = MonsterLevelLogic.nextCost(rarity, level) :: number
+			local xp = MonsterLevelLogic.nextXp(rarity, level) :: number
 			assert(cost > previousCost and cost == math.floor(cost), `prix {rarity} {level}`)
-			previousCost = cost
+			assert(xp > previousXp and xp == math.floor(xp), `EXP {rarity} {level}`)
+			previousCost, previousXp = cost, xp
 		end
 		assert(MonsterLevelLogic.nextCost(rarity, MonsterLevelConfig.LEVEL_MAX) == nil, `max {rarity}`)
+		assert(MonsterLevelLogic.nextXp(rarity, MonsterLevelConfig.LEVEL_MAX) == nil, `EXP max {rarity}`)
 	end
+	assert(MonsterLevelLogic.captureXp("Common", nil) == MonsterLevelLogic.captureXp("Common", 1), "sans palier")
+	assert(MonsterLevelLogic.captureXp("Common", -2) == MonsterLevelLogic.captureXp("Common", 1), "palier négatif")
 	local cost = MonsterLevelLogic.nextCost("Common", 1) :: number
-	local need = MonsterLevelLogic.nextCaptures("Common", 1) :: number
-	assert(MonsterLevelLogic.canUpgrade("Common", 1, need - 1, 1e9) == "captures", "captures insuffisantes")
+	local need = MonsterLevelLogic.nextXp("Common", 1) :: number
+	assert(MonsterLevelLogic.canUpgrade("Common", 1, need - 1, 1e9) == "xp", "EXP insuffisante")
 	assert(MonsterLevelLogic.canUpgrade("Common", 1, need, cost - 1) == "coins", "solde insuffisant")
 	assert(MonsterLevelLogic.canUpgrade("Common", 1, need, cost) == "ok", "exact refusé")
 	assert(MonsterLevelLogic.canUpgrade("Common", MonsterLevelConfig.LEVEL_MAX, 1e9, 1e9) == "max", "max")
 	assert(MonsterLevelLogic.clampLevel(0 / 0) == 1 and MonsterLevelLogic.clampLevel("3") == 1, "corrompu")
 	assert(MonsterLevelLogic.clampLevel(42) == MonsterLevelConfig.LEVEL_MAX, "borne haute")
+end)
+
+-- Peuplement des îles
+local SpawnConfig = loadModule("src/shared/Config/SpawnConfig.luau")
+local SpawnLogic = loadModule("src/shared/Modules/SpawnLogic.luau")
+
+test("îles : toutes les raretés partout, de plus en plus rares et plus d'EXP avec le palier", function()
+	local previousRare, previousXp = 0, 0
+	for _, tierId in { "Beginner", "Intermediate", "Advanced", "Landmark" } do
+		local tier = SpawnConfig.TIERS[tierId]
+		local total = 0
+		for _, rarity in LEVEL_RARITIES do
+			assert((tier.rarityWeights[rarity] or 0) > 0, `{tierId} : {rarity} absent`)
+			total += tier.rarityWeights[rarity]
+		end
+		near(total, 1000, 1e-9, `somme {tierId}`)
+		local rare = tier.rarityWeights.Legendary + tier.rarityWeights.Mythic + tier.rarityWeights.Secret
+		assert(rare > previousRare and tier.xpMultiplier > previousXp, `palier {tierId}`)
+		assert(tier.maxMonsters >= 10, `cap {tierId}`)
+		previousRare, previousXp = rare, tier.xpMultiplier
+	end
+end)
+test("îles : poids partagé entre monstres de même rareté, fréquences = chances affichées", function()
+	local monsters = {
+		{ id = "a", rarity = "Common" },
+		{ id = "b", rarity = "Common" },
+		{ id = "c", rarity = "Rare" },
+		{ id = "d", rarity = "Secret" },
+	}
+	local tier = SpawnConfig.TIERS.Landmark
+	local weights = SpawnLogic.weights(monsters, tier)
+	near(weights.a + weights.b, tier.rarityWeights.Common, 1e-9, "communs")
+	local odds = SpawnLogic.odds(monsters, tier)
+	near(odds.a + odds.b + odds.c + odds.d, 1, 1e-9, "somme")
+	local rng, counts, draws = seededRng(77), { a = 0, b = 0, c = 0, d = 0 }, 200000
+	for _ = 1, draws do
+		local picked = WeightedRandom.pick(monsters, function(m)
+			return weights[m.id]
+		end, rng)
+		counts[picked.id] += 1
+	end
+	for id, chance in odds do
+		near(counts[id] / draws, chance, 5 * math.sqrt(chance * (1 - chance) / draws), id)
+	end
 end)
 
 -- Objectifs d'équilibrage (simulation déterministe) : changer les formules sans les respecter casse la CI.
@@ -980,6 +1159,23 @@ test("mutations : utiles au combat sans casser la progression", function()
 		print(`   équipe entière {def.id} : vague {mutated} (normale {normal})`)
 		assert(mutated >= normal and mutated <= normal + 20, `{def.id} : vague {mutated} (normale {normal})`)
 	end
+end)
+
+test("parcours : checkpoints dans l'ordre, arrivée une seule fois", function()
+	local function check(current, index, expected, expectedStep)
+		local reached, step = ParkourLogic.advance(current, index, 4)
+		assert(reached == expected and step == expectedStep, `{current} -> {index} : {reached} {step}`)
+	end
+	check(nil, 0, 0, "Start")
+	check(0, 0, 0, "None")
+	check(0, 1, 1, "Checkpoint")
+	check(1, 1, 1, "None")
+	check(3, 0, 3, "None") -- revenir au départ ne fait rien perdre
+	check(3, 2, 3, "None")
+	check(3, 4, 4, "Finish")
+	check(1, 4, 1, "Skipped") -- arrivée sans les checkpoints : refusée
+	check(nil, 4, nil, "Skipped") -- arrivée depuis l'île
+	check(nil, 1, nil, "Skipped")
 end)
 
 print(`\n{passed} réussis, {failures} échoués`)
