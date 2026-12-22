@@ -31,7 +31,7 @@ dit **quoi** construire et où. En cas de conflit, `CLAUDE.md`, le journal et le
 - Nord = **−Z** (regard du joueur à l'apparition). Angles : 0° = +X, 90° = +Z.
 - Hub : sol du plateau **8.2** (dessus de l'herbe), pavés / chemins **8.6**, place **8.65**, terrasse **12.2**
   (chemins 12.6 à 12.8). Les autres hauteurs sont dans `docs/map-log.md`.
-- Arborescence : `Workspace.Map` → `Hub` (quartiers), `Shops`, `Portals`, `BattleArena`, `BossArena`, `Worlds/<Id>`
+- Arborescence : `Workspace.Map` → `Hub` (quartiers), `Shops`, `Portals`, `BattleArena`, `Bases`, `Worlds/<Id>`
   (`Island`, `Bridge`). Un nouvel ensemble = un `Model` nommé clairement, avec des sous-modèles (`Decor`, `Stairs`…).
 - Style **voxel cartoon** : blocs, couleurs nettes, aucun mesh à publier (sauf grappins exposés de `GrappleModelData`).
 

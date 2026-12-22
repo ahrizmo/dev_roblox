@@ -421,6 +421,8 @@ Remplace à terme le camp, l'île flottante et les zones actuelles. Hors des 11 
       - `Path_West_Arena` recentré sur Z 78 (Z 70 à 86) et `Threshold_Arena` avec lui.
       - **Ancienne arène** de l'îlot est rangée dans `ServerStorage.HubChantier.OldBossArena` (entrée, plateforme, gradins,
         scène) ; restent sur l'îlot : `Mesa`, `Causeway`, `BossIsland` (départ du pont de la Dimension, futur belvédère).
+        **Supprimée de la réserve le 22/12/2026** à la demande du porteur (15 pièces ; copie relue avec Lune :
+        `assets/map-backups/OldBossArena_removed.rbxm`). `Hub.BossQuarter` n'est pas touché.
       - Testé à pied avec l'avatar max : spawn → porte, escalier sud-est, tour complet du chemin de ronde, escalier
         nord-est, descente des gradins jusqu'à la piste, remontée en sautant, retour à la place ; invite « Bientôt » de la
         herse (notification reçue). Relevé des superpositions : braseros posés sur les créneaux, 0 cas.
@@ -817,7 +819,40 @@ Remplace à terme le camp, l'île flottante et les zones actuelles. Hors des 11 
     vide, fond en cône renversé (−40 à −12) ; 53 063 voxels ; surface relevée : 303 Grass, 32 Ground, 25 Rock sur 360
     points. Végétation `Bases.HillVegetation` clonée de `Hub.HillVegetation` (graine 4242) : 34 arbres, 3 sapins,
     95 buissons, 75 fleurs, 24 rochers (584 pièces), rien à moins de 8 studs des parcelles. Recette : skill `terrain-hills`.
-- Explorer : `Workspace.Map` → `Hub`, `BattleArena` (`Lane1`…`Lane6`), `BossArena`, `Portals`, `Shops`, `Worlds`.
+  - **Parcours hub → Forêt (22/12/2026)** : `Worlds/EnchantedForest/Bridge` remplacé par `Parkour` (copie
+    `assets/map-backups/EnchantedForest_HubBridge.rbxm`, 149 pièces, relue avec Lune). Même axe : `HubEnd` (275, 12.18, 237.5)
+    → `IslandEnd` (570.4, 12.2, 289.6), 300 studs. `Gate` et `Belvedere` gardés. 20 appuis `StepNN_<type>` (rochers 7 × 7 à
+    14 × 14, souches, troncs de 4 de large, 4 champignons rebondissants 9 × 9), 5 volumes `Checkpoint0…4` (départ, d 74,
+    belvédère d 143, d 201, arrivée), 3 drapeaux, un panneau. 194 pièces, 8 lumières. Sauts de 3 à 6 studs à plat (portée
+    en marchant ≥ 8.2), hauteur max +18. `audit` : tous les sauts faisables en marchant ; 3 faces confondues, anciennes, sur
+    le portique (`Gate`). Sens unique : on ne remonte pas de l'île vers le hub, prendre le portail de retour.
+    Version de place 220. Testé en Play via le MCP (avatar max, en marchant, 1 joueur), à valider : parcours entier en ~31 s
+    sans chute ; chutes → retour aux checkpoints 0, 1 et 3 ; arrivée sans parcours = rien ; portail refusé puis ouvert ;
+    prime de 150 versée une seule fois. Non testé : sprint, mobile, plusieurs joueurs, sauvegarde réelle.
+  - **Îlot est retiré (22/12/2026, version de place 222 ; avant : 221)**, à la demande du porteur : `Map.BossArena` supprimé
+    en entier (`BossIsland`, `Mesa`, `Causeway`, `Belvedere` ; 418 pièces, copie relue avec Lune :
+    `assets/map-backups/BossArena_islet_v221.rbxm`). Remplacé par `Hub.IsletBridges.Bridge_Dimension` (84 pièces, 2 lumières),
+    qui relie `Bridge_Boss` au pont de la Dimension : `Ramp` (X 420 → 509, dessus 8.6 → 12.3, 2,4°), `Landing` (palier
+    rond R 13 en (518, 0), dessus 12.38, au croisement des deux axes), `DimensionSpan` (50 studs, style et axe du pont
+    existant, dessus 12.32) et consoles sous les piliers du portique `Gate`, qui reposaient sur la `Mesa`. Panneau de
+    l'avenue est : « Pont de la Dimension ». `Bridge_Boss` garde son nom ; `HUB_AREA` inchangée. Superpositions : 0 cas.
+    Testé à pied en Play (avatar max, 1 joueur), à valider : X 395 → (640, −70) et retour. Il reste `Hub.BossQuarter`.
+  - **Forêt : collines et décor des 4 îles (22/12/2026, version de place 224 ; avant : 223)** : générés par
+    `tools/studio/build_forest_decor.luau` (`buildHills()`, `buildDecor()`, graines fixes, `replace = true` pour refaire).
+    **Collines** en Smooth Terrain (116 498 voxels, 54 studs de large) à l'extérieur du contour de chaque île : l'aire des
+    monstres ne change pas ; rien devant les 4 ponts, le parcours, l'EntryPad et le portail de retour ; 12 studs de vide au
+    moins entre deux îles. Végétation `Worlds/EnchantedForest/HillVegetation` (80 arbres, 16 sapins, 200 buissons,
+    130 fleurs, 50 rochers ; 1 253 pièces), clonée du hub et recolorée (verts, mousse, bleu nuit / violet au Bois sombre,
+    turquoise / violet à l'Arbre-mère).
+    **Décor** `Island/Isle_<Id>/Decor` (morceau 3) : chemins de dalles entre les ponts ; Clairière 633 pièces (mare aux
+    lucioles, champignons, bosquets, fleurs, 7 émetteurs) ; Ruines 505 (place runique, colonnes, 2 arches de 13 × 13, murs) ;
+    Bois sombre 475 (52 arbres et sapins au plus, souche creuse, lanternes, brume, 6 émetteurs) ; Arbre-mère 483 (bosquets
+    autour de la butte). 23 lumières. Feuillages, buissons et fleurs sans collision ni requête (le grappin passe).
+    Monde entier : 5 802 pièces. Contrôles : terrain au-dessus de l'herbe des îles sur 13 points de bord sur ~3 200, 0 sur
+    les ponts, 0 dalle gênée sur 208. Relevé complet des superpositions entre pièces non fait. Testé à pied en Play (avatar
+    max, 1 joueur), à valider : EntryPad → Clairière → Ruines → Arbre-mère → Bois sombre → Clairière → sommet d'une colline
+    (y 35), ~59 images/s dans Studio. Piège : dans Studio, retirer l'outil mappé temporairement avant `save_place`.
+- Explorer : `Workspace.Map` → `Hub`, `BattleArena`, `Bases`, `Portals`, `Shops`, `Worlds`.
   Repères utiles aux systèmes futurs (emplacements, apparitions, lignes de défense) à taguer (`CollectionService`).
 - **La map construite à la main vit dans le fichier de place** (pas dans Rojo) : sauvegarder la place souvent et exporter
   `Workspace.Map` en `.rbxm` de secours dans `assets/map-backups/` (dossier **non** mappé par Rojo).

@@ -134,7 +134,7 @@ Nom de l'expérience / place Roblox actuelle : **Hook Hunters** (placeId 1247727
   échappé du mini-jeu = panique (fuite rapide 3 s).
 - **Apparition pondérée** (`Modules/WeightedRandom`, réutilisé pour les gachas) : poids par monstre, 8 monstres max,
   un nouveau toutes les 2,5 s, jamais à moins de 18 studs d'un joueur. Probabilités exactes affichées dans l'Output
-  au démarrage (`MonsterService.getZoneOdds` pour le bestiaire).
+  au démarrage (`Modules/SpawnLogic` pour le bestiaire).
 - **Zone** (`ZoneConfig`) : sol + décor généré (`World/ZoneBuilder`, graine fixe) : arbres (bloquent la ligne de vue),
   champignons lumineux, rochers. Provisoire, une vraie map Studio pourra le remplacer.
 - Les mannequins de test sont désactivés (`TestTargetService` : `ENABLED = false`).
@@ -166,7 +166,7 @@ Nom de l'expérience / place Roblox actuelle : **Hook Hunters** (placeId 1247727
 - `BestiaryService` : découverte + compteur par monstre ; **récompense de collection** (tous les monstres d'une zone)
   une seule fois par zone. Le bestiaire affiche les chances d'apparition exactes (même fonction que le serveur).
 - **Zones** : `DesertMystery` (4 monstres originaux en Parts : Sablotin, Cactouille, Scarabelle, Mirajou ; modèles Blender
-  à faire), déblocage définitif pour 500 pièces + 15 captures via un panneau (ProximityPrompt, traité côté serveur).
+  à faire), déblocage définitif pour 500 pièces + 15 captures (depuis : 1 500 pièces + vague 10 de Campagne) via un panneau (ProximityPrompt, traité côté serveur).
   Zone verrouillée : barrière ForceField (`CanQuery = false`), rendue traversable localement une fois débloquée ;
   le serveur renvoie dehors toute personne entrée sans droit et refuse d'accrocher un monstre d'une zone verrouillée.
 - Interface : colonne de menus à gauche, centrée en hauteur (`MenuController`), fenêtres construites en code (`UI/Window`,
@@ -252,13 +252,23 @@ Nom de l'expérience / place Roblox actuelle : **Hook Hunters** (placeId 1247727
 - **Monstres et décor** : `MonsterService` relève les obstacles du décor (troncs, rochers, cactus, dunes) en cercles au sol ;
   les monstres les contournent (déviation de ±40° à ±120°), n'apparaissent pas et ne se téléportent pas dedans.
 - **Styles Premium rares** (Or royal, Nébuleuse) : traînée lumineuse derrière le projectile (`trail`), purement visuelle.
-- **Refonte visuelle « voxel / arcade »** (choix du porteur du projet le 19/12/2026, à tester) : `UI/Theme` centralise
-  couleurs, polices (`Arcade` = pixel pour titres / nombres / bandeaux, `BuilderSans` grasse pour le texte et les boutons)
-  et aides (`outline`, `bevel` = reflet + rebord en enfants, `paintBlock` = relief par dégradé pour les Frames à liste,
-  `pressEffect`, `shadowFor`). Appliquée à `Window` (fenêtres, cartes à bandeau de rareté, boutons, notifications), barre
-  de menus, pièces, endurance et jauge de capture graduées, QTE carrés, écran de chargement, noms des monstres.
-  `bevel` est incompatible avec un `UIPadding` sur le même objet (les bandes seraient décalées). Le panneau Studio
-  « ⚙ Réglages » garde l'ancien style. Toute nouvelle interface prend ses couleurs et polices dans `Theme`.
+- **Style d'interface « cartoon fantasy »** (22/12/2026, d'après deux planches du porteur ; remplace le style « voxel /
+  arcade ») — vu en Play, **à valider par le porteur** :
+  - `UI/Theme` : couleurs, polices (`FONT_TITLE` = FredokaOne pour titres et grands nombres, BuilderSans pour le texte),
+    aides (`gradient`, `bevel` = reflet, `outline`, `stroke`, `medallion`, `bar` / `setBar`, `number`, `coin`, `autoScale`).
+    Toute nouvelle interface prend ses couleurs et polices ici.
+  - `UI/Window.open(id, titre, closed?, options?)` : `ribbon` = cadre de pierre + ruban de titre (menus principaux et
+    comptoirs), sinon panneau bleu nuit à médaillon (base, socle, résultats ; `purple` pour l'Infini) ; `size` = taille
+    voulue. Petits écrans : `autoScale` (70 à 100 %) puis réduction de la fenêtre (jusqu'à 80 %) ; la colonne de menus
+    s'efface si la fenêtre passe dessous. Les notifications s'affichent tout en haut de l'écran.
+  - `UI/ModelPreview` : aperçus 3D en `ViewportFrame` (monstres depuis `MonsterConfig`, grappins depuis
+    `ReplicatedStorage.GrapplePreviews` publié par `GrappleModelBuilder.publishPreviews`, œuf d'invocation, base,
+    mécanicien). Aperçus en cache (un seul parent) : `Window.clear` les détache ; pour des vignettes répétées, utiliser
+    `grappleThumb` / `monsterThumb` (copies). `UI/Logo` : écran de chargement.
+  - **Pièges** : l'emoji 🪙 et le caractère ↻ s'affichent comme des logos Robux / Roblox : utiliser `Theme.coin`, 💰, 🔄.
+    Aucune image publiée : icônes = emojis. Le panneau Studio « ⚙ Réglages » garde l'ancien style.
+  - Non vérifié à l'écran : écran de chargement, victoire de vague, bouton TIRER et QTE en tactile, vignettes du choix de
+    monstre, tablette, téléphone en portrait.
 - Reste à faire (étape 10) : importer les sons et renseigner leurs ids (`SoundConfig`), musique, animations du joueur,
   retours visuels après tests dans Studio.
 
@@ -314,7 +324,7 @@ Nom de l'expérience / place Roblox actuelle : **Hook Hunters** (placeId 1247727
   **Primordial-Wyrm** (**Secret**, 0,1, `Blink`, `Fly`, ~20 studs de haut, 27 d'envergure, 25 de long ; refait le
   21/12/2026 au plus près de la planche du porteur, 393 blocs, échelle d'export 2.4 ; en jeu : maillages texturés, voir plus bas).
   Noms anglais choisis par le porteur ; « Grimopaille » remplace le nom d'origine (personnages d'une autre franchise).
-- Nouvelle map : Clairière = Falotin (6) ; Ruines = Glandouille + Rune-Owl (5) ; Bois sombre = Brier-Boar + Elderwood-Stag (4) ;
+- *Remplacé le 22/12/2026 (toutes les raretés sur chaque île)* — nouvelle map : Clairière = Falotin (6) ; Ruines = Glandouille + Rune-Owl (5) ; Bois sombre = Brier-Boar + Elderwood-Stag (4) ;
   Arbre-mère = Grimopaille + Primordial-Wyrm (2 ; le Wyrm y a 9,1 %). Un joueur qui avait déjà reçu la
   récompense de collection de la forêt ne la reçoit pas une seconde fois (`claimedCollections`).
 - **Sources Blender** : `tools/blender/build_<monstre>.py` (`rune_owl`, `brier_boar`, `elderwood_stag`, `grimopaille`,
@@ -435,7 +445,7 @@ boss passe ; campagne reprise à la vague sauvegardée ; plus d'invite « Défen
     réglages en grille sur des objectifs).
   - **Niveau par espèce** (1 à 10, champ `monsterLevels`, sans migration) : acheté au **mécanicien de sa base**
     (`RequestMonsterUpgrade(monsterId)`, `BaseService` : propriétaire, ≤ 25 studs du mécanicien, espèce capturée,
-    captures du bestiaire ≥ seuil de `MonsterLevelConfig.CAPTURES`, pièces `BASE_COST × 1,5^(niv − 1)`, débit limité).
+    EXP de monstre `BASE_XP × 1,5^(niv − 1)` (voir la section Forêt du 22/12/2026), pièces `BASE_COST × 1,5^(niv − 1)`, débit limité).
     Bonus (`BattleConfig.DEFENDER_LEVEL`) : dégâts × (1 + 0,1·s + 0,07·s²), recharge −3 %/niv., portée +1/niv.
     (s = niveau − 1 ; × 1,9 au niveau 4, × 4,1 au niveau 7, × 7,6 au niveau 10). Les monstres déjà posés montent de niveau tout de suite.
     Fenêtre du mécanicien : section « Entraînement » ; choix d'un socle : niveau et stats affichés.
@@ -446,13 +456,44 @@ boss passe ; campagne reprise à la vague sauvegardée ; plus d'invite « Défen
     Commun + Peu commun + Rare niv. 3 → 8 à 13 (12) ; forêt complète niv. 5 → 27 à 34 (34) ; niv. 10 → 55 à 66 (58).
     Infini (simulé) : forêt niv. 5 ≈ 14 min, niv. 10 ≈ 23 min. Changer une formule = relancer `calibrate`.
 
+### Slimes : ennemis des 15 premières vagues de la Campagne (22/12/2026, d'après les planches du porteur) — testé en Play (1 joueur), **à valider par le porteur**
+- **Vagues** (`CampaignConfig.OPENING`) : un nouveau slime toutes les deux vagues, annoncé avec sa capacité ; le « Grand Slime »
+  du même type est le boss, puis **Titan, Roi des slimes** aux vagues 10 à 15. Dès la vague 16 : types et boss habituels.
+  Mode Infini inchangé. Grands Slimes comme boss des vagues 1 à 9 : confirmé par le porteur (22/12/2026).
+- **Capacités** (jamais contre les monstres posés ; types et réglages : `BattleConfig.EnemyAbility` / `ENEMY_KINDS`, `BossConfig.SLIMES`) :
+  rouge (vague 1) **Division** en 2 mini-slimes ; éclair (3) **Ruée** ; blindé (5) **Rempart** (+25 % de résistance aux ennemis
+  à 12 studs, non cumulé, pas lui-même) ; toxique (7) **Venin** (la base perd 1 PV/s pendant 3 s s'il passe) ; régénérant (9)
+  **Onde de vie** (12 % des PV toutes les 2,5 s à 14 studs, jamais les boss) ; Roi : **Cour royale** (3 sujets devant lui,
+  survivants absorbés après 6 s : +3 % de ses PV chacun).
+- **Code** : règles pures `Modules/EnemyAbilities`, partagées par `EnemyRuntime` et `BattleSim` (toute capacité y est écrite une
+  seule fois) ; modèles en Parts `Config/EnemyModelConfig` (6 à 91 pièces, aucun mesh) assemblés par `World/EnemyModelBuilder`
+  (gabarits clonés, un seul Motor6D animé) ; client `EnemyVisualsController` + `BattleFx` (gerbes, ondes, bulles), piloté par les
+  attributs `ENEMY_ATTRIBUTES` ; la bande bleue au sol = zone exacte du Rempart.
+- **Équilibrage** : `lune run tools/sim/opening_sim` (PV restants par vague). 1 Commun niv. 1 tient jusqu'à la vague 3, trois monstres
+  (C + PC + R) niv. 3 jusqu'à la 12 ; objectifs de la CI inchangés. Menu Test : « Vague de Campagne suivante (1 à 16) ».
+- Non testé : plusieurs joueurs, mobile / effets réduits, victoire contre le Roi en jeu, vagues 11 à 15 en jeu, bulles du venin à l'écran.
+
+### Fiche au survol, bandeau compact, voie gardée (22/12/2026, demandes du porteur) — testé en Play (1 joueur), **à valider par le porteur**
+- **Fiche de stats** (`MonsterInspectController`, `UI/MonsterCard`) : curseur sur un monstre posé (dégâts, recharge, dégâts / s,
+  portée, niveau, mutation) ou un ennemi / boss (PV, vitesse, résistance, dégâts à la base, capacité) ; tactile : toucher, 4 s.
+  Lecture seule, aucun remote : attributs `ENEMY_ATTRIBUTES` (`Hp`, `MaxHp`, `Speed`, `Armor`, `Damage`) et `DEFENDER_LEVEL`
+  écrits par le serveur, tags `BattleEnemy` / `BattleDefender` ; visée par boîte (`Modules/RayBox`, pur, testé).
+- **Bandeau des vagues** réduit (360 px, une ligne, « Quitter » dedans) ; la capacité du boss se lit dans sa fiche.
+- **S'éloigner ne libère plus la voie** (`LEAVE_DISTANCE` / `LEAVE_GRACE` supprimés) : la partie continue jusqu'à « Quitter »,
+  la libération de la base ou le départ. L'anti-farm du mode Infini (30 min sans action ni déplacement) reste.
+  « Quitter » ne ramène au point de départ que près de sa base (`RETURN_DISTANCE`). Non testé : tactile, plusieurs joueurs.
+
 ### Équilibrage « 10 h de jeu », étape 1 (22/12/2026, plan validé : [`docs/progression-plan.md`](docs/progression-plan.md)) — testé en Play, **à valider par le porteur**
 - **Pièces** : Légendaire 250, Mythique 400, Secret 1 500 ; `ZoneDef.coinMultiplier` (Forêt × 1, Désert × 2,5) multiplie
-  chaque capture et le bonus d'événement. Désert : 1 500 pièces + 40 captures.
-- **Îles à débloquer** (`WorldAreaDef.unlock`) : Bois sombre à 60 captures totales, Arbre-mère à 200. Aucun champ de
-  sauvegarde (calculé depuis `totalCaptures`). On peut s'y promener, mais ses monstres (attribut `RequiredCaptures`) ne
-  s'accrochent pas : refus serveur (`ZoneService.canHook`), visée rouge « 🔒 N captures » (attribut joueur `TotalCaptures`).
-- **Réapparition par île** (`WorldAreaDef.spawnInterval`) : 90 s à l'Arbre-mère, divisé par le nombre de joueurs sur l'île.
+  chaque capture et le bonus d'événement. Désert : 1 500 pièces + vague 10 de Campagne.
+- **Îles à débloquer** (`WorldAreaDef.unlock`) : selon la **meilleure vague de Campagne validée** (22/12/2026, demande du
+  porteur ; avant : captures totales) : Bois sombre vague 5, Arbre-mère vague 20 (`requiredWave`). Aucun champ de
+  sauvegarde de plus (`bestWave` ; une défaite ne referme rien). On peut s'y promener, mais ses monstres (attribut
+  `RequiredWave`) ne s'accrochent pas : refus serveur (`ZoneService.canHook`), visée rouge « 🔒 Vague N en Campagne »
+  (attribut joueur `BestWave`, mis à jour par `BattleNet.WaveCleared`). Menu Test : « +5 vagues de Campagne (record) ».
+  Testé en Play (1 joueur) : refus, vague 1 réelle -> record 1, annonces à 5 et 20, accroche au Bois sombre.
+- **Réapparition par île** (`WorldAreaDef.spawnInterval`, facultatif, divisé par le nombre de joueurs sur l'île) : plus utilisée
+  depuis que toutes les raretés vivent partout (avant : 90 s à l'Arbre-mère).
 - **Défaite en campagne** : reprise juste après le dernier palier de 10 vagues (`BattleRewards.checkpointWave`), plus à la vague 1.
 - **Corrigé** : les Ruines et l'Arbre-mère n'avaient aucun monstre (la roche sous ces îles, à la hauteur du sol d'une île
   plus basse, était prise pour un obstacle). `MonsterService.standsOnGround` compare chaque pièce au sol de son île.
@@ -460,7 +501,7 @@ boss passe ; campagne reprise à la vague sauvegardée ; plus d'invite « Défen
   marche testent le volume du monstre contre le décor solide du monde (`isSpotBlocked`, `GetPartBoundsInBox`), plus seulement
   les noms de pièces (`OBSTACLE_NAMES`). Arrivée d'un coup : place entière + sol de l'île dessous (`canArriveAt`) ; aucun
   point libre = pas de téléportation. Un décor à traverser doit donc être en `CanCollide = false`.
-- Vérifié en Play (MCP, 1 joueur, à valider par le porteur) : refus et ouverture à 60 / 200 captures, gains exacts,
+- Vérifié en Play (MCP, 1 joueur, à valider par le porteur) : refus et ouverture des îles (anciens seuils en captures), gains exacts,
   4 îles peuplées, réapparition en 90 s, défaite à la vague 3 -> vague 1. Non testé en jeu : défaite au-delà de la
   vague 10 (test Lune seulement), plusieurs joueurs, affichage du cadenas de visée, Désert (absent de la map).
 
@@ -479,6 +520,35 @@ boss passe ; campagne reprise à la vague sauvegardée ; plus d'invite « Défen
   mutation courante, 43 en Prismatique. Un test Lune borne l'écart à 20 vagues.
 - Menu Test : mutation au choix pour l'apparition, « Toutes les mutations ». Non testé : plusieurs joueurs, sauvegarde
   réelle, effets réduits, écran mobile. La fenêtre du mécanicien affiche les dégâts sans la mutation.
+
+### Forêt : toutes les raretés partout, EXP de monstre, collines et décor (22/12/2026, demande du porteur) — testé en Play (1 joueur), **à valider par le porteur**
+- **Peuplement par palier** : `SpawnConfig.TIERS` (Beginner / Intermediate / Advanced / Landmark) fixe le cap, les poids par
+  rareté (sur 1 000) et l'EXP ; `WorldAreaDef.tier` remplace `monsters` / `maxMonsters`. **Tous les monstres de la zone vivent
+  sur chaque île.** Caps : Clairière 16, Ruines 14, Bois sombre 12, Arbre-mère 12 (avant : 6 / 5 / 4 / 2). Légendaire et mieux :
+  3 % / 5,5 % / 14 % / 25 %. Le délai de 90 s de l'Arbre-mère est retiré. `Modules/SpawnLogic` = même calcul pour le tirage et le
+  Bestiaire (section « Chances par île »). `MonsterDef.spawnWeight` ne sert plus qu'à l'ancienne map.
+- **EXP de monstre** (`monsterXp`, sans migration) : réserve commune à toutes les espèces, gagnée à chaque capture
+  (`MonsterLevelConfig.CAPTURE_XP` : 10 à 1 500 selon la rareté, × 1 / 1,25 / 1,5 / 2 selon l'île, attribut `XpMultiplier`),
+  dépensée au mécanicien. Un niveau coûte **pièces + EXP** ; l'ancienne condition « N captures de l'espèce » est supprimée
+  (il faut toujours avoir capturé l'espèce une fois). Menu Test : « +5 000 EXP de monstre ».
+- Monstres immobiles s'il n'y a aucun joueur à moins de 220 studs (économie serveur).
+- **Map** : `tools/studio/build_forest_decor.luau` (collines hors du contour des îles + décor des 4 îles), détail dans
+  `docs/map-log.md`. Non testé : plusieurs joueurs, mobile, capture d'un Wyrm sur la Clairière, rythme réel de l'EXP.
+
+### Parcours à la place des ponts (22/12/2026, demande du porteur) — Forêt construite, **à tester par le porteur**
+- Les ponts hub -> monde deviennent des **parcours**, un monde à la fois, quand on travaille sur sa zone (Forêt faite ; les
+  5 autres ponts restent). Une mécanique par monde : Forêt ★ champignons rebondissants, Désert ★★ dalles qui s'effondrent,
+  Glace ★★★ glace qui glisse, Îles célestes ★★★★ nuages mobiles et vent, Volcan ★★★★★ lave et geysers, Dimension
+  ★★★★★★ plateformes qui apparaissent / disparaissent. Les 4 ponts entre les îles de la Forêt restent des ponts.
+- **Terminer le parcours débloque le portail du hub** (en plus du déblocage de zone) et verse une prime unique
+  (`ZoneConfig.world.parkour.reward`, Forêt 150 pièces). Champ `parkoursDone` (sans migration). Parcours absent ou
+  incomplet dans la map = portail laissé ouvert (avertissement dans l'Output).
+- `ParkourService` : aucun remote ; position vérifiée 10×/s dans les volumes `ParkourCheckpoint` (`WorldId`, `Index`),
+  validés dans l'ordre (`Modules/ParkourLogic`, testé). Chute -> dernier checkpoint (`getRespawn`, lu par `LobbyService`).
+- `ParkourController` : rebond (tag `ParkourBounce`, attribut `Power`) appliqué par le client, vertical uniquement.
+- Générateur : `tools/studio/build_parkour.luau` (`build(id)`, `audit(id)` : portée des sauts en marchant, faces
+  superposées). Sens unique (hub -> île) ; retour par le portail de l'île. Menu Test « Débloquer les zones » ouvre aussi
+  les portails à parcours.
 
 ### Bases individuelles + mécanicien (demande du 21/12/2026) — plan global et base **validés**, **chantier terminé et validé** (étapes 1 à 7, 21/12/2026)
 Méthode imposée par le porteur : analyse → plan global → base détaillée → 1 base construite → améliorations →
@@ -623,7 +693,7 @@ quartier, ce qui est en réserve) et le compléter à chaque étape (skill `map-
 - **État** (21/12/2026, version de place 167 ; gabarits contrôlés et corrigés : comptoirs, porte du Bestiaire, marches) : hub = île flottante refaite en **quartiers** autour de la place
   centrale (0, 60) (cristal, spawn en (0, 9.15, 110)) : portails (NO), village (NE), arène des boss (O), rue marchande
   des boutiques (E), administratif (terrasse SE), jardins + Bestiaire (terrasse SO) ; îlot du champ de bataille au nord ;
-  belvédère sur l'îlot est (départ du pont de la Dimension) ; relief en **Smooth Terrain** (vallons, grandes collines,
+  pont direct vers la Dimension (`Hub.IsletBridges.Bridge_Dimension` ; îlot est `BossArena` retiré le 22/12/2026) ; relief en **Smooth Terrain** (vallons, grandes collines,
   montagnes du bord, colline du sud à gorge et belvédère ; végétation `HillVegetation`), île réduite à X ±300 (promontoires vers les ponts est / ouest), 8 îlots flottants, points d'accroche décoratifs
   (tag `GrappleAnchor`, lu par aucun code) ; réserve dans `ServerStorage.HubChantier`. 6 îles des mondes
   (~750 × 750) reliées au hub par des ponts ; **Forêt enchantée** = 4 îles en boucle (Clairière, Ruines, Bois sombre,
@@ -742,6 +812,8 @@ dev_roblox/
 ├── tools/
 │   ├── generate_sounds.py  # Synthèse des effets sonores : py tools/generate_sounds.py assets/sounds
 │   ├── studio/build_base.luau # Générateur des bases individuelles (lancé dans Studio via le MCP, hors Rojo)
+│   ├── studio/build_parkour.luau # Générateur des parcours hub -> monde (remplacent les ponts, hors Rojo)
+│   ├── studio/build_forest_decor.luau # Forêt : collines autour des 4 îles et décor des îles (hors Rojo)
 │   ├── studio/build_base_hills.luau # Collines en Smooth Terrain + végétation autour des bases (skill terrain-hills)
 │   └── blender/
 │       ├── generate_monsters.py   # Modèles lisses des monstres (ancien style, Blender en ligne de commande)
@@ -751,7 +823,7 @@ dev_roblox/
 │       └── make_monster_mesh_data.py # ids publiés -> World/MonsterMeshData.luau
 ├── docs/map-log.md        # Journal détaillé du chantier « Map » (sorti de ce fichier)
 ├── docs/progression-plan.md # Plan de progression sur 10 h (zones, prix, monstres, mutations)
-├── tools/sim/             # Simulateur d'équilibrage du champ de bataille (Lune) : battle_sim, calibrate
+├── tools/sim/             # Simulateur d'équilibrage du champ de bataille (Lune) : battle_sim, opening_sim (vagues 1 à 15), calibrate
 ├── tests/run.luau          # Tests de la logique pure (Lune) : probabilités du gacha, pity, tirage pondéré
 └── src/
     ├── server/                         # -> ServerScriptService.Server
@@ -764,6 +836,7 @@ dev_roblox/
     │   │   ├── GrappleModelBuilder.luau # Modèle 3D du grappin équipé dans l'outil (griffes en Motor6D)
     │   │   ├── GrappleModelData.luau   # GÉNÉRÉ : meshes, couleurs, positions et charnières des grappins
     │   │   ├── GrappleModelVariants.luau # Grappins sans modèle propre : modèle de base + couleurs
+    │   │   ├── EnemyModelBuilder.luau  # Ennemis voxel du champ de bataille (slimes) : gabarits clonés, un joint animé
     │   │   ├── MonsterBuilder.luau     # Construit le Model d'un monstre (maillages, modèle Blender importé ou Parts)
     │   │   ├── MonsterMeshBuilder.luau # Monstre en maillages texturés (préchargés), repli sur les blocs
     │   │   ├── MonsterMeshData.luau    # GÉNÉRÉ : meshes, atlas, positions et pivots des monstres en maillages
@@ -786,6 +859,7 @@ dev_roblox/
     │       ├── SettingsService.luau    # Options du joueur (validées, sauvegardées)
     │       ├── MutationService.luau    # Mutations capturées et mutation active par espèce
     │       ├── SecretService.luau      # Zones secrètes des mondes (découverte, récompense)
+    │       ├── ParkourService.luau     # Parcours hub -> monde : checkpoints, prime unique, portail débloqué
     │       ├── MissionService.luau     # Missions quotidiennes (Bureau des missions)
     │       ├── EventService.luau       # Événement hebdomadaire (Pavillon des événements)
     │       ├── BaseService.luau        # Bases individuelles : attribution, propriétaire, mécanicien, niveaux
@@ -812,6 +886,9 @@ dev_roblox/
     │   │   ├── CaptureController.luau  # Entrées du mini-jeu (clics, touches QTE), tutoriel, sons
     │   │   ├── DebugController.luau    # Panneau « Réglages » (Studio uniquement)
     │   │   ├── MonsterVisualsController.luau # Animations procédurales, noms, effet de téléportation
+    │   │   ├── ParkourController.luau  # Champignons rebondissants des parcours
+    │   │   ├── EnemyVisualsController.luau # Slimes du champ de bataille : bonds, effets des capacités
+    │   │   ├── MonsterInspectController.luau # Fiche de stats au survol (monstres posés, ennemis)
     │   │   └── HubDecorController.luau # Décor animé de la map (rotation, cercle d'invocation, stats, vitrine)
     │   ├── Effects/
     │   │   ├── GrappleVisual.luau      # Projectile, corde, impact, surbrillance, attraction
@@ -824,7 +901,9 @@ dev_roblox/
     │   │   └── QualityManager.luau     # Effets réduits (mobile), noms des monstres
     │   └── UI/
     │       ├── CoinsHud.luau           # Compteur de pièces + gains animés
-    │       ├── Theme.luau              # Style « voxel / arcade » : couleurs, polices, relief, contours, ombres
+    │       ├── Theme.luau              # Style « cartoon fantasy » : couleurs, polices, reliefs, pièce, barres, échelle
+    │       ├── ModelPreview.luau       # Aperçus 3D (monstres, grappins, œuf, base) et vignettes
+    │       ├── Logo.luau               # Logo du jeu (écran de chargement)
     │       ├── Window.luau             # Boîte à outils : fenêtre modale, cartes, boutons, notifications
     │       ├── GrapplesPanel.luau      # Fenêtre Grappins (équiper, améliorer)
     │       ├── BestiaryPanel.luau      # Fenêtre Bestiaire (découvertes, chances d'apparition)
@@ -835,6 +914,7 @@ dev_roblox/
     │       ├── UpgradesPanel.luau      # Fenêtre Atelier (niveau actuel -> suivant)
     │       ├── MissionsPanel.luau      # Fenêtres Missions quotidiennes et Événement de la semaine
     │       ├── BattleModesPanel.luau  # Fenêtre « Combat » : choix Campagne / Infini
+    │       ├── MonsterCard.luau        # Fiche de stats qui suit le curseur
     │       ├── BattleHud.luau          # Bandeau Campagne / Infini, barre du boss, annonces, résultats, choix du monstre
     │       ├── LoadingScreen.luau      # Écran de chargement (jusqu'au chargement du profil)
     │       ├── StaminaBar.luau         # Barre d'endurance (construite en code)
@@ -850,11 +930,12 @@ dev_roblox/
         │   ├── GachaConfig.luau        # Bannières, poids, pity, fragments (module pur, testé)
         │   ├── LobbyConfig.luau        # Camp : position, portails, autel, tableau, zone sûre
         │   ├── BaseConfig.luau         # Bases individuelles : niveaux, prix, décors (pur, testé)
-        │   ├── MonsterLevelConfig.luau # Niveaux des espèces au champ de bataille : captures et prix (pur, testé)
+        │   ├── MonsterLevelConfig.luau # Niveaux des espèces au champ de bataille : EXP et prix (pur, testé)
         │   ├── BattleConfig.luau       # Champ de bataille (commun) : types d'ennemis, formules, force des monstres (pur)
         │   ├── CampaignConfig.luau     # Mode Campagne : vagues, boss de fin de vague (pur)
         │   ├── InfiniteConfig.luau     # Mode Infini : niveau, apparitions, boss à intervalle (pur)
         │   ├── BossConfig.luau         # Familles de boss : apparence, stats, capacité (pur)
+        │   ├── EnemyModelConfig.luau   # Modèles voxel des slimes, d'après les planches (pur, testé)
         │   ├── BattleRewardConfig.luau # Récompenses distinctes Campagne / Infini (pur)
         │   ├── MissionConfig.luau      # Missions quotidiennes : liste, récompenses, coffre (pur, testé)
         │   ├── EventConfig.luau        # Événements hebdomadaires : rotation, filtres, paliers (pur, testé)
@@ -865,6 +946,7 @@ dev_roblox/
         │   ├── MonsterConfig.luau      # Monstres : rareté, poids, comportement, modèle en Parts / voxel
         │   ├── VoxelModels/            # GÉNÉRÉS par export_voxel_model.py (ex. Lycanforge.luau)
         │   ├── MutationConfig.luau     # Mutations : chances, bonus, effets, apparence (pur, testé)
+        │   ├── SpawnConfig.luau        # Îles des mondes par palier : cap, poids par rareté, EXP (pur, testé)
         │   ├── ZoneConfig.luau         # Zones : emplacement, taille, monstres max, décor
         │   ├── RarityConfig.luau       # Raretés : noms, couleurs, ordre
         │   └── SoundConfig.luau        # Ids des effets sonores (à remplir après import)
@@ -875,14 +957,18 @@ dev_roblox/
             ├── SaveLogic.luau          # Règles de sauvegarde : format, verrou, migrations (pur, testé)
             ├── ReceiptLedger.luau      # Reçus Robux en cours de traitement (pur, testé)
             ├── BaseLogic.luau          # Règles des bases : socles débloqués, coût, poses sauvegardées (pur, testé)
+            ├── ParkourLogic.luau       # Règles des parcours : checkpoints dans l'ordre (pur, testé)
             ├── BattleLogic.luau        # Règles du champ de bataille : ciblage, résistance, pose (pur, testé)
             ├── MissionLogic.luau       # Règles des missions : tirage du jour, progression, réclamation (pur, testé)
             ├── EventLogic.luau         # Règles des événements : édition en cours, bonus, paliers (pur, testé)
             ├── BattleDifficulty.luau   # Difficulté des deux modes (pur, testé)
+            ├── EnemyAbilities.luau     # Capacités des ennemis et boss, communes serveur / simulateur (pur, testé)
             ├── BattleRewards.luau      # Récompenses des deux modes (pur, testé)
             ├── BattleSim.luau          # Simulation du champ de bataille pour l'équilibrage (pur, objectifs testés)
+            ├── RayBox.luau             # Rayon contre boîte : monstre sous le curseur (pur, testé)
             ├── MutationLogic.luau      # Règles des mutations : tirage, collection, effets des coups (pur, testé)
-            ├── MonsterLevelLogic.luau  # Règles des niveaux des espèces : coût, captures, réclamation (pur, testé)
+            ├── SpawnLogic.luau         # Poids et chances d'apparition par île (pur, testé)
+            ├── MonsterLevelLogic.luau  # Règles des niveaux des espèces : coût, EXP, réclamation (pur, testé)
             └── WeightedRandom.luau     # Tirage pondéré + probabilités exactes (spawn, gachas)
 ```
 
