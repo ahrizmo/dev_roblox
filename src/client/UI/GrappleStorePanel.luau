@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local GachaConfig = require(ReplicatedStorage.Shared.Config.GachaConfig)
 local GrappleConfig = require(ReplicatedStorage.Shared.Config.GrappleConfig)
 local GrapplesPanel = require(script.Parent.GrapplesPanel)
+local ModelPreview = require(script.Parent.ModelPreview)
 local RarityConfig = require(ReplicatedStorage.Shared.Config.RarityConfig)
 local Theme = require(script.Parent.Theme)
 local Window = require(script.Parent.Window)
@@ -20,7 +21,7 @@ export type Actions = {
 
 local GrappleStorePanel = {}
 
-local CARD_HEIGHT = 262
+local CARD_HEIGHT = 192
 
 local function fmt(value: number): string
 	local text = string.format("%.1f", value):gsub("%.0$", "")
@@ -32,11 +33,9 @@ function GrappleStorePanel.render(container: Instance, inventory: GrapplesPanel.
 	for _ in inventory.grapples do
 		owned += 1
 	end
-	Window.label(
+	Window.info(
 		container,
-		`Collection : <b>{owned}/{#GrappleConfig.GRAPPLE_ORDER}</b> · Fragments : <b>{inventory.fragments}</b> · Les fragments viennent des doublons d'invocation, des missions et des événements.`,
-		15,
-		Window.COLOR_MUTED
+		`Collection : <b>{owned}/{#GrappleConfig.GRAPPLE_ORDER}</b> · Fragments : <b>{inventory.fragments}</b> · Les fragments viennent des doublons d'invocation, des missions et des événements.`
 	)
 	Window.button(container, {
 		text = "✨ Voir les invocations (probabilités exactes)",
@@ -52,8 +51,13 @@ function GrappleStorePanel.render(container: Instance, inventory: GrapplesPanel.
 		local ownedEntry = inventory.grapples[id]
 		local level = if ownedEntry then ownedEntry.level else 1
 		local stats = GrappleConfig.getStats(id, level)
-		local card = Window.card(grid, rarity.color, CARD_HEIGHT, ownedEntry == nil)
-		card.LayoutOrder = order
+		local holder = Instance.new("Frame")
+		holder.BackgroundTransparency = 1
+		holder.LayoutOrder = order
+		holder.Parent = grid
+		local card = Window.card(holder, rarity.color, CARD_HEIGHT, ownedEntry == nil)
+		card.Size = UDim2.fromScale(1, 1)
+		ModelPreview.grappleThumb(holder, id, 66, 30)
 
 		Window.label(card, `{base.displayName}{if ownedEntry then " ✓" else ""}`, 17, Window.COLOR_TEXT, true)
 		Window.label(

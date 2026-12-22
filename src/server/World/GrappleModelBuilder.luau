@@ -6,7 +6,10 @@
 -- un modèle recoloré (GrappleModelVariants). Modèle indisponible : false (outil par défaut).
 
 local AssetService = game:GetService("AssetService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Constants = require(ReplicatedStorage.Shared.Constants)
+local GrappleConfig = require(ReplicatedStorage.Shared.Config.GrappleConfig)
 local GrappleModelData = require(script.Parent.GrappleModelData)
 local GrappleModelVariants = require(script.Parent.GrappleModelVariants)
 
@@ -64,6 +67,15 @@ local function resolve(
 	return nil, {}
 end
 
+-- Nom, taille, couleur et matériau d'une pièce (couleurs de la variante en priorité)
+local function dress(part: MeshPart, data: GrappleModelData.PartData, override: GrappleModelVariants.PartOverride?)
+	part.Name = data.name
+	part.Size = data.size
+	part.Color = if override then override.color else data.color
+	-- Les pièces lumineuses restent en Neon
+	part.Material = if override and override.material and not data.glow then override.material else data.material
+end
+
 function GrappleModelBuilder.hasModel(grappleId: string): boolean
 	return (resolve(grappleId)) ~= nil
 end
@@ -97,6 +109,37 @@ function GrappleModelBuilder.preload()
 	end
 end
 
+-- Publie un modèle immobile de chaque grappin dans ReplicatedStorage : aperçus 3D des fenêtres (UI/ModelPreview).
+-- À appeler après preload. Un grappin dont un mesh manque n'est pas publié (le client montre une icône).
+function GrappleModelBuilder.publishPreviews()
+	local folder = Instance.new("Folder")
+	folder.Name = Constants.GRAPPLE_PREVIEWS
+	for _, grappleId in GrappleConfig.GRAPPLE_ORDER do
+		local parts, overrides = resolve(grappleId)
+		local model = Instance.new("Model")
+		model.Name = grappleId
+		local complete = parts ~= nil
+		for _, data in parts or {} do
+			local template = getTemplate(data.meshId)
+			if template == nil then
+				complete = false
+				break
+			end
+			local part = template:Clone()
+			dress(part, data, overrides[data.name])
+			part.Anchored = true
+			part.CFrame = CFrame.new(data.position)
+			part.Parent = model
+		end
+		if complete then
+			model.Parent = folder
+		else
+			model:Destroy()
+		end
+	end
+	folder.Parent = ReplicatedStorage
+end
+
 -- Remplit `tool` (vide) : poignée invisible + pièces du modèle. Faux si le modèle n'est pas disponible.
 function GrappleModelBuilder.build(tool: Tool, grappleId: string): boolean
 	local parts, overrides = resolve(grappleId)
@@ -125,12 +168,7 @@ function GrappleModelBuilder.build(tool: Tool, grappleId: string): boolean
 
 	for i, data in parts do
 		local part = meshes[i]:Clone()
-		part.Name = data.name
-		part.Size = data.size
-		local override = overrides[data.name]
-		part.Color = if override then override.color else data.color
-		-- Les pièces lumineuses restent en Neon
-		part.Material = if override and override.material and not data.glow then override.material else data.material
+		dress(part, data, overrides[data.name])
 		part.CanCollide = false
 		part.CanQuery = false
 		part.CanTouch = false

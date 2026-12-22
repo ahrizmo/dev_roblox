@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local GachaLogic = require(ReplicatedStorage.Shared.Modules.GachaLogic)
 local PremiumConfig = require(ReplicatedStorage.Shared.Config.PremiumConfig)
 local RarityConfig = require(ReplicatedStorage.Shared.Config.RarityConfig)
+local Theme = require(script.Parent.Theme)
 local Window = require(script.Parent.Window)
 
 export type PremiumState = {
@@ -46,9 +47,8 @@ local function swatch(parent: Instance, rgb: { number })
 	box.BackgroundColor3 = Color3.fromRGB(rgb[1], rgb[2], rgb[3])
 	box.BorderSizePixel = 0
 	box.Parent = parent
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 4)
-	corner.Parent = box
+	Theme.round(box)
+	Theme.outline(box, nil, 1.5)
 end
 
 -- Cartes des styles : probabilité exacte si `odds` est donné (bannière disponible), achat direct, équiper.
@@ -60,12 +60,12 @@ local function renderStyleCards(
 	odds: { [string]: number }?
 ): boolean
 	local anyRounded = false
-	local grid = Window.grid(container, 175)
+	local grid = Window.grid(container, 132)
 	for order, styleId in PremiumConfig.STYLE_ORDER do
 		local style = PremiumConfig.STYLES[styleId]
 		local rarity = RarityConfig.get(style.rarity)
 		local owned = state.styles[styleId] == true
-		local card = Window.card(grid, rarity.color, 175)
+		local card = Window.card(grid, rarity.color, 132)
 		card.LayoutOrder = order
 		Window.label(card, `{style.displayName}{if owned then " ✓" else ""}`, 16, Window.COLOR_TEXT, true)
 		swatch(card, style.rope)
@@ -86,7 +86,7 @@ local function renderStyleCards(
 			Window.button(card, {
 				text = if equipped then "Retirer" else "Équiper",
 				enabled = true,
-				color = Color3.fromRGB(70, 170, 110),
+				color = Theme.COLORS.GREEN,
 				onClick = function()
 					actions.equipStyle(if equipped then "" else styleId)
 				end,
@@ -95,7 +95,7 @@ local function renderStyleCards(
 			Window.button(card, {
 				text = `Acheter · {style.directPrice} {ICON}`,
 				enabled = state.stars >= style.directPrice,
-				color = Color3.fromRGB(230, 160, 50),
+				color = Theme.COLORS.ORANGE,
 				onClick = function()
 					actions.buyStyle(styleId)
 				end,
@@ -113,7 +113,7 @@ function ShopPanel.render(container: Instance, state: PremiumState, prices: { [n
 	)
 
 	-- Packs d'Étoiles (Developer Products, quantités fixes)
-	Window.label(container, `<b>{PremiumConfig.CURRENCY_NAME}</b> (achat en Robux, quantité fixe, sans hasard)`, 16)
+	Window.section(container, `{PremiumConfig.CURRENCY_NAME} (achat en Robux, quantité fixe, sans hasard)`)
 	local packs = Window.grid(container, 46)
 	for _, product in PremiumConfig.PRODUCTS do
 		local price = prices[product.productId]
@@ -122,7 +122,7 @@ function ShopPanel.render(container: Instance, state: PremiumState, prices: { [n
 				then `{product.stars} {ICON} · bientôt`
 				else `{product.stars} {ICON} · {if price then `R$ {price}` else "…"}`,
 			enabled = product.productId ~= 0,
-			color = Color3.fromRGB(0, 160, 90),
+			color = Theme.COLORS.GREEN,
 			onClick = function()
 				actions.buyProduct(product.productId)
 			end,
@@ -135,24 +135,20 @@ function ShopPanel.render(container: Instance, state: PremiumState, prices: { [n
 	local odds = GachaLogic.odds(banner, pity)
 	if state.randomAllowed then
 		local guaranteed = GachaLogic.isPityDraw(banner, pity)
-		Window.label(
-			container,
-			`<b>{banner.displayName}</b> · objet aléatoire payé en {PremiumConfig.CURRENCY_NAME}`,
-			16
-		)
+		Window.section(container, `{banner.displayName} : objet aléatoire payé en {PremiumConfig.CURRENCY_NAME}`)
 		Window.label(
 			container,
 			if guaranteed
 				then "★ Prochain tirage GARANTI Légendaire ou mieux (probabilités ci-dessous) ★"
 				else `Garantie : Légendaire ou mieux au plus tard au {banner.pity.threshold}e tirage. Compteur : {pity}/{banner.pity.threshold}`,
 			14,
-			if guaranteed then Color3.fromRGB(255, 215, 90) else Window.COLOR_MUTED
+			if guaranteed then Theme.COLORS.ACCENT else Window.COLOR_MUTED
 		)
 		local row = Window.grid(container, 46)
 		Window.button(row, {
 			text = `×1 · {banner.costStars} {ICON}`,
 			enabled = state.stars >= banner.costStars,
-			color = Color3.fromRGB(150, 100, 230),
+			color = Theme.COLORS.PURPLE,
 			onClick = function()
 				actions.pull(banner.id, 1)
 			end,
@@ -160,7 +156,7 @@ function ShopPanel.render(container: Instance, state: PremiumState, prices: { [n
 		Window.button(row, {
 			text = `×10 · {banner.tenCostStars} {ICON}`,
 			enabled = state.stars >= banner.tenCostStars,
-			color = Color3.fromRGB(150, 100, 230),
+			color = Theme.COLORS.PURPLE,
 			onClick = function()
 				actions.pull(banner.id, 10)
 			end,
@@ -194,23 +190,21 @@ end
 -- Fenêtre de la Boutique cosmétique (comptoir de la rue marchande) : styles de corde en achat direct seulement
 -- (aucun objet aléatoire ici, donc aucune probabilité à afficher), équiper / retirer.
 function ShopPanel.renderCosmetics(container: Instance, state: PremiumState, actions: Actions, openShop: () -> ())
-	Window.label(
+	Window.info(
 		container,
-		`Solde : <b>{state.stars} {ICON}</b> · Styles de corde <b>cosmétiques uniquement</b> (aucun effet sur les stats), achetés directement, sans hasard.`,
-		15,
-		Window.COLOR_MUTED
+		`Solde : <b>{state.stars} {ICON}</b> · Styles de corde <b>cosmétiques uniquement</b> (aucun effet sur les stats), achetés directement, sans hasard.`
 	)
 	Window.button(container, {
 		text = `{ICON} Obtenir des {PremiumConfig.CURRENCY_NAME}`,
 		enabled = true,
-		color = Color3.fromRGB(0, 160, 90),
+		color = Theme.COLORS.GREEN,
 		onClick = openShop,
 	})
 	renderStyleCards(container, state, actions, nil)
 end
 
 function ShopPanel.renderResults(container: Instance, results: { Result }, onBack: () -> ())
-	Window.label(container, "Résultats", 20, Window.COLOR_TEXT, true)
+	Window.section(container, "Résultats")
 	local grid = Window.grid(container, 110)
 	for order, result in results do
 		local style = PremiumConfig.STYLES[result.id]
@@ -224,7 +218,7 @@ function ShopPanel.renderResults(container: Instance, results: { Result }, onBac
 				card,
 				if result.isNew then "★ NOUVEAU !" else `Doublon : +{result.refund} {ICON}`,
 				14,
-				if result.isNew then Color3.fromRGB(255, 215, 90) else Window.COLOR_MUTED
+				if result.isNew then Theme.COLORS.ACCENT else Window.COLOR_MUTED
 			)
 		end
 	end

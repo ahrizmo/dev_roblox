@@ -23,6 +23,8 @@ local player = Players.LocalPlayer
 local state: Remotes.BaseState = { lane = 0, level = 1, maxLevel = 8, nextCost = nil }
 local mechanicPrompts: { [ProximityPrompt]: boolean } = {}
 local confirmingRelease = false
+local view: BaseUpgradePanel.View = "dialog"
+local talkIndex = 1
 
 local function coins(): number
 	local value = player:GetAttribute(Constants.ATTRIBUTES.COINS)
@@ -73,6 +75,8 @@ local function onState(newState: unknown)
 		Window.toast(`💪 Monstre entraîné : niveau {level} !`, Color3.fromRGB(120, 230, 140), 4)
 	end
 	if data.open == true then
+		view = "dialog" -- le joueur vient de parler au mécanicien
+		confirmingRelease = false
 		MenuController.open(WINDOW_ID)
 	else
 		MenuController.refresh(WINDOW_ID)
@@ -91,8 +95,23 @@ function BaseController.start()
 		title = "Mécanicien de la base",
 		order = 55,
 		hidden = true,
+		options = function()
+			return BaseUpgradePanel.options(if state.lane == 0 then "dialog" else view)
+		end,
 		render = function(container)
-			BaseUpgradePanel.render(container, state, coins(), {
+			BaseUpgradePanel.render(container, view, state, coins(), {
+				show = function(nextView)
+					SoundPlayer.play("UiClick")
+					view = nextView
+					confirmingRelease = false
+					MenuController.refresh(WINDOW_ID)
+				end,
+				talkIndex = talkIndex,
+				talk = function()
+					SoundPlayer.play("UiClick")
+					talkIndex += 1
+					MenuController.refresh(WINDOW_ID)
+				end,
 				confirmingRelease = confirmingRelease,
 				upgrade = function()
 					SoundPlayer.play("UiClick")

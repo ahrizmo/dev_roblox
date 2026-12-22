@@ -5,8 +5,10 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
 
 local Constants = require(ReplicatedStorage.Shared.Constants)
+local Logo = require(script.Parent.Logo)
 local Theme = require(script.Parent.Theme)
 
 local MAX_WAIT = 20
@@ -24,27 +26,22 @@ function LoadingScreen.show()
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = 100
 
-	local background = Instance.new("Frame")
+	-- CanvasGroup : tout l'écran s'efface d'un seul fondu
+	local background = Instance.new("CanvasGroup")
 	background.Size = UDim2.fromScale(1, 1)
-	background.BackgroundColor3 = Theme.COLORS.PANEL_DARK
+	background.BorderSizePixel = 0
 	background.Parent = gui
+	Theme.gradient(background, Color3.fromRGB(58, 74, 170), Color3.fromRGB(22, 18, 58))
 
-	local title = Instance.new("TextLabel")
-	title.AnchorPoint = Vector2.new(0.5, 0.5)
-	title.Position = UDim2.fromScale(0.5, 0.45)
-	title.Size = UDim2.fromScale(0.8, 0.12)
-	title.BackgroundTransparency = 1
-	title.Font = Theme.FONT_TITLE
-	title.TextScaled = true
-	title.TextColor3 = Theme.COLORS.ACCENT
-	title.TextStrokeColor3 = Theme.COLORS.OUTLINE
-	title.TextStrokeTransparency = 0
-	title.Text = Constants.GAME_NAME
-	title.Parent = background
+	local camera = Workspace.CurrentCamera
+	local viewport = if camera then camera.ViewportSize else Vector2.new(1280, 720)
+	local logo = Logo.create(background, math.clamp(math.min(viewport.X * 0.6, viewport.Y * 0.75), 240, 560))
+	logo.AnchorPoint = Vector2.new(0.5, 0.5)
+	logo.Position = UDim2.fromScale(0.5, 0.38)
 
 	local status = Instance.new("TextLabel")
 	status.AnchorPoint = Vector2.new(0.5, 0)
-	status.Position = UDim2.fromScale(0.5, 0.56)
+	status.Position = UDim2.fromScale(0.5, 0.64)
 	status.Size = UDim2.fromScale(0.8, 0.05)
 	status.BackgroundTransparency = 1
 	status.Font = Theme.FONT_BOLD
@@ -52,11 +49,12 @@ function LoadingScreen.show()
 	status.TextColor3 = Theme.COLORS.MUTED
 	status.Text = "Chargement de ta progression…"
 	status.Parent = background
+	Theme.stroke(status, 2)
 
-	-- Petits blocs qui s'allument tour à tour (chargement façon arcade)
+	-- Pastilles qui s'allument tour à tour
 	local dots = Instance.new("Frame")
 	dots.AnchorPoint = Vector2.new(0.5, 0)
-	dots.Position = UDim2.fromScale(0.5, 0.64)
+	dots.Position = UDim2.fromScale(0.5, 0.73)
 	dots.Size = UDim2.fromOffset(5 * 26, 18)
 	dots.BackgroundTransparency = 1
 	dots.Parent = background
@@ -68,7 +66,9 @@ function LoadingScreen.show()
 		block.BackgroundColor3 = Theme.COLORS.PANEL
 		block.BorderSizePixel = 0
 		block.Parent = dots
+		Theme.round(block)
 		Theme.outline(block, nil, 2)
+		Theme.bevel(block)
 		table.insert(blocks, block)
 	end
 
@@ -93,10 +93,7 @@ function LoadingScreen.show()
 		end
 		closed = true
 		local info = TweenInfo.new(0.5)
-		TweenService:Create(background, info, { BackgroundTransparency = 1 }):Play()
-		TweenService:Create(title, info, { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
-		dots.Visible = false
-		local fade = TweenService:Create(status, info, { TextTransparency = 1 })
+		local fade = TweenService:Create(background, info, { GroupTransparency = 1 })
 		fade:Play()
 		fade.Completed:Wait()
 		gui:Destroy()

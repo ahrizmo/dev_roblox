@@ -60,7 +60,7 @@ function StaminaBar.mount(playerGui: PlayerGui)
 	sizeConstraint.MaxSize = Vector2.new(360, 18)
 	sizeConstraint.Parent = group
 
-	Theme.corner(group)
+	Theme.corner(group, 8)
 	outline = Theme.outline(group)
 
 	local bar = Instance.new("Frame")
@@ -70,31 +70,8 @@ function StaminaBar.mount(playerGui: PlayerGui)
 	bar.BorderSizePixel = 0
 	bar.Parent = group
 
-	-- Relief dur du remplissage : reflet en haut, ombre en bas (la couleur reste dans BackgroundColor3)
-	local gradient = Instance.new("UIGradient")
-	gradient.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
-		ColorSequenceKeypoint.new(0.3, Color3.fromRGB(255, 255, 255)),
-		ColorSequenceKeypoint.new(0.301, Color3.fromRGB(215, 215, 215)),
-		ColorSequenceKeypoint.new(0.75, Color3.fromRGB(215, 215, 215)),
-		ColorSequenceKeypoint.new(0.751, Color3.fromRGB(150, 150, 150)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(150, 150, 150)),
-	})
-	gradient.Rotation = 90
-	gradient.Parent = bar
-
-	-- Graduations : la barre est découpée en blocs (style voxel)
-	for i = 1, 9 do
-		local tick = Instance.new("Frame")
-		tick.BackgroundColor3 = Theme.COLORS.OUTLINE
-		tick.BackgroundTransparency = 0.3
-		tick.BorderSizePixel = 0
-		tick.AnchorPoint = Vector2.new(0.5, 0)
-		tick.Position = UDim2.fromScale(i / 10, 0)
-		tick.Size = UDim2.new(0, 2, 1, 0)
-		tick.ZIndex = 2
-		tick.Parent = group
-	end
+	Theme.corner(bar, 8)
+	Theme.bevel(bar) -- la couleur reste dans BackgroundColor3 (animée)
 
 	gui.Parent = playerGui
 	container = group

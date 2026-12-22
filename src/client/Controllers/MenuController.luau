@@ -24,6 +24,8 @@ local UpgradesPanel = require(script.Parent.Parent.UI.UpgradesPanel)
 local Window = require(script.Parent.Parent.UI.Window)
 local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 
+local BAR_WIDTH = 146
+
 local MenuController = {}
 
 export type MenuEntry = {
@@ -32,6 +34,7 @@ export type MenuEntry = {
 	title: string,
 	order: number,
 	render: (container: Instance) -> (),
+	options: (() -> Window.Options)?, -- habillage de la fenêtre (icône, taille…), relu à chaque ouverture
 	hidden: boolean?, -- fenêtre sans bouton dans la barre (ouverte par un comptoir de la map)
 }
 
@@ -60,7 +63,7 @@ end
 function MenuController.open(id: string)
 	for _, entry in entries do
 		if entry.id == id then
-			local container = Window.open(entry.id, entry.title)
+			local container = Window.open(entry.id, entry.title, nil, if entry.options then entry.options() else nil)
 			if container then
 				entry.render(container)
 			end
@@ -95,18 +98,31 @@ local function rebuildBar()
 		end
 		local button = Instance.new("TextButton")
 		button.LayoutOrder = index
-		button.Size = UDim2.fromOffset(128, 46)
+		button.Size = UDim2.fromOffset(BAR_WIDTH, 48)
 		button.BackgroundColor3 = Theme.COLORS.PANEL
-		button.Font = Theme.FONT_BOLD
-		button.TextSize = 17
-		button.TextColor3 = Theme.COLORS.TEXT
-		button.Text = entry.label
+		button.Text = ""
 		button.Parent = frame
-		Theme.corner(button)
-		Theme.outline(button)
+		Theme.corner(button, 12)
+		Theme.outline(button, Theme.COLORS.RIM)
 		Theme.bevel(button)
-		Theme.textOutline(button, 0.3)
 		Theme.pressEffect(button)
+		-- « 🎣 Grappins » : icône à gauche, texte à droite
+		local icon, name = entry.label:match("^(%S+)%s+(.+)$")
+		local iconLabel = Theme.icon(button, icon or "", 34)
+		iconLabel.Position = UDim2.new(0, 8, 0.5, -17)
+		iconLabel.ZIndex = 2
+		local text = Instance.new("TextLabel")
+		text.BackgroundTransparency = 1
+		text.Position = UDim2.fromOffset(48, 0)
+		text.Size = UDim2.new(1, -52, 1, 0)
+		text.Font = Theme.FONT_BOLD
+		text.TextSize = 18
+		text.TextColor3 = Theme.COLORS.TEXT
+		text.TextXAlignment = Enum.TextXAlignment.Left
+		text.Text = name or entry.label
+		text.ZIndex = 2
+		text.Parent = button
+		Theme.stroke(text, 1.8)
 		button.Activated:Connect(function()
 			SoundPlayer.play("UiClick")
 			if Window.isOpen(entry.id) then
@@ -228,7 +244,7 @@ function MenuController.init()
 	-- au centre, endurance) et le coin bas-gauche (joystick tactile).
 	frame.AnchorPoint = Vector2.new(0, 0.5)
 	frame.Position = UDim2.new(0, 16, 0.5, 0)
-	frame.Size = UDim2.fromOffset(128, 0)
+	frame.Size = UDim2.fromOffset(BAR_WIDTH, 0)
 	frame.AutomaticSize = Enum.AutomaticSize.Y -- s'allonge avec le nombre de menus
 	frame.BackgroundTransparency = 1
 	frame.Parent = screen
@@ -238,6 +254,16 @@ function MenuController.init()
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = frame
 	bar = frame
+	-- Écran étroit : la colonne s'efface tant qu'une fenêtre passe dessous
+	local window = screen and screen:FindFirstChild("Window")
+	if window and window:IsA("GuiObject") then
+		local function refresh()
+			local barRight = frame.AbsolutePosition.X + frame.AbsoluteSize.X
+			frame.Visible = not (window.Visible and window.AbsolutePosition.X < barRight)
+		end
+		window:GetPropertyChangedSignal("Visible"):Connect(refresh)
+		window:GetPropertyChangedSignal("AbsolutePosition"):Connect(refresh)
+	end
 end
 
 function MenuController.start()
@@ -247,9 +273,16 @@ function MenuController.start()
 		id = "grapples",
 		label = "🎣 Grappins",
 		title = "Mes grappins",
+		options = function()
+			return { icon = "🎣", ribbon = Theme.COLORS.BLUE, size = Vector2.new(820, 610) }
+		end,
 		order = 1,
 		render = function(container)
 			GrapplesPanel.render(container, inventory, coins(), {
+				refresh = function()
+					SoundPlayer.play("UiClick")
+					MenuController.refresh("grapples")
+				end,
 				equip = function(id)
 					requestEquip:FireServer(id)
 				end,
@@ -263,10 +296,16 @@ function MenuController.start()
 		id = "bestiary",
 		label = "📖 Bestiaire",
 		title = "Bestiaire",
+		options = function()
+			return { icon = "📖", ribbon = Theme.COLORS.PURPLE, size = Vector2.new(880, 610) }
+		end,
 		order = 2,
 		render = function(container)
 			BestiaryPanel.render(container, bestiary, unlockedZones, mutations, function(monsterId, mutation)
 				Remotes.getEvent("RequestSetMutation"):FireServer(monsterId, mutation)
+			end, function()
+				SoundPlayer.play("UiClick")
+				MenuController.refresh("bestiary")
 			end)
 		end,
 	})
@@ -276,6 +315,9 @@ function MenuController.start()
 		id = "grappleStore",
 		label = "Magasin",
 		title = "Magasin de grappins",
+		options = function()
+			return { icon = "🎣", ribbon = Theme.COLORS.ORANGE }
+		end,
 		order = 50,
 		hidden = true,
 		render = function(container)
@@ -296,6 +338,9 @@ function MenuController.start()
 		id = "upgrades",
 		label = "Atelier",
 		title = "Atelier d'améliorations",
+		options = function()
+			return { icon = "🔨", ribbon = Theme.COLORS.ORANGE }
+		end,
 		order = 51,
 		hidden = true,
 		render = function(container)

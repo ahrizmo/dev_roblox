@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local EconomyConfig = require(ReplicatedStorage.Shared.Config.EconomyConfig)
 local GrappleConfig = require(ReplicatedStorage.Shared.Config.GrappleConfig)
 local GrapplesPanel = require(script.Parent.GrapplesPanel)
+local ModelPreview = require(script.Parent.ModelPreview)
 local RarityConfig = require(ReplicatedStorage.Shared.Config.RarityConfig)
 local Theme = require(script.Parent.Theme)
 local Window = require(script.Parent.Window)
@@ -18,7 +19,7 @@ export type Actions = {
 
 local UpgradesPanel = {}
 
-local CARD_HEIGHT = 262
+local CARD_HEIGHT = 198
 
 local function fmt(value: number): string
 	local text = string.format("%.2f", value):gsub("0+$", ""):gsub("%.$", "")
@@ -40,12 +41,12 @@ function UpgradesPanel.render(
 	coins: number,
 	actions: Actions
 )
-	Window.label(
+	Window.info(
 		container,
-		`Solde : <b>{coins} {EconomyConfig.CURRENCY_ICON}</b> · Chaque niveau améliore portée, vitesse, recharge, puissance et fenêtre des QTE (niveau {GrappleConfig.UPGRADE.MAX_LEVEL} au maximum).`,
-		15,
-		Window.COLOR_MUTED
+		`Chaque niveau améliore portée, vitesse, recharge, puissance et fenêtre des QTE (niveau {GrappleConfig.UPGRADE.MAX_LEVEL} au maximum).`
 	)
+
+	Window.coins(container, coins, 32, "Ton argent :")
 
 	-- Grappin équipé d'abord, puis ordre du catalogue
 	local ids: { string } = {}
@@ -66,8 +67,13 @@ function UpgradesPanel.render(
 		local cost = GrappleConfig.getUpgradeCost(id, level)
 		local now = GrappleConfig.getStats(id, level)
 		local nextStats = if cost then GrappleConfig.getStats(id, level + 1) else nil
-		local card = Window.card(grid, rarity.color, CARD_HEIGHT)
-		card.LayoutOrder = order
+		local holder = Instance.new("Frame")
+		holder.BackgroundTransparency = 1
+		holder.LayoutOrder = order
+		holder.Parent = grid
+		local card = Window.card(holder, rarity.color, CARD_HEIGHT)
+		card.Size = UDim2.fromScale(1, 1)
+		ModelPreview.grappleThumb(holder, id, 74, 64)
 
 		Window.label(
 			card,
@@ -97,7 +103,9 @@ function UpgradesPanel.render(
 		)
 		Window.label(card, statLine("QTE ×", now.fillSpeed, nextStats and nextStats.fillSpeed), 13, Window.COLOR_MUTED)
 		Window.button(card, {
-			text = if cost then `Améliorer · {cost} {EconomyConfig.CURRENCY_ICON}` else "Niveau max ✓",
+			text = if cost
+				then `Améliorer · {Theme.number(cost)} {EconomyConfig.CURRENCY_ICON}`
+				else "Niveau max ✓",
 			enabled = cost ~= nil and coins >= cost,
 			color = Theme.COLORS.ORANGE,
 			onClick = function()

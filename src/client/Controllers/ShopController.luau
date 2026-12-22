@@ -15,6 +15,7 @@ local SoundPlayer = require(script.Parent.Parent.Effects.SoundPlayer)
 local Window = require(script.Parent.Parent.UI.Window)
 
 local MENU_ID = "shop"
+local OPTIONS: Window.Options = { icon = "⭐", ribbon = Color3.fromRGB(62, 160, 40) }
 local COSMETICS_MENU_ID = "cosmetics"
 
 local ShopController = {}
@@ -90,7 +91,7 @@ local function onResult(results: unknown)
 	task.delay(0.6, function()
 		SoundPlayer.play("GachaReveal")
 		if Window.isOpen(MENU_ID) then
-			local container = Window.open(MENU_ID, "Boutique")
+			local container = Window.open(MENU_ID, "Boutique", nil, OPTIONS)
 			if container then
 				showingResults = true
 				ShopPanel.renderResults(container, list, function()
@@ -108,6 +109,9 @@ function ShopController.start()
 		id = MENU_ID,
 		label = `{PremiumConfig.CURRENCY_ICON} Boutique`,
 		title = "Boutique",
+		options = function()
+			return OPTIONS
+		end,
 		order = 4,
 		render = render,
 	})
@@ -115,6 +119,9 @@ function ShopController.start()
 		id = COSMETICS_MENU_ID,
 		label = "Cosmétiques",
 		title = "Boutique cosmétique",
+		options = function()
+			return { icon = "🎨", ribbon = Color3.fromRGB(134, 62, 226) }
+		end,
 		order = 52,
 		hidden = true,
 		render = renderCosmetics,

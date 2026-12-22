@@ -34,6 +34,9 @@ function MissionsController.start()
 		id = MISSIONS_ID,
 		label = "Missions",
 		title = "Bureau des missions",
+		options = function()
+			return { icon = "📜", ribbon = Color3.fromRGB(62, 160, 40) }
+		end,
 		order = 53,
 		hidden = true,
 		render = function(container)
@@ -47,6 +50,9 @@ function MissionsController.start()
 		id = EVENTS_ID,
 		label = "Événement",
 		title = "Pavillon des événements",
+		options = function()
+			return { icon = "🎉", ribbon = Color3.fromRGB(206, 60, 150) }
+		end,
 		order = 54,
 		hidden = true,
 		render = function(container)

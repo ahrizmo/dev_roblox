@@ -45,6 +45,9 @@ function SettingsController.start()
 		id = MENU_ID,
 		label = "⚙ Options",
 		title = "Options",
+		options = function()
+			return { icon = "⚙", ribbon = Color3.fromRGB(28, 134, 232), size = Vector2.new(640, 600) }
+		end,
 		order = 5,
 		render = function(container)
 			SettingsPanel.render(container, settings, QualityManager.isTouchDevice(), { set = set })

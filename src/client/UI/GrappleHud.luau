@@ -59,11 +59,12 @@ function GrappleHud.mount(playerGui: PlayerGui)
 	local frame = Instance.new("Frame")
 	frame.Name = "Cooldown"
 	frame.AnchorPoint = Vector2.new(0.5, 0)
-	frame.Size = UDim2.fromOffset(56, 8)
+	frame.Size = UDim2.fromOffset(60, 10)
 	frame.BackgroundColor3 = Theme.COLORS.PANEL_DARK
 	frame.BorderSizePixel = 0
 	frame.Visible = false
 	frame.Parent = gui
+	Theme.round(frame)
 	Theme.outline(frame, nil, 2)
 
 	local fill = Instance.new("Frame")
@@ -72,6 +73,8 @@ function GrappleHud.mount(playerGui: PlayerGui)
 	fill.BackgroundColor3 = Color3.fromRGB(120, 200, 255)
 	fill.BorderSizePixel = 0
 	fill.Parent = frame
+	Theme.round(fill)
+	Theme.bevel(fill)
 
 	gui.Parent = playerGui
 	cooldownFrame = frame

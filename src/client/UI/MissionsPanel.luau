@@ -64,11 +64,9 @@ function MissionsPanel.renderMissions(container: Instance, state: MissionsState,
 		return
 	end
 	local remaining = state.resetAt - (os.time() + state.clockOffset)
-	Window.label(
+	Window.info(
 		container,
-		`Trois missions par jour, renouvelées à minuit UTC (dans <b>{remainingText(remaining)}</b>). Réclame chaque récompense ici.`,
-		15,
-		Window.COLOR_MUTED
+		`Trois missions par jour, renouvelées à minuit UTC (dans <b>{remainingText(remaining)}</b>). Réclame chaque récompense ici.`
 	)
 
 	local grid = Window.grid(container, 190)
@@ -107,7 +105,7 @@ function MissionsPanel.renderMissions(container: Instance, state: MissionsState,
 	-- Bonus des trois missions
 	local total = MissionConfig.DAILY_COUNT
 	local allClaimed = claimedCount >= total
-	Window.label(container, "<b>Coffre du jour</b>", 17)
+	Window.section(container, "🎁 Coffre du jour")
 	Window.progressBar(
 		container,
 		claimedCount / total,
@@ -133,17 +131,15 @@ function MissionsPanel.renderEvent(container: Instance, state: EventState, claim
 		return
 	end
 	local remaining = state.endsAt - (os.time() + state.clockOffset)
-	Window.label(container, `{event.icon} <b>{event.displayName}</b>`, 22, EVENT_COLOR, true)
+	Window.section(container, `{event.icon} {event.displayName}`)
 	Window.label(
 		container,
 		`{event.description} Bonus : <b>+{math.floor(event.coinBonus * 100 + 0.5)} %</b> de {EconomyConfig.CURRENCY_NAME} sur ces captures.`,
 		15
 	)
-	Window.label(
+	Window.info(
 		container,
-		`Un événement différent chaque semaine (changement le lundi à 00:00 UTC, dans {remainingText(remaining)}).`,
-		14,
-		Window.COLOR_MUTED
+		`Un événement différent chaque semaine (changement le lundi à 00:00 UTC, dans {remainingText(remaining)}).`
 	)
 	local lastGoal = event.tiers[#event.tiers].goal
 	Window.progressBar(

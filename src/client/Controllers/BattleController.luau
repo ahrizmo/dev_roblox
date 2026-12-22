@@ -175,7 +175,8 @@ local function onEvent(kind: unknown, a: unknown, b: unknown, c: unknown, d: unk
 	elseif kind == "WaveCleared" and typeof(a) == "number" then
 		local coins = if typeof(b) == "number" then b else 0
 		local fragments = if typeof(c) == "number" then c else 0
-		local text = `✅ VAGUE {a} VALIDÉE !\n+{coins} 🪙` .. (if fragments > 0 then `  +{fragments} 💎` else "")
+		local text = `✅ VAGUE {a} VALIDÉE !\n+{Theme.number(coins)} 💰`
+			.. (if fragments > 0 then `  +{fragments} 💎` else "")
 		BattleHud.announce(text, Theme.COLORS.GREEN, 3)
 		if d == true then
 			Window.toast("🎁 Butin rare !", Theme.COLORS.ACCENT, 4)
@@ -191,7 +192,7 @@ local function onEvent(kind: unknown, a: unknown, b: unknown, c: unknown, d: unk
 		local coins = if typeof(b) == "number" then b else 0
 		local fragments = if typeof(c) == "number" then c else 0
 		BattleHud.announce(
-			`👑 {a} VAINCU !\n+{coins} 🪙` .. (if fragments > 0 then `  +{fragments} 💎` else ""),
+			`👑 {a} VAINCU !\n+{Theme.number(coins)} 💰` .. (if fragments > 0 then `  +{fragments} 💎` else ""),
 			Theme.COLORS.GREEN,
 			3
 		)
@@ -219,7 +220,7 @@ local function onEvent(kind: unknown, a: unknown, b: unknown, c: unknown, d: unk
 				bestTime = tonumber(summary.bestTime) or 0,
 				bestKills = tonumber(summary.bestKills) or 0,
 				bestBosses = tonumber(summary.bestBosses) or 0,
-			}, callbacks.restart)
+			}, callbacks)
 		end)
 	end
 end
@@ -237,6 +238,9 @@ function BattleController.start()
 		id = MODES_WINDOW,
 		label = "⚔ Combat",
 		title = "Champ de bataille",
+		options = function()
+			return BattleModesPanel.OPTIONS
+		end,
 		order = 0,
 		render = function(container)
 			BattleModesPanel.render(container, state, {

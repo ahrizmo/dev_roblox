@@ -15,6 +15,7 @@ local SoundPlayer = require(script.Parent.Parent.Effects.SoundPlayer)
 local Window = require(script.Parent.Parent.UI.Window)
 
 local MENU_ID = "gacha"
+local OPTIONS: Window.Options = { icon = "🥚", ribbon = Color3.fromRGB(236, 146, 20), size = Vector2.new(820, 610) }
 local REVEAL_DELAY = 0.8
 
 local GachaController = {}
@@ -33,6 +34,10 @@ local function render(container: Instance)
 	showingResults = false
 	local inventory = MenuController.getInventory()
 	GachaPanel.render(container, state, inventory.grapples, inventory.fragments, coins(), {
+		refresh = function()
+			SoundPlayer.play("UiClick")
+			MenuController.refresh(MENU_ID)
+		end,
 		pull = function(bannerId, count, free)
 			if waiting then
 				return
@@ -81,7 +86,7 @@ local function onResult(results: unknown)
 		end
 		if Window.isOpen(MENU_ID) then
 			Window.clear()
-			local container = Window.open(MENU_ID, "Invocation")
+			local container = Window.open(MENU_ID, "Invocation", nil, OPTIONS)
 			if container then
 				showingResults = true
 				GachaPanel.renderResults(container, list, function()
@@ -99,6 +104,9 @@ function GachaController.start()
 		id = MENU_ID,
 		label = "✨ Invocation",
 		title = "Invocation",
+		options = function()
+			return OPTIONS
+		end,
 		order = 3,
 		render = render,
 	})
