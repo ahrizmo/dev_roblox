@@ -852,6 +852,11 @@ Remplace à terme le camp, l'île flottante et les zones actuelles. Hors des 11 
     les ponts, 0 dalle gênée sur 208. Relevé complet des superpositions entre pièces non fait. Testé à pied en Play (avatar
     max, 1 joueur), à valider : EntryPad → Clairière → Ruines → Arbre-mère → Bois sombre → Clairière → sommet d'une colline
     (y 35), ~59 images/s dans Studio. Piège : dans Studio, retirer l'outil mappé temporairement avant `save_place`.
+  - **Textes « bientôt » remplacés (22/12/2026, version de place 233 ; avant : 232)** : les missions et les événements
+    existent maintenant. `Hall_Missions` : plaque du porche (`SoonPlaque`, nom gardé) « OUVERT », Capitaine Ronce
+    « Missions du jour » ; `Hall_Events` : panneau « Événement de la semaine à découvrir ici ! », Mélodie « Événement de la
+    semaine » ; bulles des deux PNJ (`Greeting`) mises à jour. « Combats de boss : bientôt ! » reste (système absent).
+    Vu en Edit seulement, à valider.
 - Explorer : `Workspace.Map` → `Hub`, `BattleArena`, `Bases`, `Portals`, `Shops`, `Worlds`.
   Repères utiles aux systèmes futurs (emplacements, apparitions, lignes de défense) à taguer (`CollectionService`).
 - **La map construite à la main vit dans le fichier de place** (pas dans Rojo) : sauvegarder la place souvent et exporter
