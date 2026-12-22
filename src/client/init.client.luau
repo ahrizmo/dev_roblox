@@ -31,7 +31,10 @@ register("SprintController", require(script.Controllers.SprintController))
 register("GrappleController", require(script.Controllers.GrappleController))
 register("CaptureController", require(script.Controllers.CaptureController))
 register("MonsterVisualsController", require(script.Controllers.MonsterVisualsController))
+register("EnemyVisualsController", require(script.Controllers.EnemyVisualsController))
+register("MonsterInspectController", require(script.Controllers.MonsterInspectController))
 register("HubDecorController", require(script.Controllers.HubDecorController))
+register("ParkourController", require(script.Controllers.ParkourController))
 register("DebugController", require(script.Controllers.DebugController)) -- actif dans Studio uniquement
 
 for _, name in order do
