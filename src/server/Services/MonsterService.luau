@@ -36,6 +36,9 @@ type Area = {
 	halfZ: number,
 	radius: number, -- Disc : rayon utilisable (marge retirée)
 	maxMonsters: number,
+	spawnInterval: number, -- secondes entre deux apparitions (pour un joueur, si perPlayer)
+	perPlayer: boolean, -- le délai est divisé par le nombre de joueurs présents dans l'aire
+	requiredCaptures: number?, -- île verrouillée jusqu'à ce nombre de captures (vérifié par GrappleService)
 	candidates: { MonsterDef },
 }
 
@@ -111,30 +114,37 @@ local OBSTACLE_NAMES =
 	{ Trunk = true, Rock = true, Dune = true, Arm = true, Machine = true, Chimney = true, Crate = true }
 local STEER_ANGLES = { math.rad(40), math.rad(-40), math.rad(80), math.rad(-80), math.rad(120), math.rad(-120) }
 
--- `groundLevels` (nouvelle map) : hauteurs du sol des îles. Une pièce ne compte que si elle dépasse de l'un de ces
--- sols (les paliers de roche sous les îles s'appellent aussi « Rock » mais sont entièrement sous le sol).
-local function standsOnGround(part: BasePart, groundLevels: { number }?): boolean
-	if groundLevels == nil then
+-- `islandCenters` (nouvelle map) : centres des îles (y = sol). Une pièce ne compte que si elle dépasse du sol de SON
+-- île (la plus proche) : les paliers de roche sous les îles s'appellent aussi « Rock », et ceux d'une île haute sont à la
+-- hauteur du sol d'une île basse.
+local function standsOnGround(part: BasePart, islandCenters: { Vector3 }?): boolean
+	if islandCenters == nil then
 		return true
 	end
-	local halfHeight = part.ExtentsSize.Y / 2
-	local bottom, top = part.Position.Y - halfHeight, part.Position.Y + halfHeight
-	for _, groundY in groundLevels do
-		if bottom <= groundY + 1 and top >= groundY + 0.5 then
-			return true
+	local groundY: number? = nil
+	local nearest = math.huge
+	for _, center in islandCenters do
+		local distance = flat(part.Position - center).Magnitude
+		if distance < nearest then
+			nearest = distance
+			groundY = center.Y
 		end
 	end
-	return false
+	if groundY == nil then
+		return false
+	end
+	local halfHeight = part.ExtentsSize.Y / 2
+	return part.Position.Y - halfHeight <= groundY + 1 and part.Position.Y + halfHeight >= groundY + 0.5
 end
 
-local function collectObstacles(zone: ZoneDef, folder: Instance, groundLevels: { number }?)
+local function collectObstacles(zone: ZoneDef, folder: Instance, islandCenters: { Vector3 }?)
 	local list: { Obstacle } = {}
 	for _, part in folder:GetDescendants() do
 		if
 			part:IsA("BasePart")
 			and part.CanCollide
 			and OBSTACLE_NAMES[part.Name]
-			and standsOnGround(part, groundLevels)
+			and standsOnGround(part, islandCenters)
 		then
 			local extents = part.ExtentsSize
 			-- Dune : grosse sphère enfoncée dans le sol, seule une petite calotte dépasse
@@ -236,6 +246,7 @@ local function createMonster(def: MonsterDef, area: Area, spot: Vector3): Monste
 	}
 	local model = MonsterBuilder.build(def, pivotOf(monster))
 	monster.model = model
+	model:SetAttribute(Constants.TARGET_ATTRIBUTES.REQUIRED_CAPTURES, area.requiredCaptures)
 
 	-- S'il s'échappe du mini-jeu (relâché sans capture), il panique et fuit.
 	model:GetAttributeChangedSignal(Constants.TARGET_ATTRIBUTES.IS_HOOKED):Connect(function()
@@ -427,14 +438,36 @@ local function logOdds(label: string, candidates: { MonsterDef })
 	print(`[MonsterService] {label} : {if #lines > 0 then table.concat(lines, ", ") else "aucun monstre"}`)
 end
 
+local function playersInArea(area: Area): number
+	local count = 0
+	for _, position in playerPositions() do
+		if areaContains(area, position) then
+			count += 1
+		end
+	end
+	return count
+end
+
 local function runArea(area: Area)
 	logOdds(area.label, area.candidates)
 	if area.maxMonsters <= 0 or #area.candidates == 0 then
 		return
 	end
-	while true do
+	-- Premier remplissage au rythme normal de la zone, puis au rythme de l'aire
+	while countInArea(area) < area.maxMonsters do
 		task.wait(area.zone.spawnInterval)
-		if countInArea(area) < area.maxMonsters then
+		spawnMonster(area)
+	end
+	local progress = 0
+	while true do
+		local waited = task.wait(math.min(1, area.spawnInterval))
+		if countInArea(area) >= area.maxMonsters then
+			progress = 0 -- le délai part de la capture, il ne s'accumule pas quand l'aire est pleine
+			continue
+		end
+		progress += waited * (if area.perPlayer then math.max(1, playersInArea(area)) else 1)
+		if progress >= area.spawnInterval then
+			progress = 0
 			spawnMonster(area)
 		end
 	end
@@ -453,6 +486,9 @@ local function legacyArea(zone: ZoneDef): Area
 		halfZ = zone.size.Y / 2 - ZONE_MARGIN,
 		radius = 0,
 		maxMonsters = zone.maxMonsters,
+		spawnInterval = zone.spawnInterval,
+		perPlayer = false,
+		requiredCaptures = nil,
 		candidates = MonsterConfig.getZoneMonsters(zone.id),
 	}
 end
@@ -481,17 +517,20 @@ local function worldAreas(zone: ZoneDef): { Area }
 			halfZ = 0,
 			radius = island.radius,
 			maxMonsters = island.def.maxMonsters,
+			spawnInterval = island.def.spawnInterval or zone.spawnInterval,
+			perPlayer = island.def.spawnInterval ~= nil,
+			requiredCaptures = if island.def.unlock then island.def.unlock.requiredCaptures else nil,
 			candidates = candidates,
 		}
 		table.insert(result, area)
 	end
 	local isleFolder = WorldAreas.getIslandFolder(zone)
 	if isleFolder then
-		local groundLevels = {}
+		local islandCenters = {}
 		for _, area in result do
-			table.insert(groundLevels, area.center.Y)
+			table.insert(islandCenters, area.center)
 		end
-		collectObstacles(zone, isleFolder, groundLevels)
+		collectObstacles(zone, isleFolder, islandCenters)
 	end
 	return result
 end

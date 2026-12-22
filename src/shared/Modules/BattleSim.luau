@@ -1,0 +1,355 @@
+--!strict
+-- Simulateur hors ligne du champ de bataille (pur, sans API Roblox) : rejoue les règles du serveur
+-- (EnemyRuntime, BattleService.fireDefenders, CampaignMode, InfiniteMode) sur une voie abstraite pour mesurer
+-- jusqu'où tient une composition de défenseurs. Sert à l'équilibrage (tools/sim/battle_sim.luau) et aux tests Lune.
+-- Toute modification des règles côté serveur doit être reportée ici, sinon les chiffres de l'équilibrage mentent.
+
+local BattleConfig = require(script.Parent.Parent.Config.BattleConfig)
+local BattleDifficulty = require(script.Parent.BattleDifficulty)
+local BattleLogic = require(script.Parent.BattleLogic)
+local BossConfig = require(script.Parent.Parent.Config.BossConfig)
+local CampaignConfig = require(script.Parent.Parent.Config.CampaignConfig)
+local InfiniteConfig = require(script.Parent.Parent.Config.InfiniteConfig)
+
+export type Defender = { damage: number, range: number, cooldown: number }
+
+-- Géométrie d'une voie (mesures des bases générées par tools/studio/build_base.luau) : route droite de LENGTH studs
+-- de l'apparition à la ligne de défense ; socle n à SLOTS[n].progress studs de l'apparition, décalé de `lateral`.
+export type SlotSpot = { progress: number, lateral: number }
+export type Geometry = { length: number, slots: { SlotSpot } }
+
+local DEFAULT_GEOMETRY: Geometry = {
+	length = 242, -- grotte Z −513 -> ligne de défense Z −271
+	-- ordre de déblocage : alternance gauche / droite en partant de la base
+	slots = {
+		{ progress = 233, lateral = 16 },
+		{ progress = 233, lateral = 16 },
+		{ progress = 215, lateral = 16 },
+		{ progress = 215, lateral = 16 },
+		{ progress = 197, lateral = 16 },
+		{ progress = 197, lateral = 16 },
+		{ progress = 179, lateral = 16 },
+		{ progress = 179, lateral = 16 },
+	},
+}
+
+type SimEnemy = {
+	spec: BattleDifficulty.EnemySpec,
+	hp: number,
+	maxHp: number,
+	progress: number,
+	alive: boolean,
+	minionWave: number,
+	abilityTimer: number,
+	abilityLeft: number,
+}
+
+type SimSlot = { stats: Defender, progress: number, lateral: number, cooldown: number }
+
+type Sim = {
+	geometry: Geometry,
+	slots: { SimSlot },
+	enemies: { SimEnemy },
+	baseHp: number,
+	destroyed: boolean,
+	kills: number,
+}
+
+local DT = 0.1
+
+local BattleSim = {}
+
+BattleSim.DEFAULT_GEOMETRY = DEFAULT_GEOMETRY
+BattleSim.DT = DT
+
+local function newSim(defenders: { Defender }, geometry: Geometry?): Sim
+	local geo = geometry or DEFAULT_GEOMETRY
+	local slots = {}
+	for index, stats in defenders do
+		local spot = geo.slots[index]
+		if spot == nil then
+			break
+		end
+		table.insert(slots, { stats = stats, progress = spot.progress, lateral = spot.lateral, cooldown = 0 })
+	end
+	return { geometry = geo, slots = slots, enemies = {}, baseHp = BattleConfig.BASE_HP, destroyed = false, kills = 0 }
+end
+
+local function spawn(sim: Sim, spec: BattleDifficulty.EnemySpec, progress: number?, minionWave: number?): SimEnemy
+	local enemy: SimEnemy = {
+		spec = spec,
+		hp = spec.hp,
+		maxHp = spec.hp,
+		progress = progress or 0,
+		alive = true,
+		minionWave = minionWave or 1,
+		abilityTimer = 0,
+		abilityLeft = 0,
+	}
+	if spec.boss then
+		local family = BossConfig.get(spec.family) :: BossConfig.BossFamily
+		enemy.abilityTimer = family.ability.every
+	end
+	table.insert(sim.enemies, enemy)
+	return enemy
+end
+
+local function stepAbility(sim: Sim, enemy: SimEnemy, dt: number)
+	local family = BossConfig.get(enemy.spec.family)
+	if family == nil then
+		return
+	end
+	local ability = family.ability
+	if ability.kind == "Regen" then
+		enemy.hp = math.min(enemy.maxHp, enemy.hp + enemy.maxHp * ability.amount * dt)
+		return
+	end
+	if enemy.abilityLeft > 0 then
+		enemy.abilityLeft = math.max(0, enemy.abilityLeft - dt)
+		return
+	end
+	enemy.abilityTimer -= dt
+	if enemy.abilityTimer > 0 then
+		return
+	end
+	enemy.abilityTimer = ability.every
+	if ability.kind == "Summon" then
+		for i = 1, ability.count do
+			if #sim.enemies >= BattleConfig.MAX_ENEMIES_PER_LANE then
+				break
+			end
+			local spec = BattleDifficulty.enemy("Normal", enemy.minionWave)
+			spec.hp = math.max(1, math.floor(spec.hp * ability.amount + 0.5))
+			spawn(sim, spec, math.min(sim.geometry.length - 1, enemy.progress + enemy.spec.size / 2 + i * 2.5))
+		end
+	elseif ability.duration > 0 then
+		enemy.abilityLeft = ability.duration
+	end
+end
+
+local function abilityKind(enemy: SimEnemy): string?
+	if enemy.spec.boss and enemy.abilityLeft > 0 then
+		local family = BossConfig.get(enemy.spec.family)
+		return if family then family.ability.kind else nil
+	end
+	return nil
+end
+
+local function currentSpeed(enemy: SimEnemy): number
+	if abilityKind(enemy) == "Rush" then
+		local family = BossConfig.get(enemy.spec.family) :: BossConfig.BossFamily
+		return enemy.spec.speed * family.ability.amount
+	end
+	return enemy.spec.speed
+end
+
+local function currentArmor(enemy: SimEnemy): number
+	if abilityKind(enemy) == "Armor" then
+		local family = BossConfig.get(enemy.spec.family) :: BossConfig.BossFamily
+		return enemy.spec.armor + family.ability.amount
+	end
+	return enemy.spec.armor
+end
+
+-- Un pas de simulation (même ordre que BattleService.stepLane : capacités, déplacement et fuites, tirs, nettoyage).
+-- Renvoie les ennemis éliminés pendant ce pas.
+local function step(sim: Sim, dt: number): { SimEnemy }
+	for i = #sim.enemies, 1, -1 do
+		local enemy = sim.enemies[i]
+		if enemy.alive and enemy.spec.boss then
+			stepAbility(sim, enemy, dt)
+		end
+	end
+	for i = #sim.enemies, 1, -1 do
+		local enemy = sim.enemies[i]
+		enemy.progress += currentSpeed(enemy) * dt
+		if enemy.progress >= sim.geometry.length then
+			table.remove(sim.enemies, i)
+			if enemy.spec.boss then
+				sim.destroyed = true
+				return {}
+			end
+			sim.baseHp = math.max(0, sim.baseHp - enemy.spec.damage)
+			if sim.baseHp <= 0 then
+				sim.destroyed = true
+				return {}
+			end
+		end
+	end
+
+	local killed = {}
+	if #sim.enemies == 0 then
+		for _, slot in sim.slots do
+			slot.cooldown = math.max(0, slot.cooldown - dt)
+		end
+		return killed
+	end
+	-- Candidats sur un repère où la route est l'axe x et le socle à (progress, lateral)
+	local candidates: { BattleLogic.TargetCandidate } = {}
+	for index, enemy in sim.enemies do
+		candidates[index] = {
+			x = enemy.progress,
+			z = 0,
+			progress = enemy.progress,
+			alive = enemy.alive and abilityKind(enemy) ~= "Phase",
+		}
+	end
+	for _, slot in sim.slots do
+		slot.cooldown -= dt
+		if slot.cooldown <= 0 then
+			local target = BattleLogic.pickTarget(slot.progress, slot.lateral, slot.stats.range, candidates)
+			if target then
+				local enemy = sim.enemies[target]
+				slot.cooldown = slot.stats.cooldown
+				if enemy.alive then
+					enemy.hp -= BattleLogic.applyArmor(slot.stats.damage, currentArmor(enemy))
+					if enemy.hp <= 0 then
+						enemy.alive = false
+						candidates[target].alive = false
+						table.insert(killed, enemy)
+					end
+				end
+			end
+		end
+	end
+	for i = #sim.enemies, 1, -1 do
+		if not sim.enemies[i].alive then
+			table.remove(sim.enemies, i)
+		end
+	end
+	sim.kills += #killed
+	return killed
+end
+
+export type WaveResult = {
+	won: boolean,
+	baseHp: number, -- PV restants (0 si détruite)
+	duration: number, -- secondes simulées
+	bossTime: number, -- secondes entre l'apparition du boss et sa chute (ou la fin)
+}
+
+-- Une vague de campagne complète (ennemis puis boss). rng : générateur [0, 1) pour le tirage des types.
+function BattleSim.campaignWave(
+	defenders: { Defender },
+	wave: number,
+	rng: () -> number,
+	geometry: Geometry?
+): WaveResult
+	local sim = newSim(defenders, geometry)
+	local queue = BattleDifficulty.campaignWave(wave, rng)
+	local spawnTimer = 0
+	local phase = "Wave"
+	local bossDelay = CampaignConfig.BOSS_DELAY
+	local boss: SimEnemy? = nil
+	local bossSpawnedAt = 0
+	local time = 0
+	local limit = 1800 -- garde-fou : une vague ne dure jamais 30 min
+	while time < limit do
+		time += DT
+		if phase == "Wave" then
+			if #queue > 0 then
+				spawnTimer -= DT
+				if spawnTimer <= 0 and #sim.enemies < BattleConfig.MAX_ENEMIES_PER_LANE then
+					spawn(sim, table.remove(queue, 1) :: BattleDifficulty.EnemySpec)
+					spawnTimer = BattleDifficulty.campaignSpawnInterval(wave)
+				end
+			elseif #sim.enemies == 0 then
+				phase = "Boss"
+			end
+		elseif phase == "Boss" and boss == nil then
+			bossDelay -= DT
+			if bossDelay <= 0 then
+				boss = spawn(sim, BattleDifficulty.campaignBoss(wave), 0, wave)
+				bossSpawnedAt = time
+			end
+		end
+		local killed = step(sim, DT)
+		if sim.destroyed then
+			return { won = false, baseHp = 0, duration = time, bossTime = if boss then time - bossSpawnedAt else 0 }
+		end
+		for _, enemy in killed do
+			if enemy == boss then
+				return { won = true, baseHp = sim.baseHp, duration = time, bossTime = time - bossSpawnedAt }
+			end
+		end
+	end
+	return { won = false, baseHp = sim.baseHp, duration = time, bossTime = time - bossSpawnedAt }
+end
+
+export type CampaignResult = {
+	maxWave: number, -- dernière vague validée (0 = aucune)
+	failedBy: string, -- "boss" | "leaks" | "limit" : cause de l'échec à maxWave + 1
+	tightestBoss: number, -- part de la route parcourue par le boss le plus dangereux (0..1)
+}
+
+-- Vagues de campagne à la suite à partir de la vague 1, jusqu'au premier échec ou maxWave.
+function BattleSim.campaign(
+	defenders: { Defender },
+	rng: () -> number,
+	maxWave: number?,
+	geometry: Geometry?
+): CampaignResult
+	local cap = maxWave or 500
+	for wave = 1, cap do
+		local result = BattleSim.campaignWave(defenders, wave, rng, geometry)
+		if not result.won then
+			local cause = if result.duration >= 1800 then "limit" elseif result.bossTime > 0 then "boss" else "leaks"
+			return { maxWave = wave - 1, failedBy = cause, tightestBoss = 0 }
+		end
+	end
+	return { maxWave = cap, failedBy = "none", tightestBoss = 0 }
+end
+
+export type InfiniteResult = { time: number, kills: number, bosses: number, level: number }
+
+-- Une partie infinie jusqu'à la défaite (ou `limit` secondes).
+function BattleSim.infinite(
+	defenders: { Defender },
+	rng: () -> number,
+	limit: number?,
+	geometry: Geometry?
+): InfiniteResult
+	local sim = newSim(defenders, geometry)
+	local cap = limit or 3600
+	local elapsed = 0
+	local spawnTimer = 0
+	local bosses = 0
+	local nextBossRank = 1
+	local level = 0
+	while elapsed < cap do
+		elapsed += DT
+		level = BattleDifficulty.infiniteLevel(elapsed, sim.kills, bosses)
+		spawnTimer -= DT
+		if spawnTimer <= 0 and #sim.enemies < BattleConfig.MAX_ENEMIES_PER_LANE then
+			spawn(sim, BattleDifficulty.infiniteEnemy(level, rng()))
+			spawnTimer = BattleDifficulty.infiniteSpawnInterval(level)
+		end
+		if elapsed >= BattleDifficulty.infiniteBossTime(nextBossRank) then
+			spawn(sim, BattleDifficulty.infiniteBoss(level, nextBossRank), 0, BattleDifficulty.infiniteWave(level))
+			nextBossRank += 1
+		end
+		local killed = step(sim, DT)
+		if sim.destroyed then
+			break
+		end
+		for _, enemy in killed do
+			if enemy.spec.boss then
+				bosses += 1
+				sim.baseHp = math.min(BattleConfig.BASE_HP, sim.baseHp + InfiniteConfig.BOSS_KILL_HEAL)
+			end
+		end
+	end
+	return { time = elapsed, kills = sim.kills, bosses = bosses, level = level }
+end
+
+-- Défenseurs d'une liste de raretés, tous au niveau `level` (1 par défaut) : mêmes stats que le serveur
+function BattleSim.defendersFor(rarities: { string }, level: number?): { Defender }
+	local list = {}
+	for _, rarity in rarities do
+		local stats = BattleLogic.defenderStats(rarity, level)
+		table.insert(list, { damage = stats.damage, range = stats.range, cooldown = stats.cooldown })
+	end
+	return list
+end
+
+return table.freeze(BattleSim)

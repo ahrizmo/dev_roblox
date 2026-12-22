@@ -88,6 +88,7 @@ local function defaultData(): PlayerData
 		bestWave = 0,
 		baseLevel = 1,
 		basePlacements = {},
+		monsterLevels = {},
 		campaign = { wave = 1, bossesDefeated = 0, coinsEarned = 0, fragmentsEarned = 0, milestonesPaid = 0 },
 		infinite = {
 			bestTime = 0,

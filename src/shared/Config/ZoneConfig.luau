@@ -10,6 +10,11 @@ export type WorldAreaDef = {
 	id: string,
 	monsters: { string }, -- ids de MonsterConfig (de la même zone) ; poids = spawnWeight de chaque monstre
 	maxMonsters: number, -- monstres présents en même temps sur l'île (0 = aucun pour l'instant)
+	-- Secondes entre deux apparitions sur cette île (nil = spawnInterval de la zone). Avec plusieurs joueurs sur
+	-- l'île, le temps est divisé par leur nombre : chacun garde à peu près la même quantité de monstres.
+	spawnInterval: number?,
+	-- Captures totales nécessaires pour accrocher les monstres de l'île (nil = ouverte). On peut s'y promener avant.
+	unlock: { displayName: string, requiredCaptures: number }?,
 }
 
 -- Zone secrète d'un monde : volume invisible posé dans la map (tag SecretZone, attributs WorldId et SecretId).
@@ -36,6 +41,7 @@ export type ZoneDef = {
 	minSpawnDistance: number, -- un monstre n'apparaît pas plus près d'un joueur que ça
 	order: number, -- ordre d'affichage (bestiaire)
 	unlock: { cost: number, requiredCaptures: number }?, -- nil = ouverte d'office
+	coinMultiplier: number, -- multiplie les pièces de chaque capture faite dans la zone
 	collectionReward: number, -- pièces quand tous les monstres de la zone sont dans le bestiaire (une fois)
 	world: WorldDef?, -- nouvelle map : îles du monde (nil = zone pas encore présente dans la nouvelle map)
 	decor: {
@@ -61,6 +67,7 @@ local ZONES: { [string]: ZoneDef } = {
 		minSpawnDistance = 18,
 		order = 1,
 		unlock = nil,
+		coinMultiplier = 1,
 		collectionReward = 1500,
 		-- Nouvelle map : biome de 4 îles. Clairière : commun ; Ruines : peu commun / rare ; Bois sombre : épique /
 		-- légendaire ; Arbre-mère : mythique et secret (sur cette île, le Wyrm a 1 chance sur 11).
@@ -69,8 +76,19 @@ local ZONES: { [string]: ZoneDef } = {
 			areas = {
 				{ id = "Clearing", monsters = { "Falotin" }, maxMonsters = 6 },
 				{ id = "Ruins", monsters = { "Glandouille", "RuneOwl" }, maxMonsters = 5 },
-				{ id = "DarkWood", monsters = { "BrierBoar", "ElderwoodStag" }, maxMonsters = 4 },
-				{ id = "MotherTree", monsters = { "Grimopaille", "PrimordialWyrm" }, maxMonsters = 2 },
+				{
+					id = "DarkWood",
+					monsters = { "BrierBoar", "ElderwoodStag" },
+					maxMonsters = 4,
+					unlock = { displayName = "Bois sombre", requiredCaptures = 60 },
+				},
+				{
+					id = "MotherTree",
+					monsters = { "Grimopaille", "PrimordialWyrm" },
+					maxMonsters = 2,
+					spawnInterval = 90, -- que des monstres très rares : sans ce délai, l'île rapporte trop
+					unlock = { displayName = "Arbre-mère", requiredCaptures = 200 },
+				},
 			},
 			secrets = {
 				-- Salle creuse dans le tronc de l'Arbre-mère (entrée par la porte du tronc)
@@ -95,7 +113,8 @@ local ZONES: { [string]: ZoneDef } = {
 		spawnInterval = 3,
 		minSpawnDistance = 18,
 		order = 2,
-		unlock = { cost = 500, requiredCaptures = 15 },
+		unlock = { cost = 1500, requiredCaptures = 40 },
+		coinMultiplier = 2.5,
 		collectionReward = 3000,
 		decor = {
 			style = "Desert",
@@ -138,6 +157,12 @@ end
 
 function ZoneConfig.get(id: string): ZoneDef?
 	return ZONES[id]
+end
+
+-- Multiplicateur de pièces d'une zone (attribut ZoneId d'un monstre) ; 1 si la zone est inconnue.
+function ZoneConfig.getCoinMultiplier(id: unknown): number
+	local zone = if typeof(id) == "string" then ZONES[id] else nil
+	return if zone then zone.coinMultiplier else 1
 end
 
 return table.freeze(ZoneConfig)

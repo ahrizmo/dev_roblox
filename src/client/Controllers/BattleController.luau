@@ -15,6 +15,7 @@ local Workspace = game:GetService("Workspace")
 
 local BattleFx = require(script.Parent.Parent.Effects.BattleFx)
 local BattleHud = require(script.Parent.Parent.UI.BattleHud)
+local BattleRewards = require(ReplicatedStorage.Shared.Modules.BattleRewards)
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local MonsterAttackFx = require(script.Parent.Parent.Effects.MonsterAttackFx)
 local RarityConfig = require(ReplicatedStorage.Shared.Config.RarityConfig)
@@ -43,6 +44,7 @@ local state: Remotes.BattleState = {
 	slots = {},
 	unlockedSlots = 0,
 	owned = {},
+	levels = {},
 	bestWave = 0,
 	campaignBosses = 0,
 	infiniteBest = { time = 0, kills = 0, bosses = 0 },
@@ -181,7 +183,7 @@ local function onEvent(kind: unknown, a: unknown, b: unknown, c: unknown, d: unk
 		local best = if typeof(b) == "number" then b else 0
 		BattleHud.announce(`💥 BASE DÉTRUITE\nVague {a}`, Theme.COLORS.RED, 4)
 		Window.toast(
-			`La campagne repart à la vague 1. Record : vague {best}. Tes monstres et tes gains sont conservés.`,
+			`La campagne repart à la vague {BattleRewards.checkpointWave(a)}. Record : vague {best}. Tes monstres et tes gains sont conservés.`,
 			Theme.COLORS.ORANGE,
 			6
 		)

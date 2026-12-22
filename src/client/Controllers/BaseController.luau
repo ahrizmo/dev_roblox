@@ -1,5 +1,6 @@
 --!strict
--- BaseController : base individuelle du joueur. Fenêtre du mécanicien (ouverte quand le serveur répond à l'invite)
+-- BaseController : base individuelle du joueur. Fenêtre du mécanicien (ouverte quand le serveur répond à l'invite),
+-- bouton « Libérer ma base » à confirmer par un second clic,
 -- et masquage local des invites des mécaniciens des autres bases (confort seulement : BaseService refuse toute
 -- action sur une base qui n'est pas celle du joueur).
 
@@ -21,6 +22,7 @@ local BaseController = {}
 local player = Players.LocalPlayer
 local state: Remotes.BaseState = { lane = 0, level = 1, maxLevel = 8, nextCost = nil }
 local mechanicPrompts: { [ProximityPrompt]: boolean } = {}
+local confirmingRelease = false
 
 local function coins(): number
 	local value = player:GetAttribute(Constants.ATTRIBUTES.COINS)
@@ -49,6 +51,9 @@ local function onState(newState: unknown)
 	if typeof(data.lane) ~= "number" or typeof(data.level) ~= "number" then
 		return
 	end
+	if data.lane ~= state.lane then
+		confirmingRelease = false
+	end
 	state = data
 	for prompt in mechanicPrompts do
 		updatePrompt(prompt)
@@ -56,6 +61,16 @@ local function onState(newState: unknown)
 	if data.upgraded == true then
 		SoundPlayer.play("Upgrade")
 		Window.toast(`🔧 Base améliorée : niveau {state.level} !`, Color3.fromRGB(120, 230, 140), 4)
+	end
+	if typeof(data.monsterUpgraded) == "string" then
+		SoundPlayer.play("Upgrade")
+		local level = 1
+		for _, entry in (data.monsters or {}) :: { Remotes.MonsterLevelState } do
+			if entry.id == data.monsterUpgraded then
+				level = entry.level
+			end
+		end
+		Window.toast(`💪 Monstre entraîné : niveau {level} !`, Color3.fromRGB(120, 230, 140), 4)
 	end
 	if data.open == true then
 		MenuController.open(WINDOW_ID)
@@ -68,6 +83,8 @@ function BaseController.init() end
 
 function BaseController.start()
 	local request = Remotes.getEvent("RequestBaseUpgrade")
+	local releaseRequest = Remotes.getEvent("RequestBaseRelease")
+	local monsterRequest = Remotes.getEvent("RequestMonsterUpgrade")
 	MenuController.addEntry({
 		id = WINDOW_ID,
 		label = "Base",
@@ -75,10 +92,27 @@ function BaseController.start()
 		order = 55,
 		hidden = true,
 		render = function(container)
-			BaseUpgradePanel.render(container, state, coins(), function()
-				SoundPlayer.play("UiClick")
-				request:FireServer()
-			end)
+			BaseUpgradePanel.render(container, state, coins(), {
+				confirmingRelease = confirmingRelease,
+				upgrade = function()
+					SoundPlayer.play("UiClick")
+					request:FireServer()
+				end,
+				upgradeMonster = function(monsterId: string)
+					SoundPlayer.play("UiClick")
+					monsterRequest:FireServer(monsterId)
+				end,
+				release = function()
+					SoundPlayer.play("UiClick")
+					if not confirmingRelease then
+						confirmingRelease = true -- second clic pour confirmer
+						MenuController.refresh(WINDOW_ID)
+						return
+					end
+					confirmingRelease = false
+					releaseRequest:FireServer()
+				end,
+			})
 		end,
 	})
 	Remotes.getEvent("BaseUpdated").OnClientEvent:Connect(onState)

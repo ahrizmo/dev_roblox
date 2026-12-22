@@ -61,6 +61,7 @@ local Constants = {
 		IS_EXHAUSTED = "IsExhausted",
 		IS_CAPTURING = "IsCapturing", -- vrai pendant un mini-jeu de capture (le joueur est immobilisé)
 		COINS = "Coins", -- number : solde de pièces
+		TOTAL_CAPTURES = "TotalCaptures", -- number : captures totales (îles à débloquer, voir REQUIRED_CAPTURES)
 		TUTORIAL_DONE = "TutorialDone", -- boolean : tutoriel de capture déjà vu (sauvegardé)
 		DATA_LOADED = "DataLoaded", -- boolean : données du joueur chargées
 		EQUIPPED_GRAPPLE = "EquippedGrapple", -- string : identifiant du grappin équipé (GrappleConfig)
@@ -76,6 +77,7 @@ local Constants = {
 		IS_HOOKED = "IsHooked", -- boolean (écrit par le serveur) : la cible doit s'immobiliser
 		MONSTER_ID = "MonsterId", -- string : identifiant de MonsterConfig
 		ZONE_ID = "ZoneId", -- string : zone du monstre (ZoneConfig)
+		REQUIRED_CAPTURES = "RequiredCaptures", -- number? : captures totales nécessaires pour accrocher ce monstre
 		BLINK_FROM = "BlinkFrom", -- Vector3 : point de départ de la dernière téléportation (effet visuel)
 	}),
 }

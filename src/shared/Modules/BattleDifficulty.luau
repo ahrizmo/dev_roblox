@@ -36,7 +36,7 @@ local BattleDifficulty = {}
 -- Stats d'un ennemi « normal » à la vague (ou vague effective) w >= 1, plafonnées
 function BattleDifficulty.baseStats(w: number): BaseStats
 	local n = math.max(0, w - 1)
-	local hp = BattleConfig.ENEMY_HP * (1 + BattleConfig.HP_LINEAR * n + BattleConfig.HP_QUADRATIC * n * n)
+	local hp = BattleConfig.ENEMY_HP * (1 + BattleConfig.HP_LINEAR * n) * BattleConfig.HP_GROWTH ^ n
 	return {
 		hp = math.min(BattleConfig.HP_MAX, math.floor(hp + 0.5)),
 		speed = math.min(BattleConfig.SPEED_MAX, BattleConfig.ENEMY_SPEED + BattleConfig.SPEED_GROWTH * n),
@@ -103,6 +103,13 @@ function BattleDifficulty.kindOdds(weights: { KindWeight }, level: number): { [s
 	return odds
 end
 
+-- Multiplicateur de PV d'un boss à la vague effective w : de `start` (vague 1) à `finish` (vague 1 + ramp), puis stable.
+-- Montée en t^power : lente au début (un débutant avec un seul monstre passe les premières vagues), forte ensuite.
+function BattleDifficulty.bossHpMult(start: number, finish: number, ramp: number, power: number, w: number): number
+	local t = if ramp > 0 then math.clamp((w - 1) / ramp, 0, 1) else 1
+	return start + (finish - start) * t ^ power
+end
+
 local function bossSpec(familyIndex: number, w: number, hpMult: number, speedMult: number, damage: number): EnemySpec
 	local families = BossConfig.FAMILIES
 	local family = families[(familyIndex - 1) % #families + 1]
@@ -154,7 +161,13 @@ function BattleDifficulty.campaignBoss(wave: number): EnemySpec
 	return bossSpec(
 		BattleDifficulty.campaignBossIndex(wave),
 		wave,
-		CampaignConfig.BOSS_HP_MULT,
+		BattleDifficulty.bossHpMult(
+			CampaignConfig.BOSS_HP_MULT_START,
+			CampaignConfig.BOSS_HP_MULT,
+			CampaignConfig.BOSS_HP_RAMP,
+			CampaignConfig.BOSS_HP_RAMP_POWER,
+			wave
+		),
 		CampaignConfig.BOSS_SPEED_MULT,
 		CampaignConfig.BOSS_DAMAGE
 	)
@@ -193,10 +206,17 @@ end
 
 function BattleDifficulty.infiniteBoss(level: number, rank: number): EnemySpec
 	local effective = math.min(InfiniteConfig.LEVEL_MAX, level + rank * InfiniteConfig.BOSS_RANK_LEVELS)
+	local wave = BattleDifficulty.infiniteWave(effective)
 	return bossSpec(
 		rank,
-		BattleDifficulty.infiniteWave(effective),
-		InfiniteConfig.BOSS_HP_MULT,
+		wave,
+		BattleDifficulty.bossHpMult(
+			InfiniteConfig.BOSS_HP_MULT_START,
+			InfiniteConfig.BOSS_HP_MULT,
+			InfiniteConfig.BOSS_HP_RAMP,
+			InfiniteConfig.BOSS_HP_RAMP_POWER,
+			wave
+		),
 		InfiniteConfig.BOSS_SPEED_MULT,
 		InfiniteConfig.BOSS_DAMAGE
 	)

@@ -5,6 +5,8 @@
 -- - Sécurité : le serveur vérifie régulièrement la position des joueurs et renvoie hors d'une zone
 --   verrouillée quiconque y entre (barrière franchie par un exploit, téléportation…).
 -- - GrappleService refuse d'accrocher un monstre d'une zone que le joueur n'a pas débloquée.
+-- - Îles d'un monde (nouvelle map) : ouvertes selon les captures totales (WorldAreaDef.unlock), sans rien sauvegarder
+--   de plus. On peut s'y promener, mais ses monstres (attribut RequiredCaptures) ne s'accrochent pas avant.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -35,6 +37,7 @@ local progressEvent: RemoteEvent
 local lastNotice: { [Player]: number } = {}
 
 local function publish(player: Player, data: Types.PlayerData)
+	player:SetAttribute(Constants.ATTRIBUTES.TOTAL_CAPTURES, data.totalCaptures)
 	progressUpdated:FireClient(player, "Zones", { unlocked = data.unlockedZones })
 end
 
@@ -62,6 +65,42 @@ function ZoneService.isUnlocked(player: Player, zoneId: string): boolean
 	end
 	local data = DataService.get(player)
 	return data ~= nil and data.unlockedZones[zoneId] == true
+end
+
+-- Met à jour le nombre de captures vu par le client et annonce les îles qui viennent de s'ouvrir.
+function ZoneService.updateCaptures(player: Player)
+	local data = DataService.get(player)
+	if data == nil then
+		return
+	end
+	local known = player:GetAttribute(Constants.ATTRIBUTES.TOTAL_CAPTURES)
+	local previous = if typeof(known) == "number" then known else data.totalCaptures
+	player:SetAttribute(Constants.ATTRIBUTES.TOTAL_CAPTURES, data.totalCaptures)
+	for _, zone in ZoneConfig.getOrdered() do
+		if zone.world and ZoneService.isUnlocked(player, zone.id) then
+			for _, area in zone.world.areas do
+				local unlock = area.unlock
+				if unlock and previous < unlock.requiredCaptures and data.totalCaptures >= unlock.requiredCaptures then
+					progressEvent:FireClient(player, "Notice", `🔓 {unlock.displayName} : ses monstres sont à toi !`)
+				end
+			end
+		end
+	end
+end
+
+-- Vrai si le joueur a assez de captures pour accrocher ce monstre (île à débloquer) ; sinon, le lui explique.
+function ZoneService.canHook(player: Player, target: Model): boolean
+	local required = target:GetAttribute(Constants.TARGET_ATTRIBUTES.REQUIRED_CAPTURES)
+	if typeof(required) ~= "number" then
+		return true
+	end
+	local data = DataService.get(player)
+	local captures = if data then data.totalCaptures else 0
+	if captures >= required then
+		return true
+	end
+	notice(player, `🔒 Il te faut {required} captures pour ce monstre ({captures}/{required}).`)
+	return false
 end
 
 -- Tente de débloquer la zone (panneau, ou portail du camp). Renvoie vrai si la zone est ouverte au joueur.

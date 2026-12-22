@@ -35,8 +35,11 @@ local InfiniteConfig = {
 	BOSS_WARNING = 10,
 	-- Boss n° r au niveau L : stats d'un ennemi normal de la vague 1 + (L + r × BOSS_RANK_LEVELS) × WAVE_PER_LEVEL
 	BOSS_RANK_LEVELS = 2,
-	BOSS_HP_MULT = 15,
-	BOSS_SPEED_MULT = 0.55,
+	BOSS_HP_MULT_START = 1, -- même montée que la campagne, sur la vague effective du boss
+	BOSS_HP_MULT = 40,
+	BOSS_HP_RAMP = 30,
+	BOSS_HP_RAMP_POWER = 2,
+	BOSS_SPEED_MULT = 0.8,
 	BOSS_DAMAGE = 999,
 	BOSS_KILL_HEAL = 5, -- PV rendus à la base quand un boss est vaincu (sans dépasser le maximum)
 }

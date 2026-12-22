@@ -358,6 +358,7 @@ local function onRequestFire(player: Player, aimPoint: unknown, target: unknown)
 			and not isTargetTaken(model, player)
 			and not isInLockedZone(model, player)
 			and hasLineOfSight(origin, model, character)
+			and ZoneService.canHook(player, model) -- en dernier : prévient le joueur si l'île est verrouillée
 		then
 			hookTarget = model
 			targetPoint = part.Position

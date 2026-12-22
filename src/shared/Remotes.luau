@@ -39,7 +39,9 @@ export type EventName =
 	| "RequestMissionClaim" -- client -> serveur : (index: number) 1..3 = mission du jour, 0 = bonus des trois
 	| "RequestEventClaim" -- client -> serveur : () prochain palier de l'événement en cours
 	| "RequestBaseUpgrade" -- client -> serveur : () niveau suivant de SA base (le serveur sait laquelle)
+	| "RequestBaseRelease" -- client -> serveur : () libère SA base (le serveur sait laquelle)
 	| "BaseUpdated" -- serveur -> joueur : (state: BaseState) sa base ; open = ouvrir la fenêtre du mécanicien
+	| "RequestMonsterUpgrade" -- client -> serveur : (monsterId: string) niveau suivant d'une espèce (au mécanicien)
 
 -- UnreliableRemoteEvents (messages fréquents, perte acceptable : seul le dernier compte)
 export type UnreliableEventName =
@@ -115,6 +117,15 @@ export type BaseState = {
 	nextCost: number?, -- nil au niveau maximal
 	open: boolean?, -- ouvrir la fenêtre du mécanicien
 	upgraded: boolean?, -- amélioration réussie (annonce)
+	monsters: { MonsterLevelState }?, -- espèces capturées et leur niveau (fenêtre du mécanicien)
+	monsterUpgraded: string?, -- espèce qui vient de monter de niveau (annonce)
+}
+
+-- Niveau d'une espèce capturée (fenêtre du mécanicien) ; captures = compteur du bestiaire
+export type MonsterLevelState = {
+	id: string,
+	level: number,
+	captures: number,
 }
 
 export type BattleState = {
@@ -132,6 +143,7 @@ export type BattleState = {
 	slots: { string }, -- espèce posée par emplacement ("" = libre)
 	unlockedSlots: number, -- socles utilisables (niveau de la base ; 0 = aucune base)
 	owned: { string }, -- espèces capturées, posables
+	levels: { [string]: number }, -- niveau de chaque espèce capturée (absent = 1)
 	bestWave: number,
 	campaignBosses: number,
 	infiniteBest: { time: number, kills: number, bosses: number },
@@ -170,7 +182,9 @@ local EVENT_NAMES: { EventName } = {
 	"RequestMissionClaim",
 	"RequestEventClaim",
 	"RequestBaseUpgrade",
+	"RequestBaseRelease",
 	"BaseUpdated",
+	"RequestMonsterUpgrade",
 }
 
 local UNRELIABLE_EVENT_NAMES: { UnreliableEventName } = {

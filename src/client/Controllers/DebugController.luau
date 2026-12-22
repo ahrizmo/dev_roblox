@@ -148,6 +148,7 @@ function DebugController.start()
 		{ "UnlockZones", "Débloquer les zones" },
 		{ "FreeSpin", "Tirage gratuit disponible" },
 		{ "Bestiary", "Bestiaire complet (champ de bataille)" },
+		{ "SpeciesCaptures", "+10 captures de chaque espèce (niveaux)" },
 		{ "BattleCampaign", "Rejoindre : Campagne" },
 		{ "BattleInfinite", "Rejoindre : Mode infini" },
 		{ "ToggleAreas", "Afficher / masquer les aires des monstres" },

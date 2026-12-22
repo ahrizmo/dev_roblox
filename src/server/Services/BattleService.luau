@@ -1,7 +1,7 @@
 --!strict
 -- BattleService : champ de bataille (défense de voie), deux modes indépendants. Nouvelle map seulement.
 -- - Rejoindre : invite d'une entrée du hub (tag BattleModeEntrance, attribut Mode = "Campaign" | "Infinite") ->
---   voie de SA base individuelle (attribuée par BaseService, jamais choisie par le client), téléportation devant.
+--   voie de SA base individuelle (prise par le joueur, vérifiée par BaseService), téléportation devant.
 --   Socles utilisables = niveau de la base (BaseService.slotsFor) ; monstres posés sauvegardés et rétablis.
 -- - Poser / retirer un monstre : RequestBattleAction("Place", slot, monsterId) / ("Remove", slot). Seules les espèces
 --   capturées (bestiaire) sont posables, chacune une fois par voie ; force selon la rareté (BattleConfig).
@@ -127,6 +127,7 @@ local function sendState(player: Player, lane: Lane?)
 		slots = {},
 		unlockedSlots = BaseService.slotsFor(player),
 		owned = ownedList(player),
+		levels = if data then table.clone(data.monsterLevels) else {},
 		bestWave = if data then data.bestWave else 0,
 		campaignBosses = if data then data.campaign.bossesDefeated else 0,
 		infiniteBest = {
@@ -261,6 +262,7 @@ local function place(player: Player, lane: Lane, slotIndex: number, monsterId: s
 	slot.model = model
 	slot.monsterId = monsterId
 	slot.rarity = def.rarity
+	slot.level = BaseService.monsterLevel(player, monsterId)
 	slot.cooldown = 0
 	BaseService.savePlacement(player, slotIndex, monsterId)
 	sendState(player, lane)
@@ -288,7 +290,10 @@ local function join(player: Player, mode: string, entrance: BasePart?)
 	local laneIndex = BaseService.laneOf(player)
 	local lane = if laneIndex then lanes[laneIndex] else nil
 	if lane == nil or lane.owner ~= nil then
-		BattleNet.notice(player, "⚔ Aucune base libre pour toi sur ce serveur.")
+		BattleNet.notice(
+			player,
+			"⚔ Choisis d'abord ta base : va sous l'arche d'une base libre et prends-la (« Prendre cette base »)."
+		)
 		return
 	end
 	lane.owner = player
@@ -401,7 +406,7 @@ local function fireDefenders(lane: Lane, dt: number): { Enemy }
 		if slot.monsterId ~= "" then
 			slot.cooldown -= dt
 			if slot.cooldown <= 0 then
-				local stats = BattleLogic.defenderStats(slot.rarity)
+				local stats = BattleLogic.defenderStats(slot.rarity, slot.level)
 				local from = slot.part.Position
 				local target = BattleLogic.pickTarget(from.X, from.Z, stats.range, candidates)
 				if target then
@@ -557,7 +562,10 @@ local function buildLanes()
 			if slotPart == nil then
 				break -- emplacements numérotés de 1 à N sans trou
 			end
-			table.insert(slots, { part = slotPart, monsterId = "", model = nil, rarity = "Common", cooldown = 0 })
+			table.insert(
+				slots,
+				{ part = slotPart, monsterId = "", model = nil, rarity = "Common", level = 1, cooldown = 0 }
+			)
 			local prompt = addPrompt(slotPart, "Slot", "Poser un monstre", `Emplacement {slotIndex}`)
 			prompt:SetAttribute("Lane", index)
 			prompt:SetAttribute("Slot", slotIndex)
@@ -677,6 +685,25 @@ function BattleService.start()
 	Players.PlayerRemoving:Connect(function(player)
 		release(player)
 		limiter:remove(player)
+	end)
+	-- Espèce améliorée au mécanicien : les exemplaires déjà posés sur sa voie frappent tout de suite plus fort
+	BaseService.MonsterUpgraded:Connect(function(player, monsterId, level)
+		local lane = laneOf[player]
+		if lane == nil then
+			return
+		end
+		for _, slot in lane.slots do
+			if slot.monsterId == monsterId then
+				slot.level = level
+			end
+		end
+		sendState(player, lane)
+	end)
+	-- Base libérée (« Libérer ma base ») : la partie sur sa voie s'arrête, retour à l'entrée du mode
+	BaseService.Released:Connect(function(player)
+		if player.Parent == Players then
+			release(player, "⚔ Base libérée : partie arrêtée.", true)
+		end
 	end)
 
 	local count = 0

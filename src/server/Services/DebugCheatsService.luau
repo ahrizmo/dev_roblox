@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
+local BaseService = require(script.Parent.BaseService)
 local BattleService = require(script.Parent.BattleService)
 local CurrencyService = require(script.Parent.CurrencyService)
 local DataService = require(script.Parent.DataService)
@@ -140,6 +141,7 @@ local ACTIONS: { [string]: (Player) -> () } = {
 		if data then
 			data.totalCaptures += 10
 			DataService.markDirty(player)
+			ZoneService.updateCaptures(player)
 		end
 	end,
 	UnlockZones = function(player)
@@ -163,6 +165,23 @@ local ACTIONS: { [string]: (Player) -> () } = {
 			end
 			DataService.markDirty(player)
 			BattleService.refresh(player)
+		end
+	end,
+	-- +10 captures de chaque espèce (découvertes au besoin) : tester les niveaux élevés des monstres (mécanicien)
+	SpeciesCaptures = function(player)
+		local data = DataService.get(player)
+		if data then
+			for _, def in MonsterConfig.MONSTERS do
+				local entry = data.bestiary[def.id]
+				if entry then
+					entry.count += 10
+				else
+					data.bestiary[def.id] = { count = 10, firstCapturedAt = os.time() }
+				end
+			end
+			DataService.markDirty(player)
+			BattleService.refresh(player)
+			BaseService.refresh(player)
 		end
 	end,
 	-- Rejoindre un mode du champ de bataille sans passer par une entrée du hub

@@ -17,6 +17,7 @@ local InventoryService = require(script.Parent.InventoryService)
 local RateLimiter = require(ReplicatedStorage.Shared.Modules.RateLimiter)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Types = require(ReplicatedStorage.Shared.Types)
+local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 
 local EventService = {}
 
@@ -67,7 +68,8 @@ local function onCaptured(player: Player, target: Model, streak: number)
 			progressEvent:FireClient(player, "EventTier", event.displayName)
 		end
 	end
-	local bonus = EventLogic.bonusCoins(event, EconomyConfig.getCaptureReward(rarity, streak))
+	local multiplier = ZoneConfig.getCoinMultiplier(target:GetAttribute(Constants.TARGET_ATTRIBUTES.ZONE_ID))
+	local bonus = EventLogic.bonusCoins(event, EconomyConfig.getCaptureReward(rarity, streak, multiplier))
 	if bonus > 0 then
 		CurrencyService.add(player, bonus, `Bonus : {event.displayName}`)
 	end

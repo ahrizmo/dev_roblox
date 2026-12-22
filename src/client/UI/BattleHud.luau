@@ -428,7 +428,7 @@ function BattleHud.openSlotPicker(state: Remotes.BattleState, slot: number, call
 	end
 	Window.label(
 		container,
-		"Une même espèce une seule fois par voie. Tes monstres sont invulnérables. Force selon la rareté :",
+		"Une même espèce une seule fois par voie. Tes monstres sont invulnérables. Force selon la rareté et le niveau (entraînement chez le mécanicien) :",
 		15,
 		Window.COLOR_MUTED
 	)
@@ -442,11 +442,14 @@ function BattleHud.openSlotPicker(state: Remotes.BattleState, slot: number, call
 		local def = MonsterConfig.get(id)
 		if def then
 			local rarity = RarityConfig.get(def.rarity)
-			local stats = BattleLogic.defenderStats(def.rarity)
+			local level = (state.levels and state.levels[id]) or 1
+			local stats = BattleLogic.defenderStats(def.rarity, level)
 			local busy = placedElsewhere[id] == true or id == current
 			Window.button(container, {
-				text = `{def.displayName} ({rarity.displayName}) · {stats.damage} dégâts / {stats.cooldown} s · portée {stats.range}`
-					.. (if busy then " · déjà posé" else ""),
+				text = `{def.displayName} niv. {level} ({rarity.displayName}) · {math.floor(stats.damage + 0.5)} dégâts / {string.format(
+					"%.2f",
+					stats.cooldown
+				)} s · portée {stats.range}` .. (if busy then " · déjà posé" else ""),
 				enabled = not busy,
 				color = Theme.darken(rarity.color, 0.25),
 				onClick = function()

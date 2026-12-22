@@ -1,13 +1,17 @@
 --!strict
 -- BaseService : bases individuelles du champ de bataille (Workspace.Map.Bases.Base<N>, construites par
 -- tools/studio/build_base.luau). Nouvelle map seulement.
--- - Une base par joueur, attribuée par le serveur dès le chargement de son profil, libérée à son départ.
+-- - Une base par joueur, CHOISIE par le joueur : invite « Prendre cette base » sous l'arche d'entrée d'une base libre
+--   (le serveur vérifie qu'elle est libre, qu'il n'en a pas déjà une et qu'il est devant). Elle reste à lui jusqu'à son
+--   départ ou jusqu'à « Libérer ma base » (RequestBaseRelease, sans argument, fenêtre du mécanicien).
 --   Le propriétaire n'est JAMAIS lu dans un message du client : chaque demande est rapportée à baseOf[player].
 -- - Niveau 1 à 8 (sauvegardé : baseLevel) : N socles utilisables, décors Tiers/Tier2…TierN visibles.
 -- - Mécanicien privé : invite sur la pièce taguée BaseMechanic ; le serveur vérifie que celui qui la déclenche est
 --   le propriétaire, puis envoie l'état (open = true) ; RequestBaseUpgrade (sans argument) achète le niveau suivant
 --   (propriétaire, proximité du mécanicien, solde vérifiés ici ; pièces débitées par CurrencyService).
 -- - Monstres posés sauvegardés (basePlacements), rétablis par BattleService quand le joueur rejoint un mode.
+-- - Niveau des espèces (monsterLevels, 1 à 10) : RequestMonsterUpgrade(monsterId) au mécanicien ; le serveur vérifie
+--   propriétaire, proximité, espèce capturée, captures du bestiaire et solde (MonsterLevelLogic), puis débite.
 -- Attributs répliqués sur le Model de la base : OwnerUserId (0 = libre), BaseLevel. Le client s'en sert seulement
 -- pour masquer les invites qui ne sont pas à lui (confort) : toutes les règles sont appliquées ici.
 
@@ -23,16 +27,24 @@ local BaseLogic = require(ReplicatedStorage.Shared.Modules.BaseLogic)
 local CurrencyService = require(script.Parent.CurrencyService)
 local DataService = require(script.Parent.DataService)
 local MapMode = require(script.Parent.Parent.World.MapMode)
+local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
+local MonsterLevelLogic = require(ReplicatedStorage.Shared.Modules.MonsterLevelLogic)
 local RateLimiter = require(ReplicatedStorage.Shared.Modules.RateLimiter)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local Signal = require(ReplicatedStorage.Shared.Modules.Signal)
 
 local MECHANIC_ACTION = "Mechanic" -- attribut BaseAction de l'invite du mécanicien
+local CLAIM_ACTION = "Claim" -- attribut BaseAction de l'invite « Prendre cette base »
+local CLAIM_DISTANCE = 12 -- studs : portée de l'invite d'entrée
+local CLAIM_CHECK_DISTANCE = 20 -- studs : distance revérifiée par le serveur
+local MAX_ID_LENGTH = 32
 local FREE_TEXT = "Libre"
 
 type Base = {
 	lane: number,
 	model: Model,
 	mechanic: BasePart?,
+	claimAnchor: BasePart?,
 	tiers: { [number]: Model }, -- niveau -> modèle de décor (rangé dans le stockage tant qu'il est caché)
 	tiersParent: Instance?,
 	locks: { [number]: Instance }, -- socle -> cadenas
@@ -42,6 +54,11 @@ type Base = {
 }
 
 local BaseService = {}
+
+-- Base libérée (départ, « Libérer ma base ») : BattleService libère alors la voie du joueur
+BaseService.Released = Signal.new() :: Signal.Signal<Player>
+-- Espèce montée de niveau (joueur, espèce, nouveau niveau) : BattleService met à jour les monstres déjà posés
+BaseService.MonsterUpgraded = Signal.new() :: Signal.Signal<Player, string, number>
 
 local bases: { [number]: Base } = {}
 local baseOf: { [Player]: Base } = {}
@@ -93,9 +110,32 @@ local function applyVisuals(base: Base)
 	base.model:SetAttribute("OwnerUserId", if owner then owner.UserId else 0)
 	base.model:SetAttribute("BaseLevel", level)
 	setSign(base, if owner then owner.DisplayName else FREE_TEXT)
+	local claimPrompt = base.claimAnchor and base.claimAnchor:FindFirstChild("ClaimPrompt")
+	if claimPrompt and claimPrompt:IsA("ProximityPrompt") then
+		claimPrompt.Enabled = owner == nil -- confort ; claim() revérifie de toute façon
+	end
 end
 
-local function sendState(player: Player, flags: { open: boolean?, upgraded: boolean? }?)
+-- Espèces capturées (encore présentes dans MonsterConfig) avec leur niveau et leur compteur de captures
+local function monsterLevels(player: Player): { Remotes.MonsterLevelState }
+	local data = DataService.get(player)
+	local list: { Remotes.MonsterLevelState } = {}
+	if data == nil then
+		return list
+	end
+	for monsterId, entry in data.bestiary do
+		if MonsterConfig.get(monsterId) then
+			table.insert(list, {
+				id = monsterId,
+				level = MonsterLevelLogic.clampLevel(data.monsterLevels[monsterId]),
+				captures = entry.count,
+			})
+		end
+	end
+	return list
+end
+
+local function sendState(player: Player, flags: { open: boolean?, upgraded: boolean?, monsterUpgraded: string? }?)
 	local base = baseOf[player]
 	local level = levelOf(player)
 	local state: Remotes.BaseState = {
@@ -105,6 +145,8 @@ local function sendState(player: Player, flags: { open: boolean?, upgraded: bool
 		nextCost = BaseLogic.nextCost(level),
 		open = if flags then flags.open else nil,
 		upgraded = if flags then flags.upgraded else nil,
+		monsters = monsterLevels(player),
+		monsterUpgraded = if flags then flags.monsterUpgraded else nil,
 	}
 	baseUpdated:FireClient(player, state)
 end
@@ -113,28 +155,41 @@ local function notice(player: Player, text: string)
 	Remotes.getEvent("ProgressEvent"):FireClient(player, "Notice", text)
 end
 
-local function assign(player: Player)
-	if baseOf[player] or player.Parent ~= Players then
+local function playerNear(player: Player, part: BasePart?, distance: number): boolean
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	return part ~= nil
+		and root ~= nil
+		and root:IsA("BasePart")
+		and (root.Position - part.Position).Magnitude <= distance
+end
+
+-- Le joueur prend la base `lane` (invite d'entrée). Toutes les conditions sont vérifiées ici.
+local function claim(player: Player, lane: number)
+	local base = bases[lane]
+	if base == nil or DataService.get(player) == nil or player.Parent ~= Players then
 		return
 	end
-	local chosen: Base? = nil
-	for lane, base in bases do
-		if base.owner == nil and (chosen == nil or lane < chosen.lane) then
-			chosen = base
+	local current = baseOf[player]
+	if current then
+		if current ~= base then
+			notice(player, `Tu as déjà la base {current.lane}. Libère-la d'abord auprès de son mécanicien.`)
 		end
-	end
-	if chosen == nil then
-		if next(bases) ~= nil then
-			warn(`[BaseService] aucune base libre pour {player.Name}`)
-		end
-		sendState(player)
 		return
 	end
-	chosen.owner = player
-	baseOf[player] = chosen
-	applyVisuals(chosen)
+	if base.owner ~= nil then
+		notice(player, `Cette base appartient à {base.owner.DisplayName}.`)
+		return
+	end
+	if not playerNear(player, base.claimAnchor, CLAIM_CHECK_DISTANCE) then
+		return -- invite déclenchée à distance
+	end
+	base.owner = player
+	baseOf[player] = base
+	applyVisuals(base)
 	sendState(player)
-	print(`[BaseService] base {chosen.lane} attribuée à {player.Name} (niveau {levelOf(player)})`)
+	notice(player, `🏠 Base {base.lane} : elle est à toi ! Son mécanicien vend les améliorations.`)
+	print(`[BaseService] base {base.lane} prise par {player.Name} (niveau {levelOf(player)})`)
 end
 
 local function release(player: Player)
@@ -145,15 +200,8 @@ local function release(player: Player)
 	baseOf[player] = nil
 	base.owner = nil
 	applyVisuals(base)
-end
-
-local function playerNear(player: Player, part: BasePart?, distance: number): boolean
-	local character = player.Character
-	local root = character and character:FindFirstChild("HumanoidRootPart")
-	return part ~= nil
-		and root ~= nil
-		and root:IsA("BasePart")
-		and (root.Position - part.Position).Magnitude <= distance
+	BaseService.Released:Fire(player)
+	print(`[BaseService] base {base.lane} libérée ({player.Name})`)
 end
 
 local function onUpgrade(player: Player)
@@ -186,8 +234,61 @@ local function onUpgrade(player: Player)
 	sendState(player, { upgraded = true })
 end
 
-local function onMechanicPrompt(prompt: ProximityPrompt, player: Player)
-	if prompt:GetAttribute("BaseAction") ~= MECHANIC_ACTION then
+-- Niveau suivant d'une espèce : seul l'identifiant vient du client, tout le reste est vérifié ici
+local function onMonsterUpgrade(player: Player, monsterId: unknown)
+	if not limiter:allow(player) or typeof(monsterId) ~= "string" or #monsterId > MAX_ID_LENGTH then
+		return
+	end
+	local base = baseOf[player]
+	local data = DataService.get(player)
+	local def = MonsterConfig.get(monsterId)
+	if base == nil or data == nil or def == nil then
+		return
+	end
+	if not playerNear(player, base.mechanic, BaseConfig.MECHANIC_CHECK_DISTANCE) then
+		notice(player, "Parle au mécanicien de ta base pour entraîner tes monstres.")
+		return
+	end
+	local entry = data.bestiary[monsterId]
+	if entry == nil then
+		return -- espèce jamais capturée
+	end
+	local level = MonsterLevelLogic.clampLevel(data.monsterLevels[monsterId])
+	local cost = MonsterLevelLogic.nextCost(def.rarity, level)
+	local check = MonsterLevelLogic.canUpgrade(def.rarity, level, entry.count, CurrencyService.getCoins(player))
+	if check ~= "ok" or cost == nil then
+		sendState(player)
+		return
+	end
+	if not CurrencyService.spend(player, cost, "MonsterUpgrade") then
+		sendState(player)
+		return
+	end
+	data.monsterLevels[monsterId] = level + 1
+	DataService.markDirty(player)
+	BaseService.MonsterUpgraded:Fire(player, monsterId, level + 1)
+	sendState(player, { monsterUpgraded = monsterId })
+end
+
+local function onRelease(player: Player)
+	if not limiter:allow(player) or baseOf[player] == nil then
+		return
+	end
+	local lane = (baseOf[player] :: Base).lane
+	release(player)
+	sendState(player)
+	notice(player, `Base {lane} libérée. Ton niveau et tes monstres posés restent sauvegardés.`)
+end
+
+local function onPrompt(prompt: ProximityPrompt, player: Player)
+	local action = prompt:GetAttribute("BaseAction")
+	if action == CLAIM_ACTION then
+		local lane = prompt:GetAttribute("Lane")
+		if typeof(lane) == "number" and limiter:allow(player) then
+			claim(player, lane)
+		end
+		return
+	elseif action ~= MECHANIC_ACTION then
 		return
 	end
 	local base = baseOf[player]
@@ -216,6 +317,7 @@ local function collect(model: Model): Base?
 		lane = lane,
 		model = model,
 		mechanic = nil,
+		claimAnchor = nil,
 		tiers = {},
 		tiersParent = model:FindFirstChild("Tiers"),
 		locks = {},
@@ -263,6 +365,34 @@ local function collect(model: Model): Base?
 	elseif mechanic == nil then
 		warn(`[BaseService] base {lane} sans mécanicien (tag BaseMechanic)`)
 	end
+	-- Invite « Prendre cette base » sous l'arche d'entrée (repère invisible créé ici, au niveau de la promenade)
+	local sign = model:FindFirstChild("Sign", true)
+	if sign and sign:IsA("BasePart") then
+		local anchor = Instance.new("Part")
+		anchor.Name = "ClaimAnchor"
+		anchor.Anchored = true
+		anchor.Transparency = 1
+		anchor.CanCollide = false
+		anchor.CanQuery = false
+		anchor.CanTouch = false
+		anchor.CastShadow = false
+		anchor.Size = Vector3.new(1, 1, 1)
+		anchor.CFrame = CFrame.new(sign.Position - Vector3.new(0, 9.25, 0))
+		anchor.Parent = model
+		base.claimAnchor = anchor
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.Name = "ClaimPrompt"
+		prompt.ActionText = "Prendre cette base"
+		prompt.ObjectText = `Base {lane}`
+		prompt.HoldDuration = 0.5
+		prompt.MaxActivationDistance = CLAIM_DISTANCE
+		prompt.RequiresLineOfSight = false
+		prompt:SetAttribute("BaseAction", CLAIM_ACTION)
+		prompt:SetAttribute("Lane", lane)
+		prompt.Parent = anchor
+	else
+		warn(`[BaseService] base {lane} sans enseigne (Sign) : impossible de la prendre`)
+	end
 	return base
 end
 
@@ -270,6 +400,19 @@ end
 function BaseService.laneOf(player: Player): number?
 	local base = baseOf[player]
 	return if base then base.lane else nil
+end
+
+-- Renvoie l'état de sa base au joueur (après un changement fait ailleurs, ex. captures du menu Test)
+function BaseService.refresh(player: Player)
+	if DataService.get(player) then
+		sendState(player)
+	end
+end
+
+-- Niveau d'une espèce pour ce joueur (1 si jamais améliorée)
+function BaseService.monsterLevel(player: Player, monsterId: string): number
+	local data = DataService.get(player)
+	return if data then MonsterLevelLogic.clampLevel(data.monsterLevels[monsterId]) else 1
 end
 
 -- Nombre de socles utilisables par le joueur (0 sans base)
@@ -307,6 +450,8 @@ end
 function BaseService.start()
 	-- Remote connecté même sans base : les demandes sont simplement ignorées
 	Remotes.getEvent("RequestBaseUpgrade").OnServerEvent:Connect(onUpgrade)
+	Remotes.getEvent("RequestBaseRelease").OnServerEvent:Connect(onRelease)
+	Remotes.getEvent("RequestMonsterUpgrade").OnServerEvent:Connect(onMonsterUpgrade)
 	if not MapMode.isNewMap() then
 		return
 	end
@@ -328,9 +473,9 @@ function BaseService.start()
 		end
 	end
 
-	ProximityPromptService.PromptTriggered:Connect(onMechanicPrompt)
+	ProximityPromptService.PromptTriggered:Connect(onPrompt)
 	DataService.onLoaded(function(player)
-		assign(player)
+		sendState(player) -- pas encore de base : le joueur en choisit une
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		release(player)

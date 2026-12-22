@@ -250,7 +250,15 @@ local function updateHud()
 		local target = if result then findGrabbable(result.Instance) else nil
 		local part = target and target.PrimaryPart
 		if target and part then
-			GrappleHud.setAimTarget(target, (part.Position - root.Position).Magnitude <= stats.range)
+			local required = target:GetAttribute(Constants.TARGET_ATTRIBUTES.REQUIRED_CAPTURES)
+			local captures = player:GetAttribute(Constants.ATTRIBUTES.TOTAL_CAPTURES)
+			local locked = typeof(required) == "number"
+				and (if typeof(captures) == "number" then captures else 0) < required
+			GrappleHud.setAimTarget(
+				target,
+				(part.Position - root.Position).Magnitude <= stats.range,
+				if locked then `🔒 {required} captures` else nil
+			)
 		else
 			GrappleHud.setAimTarget(nil, false)
 		end

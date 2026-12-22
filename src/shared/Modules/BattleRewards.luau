@@ -33,6 +33,13 @@ function BattleRewards.campaignMilestone(wave: number): number
 	return if wave >= 1 and wave % CAMPAIGN.MILESTONE_EVERY == 0 then wave // CAMPAIGN.MILESTONE_EVERY else 0
 end
 
+-- Vague où reprend la campagne après une défaite à la vague `wave` : juste après le dernier palier franchi
+-- (défaite aux vagues 1 à 10 -> 1, 11 à 20 -> 11…)
+function BattleRewards.checkpointWave(wave: number): number
+	local every = CAMPAIGN.MILESTONE_EVERY
+	return math.max(0, math.floor(wave) - 1) // every * every + 1
+end
+
 -- Récompense du boss de la vague `wave`. milestonesPaid : plus haut palier déjà payé (sauvegardé).
 function BattleRewards.campaignBoss(wave: number, family: string, milestonesPaid: number, rng: () -> number): Reward
 	local coins = math.min(CAMPAIGN.COINS_MAX, CAMPAIGN.COINS_BASE + CAMPAIGN.COINS_PER_WAVE * wave)

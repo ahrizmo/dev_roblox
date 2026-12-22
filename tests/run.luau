@@ -588,6 +588,23 @@ test("récompenses de campagne : entières, croissantes, palier payé une seule 
 	local p = BattleRewards.campaignRareChance(20)
 	near(rares, n * p, 5 * math.sqrt(n * p * (1 - p)), "fréquence du butin rare = chance affichée")
 end)
+test("défaite en campagne : reprise juste après le dernier palier franchi", function()
+	for wave, expected in { [1] = 1, [10] = 1, [11] = 11, [20] = 11, [21] = 21, [60] = 51 } do
+		assert(BattleRewards.checkpointWave(wave) == expected, `défaite à la vague {wave}`)
+	end
+end)
+test("captures : pièces entières, croissantes avec la rareté, multipliées par la zone", function()
+	local EconomyConfig = loadModule("src/shared/Config/EconomyConfig.luau")
+	local previous = 0
+	for _, rarity in { "Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic", "Secret" } do
+		local reward = EconomyConfig.getCaptureReward(rarity, 1)
+		assert(reward % 1 == 0 and reward > previous, `récompense {rarity}`)
+		assert(EconomyConfig.getCaptureReward(rarity, 1, 1) == reward, "multiplicateur neutre")
+		assert(EconomyConfig.getCaptureReward(rarity, 1, 4) == reward * 4, "multiplicateur de zone")
+		previous = reward
+	end
+	assert(EconomyConfig.getCaptureReward("Common", 3, 2.5) % 1 == 0, "récompense non entière")
+end)
 test("récompenses infinies : par type, plafonnées, réduites si inactif, boss plus généreux", function()
 	local BattleRewardConfig = loadModule("src/shared/Config/BattleRewardConfig.luau")
 	local never = function()
@@ -799,6 +816,90 @@ test("monstres posés sauvegardés : socles verrouillés, espèces non possédé
 	assert(out[4] == nil, "espèce non possédée gardée")
 	assert(out[9] == nil, "socle verrouillé gardé")
 	assert(BaseLogic.sanitizePlacements(saved, 1, { A = true })[2] == nil, "socle 2 au niveau 1")
+end)
+
+-- Niveaux des espèces et équilibrage (simulateur du champ de bataille)
+local MonsterLevelConfig = loadModule("src/shared/Config/MonsterLevelConfig.luau")
+local MonsterLevelLogic = loadModule("src/shared/Modules/MonsterLevelLogic.luau")
+local BattleSim = loadModule("src/shared/Modules/BattleSim.luau")
+local LEVEL_RARITIES = { "Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic", "Secret" }
+
+test("défenseurs : niveau 1 = stats de base, croissants par niveau, niveaux invalides bornés", function()
+	for _, rarity in LEVEL_RARITIES do
+		local base = BattleConfig.DEFENDERS[rarity]
+		assert(BattleLogic.defenderStats(rarity, 1) == base, `niveau 1 {rarity}`)
+		local previous = base
+		for level = 2, MonsterLevelConfig.LEVEL_MAX do
+			local stats = BattleLogic.defenderStats(rarity, level)
+			assert(stats.damage > previous.damage, `dégâts {rarity} {level}`)
+			assert(stats.range >= previous.range, `portée {rarity} {level}`)
+			assert(stats.cooldown <= previous.cooldown and stats.cooldown > 0, `recharge {rarity} {level}`)
+			previous = stats
+		end
+		local top = BattleLogic.defenderStats(rarity, MonsterLevelConfig.LEVEL_MAX)
+		assert(BattleLogic.defenderStats(rarity, 99).damage == top.damage, `au-delà du max {rarity}`)
+		assert(BattleLogic.defenderStats(rarity, -4) == base, `sous 1 {rarity}`)
+	end
+end)
+test("niveaux des espèces : captures croissantes, prix croissants, réclamation", function()
+	for _, rarity in LEVEL_RARITIES do
+		local captures = MonsterLevelConfig.CAPTURES[rarity]
+		assert(captures and #captures == MonsterLevelConfig.LEVEL_MAX, `captures {rarity}`)
+		assert(captures[1] == 1, `niveau 1 = première capture ({rarity})`)
+		for level = 2, MonsterLevelConfig.LEVEL_MAX do
+			assert(captures[level] >= captures[level - 1], `captures décroissantes {rarity} {level}`)
+		end
+		local previousCost = 0
+		for level = 1, MonsterLevelConfig.LEVEL_MAX - 1 do
+			local cost = MonsterLevelLogic.nextCost(rarity, level) :: number
+			assert(cost > previousCost and cost == math.floor(cost), `prix {rarity} {level}`)
+			previousCost = cost
+		end
+		assert(MonsterLevelLogic.nextCost(rarity, MonsterLevelConfig.LEVEL_MAX) == nil, `max {rarity}`)
+	end
+	local cost = MonsterLevelLogic.nextCost("Common", 1) :: number
+	local need = MonsterLevelLogic.nextCaptures("Common", 1) :: number
+	assert(MonsterLevelLogic.canUpgrade("Common", 1, need - 1, 1e9) == "captures", "captures insuffisantes")
+	assert(MonsterLevelLogic.canUpgrade("Common", 1, need, cost - 1) == "coins", "solde insuffisant")
+	assert(MonsterLevelLogic.canUpgrade("Common", 1, need, cost) == "ok", "exact refusé")
+	assert(MonsterLevelLogic.canUpgrade("Common", MonsterLevelConfig.LEVEL_MAX, 1e9, 1e9) == "max", "max")
+	assert(MonsterLevelLogic.clampLevel(0 / 0) == 1 and MonsterLevelLogic.clampLevel("3") == 1, "corrompu")
+	assert(MonsterLevelLogic.clampLevel(42) == MonsterLevelConfig.LEVEL_MAX, "borne haute")
+end)
+
+-- Objectifs d'équilibrage (simulation déterministe) : changer les formules sans les respecter casse la CI.
+-- Recalibrer avec tools/sim/calibrate, puis ajuster ces bornes avec le porteur du projet.
+local function simRng(seed: number): () -> number
+	local state = seed
+	return function()
+		state = (state * 16807) % 2147483647
+		return state / 2147483647
+	end
+end
+local FOREST = { "Secret", "Mythic", "Legendary", "Epic", "Rare", "Uncommon", "Common" }
+local BALANCE_TARGETS = {
+	{ name = "1 Commun niv. 1", rarities = { "Common" }, level = 1, min = 3, max = 6 },
+	{ name = "C+PC+R niv. 3", rarities = { "Rare", "Uncommon", "Common" }, level = 3, min = 8, max = 13 },
+	{ name = "Forêt niv. 5", rarities = FOREST, level = 5, min = 27, max = 34 },
+	{ name = "Forêt niv. 10", rarities = FOREST, level = 10, min = 55, max = 66 },
+}
+test("équilibrage : vague atteinte par composition dans les objectifs", function()
+	for _, target in BALANCE_TARGETS do
+		local defenders = BattleSim.defendersFor(target.rarities, target.level)
+		local result = BattleSim.campaign(defenders, simRng(12345), target.max + 5)
+		assert(
+			result.maxWave >= target.min and result.maxWave <= target.max,
+			`{target.name} : vague {result.maxWave} (objectif {target.min}..{target.max})`
+		)
+	end
+end)
+test("équilibrage : simulation déterministe, niveaux utiles", function()
+	local defenders = BattleSim.defendersFor(FOREST, 5)
+	local a = BattleSim.campaign(defenders, simRng(7), 80)
+	local b = BattleSim.campaign(defenders, simRng(7), 80)
+	assert(a.maxWave == b.maxWave and a.failedBy == b.failedBy, "même graine, résultat différent")
+	local low = BattleSim.campaign(BattleSim.defendersFor(FOREST, 1), simRng(7), 80)
+	assert(low.maxWave < a.maxWave, "monter de niveau ne fait pas tenir plus longtemps")
 end)
 
 print(`\n{passed} réussis, {failures} échoués`)

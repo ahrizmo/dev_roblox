@@ -25,8 +25,13 @@ local CampaignConfig = {
 	}),
 
 	-- Boss de la vague w : stats d'un ennemi normal de la vague × multiplicateurs (puis × ceux de sa famille)
-	BOSS_HP_MULT = 15,
-	BOSS_SPEED_MULT = 0.55,
+	-- PV du boss = PV d'un ennemi normal × multiplicateur, de BOSS_HP_MULT_START (vague 1) à BOSS_HP_MULT (vague
+	-- 1 + BOSS_HP_RAMP), puis stable
+	BOSS_HP_MULT_START = 1,
+	BOSS_HP_MULT = 40,
+	BOSS_HP_RAMP = 30,
+	BOSS_HP_RAMP_POWER = 2, -- montée en t² (lente au début)
+	BOSS_SPEED_MULT = 0.8,
 	BOSS_DAMAGE = 999, -- un boss qui passe détruit la base
 	BOSS_FAMILY_EVERY = 10, -- nouvelle famille de boss toutes les … vagues (puis on recommence, plus fort)
 }

@@ -35,14 +35,15 @@ local BattleConfig = {
 	REBUILD_TIME = 4, -- secondes entre la destruction de la base et sa reconstruction
 
 	-- Stats de base d'un ennemi « normal » à la vague / au niveau effectif w (BattleDifficulty.baseStats) :
-	-- PV = ENEMY_HP × (1 + HP_LINEAR × (w - 1) + HP_QUADRATIC × (w - 1)²), plafonné à HP_MAX
+	-- PV = ENEMY_HP × (1 + HP_LINEAR × (w - 1)) × HP_GROWTH^(w - 1), plafonné à HP_MAX
+	-- (réglé avec le simulateur tools/sim/battle_sim : objectifs de progression testés par la CI)
 	ENEMY_HP = 30,
-	HP_LINEAR = 0.12,
-	HP_QUADRATIC = 0.004,
-	HP_MAX = 250_000,
+	HP_LINEAR = 0.03,
+	HP_GROWTH = 1.03,
+	HP_MAX = 2_000_000,
 	-- vitesse = ENEMY_SPEED + SPEED_GROWTH × (w - 1), plafonnée à SPEED_MAX (studs/s)
 	ENEMY_SPEED = 8,
-	SPEED_GROWTH = 0.08,
+	SPEED_GROWTH = 0.04,
 	SPEED_MAX = 16,
 	-- dégâts contre la base = ENEMY_DAMAGE + 1 toutes les DAMAGE_STEP vagues, plafonnés
 	ENEMY_DAMAGE = 1,
@@ -115,16 +116,28 @@ local BattleConfig = {
 		}),
 	} :: { [string]: EnemyKind }),
 
-	-- Force d'un monstre posé, selon sa rareté. Les monstres posés ne prennent jamais de dégâts.
+	-- Force d'un monstre posé au niveau 1, selon sa rareté. Les monstres posés ne prennent jamais de dégâts.
 	DEFENDERS = table.freeze({
-		Common = table.freeze({ damage = 6, range = 40, cooldown = 1.0 }),
-		Uncommon = table.freeze({ damage = 9, range = 45, cooldown = 0.95 }),
-		Rare = table.freeze({ damage = 14, range = 50, cooldown = 0.9 }),
+		Common = table.freeze({ damage = 8, range = 42, cooldown = 1.0 }),
+		Uncommon = table.freeze({ damage = 12, range = 46, cooldown = 0.95 }),
+		Rare = table.freeze({ damage = 17, range = 50, cooldown = 0.9 }),
 		Epic = table.freeze({ damage = 22, range = 55, cooldown = 0.85 }),
 		Legendary = table.freeze({ damage = 35, range = 60, cooldown = 0.8 }),
 		Mythic = table.freeze({ damage = 55, range = 65, cooldown = 0.75 }),
 		Secret = table.freeze({ damage = 90, range = 70, cooldown = 0.7 }),
 	} :: { [string]: DefenderStats }),
+
+	-- Niveau d'une espèce (1 à LEVEL_MAX, amélioré au mécanicien de sa base) : au niveau L, avec s = L - 1, dégâts
+	-- × (1 + DAMAGE_PER_LEVEL × s + DAMAGE_PER_LEVEL_SQ × s²) (les derniers niveaux rapportent plus), délai entre deux
+	-- coups × (1 - COOLDOWN_PER_LEVEL × s),
+	-- portée + RANGE_PER_LEVEL × (L - 1). Conditions et prix : MonsterLevelConfig.
+	DEFENDER_LEVEL = table.freeze({
+		LEVEL_MAX = 10,
+		DAMAGE_PER_LEVEL = 0.1,
+		DAMAGE_PER_LEVEL_SQ = 0.07,
+		COOLDOWN_PER_LEVEL = 0.03,
+		RANGE_PER_LEVEL = 1,
+	}),
 
 	-- Serveur
 	STATE_THROTTLE = 0.25, -- envoi de l'état au joueur au plus tous les … secondes

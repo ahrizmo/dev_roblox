@@ -10,6 +10,9 @@ local CurrencyService = require(script.Parent.CurrencyService)
 local DataService = require(script.Parent.DataService)
 local EconomyConfig = require(ReplicatedStorage.Shared.Config.EconomyConfig)
 
+local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
+local ZoneService = require(script.Parent.ZoneService)
+
 local RewardService = {}
 
 local function onCaptured(player: Player, target: Model, streak: number)
@@ -19,7 +22,12 @@ local function onCaptured(player: Player, target: Model, streak: number)
 	end
 	local rarity = target:GetAttribute(Constants.TARGET_ATTRIBUTES.RARITY)
 	local name = target:GetAttribute(Constants.TARGET_ATTRIBUTES.DISPLAY_NAME)
-	local reward = EconomyConfig.getCaptureReward(if typeof(rarity) == "string" then rarity else "Common", streak)
+	local zoneId = target:GetAttribute(Constants.TARGET_ATTRIBUTES.ZONE_ID)
+	local reward = EconomyConfig.getCaptureReward(
+		if typeof(rarity) == "string" then rarity else "Common",
+		streak,
+		ZoneConfig.getCoinMultiplier(zoneId)
+	)
 
 	data.totalCaptures += 1
 	data.bestStreak = math.max(data.bestStreak, streak)
@@ -28,6 +36,7 @@ local function onCaptured(player: Player, target: Model, streak: number)
 		player:SetAttribute(Constants.ATTRIBUTES.TUTORIAL_DONE, true)
 	end
 	DataService.markDirty(player)
+	ZoneService.updateCaptures(player)
 
 	local label = if typeof(name) == "string" then `Capture : {name}` else "Capture"
 	if streak >= 2 then

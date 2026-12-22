@@ -8,6 +8,7 @@ export type Slot = {
 	monsterId: string, -- "" = libre
 	model: Model?,
 	rarity: string,
+	level: number, -- niveau de l'espèce (MonsterLevelConfig), mis à jour quand le joueur l'améliore
 	cooldown: number, -- secondes avant le prochain coup
 }
 

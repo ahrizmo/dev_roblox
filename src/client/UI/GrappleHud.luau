@@ -1,6 +1,6 @@
 --!strict
 -- GrappleHud : retours visuels de visée et de recharge du grappin (client uniquement).
--- - Surbrillance de la cible survolée : verte si à portée, rouge sinon (+ « Hors de portée »).
+-- - Surbrillance de la cible survolée : verte si à portée, rouge sinon (+ « Hors de portée » ou « 🔒 N captures »).
 -- - Petite barre de recharge près du curseur (PC) ou au-dessus de la barre d'endurance (tactile).
 
 local Workspace = game:GetService("Workspace")
@@ -78,8 +78,8 @@ function GrappleHud.mount(playerGui: PlayerGui)
 	cooldownFill = fill
 end
 
--- target = nil pour ne rien surligner.
-function GrappleHud.setAimTarget(target: Model?, inRange: boolean)
+-- target = nil pour ne rien surligner. lockText : raison pour laquelle la cible est verrouillée (nil = accrochable).
+function GrappleHud.setAimTarget(target: Model?, inRange: boolean, lockText: string?)
 	local hl = highlight
 	local billboard = rangeLabel
 	if hl == nil or billboard == nil then
@@ -92,14 +92,19 @@ function GrappleHud.setAimTarget(target: Model?, inRange: boolean)
 		billboard.Adornee = nil :: any -- les définitions de type n'acceptent pas nil, l'API si
 		return
 	end
-	local color = if inRange then COLOR_IN_RANGE else COLOR_OUT_OF_RANGE
+	local ready = inRange and lockText == nil
+	local color = if ready then COLOR_IN_RANGE else COLOR_OUT_OF_RANGE
 	hl.Adornee = target
 	hl.OutlineColor = color
 	hl.FillColor = color
 	hl.Enabled = true
 	local part = target.PrimaryPart
 	billboard.Adornee = part :: any
-	billboard.Enabled = part ~= nil and not inRange
+	billboard.Enabled = part ~= nil and not ready
+	local label = billboard:FindFirstChildOfClass("TextLabel")
+	if label then
+		label.Text = lockText or "Hors de portée"
+	end
 end
 
 -- readyRatio : 0 = vient de tirer, 1 = prêt. screenPosition : position du curseur, ou nil (tactile).

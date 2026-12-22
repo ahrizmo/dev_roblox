@@ -62,6 +62,7 @@ export type PlayerData = {
 	-- Base individuelle : niveau (1 à BaseConfig.MAX_LEVEL) et monstres posés (numéro du socle en texte -> espèce)
 	baseLevel: number,
 	basePlacements: { [string]: string },
+	monsterLevels: { [string]: number }, -- espèce -> niveau sur le champ de bataille (absent = 1)
 	-- Champ de bataille, mode Campagne (vague en cours = reprise après une déconnexion ; repart à 1 après une défaite)
 	campaign: CampaignStats,
 	-- Champ de bataille, mode Infini (records et statistiques de farming)

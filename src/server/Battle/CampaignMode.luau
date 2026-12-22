@@ -2,8 +2,8 @@
 -- CampaignMode : mode Campagne du champ de bataille.
 -- Setup (pose) -> « Commencer » -> Wave (ennemis un par un) -> tous éliminés ou passés -> Boss (annonce, puis le
 -- boss) -> boss vaincu = vague validée (récompenses, vague sauvegardée) -> Pause -> vague suivante.
--- Impossible de passer à la vague suivante sans vaincre le boss. Base détruite -> reconstruction -> vague 1
--- (monstres capturés, inventaire et récompenses déjà gagnées conservés ; meilleure vague gardée).
+-- Impossible de passer à la vague suivante sans vaincre le boss. Base détruite -> reconstruction -> reprise au
+-- dernier palier de vagues franchi, BattleRewards.checkpointWave (monstres capturés, inventaire et récompenses déjà gagnées conservés ; meilleure vague gardée).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -142,7 +142,7 @@ function CampaignMode.onDefeat(lane: Lane, player: Player)
 	local data = DataService.get(player)
 	local reached = lane.wave
 	if data then
-		data.campaign.wave = 1
+		data.campaign.wave = BattleRewards.checkpointWave(reached)
 		DataService.markDirty(player)
 	end
 	BattleNet.event(player, "Defeat", reached, if data then data.bestWave else 0)
@@ -153,7 +153,7 @@ function CampaignMode.onRebuilt(lane: Lane, player: Player)
 	lane.phase = "Setup"
 	lane.baseHp = BattleConfig.BASE_HP
 	lane.dirty = true
-	BattleNet.notice(player, "🏰 Base reconstruite. La campagne reprend à la vague 1 quand tu es prêt.")
+	BattleNet.notice(player, `🏰 Base reconstruite. La campagne reprend à la vague {lane.wave} quand tu es prêt.`)
 end
 
 function CampaignMode.next(lane: Lane, player: Player)

@@ -806,6 +806,13 @@ Remplace à terme le camp, l'île flottante et les zones actuelles. Hors des 11 
     `Surroundings.HillW_1…3` et `HillE_1…3`. Total `Workspace.Map.Bases` : 2 690 pièces. Hauteur libre : comme la base 4.
     Test à pied (avatar max) : pont → promenade → base 1 entière → promenade jusqu'à la base 8 → escalier, socles,
     grotte de la base 8 : tout passe (en ligne droite, le cœur au centre de l'estrade barre le chemin : le contourner).
+  - **Collines autour des bases (22/12/2026, version de place 199 ; avant : 195)** : premier essai en paliers de Parts
+    (`Bases.Hills`, version 197) refusé par le porteur (« les mêmes collines que le hub ») et retiré. Remplacé par du
+    Smooth Terrain (`tools/studio/build_base_hills.luau`, `build()`) : X ±240 à ±320 (Z −580 à −214) et derrière les
+    falaises des grottes (Z −540 à −580, X ±320) ; plat contre le muret des parcelles, collines jusqu'à ~+27 au bord du
+    vide, fond en cône renversé (−40 à −12) ; 53 063 voxels ; surface relevée : 303 Grass, 32 Ground, 25 Rock sur 360
+    points. Végétation `Bases.HillVegetation` clonée de `Hub.HillVegetation` (graine 4242) : 34 arbres, 3 sapins,
+    95 buissons, 75 fleurs, 24 rochers (584 pièces), rien à moins de 8 studs des parcelles. Recette : skill `terrain-hills`.
 - Explorer : `Workspace.Map` → `Hub`, `BattleArena` (`Lane1`…`Lane6`), `BossArena`, `Portals`, `Shops`, `Worlds`.
   Repères utiles aux systèmes futurs (emplacements, apparitions, lignes de défense) à taguer (`CollectionService`).
 - **La map construite à la main vit dans le fichier de place** (pas dans Rojo) : sauvegarder la place souvent et exporter

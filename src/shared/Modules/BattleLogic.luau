@@ -23,8 +23,19 @@ function BattleLogic.isMode(mode: unknown): boolean
 end
 
 -- Force d'un monstre posé selon sa rareté (Commun si la rareté est inconnue)
-function BattleLogic.defenderStats(rarity: string): BattleConfig.DefenderStats
-	return BattleConfig.DEFENDERS[rarity] or BattleConfig.DEFENDERS.Common
+-- Stats d'un monstre posé de rareté `rarity` au niveau `level` (1 par défaut, borné à 1..LEVEL_MAX)
+function BattleLogic.defenderStats(rarity: string, level: number?): BattleConfig.DefenderStats
+	local base = BattleConfig.DEFENDERS[rarity] or BattleConfig.DEFENDERS.Common
+	local rules = BattleConfig.DEFENDER_LEVEL
+	local steps = math.clamp(math.floor(level or 1), 1, rules.LEVEL_MAX) - 1
+	if steps == 0 then
+		return base
+	end
+	return {
+		damage = base.damage * (1 + rules.DAMAGE_PER_LEVEL * steps + rules.DAMAGE_PER_LEVEL_SQ * steps * steps),
+		range = base.range + rules.RANGE_PER_LEVEL * steps,
+		cooldown = base.cooldown * (1 - rules.COOLDOWN_PER_LEVEL * steps),
+	}
 end
 
 -- Dégâts réellement infligés à un ennemi de résistance `armor` (part ignorée, plafonnée à ARMOR_MAX)

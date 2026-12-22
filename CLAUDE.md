@@ -423,6 +423,41 @@ boss passe ; campagne reprise à la vague sauvegardée ; plus d'invite « Défen
   pendant la partie, boss annoncé à 110 s, défaite -> résultat + « Rejouer » (refusé sans défenseur) ; « Quitter » ;
   aucune erreur. Non testé : capacités des 4 autres boss, paliers de 10 vagues, butin rare, inactivité, plusieurs
   joueurs, effets visuels à l'écran. Équilibrage : le boss (vitesse × 0.55) marche ~35 s avant d'être à portée.
+- **Niveaux des monstres + courbe recalibrée (22/12/2026, « Simulation + niveaux » validé par le porteur)** — code fait,
+  **testé en Play via le MCP (à valider par le porteur)** : prise de la base 1, entraînement refusé loin du mécanicien,
+  sans assez de pièces, sans assez de captures, avec un nombre, un id inconnu ou trop long (aucune pièce débitée) ; Wyrm
+  niv. 2 accordé (2 500 pièces) ; niveaux envoyés au champ de bataille, monstre déjà posé mis à jour après entraînement ;
+  fenêtre « Entraînement » affichée (11 espèces) ; vague de campagne lancée ; aucune erreur. Non testé : niveaux élevés
+  (le menu Test donne 1 capture par espèce), sauvegarde réelle :
+  - **Simulateur** `Modules/BattleSim` (pur, reproduit `EnemyRuntime`, les tirs et les deux modes sur la géométrie des
+    bases) ; `lune run tools/sim/battle_sim` (tableau des compositions), `lune run tools/sim/calibrate` (recherche de
+    réglages en grille sur des objectifs).
+  - **Niveau par espèce** (1 à 10, champ `monsterLevels`, sans migration) : acheté au **mécanicien de sa base**
+    (`RequestMonsterUpgrade(monsterId)`, `BaseService` : propriétaire, ≤ 25 studs du mécanicien, espèce capturée,
+    captures du bestiaire ≥ seuil de `MonsterLevelConfig.CAPTURES`, pièces `BASE_COST × 1,5^(niv − 1)`, débit limité).
+    Bonus (`BattleConfig.DEFENDER_LEVEL`) : dégâts × (1 + 0,1·s + 0,07·s²), recharge −3 %/niv., portée +1/niv.
+    (s = niveau − 1 ; × 1,9 au niveau 4, × 4,1 au niveau 7, × 7,6 au niveau 10). Les monstres déjà posés montent de niveau tout de suite.
+    Fenêtre du mécanicien : section « Entraînement » ; choix d'un socle : niveau et stats affichés.
+  - **Courbe** : PV = 30 × (1 + 0,03·(v − 1)) × 1,03^(v − 1), vitesse +4 %/vague ; Commun / Peu commun / Rare
+    renforcés (8 / 12 / 17 dégâts) ; boss : PV × 1 à la vague 1 jusqu'à × 40 à la vague 31, montée en t²
+    (`BOSS_HP_RAMP_POWER`), vitesse × 0,8 (au lieu de 0,55).
+  - **Objectifs verrouillés par la CI** (simulation à graine fixe) : 1 Commun niv. 1 → vague 3 à 6 (mesuré 3) ;
+    Commun + Peu commun + Rare niv. 3 → 8 à 13 (12) ; forêt complète niv. 5 → 27 à 34 (34) ; niv. 10 → 55 à 66 (58).
+    Infini (simulé) : forêt niv. 5 ≈ 14 min, niv. 10 ≈ 23 min. Changer une formule = relancer `calibrate`.
+
+### Équilibrage « 10 h de jeu », étape 1 (22/12/2026, plan validé : [`docs/progression-plan.md`](docs/progression-plan.md)) — testé en Play, **à valider par le porteur**
+- **Pièces** : Légendaire 250, Mythique 400, Secret 1 500 ; `ZoneDef.coinMultiplier` (Forêt × 1, Désert × 2,5) multiplie
+  chaque capture et le bonus d'événement. Désert : 1 500 pièces + 40 captures.
+- **Îles à débloquer** (`WorldAreaDef.unlock`) : Bois sombre à 60 captures totales, Arbre-mère à 200. Aucun champ de
+  sauvegarde (calculé depuis `totalCaptures`). On peut s'y promener, mais ses monstres (attribut `RequiredCaptures`) ne
+  s'accrochent pas : refus serveur (`ZoneService.canHook`), visée rouge « 🔒 N captures » (attribut joueur `TotalCaptures`).
+- **Réapparition par île** (`WorldAreaDef.spawnInterval`) : 90 s à l'Arbre-mère, divisé par le nombre de joueurs sur l'île.
+- **Défaite en campagne** : reprise juste après le dernier palier de 10 vagues (`BattleRewards.checkpointWave`), plus à la vague 1.
+- **Corrigé** : les Ruines et l'Arbre-mère n'avaient aucun monstre (la roche sous ces îles, à la hauteur du sol d'une île
+  plus basse, était prise pour un obstacle). `MonsterService.standsOnGround` compare chaque pièce au sol de son île.
+- Vérifié en Play (MCP, 1 joueur, à valider par le porteur) : refus et ouverture à 60 / 200 captures, gains exacts,
+  4 îles peuplées, réapparition en 90 s, défaite à la vague 3 -> vague 1. Non testé en jeu : défaite au-delà de la
+  vague 10 (test Lune seulement), plusieurs joueurs, affichage du cadenas de visée, Désert (absent de la map).
 
 ### Bases individuelles + mécanicien (demande du 21/12/2026) — plan global et base **validés**, **chantier terminé et validé** (étapes 1 à 7, 21/12/2026)
 Méthode imposée par le porteur : analyse → plan global → base détaillée → 1 base construite → améliorations →
@@ -433,7 +468,7 @@ reproduction → tests ; **attendre la validation à chaque étape**. Remplace l
   −316 / −334, jamais sur la route), base Z −271…−241 avec atelier du mécanicien au coin ouest, promenade existante (Y 8.2).
   Îlot à agrandir, `LobbyConfig.HUB_AREA` à repousser vers Z −560.
 - Niveaux 1 à 8 = 1 à 8 socles utilisables ; prix proposés (pièces, niveaux 2 à 8) : 250, 800, 2 000, 5 000, 12 000,
-  28 000, 60 000. Attribution automatique de la base à l'arrivée ; propriétaire décidé par le serveur seul
+  28 000, 60 000. Attribution automatique de la base à l'arrivée (remplacée le 22/12/2026 par la prise de base par le joueur) ; propriétaire décidé par le serveur seul
   (`RequestBaseUpgrade` sans argument) ; champs de sauvegarde prévus `baseLevel`, `basePlacements`.
 - Architecture prévue : `BaseConfig` + `BaseLogic` (purs, testés), `BaseService`, `BattleService` adapté, `BaseController`,
   `UI/BaseUpgradePanel`. Proposé (non tranché) : monstres posés plafonnés à 12 studs ; mode Campagne = chantier séparé.
@@ -488,6 +523,20 @@ reproduction → tests ; **attendre la validation à chaque étape**. Remplace l
   pont à la promenade, base 1 (escalier, mécanicien, marches avant, champ, grotte), promenade entière jusqu'à la base 8
   (escalier, socles, grotte) ; base 1 attribuée au joueur, campagne lancée sur sa voie (vague 1, 5 ennemis) ; aucune
   erreur.
+- **Collines autour des bases (22/12/2026, version de place 199)** : à la demande du porteur, « les mêmes collines que le
+  hub » : Smooth Terrain de chaque côté des parcelles (X ±240 à ±320) et derrière les falaises (Z −540 à −580), herbe
+  animée / sol / roche, ~53 000 voxels, plus `Bases.HillVegetation` (clones de `Hub.HillVegetation` : 34 arbres, 3 sapins,
+  95 buissons, 75 fleurs, 24 rochers ; 584 pièces). Outil `tools/studio/build_base_hills.luau`, recette dans le skill
+  `terrain-hills`. Un premier essai en paliers de Parts a été refusé et retiré.
+- **Prise de base par le joueur (22/12/2026, demande du porteur : « le joueur peut locker une base pour lui »)** : plus
+  d'attribution automatique à l'arrivée. Invite « Prendre cette base » (attribut `BaseAction` = `Claim`, maintien 0,5 s)
+  sous l'arche d'entrée de chaque base libre (repère invisible `ClaimAnchor` créé par `BaseService`, désactivé quand la base
+  est prise). Le serveur vérifie : base libre, joueur sans autre base, à moins de 20 studs. La base reste à lui jusqu'à son
+  départ ou « Libérer ma base » (bouton rouge à confirmer dans la fenêtre du mécanicien ; `RequestBaseRelease` sans
+  argument) ; niveau et monstres posés restent sauvegardés. `BaseService.Released` -> `BattleService` arrête la partie de sa
+  voie. Rejoindre un mode sans base : refus avec message. Testé en Play (1 joueur) : aucune base à l'arrivée, prise de la
+  base 3, 2e base refusée, libération avec faux arguments (base 3 « Libre »), prise de la base 4, Campagne refusée sans base
+  puis lancée, libération pendant la partie = partie arrêtée. Non testé à 2 joueurs (prise d'une base déjà prise).
 - **Étape 7 : tests multijoueur (21/12/2026, Studio « Clients and Servers », 2 joueurs, pilotés par le MCP)** : bases 1 et 2
   attribuées (enseignes Player1 / Player2), chacun ne voit que l'invite de SON mécanicien ; Player2 devant le mécanicien de
   la base 1 : amélioration avec faux arguments refusée (« Parle au mécanicien de ta base »), invite forcée et déclenchée
@@ -672,6 +721,7 @@ dev_roblox/
 ├── tools/
 │   ├── generate_sounds.py  # Synthèse des effets sonores : py tools/generate_sounds.py assets/sounds
 │   ├── studio/build_base.luau # Générateur des bases individuelles (lancé dans Studio via le MCP, hors Rojo)
+│   ├── studio/build_base_hills.luau # Collines en Smooth Terrain + végétation autour des bases (skill terrain-hills)
 │   └── blender/
 │       ├── generate_monsters.py   # Modèles lisses des monstres (ancien style, Blender en ligne de commande)
 │       ├── build_falotin.py       # Falotin (monstre voxel) : modèle, rendus, animation Blender
@@ -679,6 +729,8 @@ dev_roblox/
 │       ├── export_monster_mesh.py # Modèle voxel .blend -> maillages par articulation + atlas cuit (.glb)
 │       └── make_monster_mesh_data.py # ids publiés -> World/MonsterMeshData.luau
 ├── docs/map-log.md        # Journal détaillé du chantier « Map » (sorti de ce fichier)
+├── docs/progression-plan.md # Plan de progression sur 10 h (zones, prix, monstres, mutations)
+├── tools/sim/             # Simulateur d'équilibrage du champ de bataille (Lune) : battle_sim, calibrate
 ├── tests/run.luau          # Tests de la logique pure (Lune) : probabilités du gacha, pity, tirage pondéré
 └── src/
     ├── server/                         # -> ServerScriptService.Server
@@ -774,6 +826,7 @@ dev_roblox/
         │   ├── GachaConfig.luau        # Bannières, poids, pity, fragments (module pur, testé)
         │   ├── LobbyConfig.luau        # Camp : position, portails, autel, tableau, zone sûre
         │   ├── BaseConfig.luau         # Bases individuelles : niveaux, prix, décors (pur, testé)
+        │   ├── MonsterLevelConfig.luau # Niveaux des espèces au champ de bataille : captures et prix (pur, testé)
         │   ├── BattleConfig.luau       # Champ de bataille (commun) : types d'ennemis, formules, force des monstres (pur)
         │   ├── CampaignConfig.luau     # Mode Campagne : vagues, boss de fin de vague (pur)
         │   ├── InfiniteConfig.luau     # Mode Infini : niveau, apparitions, boss à intervalle (pur)
@@ -802,6 +855,8 @@ dev_roblox/
             ├── EventLogic.luau         # Règles des événements : édition en cours, bonus, paliers (pur, testé)
             ├── BattleDifficulty.luau   # Difficulté des deux modes (pur, testé)
             ├── BattleRewards.luau      # Récompenses des deux modes (pur, testé)
+            ├── BattleSim.luau          # Simulation du champ de bataille pour l'équilibrage (pur, objectifs testés)
+            ├── MonsterLevelLogic.luau  # Règles des niveaux des espèces : coût, captures, réclamation (pur, testé)
             └── WeightedRandom.luau     # Tirage pondéré + probabilités exactes (spawn, gachas)
 ```
 
@@ -817,6 +872,7 @@ dev_roblox/
 | `roblox-audit` | Audit sécurité / monétisation / sauvegarde / API avant publication (rapport d'abord) — tiers, MIT |
 | `roblox-gamepasses` | Developer Products, `ProcessReceipt`, `PolicyService` — tiers, MIT |
 | `roblox-mcp` | Installation et usage du MCP Roblox Studio — tiers, MIT |
+| `terrain-hills` | Collines « comme au hub » en Smooth Terrain + végétation clonée de `Hub.HillVegetation` (outil `tools/studio/build_base_hills.luau`, pièges : décalage d'affichage de 2, `task.wait` avant les rayons) |
 | `map-building` | Chantier Map : construire / corriger des décors dans `Workspace.Map` via le MCP (avatar max, gabarits des objets, marches, écart de 0,05, tags, copie `.rbxm`, relevé des superpositions, test à pied, mise à jour de `docs/map-log.md`) |
 | `roblox-vfx` | Effets visuels (particules, Beam, Trail, lumières, Highlight) : côté client, déclenchés par le serveur, compatibles avec les effets réduits (`QualityManager`, `Emit` ignore `Enabled`), couleurs de rareté, recettes, vérification dans Studio |
 | `roblox-building` | Construire / corriger la map via le MCP : z-fighting, interstices, collisions, assets du Store, éclairage — tiers, MIT |
