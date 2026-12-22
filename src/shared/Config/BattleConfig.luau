@@ -12,6 +12,31 @@ export type DefenderStats = {
 	cooldown: number, -- secondes entre deux coups
 }
 
+-- Capacité d'un ennemi ou d'un boss (règles : Modules/EnemyAbilities ; appliquée par Battle/EnemyRuntime).
+-- N'agit que sur le camp ennemi ou sur la base : les monstres posés ne sont JAMAIS touchés.
+--   Armor  : toutes les `every` s, résistance + `amount` pendant `duration` s
+--   Summon : toutes les `every` s, `count` sbires `minion` ("Normal" par défaut) à `amount` × leurs PV, devant lui
+--   Phase  : toutes les `every` s, intouchable (non ciblable) pendant `duration` s
+--   Regen  : rend `amount` × ses PV max par seconde
+--   Rush   : toutes les `every` s, vitesse × `amount` pendant `duration` s
+--   Split  : à sa mort, se divise en `count` ennemis `minion` à `amount` × ses PV max
+--   Guard  : résistance + `amount` pour les autres ennemis à moins de `radius` studs (ne se cumule pas)
+--   Poison : s'il atteint la base, elle perd `amount` PV/s pendant `duration` s (un nouveau poison prolonge)
+--   Heal   : toutes les `every` s, rend `amount` × leurs PV max aux ennemis (hors boss) à moins de `radius` studs
+--   Court  : toutes les `every` s, appelle `count` `minion` devant lui (`amount` × ses PV max chacun) ; ceux encore en
+--            vie `duration` s plus tard sont absorbés et lui rendent chacun `heal` × ses PV max
+export type EnemyAbility = {
+	kind: string,
+	every: number,
+	duration: number,
+	amount: number,
+	count: number,
+	text: string, -- description affichée
+	minion: string?,
+	radius: number?,
+	heal: number?,
+}
+
 -- Type d'ennemi : multiplicateurs appliqués aux stats de base de la vague / du niveau
 export type EnemyKind = {
 	displayName: string,
@@ -22,6 +47,8 @@ export type EnemyKind = {
 	size: number,
 	color: { number }, -- RGB
 	neon: boolean, -- halo lumineux (élite, trésor)
+	model: string?, -- modèle voxel de EnemyModelConfig (sinon : simple cube de couleur)
+	ability: EnemyAbility?,
 }
 
 local BattleConfig = {
@@ -114,6 +141,128 @@ local BattleConfig = {
 			color = { 255, 210, 60 },
 			neon = true,
 		}),
+
+		-- ===== Slimes : ennemis des 15 premières vagues de la Campagne (CampaignConfig.OPENING) =====
+		RedSlime = table.freeze({
+			displayName = "Slime rouge",
+			hpMult = 0.75,
+			speedMult = 1,
+			damageMult = 1,
+			armorBonus = 0,
+			size = 3.2,
+			color = { 214, 48, 58 },
+			neon = false,
+			model = "RedSlime",
+			ability = table.freeze({
+				kind = "Split",
+				every = 0,
+				duration = 0,
+				amount = 0.2,
+				count = 2,
+				minion = "RedMini",
+				text = "Division : éclaté, il se sépare en deux mini-slimes",
+			}),
+		}),
+		RedMini = table.freeze({
+			displayName = "Mini-slime rouge",
+			hpMult = 0.2,
+			speedMult = 1.15,
+			damageMult = 1,
+			armorBonus = 0,
+			size = 1.7,
+			color = { 232, 84, 90 },
+			neon = false,
+			model = "RedMini",
+		}),
+		YellowSlime = table.freeze({
+			displayName = "Slime éclair",
+			hpMult = 0.55,
+			speedMult = 1.25,
+			damageMult = 1,
+			armorBonus = 0,
+			size = 2.6,
+			color = { 236, 208, 40 },
+			neon = false,
+			model = "YellowSlime",
+			ability = table.freeze({
+				kind = "Rush",
+				every = 3,
+				duration = 1,
+				amount = 2.2,
+				count = 0,
+				text = "Ruée : fonce d'un coup par moments",
+			}),
+		}),
+		BlueSlime = table.freeze({
+			displayName = "Slime blindé",
+			hpMult = 1.9,
+			speedMult = 0.75,
+			damageMult = 2,
+			armorBonus = 0.15,
+			size = 4,
+			color = { 34, 62, 160 },
+			neon = false,
+			model = "BlueSlime",
+			ability = table.freeze({
+				kind = "Guard",
+				every = 0,
+				duration = 0,
+				amount = 0.25,
+				count = 0,
+				radius = 12,
+				text = "Rempart : les slimes proches de lui subissent moins de dégâts",
+			}),
+		}),
+		GreenSlime = table.freeze({
+			displayName = "Slime toxique",
+			hpMult = 1.1,
+			speedMult = 0.95,
+			damageMult = 1,
+			armorBonus = 0.05,
+			size = 3.2,
+			color = { 70, 168, 50 },
+			neon = false,
+			model = "GreenSlime",
+			ability = table.freeze({
+				kind = "Poison",
+				every = 0,
+				duration = 3,
+				amount = 1,
+				count = 0,
+				text = "Venin : s'il atteint la base, il l'empoisonne quelques secondes",
+			}),
+		}),
+		PurpleSlime = table.freeze({
+			displayName = "Slime régénérant",
+			hpMult = 1.2,
+			speedMult = 0.85,
+			damageMult = 1,
+			armorBonus = 0,
+			size = 2.9,
+			color = { 98, 44, 178 },
+			neon = false,
+			model = "PurpleSlime",
+			ability = table.freeze({
+				kind = "Heal",
+				every = 2.5,
+				duration = 0,
+				amount = 0.12,
+				count = 0,
+				radius = 14,
+				text = "Onde de vie : soigne régulièrement les slimes autour de lui",
+			}),
+		}),
+		Courtier = table.freeze({
+			displayName = "Slime de la cour",
+			hpMult = 0.6,
+			speedMult = 1,
+			damageMult = 1,
+			armorBonus = 0,
+			size = 2.2,
+			color = { 50, 190, 170 },
+			neon = false,
+			model = "Courtier",
+		}),
 	} :: { [string]: EnemyKind }),
 
 	-- Force d'un monstre posé au niveau 1, selon sa rareté. Les monstres posés ne prennent jamais de dégâts.
@@ -141,9 +290,8 @@ local BattleConfig = {
 
 	-- Serveur
 	STATE_THROTTLE = 0.25, -- envoi de l'état au joueur au plus tous les … secondes
-	LEAVE_DISTANCE = 220, -- au-delà de cette distance à sa base (studs), le joueur quitte sa voie…
-	LEAVE_GRACE = 5, -- … après ce délai (secondes)
 	PROMPT_DISTANCE = 12,
+	RETURN_DISTANCE = 220, -- « Quitter » ne ramène au point de départ que si le joueur est à moins de N studs de sa base
 }
 
 return table.freeze(BattleConfig)

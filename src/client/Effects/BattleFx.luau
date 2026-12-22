@@ -3,6 +3,7 @@
 -- - Destruction d'une base (BattleEvent "BaseDestroyed", vu par tous les joueurs proches) : éclair, cubes de débris
 --   projetés, base masquée localement (LocalTransparencyModifier) jusqu'à "BaseRebuilt".
 -- - Reconstruction : la base réapparaît avec quelques cubes qui montent.
+-- - Effets des slimes (EnemyVisualsController) : gerbe de cubes, onde au sol, bulles de poison sur une base.
 -- Effets réduits (QualityManager) : moins de cubes. Rien au-delà de MAX_DISTANCE de la caméra.
 
 local Debris = game:GetService("Debris")
@@ -86,6 +87,78 @@ function BattleFx.baseRebuilt(base: BasePart)
 			{ Position = start + Vector3.new(0, 8, 0), Transparency = 1 }
 		):Play()
 		Debris:AddItem(piece, 0.9)
+	end
+end
+
+-- Gerbe de `count` cubes lumineux (slime éclaté, capacité)
+function BattleFx.burst(position: Vector3, color: Color3, count: number, size: number, speed: number)
+	if not nearCamera(position) then
+		return
+	end
+	local random = Random.new()
+	for _ = 1, QualityManager.burstCount(count) do
+		local piece = cube(position, size * random:NextNumber(0.6, 1.3), color, random:NextNumber() < 0.5)
+		piece.Anchored = false
+		piece.AssemblyLinearVelocity = Vector3.new(
+			random:NextNumber(-1, 1) * speed,
+			random:NextNumber(0.6, 1.6) * speed,
+			random:NextNumber(-1, 1) * speed
+		)
+		piece.AssemblyAngularVelocity = random:NextUnitVector() * 8
+		piece.Parent = Workspace
+		TweenService:Create(piece, TweenInfo.new(0.7), { Size = Vector3.one * 0.05 }):Play()
+		Debris:AddItem(piece, 0.7)
+	end
+end
+
+-- Onde qui s'étend au sol jusqu'à `radius` studs
+function BattleFx.wave(ground: Vector3, color: Color3, radius: number)
+	if not nearCamera(ground) then
+		return
+	end
+	local disc = Instance.new("Part")
+	disc.Shape = Enum.PartType.Cylinder
+	disc.Size = Vector3.new(0.12, 1, 1)
+	disc.CFrame = CFrame.new(ground + Vector3.new(0, 0.2, 0)) * CFrame.Angles(0, 0, math.pi / 2)
+	disc.Color = color
+	disc.Material = Enum.Material.Neon
+	disc.Transparency = 0.4
+	disc.Anchored = true
+	disc.CanCollide = false
+	disc.CanTouch = false
+	disc.CanQuery = false
+	disc.CastShadow = false
+	disc.Parent = Workspace
+	TweenService:Create(
+		disc,
+		TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		{ Size = Vector3.new(0.12, radius * 2, radius * 2), Transparency = 1 }
+	):Play()
+	Debris:AddItem(disc, 0.7)
+end
+
+-- Bulles de poison qui montent d'une base
+function BattleFx.bubble(base: BasePart, color: Color3)
+	if not nearCamera(base.Position) then
+		return
+	end
+	local random = Random.new()
+	for _ = 1, QualityManager.burstCount(3) do
+		local start = (base.CFrame * CFrame.new(
+			random:NextNumber(-0.5, 0.5) * base.Size.X,
+			base.Size.Y / 2,
+			random:NextNumber(-0.5, 0.5) * base.Size.Z
+		)).Position
+		local piece = cube(start, random:NextNumber(0.4, 0.9), color, true)
+		piece.Anchored = true
+		piece.Transparency = 0.2
+		piece.Parent = Workspace
+		TweenService:Create(
+			piece,
+			TweenInfo.new(1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+			{ Position = start + Vector3.new(0, 5, 0), Transparency = 1 }
+		):Play()
+		Debris:AddItem(piece, 1.1)
 	end
 end
 

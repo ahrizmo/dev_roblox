@@ -110,9 +110,19 @@ function BattleDifficulty.bossHpMult(start: number, finish: number, ramp: number
 	return start + (finish - start) * t ^ power
 end
 
-local function bossSpec(familyIndex: number, w: number, hpMult: number, speedMult: number, damage: number): EnemySpec
+-- Famille n° `index` de la rotation commune (on recommence après la dernière)
+local function rotatingFamily(index: number): BossConfig.BossFamily
 	local families = BossConfig.FAMILIES
-	local family = families[(familyIndex - 1) % #families + 1]
+	return families[(index - 1) % #families + 1]
+end
+
+local function bossSpec(
+	family: BossConfig.BossFamily,
+	w: number,
+	hpMult: number,
+	speedMult: number,
+	damage: number
+): EnemySpec
 	local base = BattleDifficulty.baseStats(w)
 	return {
 		kind = "Boss",
@@ -142,24 +152,55 @@ function BattleDifficulty.campaignSpawnInterval(wave: number): number
 	)
 end
 
+-- Types possibles à la vague : slimes pendant l'ouverture, puis les types habituels
+function BattleDifficulty.campaignKindWeights(wave: number): { KindWeight }
+	local opening = CampaignConfig.OPENING
+	return if wave <= opening.LAST_WAVE then opening.KIND_WEIGHTS else CampaignConfig.KIND_WEIGHTS
+end
+
+-- Type d'ennemi rencontré pour la première fois à cette vague de l'ouverture (annonce au joueur), ou nil
+function BattleDifficulty.campaignNewKind(wave: number): string?
+	for _, entry in CampaignConfig.OPENING.KIND_WEIGHTS do
+		if entry.from == wave then
+			return entry.kind
+		end
+	end
+	return nil
+end
+
 -- Ennemis de la vague (hors boss), dans l'ordre d'apparition
 function BattleDifficulty.campaignWave(wave: number, rng: () -> number): { EnemySpec }
 	local list = {}
+	local weights = BattleDifficulty.campaignKindWeights(wave)
 	for _ = 1, BattleDifficulty.campaignCount(wave) do
-		local kind = BattleDifficulty.pickKind(CampaignConfig.KIND_WEIGHTS, wave, rng())
+		local kind = BattleDifficulty.pickKind(weights, wave, rng())
 		table.insert(list, BattleDifficulty.enemy(kind, wave))
 	end
 	return list
 end
 
--- Famille du boss de la vague : change toutes les BOSS_FAMILY_EVERY vagues, puis recommence
+-- Rang du boss de la vague dans la rotation (hors ouverture) : change toutes les BOSS_FAMILY_EVERY vagues, puis recommence
 function BattleDifficulty.campaignBossIndex(wave: number): number
 	return math.floor((wave - 1) / CampaignConfig.BOSS_FAMILY_EVERY) + 1
 end
 
+local function campaignFamily(wave: number): BossConfig.BossFamily
+	local opening = CampaignConfig.OPENING
+	if wave <= opening.LAST_WAVE then
+		for i = #opening.BOSSES, 1, -1 do
+			local entry = opening.BOSSES[i]
+			local family = BossConfig.get(entry.family)
+			if wave >= entry.from and family then
+				return family
+			end
+		end
+	end
+	return rotatingFamily(BattleDifficulty.campaignBossIndex(wave))
+end
+
 function BattleDifficulty.campaignBoss(wave: number): EnemySpec
 	return bossSpec(
-		BattleDifficulty.campaignBossIndex(wave),
+		campaignFamily(wave),
 		wave,
 		BattleDifficulty.bossHpMult(
 			CampaignConfig.BOSS_HP_MULT_START,
@@ -208,7 +249,7 @@ function BattleDifficulty.infiniteBoss(level: number, rank: number): EnemySpec
 	local effective = math.min(InfiniteConfig.LEVEL_MAX, level + rank * InfiniteConfig.BOSS_RANK_LEVELS)
 	local wave = BattleDifficulty.infiniteWave(effective)
 	return bossSpec(
-		rank,
+		rotatingFamily(rank),
 		wave,
 		BattleDifficulty.bossHpMult(
 			InfiniteConfig.BOSS_HP_MULT_START,

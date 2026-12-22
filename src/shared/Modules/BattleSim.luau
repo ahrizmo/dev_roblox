@@ -7,8 +7,8 @@
 local BattleConfig = require(script.Parent.Parent.Config.BattleConfig)
 local BattleDifficulty = require(script.Parent.BattleDifficulty)
 local BattleLogic = require(script.Parent.BattleLogic)
-local BossConfig = require(script.Parent.Parent.Config.BossConfig)
 local CampaignConfig = require(script.Parent.Parent.Config.CampaignConfig)
+local EnemyAbilities = require(script.Parent.EnemyAbilities)
 local InfiniteConfig = require(script.Parent.Parent.Config.InfiniteConfig)
 local MutationLogic = require(script.Parent.MutationLogic)
 
@@ -44,6 +44,7 @@ type SimEnemy = {
 	abilityTimer: number,
 	abilityLeft: number,
 	status: MutationLogic.Status,
+	court: { SimEnemy }, -- sujets appelés par un roi (Court)
 }
 
 type SimSlot = { stats: Defender, progress: number, lateral: number, cooldown: number }
@@ -53,6 +54,7 @@ type Sim = {
 	slots: { SimSlot },
 	enemies: { SimEnemy },
 	baseHp: number,
+	poison: EnemyAbilities.Poison,
 	destroyed: boolean,
 	kills: number,
 }
@@ -74,7 +76,15 @@ local function newSim(defenders: { Defender }, geometry: Geometry?): Sim
 		end
 		table.insert(slots, { stats = stats, progress = spot.progress, lateral = spot.lateral, cooldown = 0 })
 	end
-	return { geometry = geo, slots = slots, enemies = {}, baseHp = BattleConfig.BASE_HP, destroyed = false, kills = 0 }
+	return {
+		geometry = geo,
+		slots = slots,
+		enemies = {},
+		baseHp = BattleConfig.BASE_HP,
+		poison = EnemyAbilities.newPoison(),
+		destroyed = false,
+		kills = 0,
+	}
 end
 
 local function spawn(sim: Sim, spec: BattleDifficulty.EnemySpec, progress: number?, minionWave: number?): SimEnemy
@@ -88,27 +98,43 @@ local function spawn(sim: Sim, spec: BattleDifficulty.EnemySpec, progress: numbe
 		abilityTimer = 0,
 		abilityLeft = 0,
 		status = MutationLogic.newStatus(),
+		court = {},
 	}
-	if spec.boss then
-		local family = BossConfig.get(spec.family) :: BossConfig.BossFamily
-		enemy.abilityTimer = family.ability.every
+	local ability = EnemyAbilities.of(spec)
+	if ability then
+		enemy.abilityTimer = ability.every
 	end
 	table.insert(sim.enemies, enemy)
 	return enemy
 end
 
 local function stepAbility(sim: Sim, enemy: SimEnemy, dt: number)
-	local family = BossConfig.get(enemy.spec.family)
-	if family == nil then
+	local ability = EnemyAbilities.of(enemy.spec)
+	if ability == nil then
 		return
 	end
-	local ability = family.ability
 	if ability.kind == "Regen" then
 		enemy.hp = math.min(enemy.maxHp, enemy.hp + enemy.maxHp * ability.amount * dt)
 		return
 	end
 	if enemy.abilityLeft > 0 then
 		enemy.abilityLeft = math.max(0, enemy.abilityLeft - dt)
+		if enemy.abilityLeft == 0 and ability.kind == "Court" then
+			local absorbed = 0
+			for _, courtier in enemy.court do
+				local index = table.find(sim.enemies, courtier)
+				if courtier.alive and index then
+					courtier.alive = false
+					table.remove(sim.enemies, index)
+					absorbed += 1
+				end
+			end
+			table.clear(enemy.court)
+			EnemyAbilities.absorb(enemy :: any, absorbed, ability)
+		end
+		return
+	end
+	if ability.every <= 0 then
 		return
 	end
 	enemy.abilityTimer -= dt
@@ -116,68 +142,59 @@ local function stepAbility(sim: Sim, enemy: SimEnemy, dt: number)
 		return
 	end
 	enemy.abilityTimer = ability.every
-	if ability.kind == "Summon" then
+	if ability.kind == "Heal" then
+		EnemyAbilities.heal(enemy :: any, sim.enemies :: any, ability)
+		return
+	end
+	if ability.kind == "Summon" or ability.kind == "Court" then
 		for i = 1, ability.count do
 			if #sim.enemies >= BattleConfig.MAX_ENEMIES_PER_LANE then
 				break
 			end
-			local spec = BattleDifficulty.enemy("Normal", enemy.minionWave)
-			spec.hp = math.max(1, math.floor(spec.hp * ability.amount + 0.5))
-			spawn(sim, spec, math.min(sim.geometry.length - 1, enemy.progress + enemy.spec.size / 2 + i * 2.5))
+			local spec = if ability.kind == "Court"
+				then EnemyAbilities.courtier(enemy :: any, ability)
+				else EnemyAbilities.minion(ability, enemy.minionWave)
+			local minion = spawn(sim, spec, EnemyAbilities.minionProgress(enemy :: any, i, sim.geometry.length))
+			if ability.kind == "Court" then
+				table.insert(enemy.court, minion)
+			end
 		end
-	elseif ability.duration > 0 then
+	end
+	if ability.duration > 0 then
 		enemy.abilityLeft = ability.duration
 	end
-end
-
-local function abilityKind(enemy: SimEnemy): string?
-	if enemy.spec.boss and enemy.abilityLeft > 0 then
-		local family = BossConfig.get(enemy.spec.family)
-		return if family then family.ability.kind else nil
-	end
-	return nil
-end
-
-local function currentSpeed(enemy: SimEnemy): number
-	if abilityKind(enemy) == "Rush" then
-		local family = BossConfig.get(enemy.spec.family) :: BossConfig.BossFamily
-		return enemy.spec.speed * family.ability.amount
-	end
-	return enemy.spec.speed
-end
-
-local function currentArmor(enemy: SimEnemy): number
-	if abilityKind(enemy) == "Armor" then
-		local family = BossConfig.get(enemy.spec.family) :: BossConfig.BossFamily
-		return enemy.spec.armor + family.ability.amount
-	end
-	return enemy.spec.armor
 end
 
 -- Un pas de simulation (même ordre que BattleService.stepLane : capacités, déplacement et fuites, tirs, nettoyage).
 -- Renvoie les ennemis éliminés pendant ce pas.
 local function step(sim: Sim, dt: number): { SimEnemy }
-	for i = #sim.enemies, 1, -1 do
-		local enemy = sim.enemies[i]
-		if enemy.alive and enemy.spec.boss then
+	for _, enemy in table.clone(sim.enemies) do
+		if enemy.alive then
 			stepAbility(sim, enemy, dt)
 		end
 	end
 	for i = #sim.enemies, 1, -1 do
 		local enemy = sim.enemies[i]
-		enemy.progress += currentSpeed(enemy) * MutationLogic.speedFactor(enemy.status, enemy.spec.boss) * dt
+		enemy.progress += EnemyAbilities.speed(enemy :: any) * MutationLogic.speedFactor(enemy.status, enemy.spec.boss) * dt
 		if enemy.progress >= sim.geometry.length then
 			table.remove(sim.enemies, i)
 			if enemy.spec.boss then
 				sim.destroyed = true
 				return {}
 			end
+			EnemyAbilities.applyLeak(sim.poison, enemy.spec)
 			sim.baseHp = math.max(0, sim.baseHp - enemy.spec.damage)
 			if sim.baseHp <= 0 then
 				sim.destroyed = true
 				return {}
 			end
 		end
+	end
+
+	sim.baseHp = math.max(0, sim.baseHp - EnemyAbilities.stepPoison(sim.poison, dt))
+	if sim.baseHp <= 0 then
+		sim.destroyed = true
+		return {}
 	end
 
 	local killed = {}
@@ -201,7 +218,7 @@ local function step(sim: Sim, dt: number): { SimEnemy }
 			x = enemy.progress,
 			z = 0,
 			progress = enemy.progress,
-			alive = enemy.alive and abilityKind(enemy) ~= "Phase",
+			alive = EnemyAbilities.isTargetable(enemy :: any),
 		}
 	end
 	for _, slot in sim.slots do
@@ -213,7 +230,9 @@ local function step(sim: Sim, dt: number): { SimEnemy }
 				slot.cooldown = slot.stats.cooldown
 				if enemy.alive then
 					local mutation = slot.stats.mutation or ""
-					local armor = if MutationLogic.ignoresArmor(mutation) then 0 else currentArmor(enemy)
+					local armor = if MutationLogic.ignoresArmor(mutation)
+						then 0
+						else EnemyAbilities.armor(enemy :: any, sim.enemies :: any)
 					local dealt = BattleLogic.applyArmor(slot.stats.damage, armor)
 					enemy.hp -= dealt
 					MutationLogic.applyHit(enemy.status, mutation, dealt)
@@ -229,6 +248,14 @@ local function step(sim: Sim, dt: number): { SimEnemy }
 	for i = #sim.enemies, 1, -1 do
 		if not sim.enemies[i].alive then
 			table.remove(sim.enemies, i)
+		end
+	end
+	for _, enemy in killed do
+		local pieces = EnemyAbilities.split(enemy :: any)
+		for i, spec in pieces do
+			if #sim.enemies < BattleConfig.MAX_ENEMIES_PER_LANE then
+				spawn(sim, spec, EnemyAbilities.splitProgress(enemy :: any, i, #pieces, sim.geometry.length))
+			end
 		end
 	end
 	sim.kills += #killed

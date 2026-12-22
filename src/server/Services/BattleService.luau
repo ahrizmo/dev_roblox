@@ -28,6 +28,7 @@ local BossConfig = require(ReplicatedStorage.Shared.Config.BossConfig)
 local CampaignMode = require(script.Parent.Parent.Battle.CampaignMode)
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local DataService = require(script.Parent.DataService)
+local EnemyAbilities = require(ReplicatedStorage.Shared.Modules.EnemyAbilities)
 local EnemyRuntime = require(script.Parent.Parent.Battle.EnemyRuntime)
 local InfiniteMode = require(script.Parent.Parent.Battle.InfiniteMode)
 local MapMode = require(script.Parent.Parent.World.MapMode)
@@ -191,7 +192,6 @@ local function resetLane(lane: Lane)
 	lane.wave = 0
 	lane.waveTotal = 0
 	lane.run = nil
-	lane.farSince = nil
 	lane.lastPosition = nil
 	lane.returnTo = nil
 end
@@ -223,9 +223,12 @@ local function release(player: Player, reason: string?, sendBack: boolean?)
 		mode.finish(lane, player)
 	end
 	local returnTo = lane.returnTo
+	-- Parti explorer pendant la partie : il reste où il est
+	local root = getRoot(player)
+	local near = root ~= nil and (root.Position - lane.base.Position).Magnitude <= BattleConfig.RETURN_DISTANCE
 	resetLane(lane)
 	if player.Parent == Players then
-		if sendBack and returnTo then
+		if sendBack and returnTo and near then
 			teleport(player, returnTo)
 		end
 		if reason then
@@ -246,6 +249,8 @@ local function buildDefender(lane: Lane, slotIndex: number, def: MonsterConfig.M
 	-- Regard tourné vers l'arrivée des ennemis (avant d'un modèle = -Z)
 	local model = MonsterBuilder.build(def, CFrame.lookAt(top, top - lane.direction), mutation)
 	CollectionService:RemoveTag(model, Constants.TAGS.GRABBABLE) -- un défenseur ne s'accroche pas au grappin
+	CollectionService:AddTag(model, Constants.TAGS.BATTLE_DEFENDER)
+	model:SetAttribute(Constants.DEFENDER_LEVEL, slot.level)
 	model.Name = `Defender_{lane.index}_{slotIndex}`
 	model.Parent = Workspace:FindFirstChild("BattleRuntime") or Workspace
 	slot.model = model
@@ -274,10 +279,10 @@ local function place(player: Player, lane: Lane, slotIndex: number, monsterId: s
 		return
 	end
 	clearSlot(slot)
+	slot.level = BaseService.monsterLevel(player, monsterId)
 	buildDefender(lane, slotIndex, def, MutationService.active(player, monsterId))
 	slot.monsterId = monsterId
 	slot.rarity = def.rarity
-	slot.level = BaseService.monsterLevel(player, monsterId)
 	slot.cooldown = 0
 	BaseService.savePlacement(player, slotIndex, monsterId)
 	sendState(player, lane)
@@ -437,7 +442,7 @@ local function fireDefenders(lane: Lane, dt: number): { Enemy }
 					slot.cooldown = stats.cooldown
 					local to = enemy.root.Position
 					battleShot:FireAllClients(from + Vector3.new(0, SHOT_HEIGHT, 0), to, slot.rarity, slot.monsterId)
-					if EnemyRuntime.hit(enemy, stats.damage, slot.mutation) then
+					if EnemyRuntime.hit(lane, enemy, stats.damage, slot.mutation) then
 						candidates[target].alive = false
 						table.insert(killed, enemy)
 					end
@@ -480,7 +485,20 @@ local function stepLane(lane: Lane, player: Player, dt: number)
 			destroyBase(lane, player)
 			return
 		end
+		if EnemyRuntime.leaked(lane, enemy) then
+			BattleNet.notice(player, "☠ Base empoisonnée ! Elle perd des PV pendant quelques secondes.")
+		end
 		lane.baseHp = math.max(0, lane.baseHp - enemy.spec.damage)
+		if lane.baseHp <= 0 then
+			destroyBase(lane, player)
+			return
+		end
+	end
+
+	local poisoned = EnemyRuntime.stepPoison(lane, dt)
+	if poisoned > 0 then
+		lane.dirty = true
+		lane.baseHp = math.max(0, lane.baseHp - poisoned)
 		if lane.baseHp <= 0 then
 			destroyBase(lane, player)
 			return
@@ -515,8 +533,8 @@ local function onHeartbeat(dt: number)
 	EnemyRuntime.flush()
 end
 
--- Une fois par seconde : voie libérée si le joueur est parti trop loin (retour au hub, mort, chute) pendant
--- LEAVE_GRACE secondes ; suivi de l'activité (déplacement) pour l'anti-farm passif du mode infini.
+-- Une fois par seconde : suivi de l'activité (déplacement) pour l'anti-farm passif du mode infini. S'éloigner ne libère
+-- pas la voie : la partie continue jusqu'à « Quitter », la libération de la base ou le départ du serveur.
 local function checkPlayers()
 	local now = os.clock()
 	for player, lane in laneOf do
@@ -527,14 +545,6 @@ local function checkPlayers()
 				lane.lastActivity = now
 			end
 			lane.lastPosition = root.Position
-		end
-		local far = root == nil or (root.Position - lane.base.Position).Magnitude > BattleConfig.LEAVE_DISTANCE
-		if not far then
-			lane.farSince = nil
-		elseif lane.farSince == nil then
-			lane.farSince = now
-		elseif now - (lane.farSince :: number) >= BattleConfig.LEAVE_GRACE then
-			release(player, "Tu t'es éloigné : ta voie du champ de bataille est libérée.")
 		end
 	end
 end
@@ -613,6 +623,7 @@ local function buildLanes()
 			phase = "",
 			phaseTimer = 0,
 			baseHp = BattleConfig.BASE_HP,
+			poison = EnemyAbilities.newPoison(),
 			enemies = {},
 			spawnTimer = 0,
 			wave = 0,
@@ -622,7 +633,6 @@ local function buildLanes()
 			run = nil,
 			dirty = false,
 			lastSent = 0,
-			farSince = nil,
 			lastActivity = 0,
 			lastPosition = nil,
 			returnTo = nil,
@@ -676,6 +686,9 @@ function BattleService.start()
 		for _, slot in lane.slots do
 			if slot.monsterId == monsterId then
 				slot.level = level
+				if slot.model then
+					slot.model:SetAttribute(Constants.DEFENDER_LEVEL, level)
+				end
 			end
 		end
 		sendState(player, lane)

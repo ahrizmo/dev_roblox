@@ -41,6 +41,12 @@ local function startWave(lane: Lane, player: Player)
 	lane.boss = nil
 	lane.phase = "Wave"
 	lane.dirty = true
+	-- Premier passage d'un nouveau slime : sa capacité est annoncée
+	local newKind = BattleDifficulty.campaignNewKind(lane.wave)
+	local def = if newKind then BattleConfig.ENEMY_KINDS[newKind] else nil
+	if def and def.ability then
+		BattleNet.notice(player, `🆕 {def.displayName} — {def.ability.text}`)
+	end
 end
 
 local function countLeft(lane: Lane): number

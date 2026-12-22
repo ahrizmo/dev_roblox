@@ -15,13 +15,34 @@ local CampaignConfig = {
 	PAUSE_BETWEEN_WAVES = 5, -- secondes entre la victoire sur le boss et la vague suivante (passable)
 	BOSS_DELAY = 2, -- secondes entre le dernier ennemi éliminé et l'arrivée du boss (annonce)
 
-	-- Types d'ennemis : poids dans la vague, à partir de la vague `from`
+	-- Types d'ennemis après l'ouverture : poids dans la vague, à partir de la vague `from`
 	KIND_WEIGHTS = table.freeze({
 		table.freeze({ kind = "Normal", weight = 60, from = 1 }),
 		table.freeze({ kind = "Fast", weight = 15, from = 3 }),
 		table.freeze({ kind = "Tank", weight = 15, from = 5 }),
 		table.freeze({ kind = "Brute", weight = 10, from = 8 }),
 		table.freeze({ kind = "Elite", weight = 3, from = 12 }),
+	}),
+
+	-- Ouverture : les vagues 1 à LAST_WAVE n'ont que des slimes (types et boss ci-dessous, à partir de la vague `from`).
+	-- Un nouveau slime toutes les deux vagues ; son grand frère est le boss ; le Roi des slimes règne dès la vague 10.
+	OPENING = table.freeze({
+		LAST_WAVE = 15,
+		KIND_WEIGHTS = table.freeze({
+			table.freeze({ kind = "RedSlime", weight = 50, from = 1 }),
+			table.freeze({ kind = "YellowSlime", weight = 18, from = 3 }),
+			table.freeze({ kind = "BlueSlime", weight = 13, from = 5 }),
+			table.freeze({ kind = "GreenSlime", weight = 12, from = 7 }),
+			table.freeze({ kind = "PurpleSlime", weight = 9, from = 9 }),
+		}),
+		BOSSES = table.freeze({
+			table.freeze({ family = "ChiefRed", from = 1 }),
+			table.freeze({ family = "ChiefYellow", from = 3 }),
+			table.freeze({ family = "ChiefBlue", from = 5 }),
+			table.freeze({ family = "ChiefGreen", from = 7 }),
+			table.freeze({ family = "ChiefPurple", from = 9 }),
+			table.freeze({ family = "TitanSlimeKing", from = 10 }),
+		}),
 	}),
 
 	-- Boss de la vague w : stats d'un ennemi normal de la vague × multiplicateurs (puis × ceux de sa famille)

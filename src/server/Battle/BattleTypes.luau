@@ -2,6 +2,7 @@
 -- Types serveur du champ de bataille (voie, ennemi, partie infinie), partagés par BattleService et Battle/*.
 
 local BattleDifficulty = require(game:GetService("ReplicatedStorage").Shared.Modules.BattleDifficulty)
+local EnemyAbilities = require(game:GetService("ReplicatedStorage").Shared.Modules.EnemyAbilities)
 local MutationLogic = require(game:GetService("ReplicatedStorage").Shared.Modules.MutationLogic)
 
 export type Slot = {
@@ -16,6 +17,7 @@ export type Slot = {
 
 export type Enemy = {
 	model: Model,
+	body: BasePart, -- partie visible principale (aspect changé par les capacités) ; = root pour un simple cube
 	root: BasePart, -- partie ancrée déplacée par le serveur (le reste du modèle y est soudé)
 	label: TextLabel,
 	spec: BattleDifficulty.EnemySpec,
@@ -27,6 +29,8 @@ export type Enemy = {
 	abilityTimer: number, -- secondes avant la prochaine capacité
 	abilityLeft: number, -- secondes restantes de la capacité active (0 = inactive)
 	status: MutationLogic.Status, -- ralentissement et brûlure en cours
+	court: { Enemy }, -- sujets appelés par un roi (capacité Court)
+	pulses: number, -- nombre de capacités instantanées déclenchées (attribut Pulse, effets côté client)
 }
 
 export type InfiniteRun = {
@@ -55,6 +59,7 @@ export type Lane = {
 	phase: string, -- voir Remotes.BattleState
 	phaseTimer: number, -- minuterie de la phase (pause, arrivée du boss, reconstruction)
 	baseHp: number,
+	poison: EnemyAbilities.Poison, -- poison en cours sur la base (slimes toxiques)
 	enemies: { Enemy },
 	spawnTimer: number,
 	-- Campagne
@@ -67,7 +72,6 @@ export type Lane = {
 	-- Suivi
 	dirty: boolean,
 	lastSent: number,
-	farSince: number?,
 	lastActivity: number, -- os.clock() de la dernière action ou du dernier déplacement du joueur
 	lastPosition: Vector3?,
 	returnTo: CFrame?, -- position du joueur quand il a rejoint (retour quand il quitte)

@@ -3,13 +3,10 @@
 -- modes. Chaque famille a un nom, une apparence (blocs voxel), des multiplicateurs de stats, une capacité spéciale et
 -- un bonus de récompense. Les capacités n'agissent que sur le camp ennemi : un boss n'attaque JAMAIS les monstres
 -- posés (ils sont invulnérables), son seul but est d'atteindre la base.
--- Capacités (appliquées par le serveur, Battle/EnemyRuntime) :
---   Armor  : toutes les `every` s, résistance + `amount` pendant `duration` s
---   Summon : toutes les `every` s, fait apparaître `count` sbires (ennemis normaux à `amount` × leurs PV) à sa hauteur
---   Phase  : toutes les `every` s, intouchable (non ciblable) pendant `duration` s
---   Regen  : rend `amount` × ses PV max par seconde
---   Rush   : toutes les `every` s, vitesse × `amount` pendant `duration` s
+-- Capacités : voir BattleConfig.EnemyAbility.
 -- Module PUR (aucune API Roblox) : chargé par les tests Lune.
+
+local BattleConfig = require(script.Parent.BattleConfig)
 
 export type BossPart = {
 	size: { number }, -- studs
@@ -18,14 +15,7 @@ export type BossPart = {
 	neon: boolean?,
 }
 
-export type BossAbility = {
-	kind: string, -- "Armor" | "Summon" | "Phase" | "Regen" | "Rush"
-	every: number,
-	duration: number,
-	amount: number,
-	count: number,
-	text: string, -- description affichée
-}
+export type BossAbility = BattleConfig.EnemyAbility
 
 export type BossFamily = {
 	id: string,
@@ -38,6 +28,7 @@ export type BossFamily = {
 	bonusFragments: number, -- fragments en plus à chaque victoire contre cette famille
 	ability: BossAbility,
 	parts: { BossPart }, -- décor du modèle, soudé au corps
+	model: string?, -- modèle voxel de EnemyModelConfig (remplace le corps et `parts`)
 }
 
 local function freezeParts(parts: { BossPart }): { BossPart }
@@ -176,16 +167,148 @@ local FAMILIES: { BossFamily } = {
 	},
 }
 
+-- Boss des 15 premières vagues de la Campagne (CampaignConfig.OPENING) : grands slimes, puis le Roi à partir de la
+-- vague 10. Hors de FAMILIES : ils n'entrent pas dans la rotation des autres vagues ni du mode Infini.
+local SLIMES: { BossFamily } = {
+	{
+		id = "ChiefRed",
+		displayName = "Grand Slime rouge",
+		color = { 214, 48, 58 },
+		size = 6.4,
+		hpMult = 1.05,
+		speedMult = 1,
+		coinMult = 1,
+		bonusFragments = 0,
+		model = "RedSlime",
+		ability = {
+			kind = "Summon",
+			every = 9,
+			duration = 0,
+			amount = 1,
+			count = 2,
+			minion = "RedMini",
+			text = "Bourgeonne : des mini-slimes se détachent de lui",
+		},
+		parts = {},
+	},
+	{
+		id = "ChiefYellow",
+		displayName = "Grand Slime éclair",
+		color = { 236, 208, 40 },
+		size = 5.2,
+		hpMult = 1.05,
+		speedMult = 0.9,
+		coinMult = 1,
+		bonusFragments = 0,
+		model = "YellowSlime",
+		ability = {
+			kind = "Rush",
+			every = 5,
+			duration = 1.2,
+			amount = 2.2,
+			count = 0,
+			text = "Grande ruée : fonce vers la base par moments",
+		},
+		parts = {},
+	},
+	{
+		id = "ChiefBlue",
+		displayName = "Grand Slime blindé",
+		color = { 34, 62, 160 },
+		size = 7,
+		hpMult = 1.1,
+		speedMult = 0.8,
+		coinMult = 1,
+		bonusFragments = 0,
+		model = "BlueSlime",
+		ability = {
+			kind = "Armor",
+			every = 7,
+			duration = 3,
+			amount = 0.4,
+			count = 0,
+			text = "Gélatine durcie : résistance accrue par moments",
+		},
+		parts = {},
+	},
+	{
+		id = "ChiefGreen",
+		displayName = "Grand Slime toxique",
+		color = { 70, 168, 50 },
+		size = 6.4,
+		hpMult = 1.1,
+		speedMult = 0.9,
+		coinMult = 1,
+		bonusFragments = 0,
+		model = "GreenSlime",
+		ability = {
+			kind = "Summon",
+			every = 9,
+			duration = 0,
+			amount = 0.5,
+			count = 1,
+			minion = "GreenSlime",
+			text = "Bouture : fait pousser des slimes toxiques devant lui",
+		},
+		parts = {},
+	},
+	{
+		id = "ChiefPurple",
+		displayName = "Grand Slime régénérant",
+		color = { 98, 44, 178 },
+		size = 5.8,
+		hpMult = 1.1,
+		speedMult = 0.9,
+		coinMult = 1,
+		bonusFragments = 0,
+		model = "PurpleSlime",
+		ability = {
+			kind = "Regen",
+			every = 0,
+			duration = 0,
+			amount = 0.01,
+			count = 0,
+			text = "Cellules immortelles : regagne des PV chaque seconde",
+		},
+		parts = {},
+	},
+	{
+		id = "TitanSlimeKing",
+		displayName = "Titan, Roi des slimes",
+		color = { 40, 120, 130 },
+		size = 8.5,
+		hpMult = 1.4,
+		speedMult = 0.85,
+		coinMult = 1.1,
+		bonusFragments = 1,
+		model = "TitanSlimeKing",
+		ability = {
+			kind = "Court",
+			every = 6,
+			duration = 6,
+			amount = 0.05,
+			count = 3,
+			minion = "Courtier",
+			heal = 0.03,
+			text = "Cour royale : appelle ses sujets, puis absorbe les survivants pour se soigner",
+		},
+		parts = {},
+	},
+}
+
 local byId: { [string]: BossFamily } = {}
-for _, family in FAMILIES do
-	byId[family.id] = family
-	table.freeze(family.ability)
-	table.freeze(family.color)
-	table.freeze(family)
+for _, list in { FAMILIES, SLIMES } do
+	for _, family in list do
+		byId[family.id] = family
+		table.freeze(family.ability)
+		table.freeze(family.color)
+		table.freeze(family)
+	end
 end
 
 local BossConfig = {
 	FAMILIES = table.freeze(FAMILIES),
+	SLIMES = table.freeze(SLIMES),
 }
 
 function BossConfig.get(id: string): BossFamily?
