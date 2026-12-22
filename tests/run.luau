@@ -40,8 +40,14 @@ local function loadModule(path: string)
 end
 
 local GachaConfig = loadModule("src/shared/Config/GachaConfig.luau")
+local PetConfig = loadModule("src/shared/Config/PetConfig.luau")
+local PetLogic = loadModule("src/shared/Modules/PetLogic.luau")
+local MountConfig = loadModule("src/shared/Config/MountConfig.luau")
+local MountLogic = loadModule("src/shared/Modules/MountLogic.luau")
+local SummonCatalog = loadModule("src/shared/Modules/SummonCatalog.luau")
 local GachaLogic = loadModule("src/shared/Modules/GachaLogic.luau")
 local PremiumConfig = loadModule("src/shared/Config/PremiumConfig.luau")
+local ShopLogic = loadModule("src/shared/Modules/ShopLogic.luau")
 local WeightedRandom = loadModule("src/shared/Modules/WeightedRandom.luau")
 local MutationConfig = loadModule("src/shared/Config/MutationConfig.luau")
 local MutationLogic = loadModule("src/shared/Modules/MutationLogic.luau")
@@ -52,14 +58,21 @@ local BattleConfig = loadModule("src/shared/Config/BattleConfig.luau")
 local BattleLogic = loadModule("src/shared/Modules/BattleLogic.luau")
 local BattleDifficulty = loadModule("src/shared/Modules/BattleDifficulty.luau")
 local BattleRewards = loadModule("src/shared/Modules/BattleRewards.luau")
+local EscapeConfig = loadModule("src/shared/Config/EscapeConfig.luau")
+local EscapeLogic = loadModule("src/shared/Modules/EscapeLogic.luau")
 local EnemyAbilities = loadModule("src/shared/Modules/EnemyAbilities.luau")
+local FeatureConfig = loadModule("src/shared/Config/FeatureConfig.luau")
 local MissionConfig = loadModule("src/shared/Config/MissionConfig.luau")
 local MissionLogic = loadModule("src/shared/Modules/MissionLogic.luau")
+local GuideConfig = loadModule("src/shared/Config/GuideConfig.luau")
+local GuideLogic = loadModule("src/shared/Modules/GuideLogic.luau")
 local EventConfig = loadModule("src/shared/Config/EventConfig.luau")
 local EventLogic = loadModule("src/shared/Modules/EventLogic.luau")
 local BaseConfig = loadModule("src/shared/Config/BaseConfig.luau")
 local BaseLogic = loadModule("src/shared/Modules/BaseLogic.luau")
 local ParkourLogic = loadModule("src/shared/Modules/ParkourLogic.luau")
+local TailMotion = loadModule("src/shared/Modules/TailMotion.luau")
+local SteerLogic = loadModule("src/shared/Modules/SteerLogic.luau")
 
 local failures = 0
 local passed = 0
@@ -143,8 +156,14 @@ for bannerId, banner in GachaConfig.BANNERS do
 		cost10 = banner.tenCostCoins,
 		extraChecks = function(b)
 			for _, item in b.items do
+				local entry = SummonCatalog.get(item.id)
+				assert(entry and entry.kind == b.kind, `objet inconnu : {item.id}`)
+				assert(entry.rarity == item.rarity, `familier inconnu ou rareté incohérente : {item.id}`)
 				assert(GachaConfig.FRAGMENT_PRICES[item.id], `pas d'échange en fragments pour {item.id}`)
-				assert(GachaConfig.DUPLICATE_FRAGMENTS[item.rarity], `pas de fragments de doublon pour {item.rarity}`)
+				assert(
+					GachaConfig.getDuplicateFragments(b, item.rarity) > 0,
+					`pas de fragments de doublon pour {item.rarity}`
+				)
 			end
 		end,
 	})
@@ -185,6 +204,30 @@ test("produits : clés et ids uniques, Étoiles entières positives", function()
 		assert(product.stars > 0 and product.stars % 1 == 0, `Étoiles invalides : {product.key}`)
 	end
 	assert(PremiumConfig.getProductById(0) == nil, "l'id 0 (produit non créé) ne doit jamais être accordé")
+end)
+test("packs : bonus calculés sur les vrais prix, rien d'annoncé s'il en manque un", function()
+	assert(next(PremiumConfig.getPackBonuses({})) == nil, "bonus annoncé sans prix")
+end)
+test("offre de la semaine : vraie réduction, vraie fin, chaque style à son tour", function()
+	local WEEK = 7 * 24 * 3600
+	local now = 1798000000
+	local seen = {}
+	for week = 0, #PremiumConfig.STYLE_ORDER - 1 do
+		local at = now + week * WEEK
+		local offer = ShopLogic.weeklyOffer(at)
+		local full = PremiumConfig.STYLES[offer.styleId].directPrice
+		assert(not seen[offer.styleId], `en offre deux fois : {offer.styleId}`)
+		seen[offer.styleId] = true
+		assert(offer.price < full and offer.price > 0 and offer.price % 1 == 0, `prix d'offre : {offer.price}`)
+		near(offer.price, full * (1 - PremiumConfig.OFFER_DISCOUNT / 100), 1, "réduction affichée")
+		assert(offer.endsAt > at and offer.endsAt - at <= WEEK, "fin hors de la semaine")
+		assert(ShopLogic.priceOf(offer.styleId, offer.endsAt - 1) == offer.price, "réduction coupée trop tôt")
+		assert(ShopLogic.priceOf(offer.styleId, offer.endsAt) == full, "réduction encore active après la fin")
+	end
+	assert(ShopLogic.priceOf("Inconnu", now) == nil, "style inconnu avec un prix")
+	assert(ShopLogic.remainingText(4 * 86400 + 19 * 3600 + 5) == "4 j 19 h", "texte en jours")
+	assert(ShopLogic.remainingText(308) == "5 min 08 s", "texte en minutes")
+	assert(ShopLogic.remainingText(-5) == "0 min 00 s", "temps négatif")
 end)
 test("chaque style est listé une fois et achetable directement", function()
 	local listed = {}
@@ -609,6 +652,19 @@ test("captures : pièces entières, croissantes avec la rareté, multipliées pa
 	end
 	assert(EconomyConfig.getCaptureReward("Common", 3, 2.5) % 1 == 0, "récompense non entière")
 end)
+test("capture parfaite : bonus croissant, plafonné, ajouté au bonus de série", function()
+	local MonsterLevelLogic = loadModule("src/shared/Modules/MonsterLevelLogic.luau")
+	local EconomyConfig = loadModule("src/shared/Config/EconomyConfig.luau")
+	assert(EconomyConfig.getPerfectBonus(0) == 0, "capture imparfaite")
+	near(EconomyConfig.getPerfectBonus(1), 0.25, 1e-9, "première parfaite")
+	near(EconomyConfig.getPerfectBonus(3), 0.35, 1e-9, "troisième parfaite")
+	near(EconomyConfig.getPerfectBonus(6), 0.5, 1e-9, "plafond atteint")
+	assert(EconomyConfig.getPerfectBonus(1000) == EconomyConfig.PERFECT_BONUS_MAX, "plafond dépassé")
+	assert(EconomyConfig.getCaptureReward("Rare", 1, 1, 0) == EconomyConfig.getCaptureReward("Rare", 1), "sans bonus")
+	assert(EconomyConfig.getCaptureReward("Rare", 1, 1, 1) == 75, "Rare parfaite : 60 + 25 %")
+	assert(EconomyConfig.getCaptureReward("Rare", 1000, 1, 1000) == 120, "série et parfaites au plafond : × 2")
+	assert(MonsterLevelLogic.captureXp("Rare", 1, 0.25) == 50, "EXP parfaite : 40 + 25 %")
+end)
 test("récompenses infinies : par type, plafonnées, réduites si inactif, boss plus généreux", function()
 	local BattleRewardConfig = loadModule("src/shared/Config/BattleRewardConfig.luau")
 	local never = function()
@@ -832,6 +888,14 @@ test("tirage du jour : 3 missions, groupes distincts, ids connus", function()
 		end
 	end
 end)
+test("Invocation en travaux : aucune mission d'invocation tirée", function()
+	for seed = 1, 300 do
+		for _, id in MissionLogic.pickDaily(seededRng(seed)) do
+			assert(MissionConfig.BY_ID[id].kind ~= "Pull" or not FeatureConfig.isWip("gacha"), "mission impossible")
+		end
+	end
+end)
+
 test("nouveau jour = nouvelles missions ; même jour = état gardé", function()
 	local day = MissionConfig.RESET_PERIOD
 	local state = MissionLogic.newState(MissionLogic.dayIndex(day * 5 + 10), seededRng(3))
@@ -1176,6 +1240,318 @@ test("parcours : checkpoints dans l'ordre, arrivée une seule fois", function()
 	check(1, 4, 1, "Skipped") -- arrivée sans les checkpoints : refusée
 	check(nil, 4, nil, "Skipped") -- arrivée depuis l'île
 	check(nil, 1, nil, "Skipped")
+end)
+
+test("magasin de grappins : un par zone, prix croissants", function()
+	local Store = loadModule("src/shared/Config/GrappleStoreConfig.luau")
+	local ids, zones, lastPrice = {}, {}, 0
+	for _, offer in Store.OFFERS do
+		assert(not ids[offer.id] and not zones[offer.zone], `doublon : {offer.id}`)
+		ids[offer.id], zones[offer.zone] = true, true
+		assert(offer.price % 1 == 0 and offer.price > lastPrice and offer.fragments > 0, `prix : {offer.id}`)
+		lastPrice = offer.price
+		assert(Store.getZoneGrapple(offer.zone) == offer.id and Store.getOffer(offer.id) == offer, offer.id)
+	end
+	assert(ids[Store.REFERENCE_GRAPPLE] and Store.getOffer("Starter") == nil)
+	assert(Store.getZoneGrapple("Inconnue") == Store.REFERENCE_GRAPPLE and Store.getZoneGrapple(nil) == "Vine")
+end)
+
+test("capture : le grappin de la zone vaut celui de référence, l'ancien est trop faible", function()
+	local CaptureLogic = loadModule("src/shared/Modules/CaptureLogic.luau")
+	local reference = { pullPower = 1.2, clickPower = 1.2, fillSpeed = 1.05 }
+	local zoneGrapple = { pullPower = 1.8, clickPower = 1.8, fillSpeed = 1.1 }
+	local own = CaptureLogic.effectivePower(zoneGrapple, zoneGrapple, reference)
+	local old = CaptureLogic.effectivePower(reference, zoneGrapple, reference)
+	local home = CaptureLogic.effectivePower(reference, reference, reference)
+	for field, value in reference do
+		assert(math.abs(own[field] - value) < 1e-9 and math.abs(home[field] - value) < 1e-9, field)
+		assert(old[field] < value, `ancien grappin : {field}`)
+	end
+end)
+
+test("familiers : liste cohérente, petits bonus, gain entier", function()
+	local seen, count, last = {}, 0, 0
+	for _, id in PetConfig.PET_ORDER do
+		local pet = PetConfig.PETS[id]
+		assert(pet and pet.id == id and not seen[id], id)
+		seen[id] = true
+		count += 1
+		assert(pet.bonus > last and pet.bonus <= 0.2, `bonus : {id}`)
+		last = pet.bonus
+	end
+	for id in PetConfig.PETS do
+		assert(seen[id], `absent de PET_ORDER : {id}`)
+		count -= 1
+	end
+	assert(count == 0)
+	local owned = { Sprig = true }
+	assert(PetLogic.bonus(owned, "Sprig", "Coins") == 0.03 and PetLogic.bonus(owned, "Sprig", "MonsterXp") == 0)
+	assert(PetLogic.bonus(owned, "Sunling", "MonsterXp") == 0, "familier non possédé")
+	assert(PetLogic.bonus({}, "", "Coins") == 0 and PetLogic.active({ Inconnu = true }, "Inconnu") == nil)
+	assert(PetLogic.apply(10, 0.03) == 11 and PetLogic.apply(1000, 0.03) == 1030, "au moins +1")
+	assert(PetLogic.apply(10, 0) == 10 and PetLogic.apply(0, 0.2) == 0)
+end)
+
+test("montures : liste cohérente, vitesses croissantes et sans risque, règles de selle", function()
+	local SprintConfig = loadModule("src/shared/Config/SprintConfig.luau")
+	local last, count = SprintConfig.SPRINT_SPEED, 0
+	for _, id in MountConfig.MOUNT_ORDER do
+		local mount = MountConfig.MOUNTS[id]
+		assert(mount and mount.id == id, id)
+		assert(PetConfig.PETS[id] == nil, `identifiant déjà pris par un familier : {id}`)
+		assert(mount.speed > last and mount.speed <= 40, `vitesse : {id}`)
+		last = mount.speed
+		count += 1
+	end
+	for _ in MountConfig.MOUNTS do
+		count -= 1
+	end
+	assert(count == 0, "MOUNT_ORDER incomplet")
+	assert(MountLogic.active({ Mossback = true }, "Mossback").speed == 28)
+	assert(MountLogic.active({}, "Mossback") == nil and MountLogic.active({ X = true }, "X") == nil)
+	local function ride(changes)
+		local context = { wantsRide = true, alive = true, sitting = false, capturing = false, onParkour = false }
+		for key, value in changes do
+			context[key] = value
+		end
+		return MountLogic.canRide(context)
+	end
+	assert(ride({}))
+	for _, key in { "sitting", "capturing", "onParkour" } do
+		assert(not ride({ [key] = true }), key)
+	end
+	assert(not ride({ wantsRide = false }) and not ride({ alive = false }))
+end)
+
+test("invocation : un seul œuf a le tirage gratuit, bannières toutes affichées", function()
+	local free, listed = 0, {}
+	for _, id in GachaConfig.BANNER_ORDER do
+		listed[id] = true
+		free += if GachaConfig.BANNERS[id].freeDaily then 1 else 0
+	end
+	for id in GachaConfig.BANNERS do
+		assert(listed[id], `bannière absente de BANNER_ORDER : {id}`)
+	end
+	assert(free == 1 and GachaConfig.BANNERS.Pets.freeDaily)
+end)
+
+-- MonsterConfig utilise des types Roblox (Vector3) : on lit seulement les ids et les vitesses dans le fichier.
+local function monsterFleeSpeeds()
+	local speeds = {}
+	local source = fs.readFile("src/shared/Config/MonsterConfig.luau")
+	for id, body in source:gmatch('\n\t\tid = "(%w+)",(.-)rootHeight') do
+		speeds[id] = tonumber(body:match("fleeSpeed = ([%d%.]+)"))
+	end
+	return speeds
+end
+
+test("fuites : chaque monstre a la sienne, et aucune pour un monstre inconnu", function()
+	local speeds = monsterFleeSpeeds()
+	local count = 0
+	for id in speeds do
+		count += 1
+		assert(EscapeConfig.get(id), `{id} : aucune méthode de fuite`)
+	end
+	assert(count == 20, `{count} monstres lus`)
+	for id, escape in EscapeConfig.ESCAPES do
+		assert(speeds[id], `{id} : monstre inconnu`)
+		assert(#escape.colors >= 2 and (escape.mode == "Run" or escape.distance.max > escape.distance.min), id)
+	end
+end)
+
+test("fuites : trajets continus, départ et arrivée au sol, vitesses rattrapables", function()
+	local speeds = monsterFleeSpeeds()
+	for id, escape in EscapeConfig.ESCAPES do
+		if escape.mode == "Arc" then
+			local previous = 0
+			for step = 0, 200 do
+				local travel = EscapeLogic.travel(escape.pose, step / 200)
+				local height = EscapeLogic.height(escape.pose, step / 200)
+				assert(travel >= previous and travel <= 1 and height >= 0 and height <= 1 + 1e-9, id)
+				-- au-delà de 60 studs / s, le client croit à une téléportation
+				local speed = (travel - previous) * escape.distance.max / (escape.duration / 200)
+				assert(speed < 40, `{id} : {speed} studs / s`)
+				previous = travel
+			end
+			assert(previous == 1 and EscapeLogic.travel(escape.pose, 0) == 0, id)
+			assert(math.abs(EscapeLogic.height(escape.pose, 0)) < 1e-9, id)
+			assert(math.abs(EscapeLogic.height(escape.pose, 1)) < 1e-9, id)
+		elseif escape.mode == "Run" then
+			local total = 0
+			for step = 0, 9999 do
+				total += (EscapeLogic.run(escape, step / 1000)) / 10000
+			end
+			assert(total <= 1.4, `{id} : {total} fois sa vitesse de fuite en moyenne`)
+			assert(speeds[id] * escape.speed < 40, id)
+		end
+	end
+end)
+
+local function guideFacts(overrides)
+	local facts = {
+		captures = 0,
+		hasBase = false,
+		placed = 0,
+		bestWave = 0,
+		baseLevel = 1,
+		monsterLevel = 1,
+		grapples = { Starter = { level = 1 } },
+	}
+	for key, value in overrides or {} do
+		facts[key] = value
+	end
+	return facts
+end
+
+test("tutoriel guidé : objectifs valides, vagues égales à celles de ZoneConfig", function()
+	local seen = {}
+	for _, step in GuideConfig.STEPS do
+		assert(not seen[step.id] and step.target >= 1 and step.reward > 0, step.id)
+		seen[step.id] = true
+		assert(
+			step.grappleId == nil or loadModule("src/shared/Config/GrappleStoreConfig.luau").getOffer(step.grappleId),
+			step.id
+		)
+		-- Un nouveau joueur ne remplit aucun objectif d'avance
+		assert(GuideLogic.progress(step, guideFacts()) < step.target, `{step.id} : déjà rempli au départ`)
+	end
+	local zones = fs.readFile("src/shared/Config/ZoneConfig.luau")
+	local desert = tonumber(zones:match("cost = 1500, requiredWave = (%d+)"))
+	assert(desert == 15 and GuideConfig.ZONE_WAVES.DESERT == desert, "vague du Désert")
+	assert(GuideConfig.STEPS[#GuideConfig.STEPS].target == desert, "dernier objectif")
+end)
+
+test("tutoriel guidé : dans l'ordre, primes versées une fois, joueur avancé rattrapé", function()
+	local start = GuideLogic.advance(0, guideFacts())
+	assert(start.done == 0 and start.reward == 0)
+	-- La vague 3 ne fait pas sauter les objectifs précédents
+	local ahead = GuideLogic.advance(0, guideFacts({ captures = 1, bestWave = 3 }))
+	assert(ahead.done == 1 and ahead.reward == GuideConfig.STEPS[1].reward)
+	assert(GuideLogic.advance(ahead.done, guideFacts({ captures = 1, bestWave = 3 })).reward == 0)
+	-- Un objectif acquis le reste (base libérée ensuite)
+	assert(GuideLogic.advance(3, guideFacts({ captures = 5 })).done == 3)
+	local total = 0
+	for _, step in GuideConfig.STEPS do
+		total += step.reward
+	end
+	local veteran = GuideLogic.advance(
+		0,
+		guideFacts({
+			captures = 99,
+			hasBase = true,
+			placed = 3,
+			bestWave = 20,
+			baseLevel = 4,
+			monsterLevel = 3,
+			grapples = { Vine = { level = 1 } },
+		})
+	)
+	assert(veteran.done == #GuideConfig.STEPS and veteran.reward == total)
+	assert(GuideLogic.current(veteran.done) == nil)
+	assert(GuideLogic.advance(veteran.done + 5, guideFacts()).reward == 0)
+end)
+
+test("queues : aucun saut après 10 h de jeu, quand le monstre démarre, s'arrête ou est accroché", function()
+	local dt, moving, hooked, phase = 1 / 60, 0, 0, 0
+	local before: { number } = {}
+	for frame = 1, 60 * 60 do
+		moving += ((if frame // 90 % 2 == 0 then 1 else 0) - moving) * dt * 8
+		hooked += ((if frame // 400 % 3 == 2 then 1 else 0) - hooked) * dt * 6
+		phase = (phase + dt * TailMotion.speed(moving)) % (2 * math.pi)
+		local state = { moving = moving, hooked = hooked, react = 0, reactProgress = 0 }
+		for i = 0, 5 do
+			local yaw = TailMotion.angles(i, 6, phase, 36000 + frame * dt, state)
+			local last = before[i + 1]
+			assert(last == nil or math.abs(yaw - last) < 0.09, `segment {i} : saut de {yaw - (last or 0)} rad`)
+			before[i + 1] = yaw
+		end
+	end
+end)
+
+test("queues : angle total borné, quel que soit le nombre de segments", function()
+	for count = 1, 8 do
+		for step = 0, 100 do
+			local progress = step / 100
+			local react = math.sin(math.pi * progress)
+			local curl, lift = 0, 0
+			for i = 0, count - 1 do
+				local yaw, pitch = TailMotion.angles(
+					i,
+					count,
+					step * 0.3,
+					step * 0.17,
+					{ moving = 0, hooked = 1, react = react, reactProgress = progress }
+				)
+				curl += yaw
+				lift += pitch
+			end
+			assert(math.abs(curl) <= TailMotion.MAX_CURL + 0.25, `{count} segments : enroulement {curl}`)
+			assert(lift >= -TailMotion.MAX_LIFT - 1e-6, `{count} segments : levée {lift}`)
+			assert(lift <= TailMotion.MAX_LIFT * TailMotion.LOWER_FACTOR + 1e-6, `{count} segments : abattue {lift}`)
+		end
+	end
+end)
+
+test("détection : à la limite du rayon, un monstre ne bascule pas entre fuite et promenade", function()
+	local alert, changes = false, 0
+	for step = 0, 2000 do
+		local now = SteerLogic.isAlert(alert, 20 + math.sin(step * 0.7) * 2, 20) -- joueur qui oscille à la limite
+		changes += if now ~= alert then 1 else 0
+		alert = now
+	end
+	assert(changes == 1 and alert, `{changes} bascules`)
+	assert(not SteerLogic.isAlert(true, 28, 20), "se calme quand le joueur s'éloigne")
+	assert(not SteerLogic.isAlert(true, 0, 0), "detectRadius nul : jamais inquiet")
+end)
+
+-- Terrain d'essai : segments bouchés décrits par une fonction (x, z) -> bouché ?
+local function steerWalk(blocked, startX: number, startZ: number, targetX: number, targetZ: number, steps: number)
+	local x, z, heading = startX, startZ, nil
+	local look = 6
+	for step = 0, steps do
+		if (targetX - x) ^ 2 + (targetZ - z) ^ 2 < 4 then
+			return true, step
+		end
+		if step % 7 == 0 then
+			heading = SteerLogic.choose(math.atan2(targetZ - z, targetX - x), heading, nil, look, function(angle)
+				for d = 0.5, look, 0.5 do
+					if blocked(x + math.cos(angle) * d, z + math.sin(angle) * d) then
+						return d - 0.5
+					end
+				end
+				return look
+			end)
+			assert(heading, "cap introuvable")
+		end
+		x += math.cos(heading) * 0.4
+		z += math.sin(heading) * 0.4
+		assert(not blocked(x, z), "entré dans un mur")
+	end
+	return false, steps
+end
+
+test("direction : contourne un mur, sort d'un coin, renonce si tout est bouché", function()
+	local wall = function(x, z)
+		return math.abs(x - 10) < 1 and math.abs(z) < 6
+	end
+	local reached = steerWalk(wall, 0, 0, 20, 0, 400)
+	assert(reached, "mur non contourné")
+	assert(SteerLogic.choose(0, nil, nil, 5, function()
+		return 5
+	end) == 0)
+	assert(SteerLogic.choose(0, nil, nil, 5, function()
+		return 0
+	end) == nil)
+	-- Acculé dans un coin (libre seulement vers l'arrière) : il repart à l'opposé au lieu de rester bloqué
+	local out = SteerLogic.choose(0, nil, nil, 5, function(angle)
+		return if math.cos(angle) < -0.5 then 5 else 0.5
+	end)
+	assert(out and math.cos(out) < -0.5)
+	-- Un cap qui vient de buter n'est pas repris
+	local other = SteerLogic.choose(0, 0, 0, 5, function()
+		return 5
+	end)
+	assert(other and math.abs(other) >= math.rad(20))
 end)
 
 print(`\n{passed} réussis, {failures} échoués`)

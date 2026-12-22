@@ -23,9 +23,9 @@ local LobbyConfig = {
 
 	-- Nouvelle map (chantier « Map », construite à la main dans Workspace.Map) : emprise du hub au sol, qui sert
 	-- de zone sûre (spawn, champ de bataille, portails, boutiques, arène des boss : aucun monstre à capturer).
-	-- Île du hub (X ±360, Z -165 à 366) + îlot du champ de bataille (jusqu'à Z -525) + îlot de l'arène des boss
-	-- (jusqu'à X 580), reliés par des ponts (version de place 123).
-	HUB_AREA = table.freeze({ minX = -370, maxX = 585, minZ = -560, maxZ = 375, maxY = 100 }), -- Z −560 : fond des bases
+	-- Port-Écaille (tortue géante : carapace X ±210, nageoires X ±350, tête jusqu'à Z 420) + îlot des bases
+	-- (jusqu'à Z -560) + pont vers la Dimension (jusqu'à X 580).
+	HUB_AREA = table.freeze({ minX = -370, maxX = 585, minZ = -560, maxZ = 440, maxY = 100 }), -- Z −560 : fond des bases
 
 	-- Comptoirs des boutiques de la nouvelle map (tag ShopCounter) : clé = ShopId, ou "ShopId:Wing" pour un
 	-- bâtiment à deux comptoirs. menu = fenêtre ouverte côté client (MenuController) ; textes de l'invite.

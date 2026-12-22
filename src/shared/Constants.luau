@@ -6,6 +6,8 @@ local Constants = {
 	GAME_NAME = "Hook Hunters",
 	-- Dossier de ReplicatedStorage : un modèle immobile par grappin, pour les aperçus 3D des fenêtres
 	GRAPPLE_PREVIEWS = "GrapplePreviews",
+	-- Dossier de ReplicatedStorage : modèles immobiles des monstres en maillages (aperçus 3D des fenêtres)
+	MONSTER_PREVIEWS = "MonsterPreviews",
 
 	-- Tags CollectionService
 	TAGS = table.freeze({
@@ -26,6 +28,9 @@ local Constants = {
 		UPGRADE_SPARK_POINT = "UpgradeSparkPoint", -- pièce dont le ParticleEmitter crache après une amélioration
 		MARQUEE_LIGHTS = "MarqueeLights", -- Model d'ampoules (attribut Order) qui s'allument en vague (Speed)
 		STYLE_PREVIEW = "StylePreview", -- point de la cabine d'essayage : aperçu local des styles de corde
+		DECOR_SWAY = "DecorSway", -- balancement au vent autour du pivot (SwayAngle en °, SwaySpeed en tours/s)
+		TITAN_EYE = "TitanEye", -- œil de la tortue géante du hub : suit le joueur du regard (PupilRange, LidHeight)
+		ENERGY_LINE = "EnergyLine", -- câble lumineux : une impulsion le parcourt (enfants attribut Order ; Speed en morceaux/s)
 		PULSE_LIGHT = "DecorPulseLight", -- pièce dont la lumière pulse (MinBrightness, MaxBrightness, Period)
 		CONFETTI_ZONE = "ConfettiZone", -- volume invisible : entrer dedans lance une gerbe de confettis (Burst)
 		WAVING_NPC = "WavingNpc", -- PNJ en blocs (ArmR / HandR, visage = Decal de Head) qui salue à l'approche
@@ -43,6 +48,7 @@ local Constants = {
 		-- Parcours entre le hub et un monde (tools/studio/build_parkour.luau) :
 		PARKOUR_CHECKPOINT = "ParkourCheckpoint", -- volume invisible (attributs WorldId, Index : 0 = départ, dernier = arrivée)
 		PARKOUR_BOUNCE = "ParkourBounce", -- champignon rebondissant (attribut Power), géré par ParkourController
+		PARKOUR_CRUMBLE = "ParkourCrumble", -- dalle qui tombe (attributs Delay, Respawn), gérée par ParkourController
 		-- Champ de bataille (Workspace.Map.BattleArena.LaneN, attribut Lane sur le Model de la voie ; Slot sur LaneSlot)
 		LANE_BASE = "LaneBase",
 		LANE_DEFENSE_LINE = "LaneDefenseLine",
@@ -71,6 +77,9 @@ local Constants = {
 		EQUIPPED_GRAPPLE = "EquippedGrapple", -- string : identifiant du grappin équipé (GrappleConfig)
 		GRAPPLE_LEVEL = "GrappleLevel", -- number : niveau d'amélioration du grappin équipé
 		IN_LOBBY = "InLobby", -- boolean : le joueur est dans le camp (zone sûre, grappin rangé)
+		EQUIPPED_PET = "EquippedPet", -- string : familier actif (PetConfig), "" = aucun, visible par tous
+		EQUIPPED_MOUNT = "EquippedMount", -- string : monture choisie (MountConfig), "" = aucune
+		RIDING_MOUNT = "RidingMount", -- string : monture sur laquelle le joueur se trouve en ce moment, "" = à pied
 		EQUIPPED_STYLE = "EquippedStyle", -- string : style de corde cosmétique ("" = aucun), visible par tous
 	}),
 
@@ -102,6 +111,7 @@ local Constants = {
 		REQUIRED_WAVE = "RequiredWave", -- number? : vague de Campagne à avoir validée pour accrocher ce monstre
 		XP_MULTIPLIER = "XpMultiplier", -- number : multiplie l'EXP de monstre de la capture (palier de l'île)
 		BLINK_FROM = "BlinkFrom", -- Vector3 : point de départ de la dernière téléportation (effet visuel)
+		ESCAPE = "Escape", -- string? : méthode de fuite en cours (EscapeConfig.Pose), absent = aucune
 	}),
 }
 

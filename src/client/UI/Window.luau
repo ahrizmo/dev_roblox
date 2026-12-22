@@ -6,6 +6,7 @@
 local TweenService = game:GetService("TweenService")
 
 local ModelPreview = require(script.Parent.ModelPreview)
+local ShopArt = require(script.Parent.ShopArt)
 local Theme = require(script.Parent.Theme)
 
 local Window = {}
@@ -24,6 +25,8 @@ export type Options = {
 	size: Vector2?, -- taille maximale (DEFAULT_SIZE par défaut)
 	purple: boolean?, -- habillage violet (mode infini)
 	ribbon: Color3?, -- cadre de pierre et ruban de titre de cette couleur (menus principaux)
+	bar: Color3?, -- barre de titre pleine largeur de cette couleur, contenu sur fond sombre (Boutique)
+	chip: string?, -- pastille à droite de la barre de titre (solde) ; avec `bar` uniquement
 }
 
 local COLORS = Theme.COLORS
@@ -34,6 +37,7 @@ Window.COLOR_MUTED = COLOR_MUTED
 Window.COLOR_TEXT = COLOR_TEXT
 
 local HEADER_HEIGHT = 58
+local BAR_HEIGHT = 66 -- barre de titre pleine largeur
 local RIBBON_SIZE = Vector2.new(400, 62)
 local RIBBON_OVERFLOW = 32 -- le ruban dépasse du haut de la fenêtre
 local DEFAULT_SIZE = Vector2.new(820, 600)
@@ -51,6 +55,7 @@ type Elements = {
 	bodyCorner: UICorner,
 	inner: Frame,
 	stones: Frame, -- blocs du cadre de pierre
+	bar: Frame, -- reflets de la barre de titre et fond sombre du contenu
 	close: TextButton,
 	title: TextLabel,
 	content: ScrollingFrame,
@@ -491,6 +496,67 @@ local function buildRibbon(parent: Instance, text: string, icon: string?, color:
 	end
 end
 
+-- Barre de titre pleine largeur : l'intérieur de la fenêtre porte la couleur, ce calque ajoute les reflets en haut et
+-- le fond sombre du contenu en dessous.
+local function buildBar(parent: Instance): Frame
+	local bar = Instance.new("Frame")
+	bar.Name = "TitleBar"
+	bar.BackgroundTransparency = 1
+	bar.Size = UDim2.fromScale(1, 1)
+	bar.Visible = false
+	bar.Parent = parent
+	local top = Instance.new("Frame")
+	top.BackgroundTransparency = 1
+	top.Size = UDim2.new(1, 0, 0, BAR_HEIGHT)
+	top.Parent = bar
+	ShopArt.shine(top, 14, 0.16)
+	local sheet = Instance.new("Frame")
+	sheet.Name = "Sheet"
+	sheet.Position = UDim2.fromOffset(0, BAR_HEIGHT)
+	sheet.Size = UDim2.new(1, 0, 1, -BAR_HEIGHT)
+	sheet.BackgroundColor3 = COLORS.SHEET
+	sheet.Parent = bar
+	Theme.corner(sheet, 14)
+	-- Coins du haut carrés, sous un trait sombre
+	local square = Instance.new("Frame")
+	square.Position = UDim2.fromOffset(0, BAR_HEIGHT)
+	square.Size = UDim2.new(1, 0, 0, 20)
+	square.BackgroundColor3 = COLORS.SHEET
+	square.BorderSizePixel = 0
+	square.Parent = bar
+	local line = Instance.new("Frame")
+	line.Position = UDim2.fromOffset(0, BAR_HEIGHT - 1)
+	line.Size = UDim2.new(1, 0, 0, 4)
+	line.BackgroundColor3 = COLORS.OUTLINE
+	line.BorderSizePixel = 0
+	line.Parent = bar
+	return bar
+end
+
+-- Pastille du solde, à gauche de la croix
+local function buildChip(parent: Instance, text: string)
+	local chip = Instance.new("TextLabel")
+	chip.Name = "Chip"
+	chip.AnchorPoint = Vector2.new(1, 0.5)
+	chip.Position = UDim2.new(1, -76, 0, RIM + BAR_HEIGHT / 2)
+	chip.AutomaticSize = Enum.AutomaticSize.X
+	chip.Size = UDim2.fromOffset(0, 42)
+	chip.BackgroundColor3 = COLORS.PANEL_DARK
+	chip.BackgroundTransparency = 0.25
+	chip.Font = Theme.FONT_TITLE
+	chip.TextSize = 24
+	chip.TextColor3 = COLORS.ACCENT
+	chip.Text = text
+	chip.Parent = parent
+	Theme.corner(chip, 12)
+	Theme.outline(chip)
+	Theme.stroke(chip, 2)
+	local padding = Instance.new("UIPadding")
+	padding.PaddingLeft = UDim.new(0, 14)
+	padding.PaddingRight = UDim.new(0, 14)
+	padding.Parent = chip
+end
+
 -- Petits écrans : la fenêtre est réduite (jusqu'à 80 %, en plus de Theme.autoScale) pour montrer un maximum de
 -- contenu sans défiler. Renvoie l'échelle à appliquer.
 local function fit(e: Elements): number
@@ -540,6 +606,7 @@ function Window.mount(playerGui: PlayerGui)
 	inner.Parent = body
 	Theme.corner(inner, 14)
 	Theme.outline(inner, nil, 1.5)
+	local bar = buildBar(inner)
 
 	local title = Instance.new("TextLabel")
 	title.BackgroundTransparency = 1
@@ -629,6 +696,7 @@ function Window.mount(playerGui: PlayerGui)
 		bodyCorner = bodyCorner,
 		inner = inner,
 		stones = stones,
+		bar = bar,
 		close = close,
 		title = title,
 		content = scroll,
@@ -646,23 +714,36 @@ end
 
 local function applyOptions(e: Elements, title: string, options: Options)
 	local ribbon = options.ribbon
+	local bar = options.bar
 	local purple = options.purple == true
-	local frameColor = if ribbon then STONE elseif purple then Color3.fromRGB(150, 92, 245) else COLORS.RIM
+	local frameColor = if ribbon
+		then STONE
+		elseif bar then Theme.lighten(COLORS.SHEET, 0.18)
+		elseif purple then Color3.fromRGB(150, 92, 245)
+		else COLORS.RIM
 	Theme.gradient(e.body, Theme.lighten(frameColor, 0.25), Theme.darken(frameColor, 0.25))
 	e.bodyCorner.CornerRadius = UDim.new(0, if ribbon then 30 else 18)
 	e.stones.Visible = ribbon ~= nil
+	e.bar.Visible = bar ~= nil
 	local rim = if ribbon then STONE_RIM else RIM
 	e.inner.Position = UDim2.fromOffset(rim, rim)
 	e.inner.Size = UDim2.new(1, -rim * 2, 1, -rim * 2)
 	if purple then
 		Theme.gradient(e.inner, Color3.fromRGB(74, 44, 140), Color3.fromRGB(30, 20, 66))
+	elseif bar then
+		-- Tout le dégradé tient dans la barre : le reste est caché par le fond sombre
+		Theme.gradient(e.inner, Theme.lighten(bar, 0.12), Theme.darken(bar, 0.12))
 	elseif ribbon then
 		Theme.gradient(e.inner, Color3.fromRGB(30, 38, 86), Color3.fromRGB(17, 22, 54))
 	else
 		Theme.gradient(e.inner, Color3.fromRGB(40, 58, 112), Color3.fromRGB(18, 27, 56))
 	end
 	e.limit.MaxSize = options.size or DEFAULT_SIZE
-	e.close.Position = if ribbon then UDim2.new(1, -18, 0, 18) else UDim2.new(1, -28, 0, 28)
+	e.close.Position = if ribbon
+		then UDim2.new(1, -18, 0, 18)
+		elseif bar then UDim2.new(1, -40, 0, RIM + BAR_HEIGHT / 2)
+		else UDim2.new(1, -28, 0, 28)
+	e.close.BackgroundColor3 = if bar then Color3.fromRGB(238, 72, 34) else COLORS.RED
 
 	for _, child in e.decor:GetChildren() do
 		child:Destroy()
@@ -673,12 +754,23 @@ local function applyOptions(e: Elements, title: string, options: Options)
 	if ribbon then
 		buildRibbon(e.decor, shownTitle, options.icon, ribbon)
 		top = RIBBON_SIZE.Y - RIBBON_OVERFLOW
+	elseif bar then
+		top = BAR_HEIGHT + 4
+		if options.chip then
+			buildChip(e.decor, options.chip)
+		end
 	elseif options.icon then
 		Theme.medallion(e.decor, options.icon, 78, UDim2.fromOffset(34, 26), options.iconColor)
 	end
 	e.title.Text = shownTitle
-	e.title.Position = UDim2.fromOffset(if options.icon then 84 else 22, 4)
-	e.title.Size = UDim2.new(1, -(if options.icon then 144 else 82), 0, HEADER_HEIGHT - 8)
+	e.title.TextSize = if bar then 36 else 28
+	if bar then
+		e.title.Position = UDim2.fromOffset(20, 0)
+		e.title.Size = UDim2.new(1, -230, 0, BAR_HEIGHT - 4)
+	else
+		e.title.Position = UDim2.fromOffset(if options.icon then 84 else 22, 4)
+		e.title.Size = UDim2.new(1, -(if options.icon then 144 else 82), 0, HEADER_HEIGHT - 8)
+	end
 	e.content.Position = UDim2.fromOffset(12, top + 4)
 	e.content.Size = UDim2.new(1, -24, 1, -(top + 14))
 end
@@ -732,6 +824,12 @@ end
 function Window.isOpen(id: string): boolean
 	local e = elements
 	return e ~= nil and e.frame.Visible and currentId == id
+end
+
+-- Une fenêtre, quelle qu'elle soit, est-elle ouverte ?
+function Window.isAnyOpen(): boolean
+	local e = elements
+	return e ~= nil and e.frame.Visible
 end
 
 function Window.close()

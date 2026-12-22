@@ -9,6 +9,7 @@
 local AssetService = game:GetService("AssetService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Constants = require(ReplicatedStorage.Shared.Constants)
 local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
 local MonsterMeshData = require(script.Parent.MonsterMeshData)
 
@@ -16,6 +17,7 @@ local MonsterMeshBuilder = {}
 
 local templates: { [string]: MeshPart } = {}
 local ready: { [string]: boolean } = {}
+local pending = 0 -- monstres dont le chargement n'est pas fini
 
 local function loadTemplate(meshId: string): MeshPart?
 	local cached = templates[meshId]
@@ -36,17 +38,65 @@ local function loadTemplate(meshId: string): MeshPart?
 	return result
 end
 
--- Charge tous les meshes (à lancer dans un task.spawn au démarrage : quelques secondes).
+-- MeshPart habillée (texture ou Neon), à partir d'un mesh déjà chargé.
+local function newPart(data: MonsterMeshData.MeshPartData): MeshPart
+	local part = (templates[data.meshId] :: MeshPart):Clone()
+	part.Name = data.name
+	part.Size = data.size
+	if data.glow then
+		part.Material = Enum.Material.Neon
+		part.Color = data.color
+		part.CastShadow = false
+	else
+		part.TextureID = data.textureId or ""
+		part.Material = Enum.Material.SmoothPlastic
+		part.Color = Color3.new(1, 1, 1)
+	end
+	return part
+end
+
+-- Modèle immobile pour les aperçus 3D des fenêtres (UI/ModelPreview).
+local function publishPreview(monsterId: string, folder: Folder)
+	local model = Instance.new("Model")
+	model.Name = monsterId
+	for _, data in MonsterMeshData[monsterId] do
+		local part = newPart(data)
+		part.Anchored = true
+		part.CFrame = CFrame.new(data.position)
+		part.Parent = model
+	end
+	model.Parent = folder
+end
+
+-- Charge tous les meshes, un monstre par fil (à lancer dans un task.spawn au démarrage : quelques secondes).
 function MonsterMeshBuilder.preload()
+	local previews = Instance.new("Folder")
+	previews.Name = Constants.MONSTER_PREVIEWS
+	previews.Parent = ReplicatedStorage
 	for monsterId, meshes in MonsterMeshData do
-		local complete = true
-		for _, data in meshes do
-			if loadTemplate(data.meshId) == nil then
-				complete = false
+		pending += 1
+		task.spawn(function()
+			local complete = true
+			for _, data in meshes do
+				if loadTemplate(data.meshId) == nil then
+					complete = false
+				end
 			end
-		end
-		ready[monsterId] = complete
-		print(`[MonsterMeshBuilder] {monsterId} : {if complete then "maillages prêts" else "repli sur les blocs"}`)
+			ready[monsterId] = complete
+			if complete then
+				publishPreview(monsterId, previews)
+			end
+			pending -= 1
+			print(`[MonsterMeshBuilder] {monsterId} : {if complete then "maillages prêts" else "repli sur les blocs"}`)
+		end)
+	end
+end
+
+-- Attend la fin du préchargement, `timeout` secondes au plus (ensuite : repli sur les blocs).
+function MonsterMeshBuilder.waitUntilLoaded(timeout: number)
+	local deadline = os.clock() + timeout
+	while pending > 0 and os.clock() < deadline do
+		task.wait(0.2)
 	end
 end
 
@@ -72,18 +122,7 @@ function MonsterMeshBuilder.build(
 	local chain = rig.chain or {}
 
 	for _, data in meshes do
-		local part = (templates[data.meshId] :: MeshPart):Clone()
-		part.Name = data.name
-		part.Size = data.size
-		if data.glow then
-			part.Material = Enum.Material.Neon
-			part.Color = data.color
-			part.CastShadow = false
-		else
-			part.TextureID = data.textureId or ""
-			part.Material = Enum.Material.SmoothPlastic
-			part.Color = Color3.new(1, 1, 1)
-		end
+		local part = newPart(data)
 		prepareVisual(part)
 		local offset = CFrame.new(data.position - shift)
 		part.CFrame = root.CFrame * offset
@@ -93,7 +132,7 @@ function MonsterMeshBuilder.build(
 			attachment.Parent = part
 			local light = Instance.new("PointLight")
 			light.Color = data.color
-			light.Range = 14
+			light.Range = math.clamp(def.hitbox.Y * 1.5, 7, 14)
 			light.Brightness = 1.5
 			light.Parent = attachment
 		end

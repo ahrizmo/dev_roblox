@@ -2,12 +2,14 @@
 -- BattleController : côté client du champ de bataille (défense de voie, modes Campagne et Infini).
 -- - Affiche l'état de sa voie envoyé par le serveur (BattleUpdated) dans BattleHud.
 -- - Bouton « Combat » du menu : fenêtre de choix du mode (Campagne / Infini), UI/BattleModesPanel.
+-- - La même fenêtre s'ouvre toute seule quand le joueur arrive sur le fort de sa base (une fois par arrivée).
 -- - Annonces (BattleEvent) : boss en approche, vague validée, défaite, fin de partie infinie ; destruction et
 --   reconstruction des bases (vues par tous les joueurs, BattleFx).
 -- - Prompts des emplacements : visibles seulement sur sa propre voie (réglage local) ; ouvrir un emplacement
 --   affiche le choix du monstre. Le client n'envoie que des intentions (RequestBattleAction).
 -- - Coups des monstres posés : trait lumineux local (BattleShot), proche de la caméra seulement.
 
+local CollectionService = game:GetService("CollectionService")
 local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
@@ -30,6 +32,9 @@ local Window = require(script.Parent.Parent.UI.Window)
 local SHOT_DISTANCE = 300 -- au-delà, pas de trait (économie mobile)
 local SHOT_DURATION = 0.15
 local MODES_WINDOW = "battle"
+local ARRIVAL_CHECK_INTERVAL = 0.25 -- secondes entre deux contrôles « suis-je arrivé à ma base ? »
+local ARRIVAL_HEIGHT = 20 -- studs au-dessus du sol du fort
+local ARRIVAL_EXIT_MARGIN = 8 -- studs à dépasser pour être « reparti » (pas de réouverture au bord)
 
 local BattleController = {}
 
@@ -57,6 +62,8 @@ local state: Remotes.BattleState = {
 }
 local slotPrompts: { [ProximityPrompt]: boolean } = {}
 local requestEvent: RemoteEvent
+local ownLane = 0 -- numéro de sa base (0 = aucune), envoyé par BaseService
+local atBase = false
 
 local callbacks: BattleHud.Callbacks = {
 	start = function()
@@ -225,6 +232,51 @@ local function onEvent(kind: unknown, a: unknown, b: unknown, c: unknown, d: unk
 	end
 end
 
+-- Sol du fort de sa base (nil si pas de base, ou base trop loin pour être chargée par le streaming)
+local function ownDeck(): BasePart?
+	if ownLane == 0 then
+		return nil
+	end
+	for _, part in CollectionService:GetTagged(Constants.TAGS.LANE_BASE) do
+		if part:IsA("BasePart") and part:IsDescendantOf(Workspace) then
+			local model = part:FindFirstAncestor(`Base{ownLane}`)
+			if model and model:GetAttribute("Lane") == ownLane then
+				return part
+			end
+		end
+	end
+	return nil
+end
+
+local function isOnDeck(deck: BasePart, margin: number): boolean
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if root == nil or not root:IsA("BasePart") then
+		return false
+	end
+	local offset = deck.CFrame:PointToObjectSpace(root.Position)
+	return math.abs(offset.X) <= deck.Size.X / 2 + margin
+		and math.abs(offset.Z) <= deck.Size.Z / 2 + margin
+		and math.abs(offset.Y) <= deck.Size.Y / 2 + ARRIVAL_HEIGHT
+end
+
+-- Ouvre le choix du mode à l'arrivée, sauf partie en cours ou autre fenêtre déjà ouverte
+local function checkArrival()
+	local deck = ownDeck()
+	local inside = deck ~= nil and isOnDeck(deck, if atBase then ARRIVAL_EXIT_MARGIN else 0)
+	if inside == atBase then
+		return
+	end
+	atBase = inside
+	if inside then
+		if state.lane == 0 and not Window.isAnyOpen() then
+			MenuController.open(MODES_WINDOW)
+		end
+	elseif state.lane == 0 and Window.isOpen(MODES_WINDOW) then
+		Window.close() -- reparti sans choisir
+	end
+end
+
 function BattleController.init() end
 
 function BattleController.start()
@@ -243,7 +295,7 @@ function BattleController.start()
 		end,
 		order = 0,
 		render = function(container)
-			BattleModesPanel.render(container, state, {
+			BattleModesPanel.render(container, state, ownLane ~= 0, {
 				join = function(mode)
 					SoundPlayer.play("UiClick")
 					requestEvent:FireServer("Join", mode)
@@ -255,6 +307,23 @@ function BattleController.start()
 			})
 		end,
 	})
+
+	Remotes.getEvent("BaseUpdated").OnClientEvent:Connect(function(base: unknown)
+		if typeof(base) ~= "table" then
+			return
+		end
+		local lane = (base :: any).lane
+		if typeof(lane) == "number" and lane ~= ownLane then
+			ownLane = lane
+			MenuController.refresh(MODES_WINDOW)
+		end
+	end)
+	task.spawn(function()
+		while true do
+			task.wait(ARRIVAL_CHECK_INTERVAL)
+			checkArrival()
+		end
+	end)
 
 	-- Prompts posés par le serveur (et rechargés par le streaming quand on revient près du champ de bataille)
 	Workspace.DescendantAdded:Connect(trackPrompt)

@@ -11,9 +11,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local CaptureConfig = require(ReplicatedStorage.Shared.Config.CaptureConfig)
+local CaptureLogic = require(ReplicatedStorage.Shared.Modules.CaptureLogic)
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local DebugTuningService = require(script.Parent.DebugTuningService)
 local GrappleConfig = require(ReplicatedStorage.Shared.Config.GrappleConfig)
+local GrappleStoreConfig = require(ReplicatedStorage.Shared.Config.GrappleStoreConfig)
 local RarityConfig = require(ReplicatedStorage.Shared.Config.RarityConfig)
 local RateLimiter = require(ReplicatedStorage.Shared.Modules.RateLimiter)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
@@ -32,7 +34,7 @@ type ActivePrompt = {
 
 type Session = {
 	target: Model,
-	stats: GrappleStats,
+	stats: CaptureLogic.Power, -- grappin du joueur, rapporté à la résistance de la zone du monstre
 	difficulty: Difficulty,
 	displayName: string,
 	rarity: string,
@@ -46,6 +48,7 @@ type Session = {
 	prompt: ActivePrompt?,
 	promptsShown: number,
 	misses: number, -- erreurs dans le QTE en cours
+	totalMisses: number, -- erreurs depuis l'accroche (0 à la fin = capture parfaite)
 	nextPromptAt: number, -- os.clock() de la prochaine touche (pause entre deux touches)
 
 	clickWindowStart: number,
@@ -56,12 +59,14 @@ type Session = {
 
 local CaptureService = {}
 
--- Déclenché après chaque capture réussie : (joueur, cible, série). Étape 4 : réapparition ; étape 5 : récompense.
-CaptureService.Captured = Signal.new() :: Signal.Signal<Player, Model, number>
+-- Déclenché après chaque capture réussie : (joueur, cible, série, série de parfaites ; 0 = pas parfaite).
+CaptureService.Captured = Signal.new() :: Signal.Signal<Player, Model, number, number>
 
 local sessions: { [Player]: Session } = {}
 -- Captures réussies d'affilée (remise à zéro quand un monstre s'échappe). Étape 5 : bonus de série.
 local streaks: { [Player]: number } = {}
+-- Captures parfaites d'affilée (remise à zéro par une capture imparfaite ou une fuite, pas par une annulation)
+local perfectStreaks: { [Player]: number } = {}
 local nextPromptId = 0
 local inputLimiter = RateLimiter.new(CaptureConfig.INPUT_RATE_PER_SECOND, CaptureConfig.INPUT_BURST)
 local captureEvent: RemoteEvent
@@ -72,6 +77,16 @@ local function readTargetInfo(target: Model): (string, string)
 	local rarity = target:GetAttribute(Constants.TARGET_ATTRIBUTES.RARITY)
 	return if typeof(name) == "string" then name else target.Name,
 		RarityConfig.get(if typeof(rarity) == "string" then rarity else "Common").id
+end
+
+-- Puissance du grappin face à ce monstre : ceux d'une zone avancée résistent davantage.
+local function powerAgainst(target: Model, stats: GrappleStats): CaptureLogic.Power
+	local zoneId = target:GetAttribute(Constants.TARGET_ATTRIBUTES.ZONE_ID)
+	return CaptureLogic.effectivePower(
+		stats,
+		GrappleConfig.GRAPPLES[GrappleStoreConfig.getZoneGrapple(zoneId)],
+		GrappleConfig.GRAPPLES[GrappleStoreConfig.REFERENCE_GRAPPLE]
+	)
 end
 
 local function sendSnapshot(player: Player, session: Session)
@@ -93,18 +108,21 @@ local function finish(player: Player, result: CaptureResult)
 
 	if result == "Captured" then
 		streaks[player] = (streaks[player] or 0) + 1
+		perfectStreaks[player] = if session.totalMisses == 0 then (perfectStreaks[player] or 0) + 1 else 0
 	elseif result == "Escaped" then
 		streaks[player] = 0
+		perfectStreaks[player] = 0
 	end
 	local streak = streaks[player] or 0
+	local perfectStreak = if result == "Captured" then perfectStreaks[player] or 0 else 0
 
 	if result ~= "Cancelled" then
 		sendSnapshot(player, session)
 	end
-	captureEvent:FireClient(player, "Ended", result, session.displayName, session.rarity, streak)
+	captureEvent:FireClient(player, "Ended", result, session.displayName, session.rarity, streak, perfectStreak)
 	session.onFinished(result)
 	if result == "Captured" then
-		CaptureService.Captured:Fire(player, session.target, streak)
+		CaptureService.Captured:Fire(player, session.target, streak, perfectStreak)
 	end
 end
 
@@ -197,6 +215,7 @@ local function resolvePrompt(player: Player, session: Session, success: boolean)
 	session.prompt = nil
 	if not success then
 		session.misses += 1
+		session.totalMisses += 1
 	end
 	captureEvent:FireClient(player, "QteResult", prompt.id, success)
 
@@ -241,7 +260,7 @@ function CaptureService.begin(player: Player, target: Model, stats: GrappleStats
 	local now = os.clock()
 	local session: Session = {
 		target = target,
-		stats = stats,
+		stats = powerAgainst(target, stats),
 		difficulty = difficulty,
 		displayName = displayName,
 		rarity = rarity,
@@ -253,6 +272,7 @@ function CaptureService.begin(player: Player, target: Model, stats: GrappleStats
 		prompt = nil,
 		promptsShown = 0,
 		misses = 0,
+		totalMisses = 0,
 		nextPromptAt = now,
 		clickWindowStart = now,
 		clicksInWindow = 0,
@@ -374,6 +394,7 @@ function CaptureService.start()
 	Players.PlayerRemoving:Connect(function(player: Player)
 		sessions[player] = nil
 		streaks[player] = nil
+		perfectStreaks[player] = nil
 		inputLimiter:remove(player)
 	end)
 	RunService.Heartbeat:Connect(onHeartbeat)

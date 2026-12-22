@@ -177,7 +177,7 @@ local function onFinalFailed()
 	CaptureGui.flash("Il se débat ! Encore un effort", COLOR_FAILED)
 end
 
-local function onEnded(result: unknown, displayName: unknown, rarity: unknown, streak: unknown)
+local function onEnded(result: unknown, displayName: unknown, rarity: unknown, streak: unknown, perfectStreak: unknown)
 	if not active then
 		return
 	end
@@ -188,10 +188,14 @@ local function onEnded(result: unknown, displayName: unknown, rarity: unknown, s
 		resultText,
 		if typeof(displayName) == "string" then displayName else "",
 		if typeof(rarity) == "string" then rarity else "Common",
-		if typeof(streak) == "number" then streak else 0
+		if typeof(streak) == "number" then streak else 0,
+		if typeof(perfectStreak) == "number" then perfectStreak else 0
 	)
 	if resultText == "Captured" then
 		SoundPlayer.play("CaptureSuccess")
+		if typeof(perfectStreak) == "number" and perfectStreak >= 1 then
+			SoundPlayer.play("QtePerfect")
+		end
 	elseif resultText == "Escaped" then
 		SoundPlayer.play("CaptureEscape")
 	end

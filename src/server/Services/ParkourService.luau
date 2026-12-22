@@ -4,6 +4,7 @@
 --   départ au plus grand = arrivée), construits par tools/studio/build_parkour.luau.
 -- - La position du joueur est vérifiée ici, sans aucun remote : checkpoints validés dans l'ordre (ParkourLogic).
 -- - Première arrivée : enregistrée (parkoursDone), prime unique en pièces, portail du monde débloqué dans le hub.
+-- - Zone pas encore débloquée : on peut s'y promener, mais rien n'est validé ni versé.
 -- - Une chute dans le vide ramène au dernier checkpoint (LobbyService demande le point de retour).
 
 local CollectionService = game:GetService("CollectionService")
@@ -21,6 +22,7 @@ local ZoneService = require(script.Parent.ZoneService)
 
 local CHECK_INTERVAL = 0.1 -- un sprinteur traverse un checkpoint de 10 studs en 0,4 s
 local CORRIDOR_HALF_WIDTH = 40 -- au-delà, le joueur a quitté le parcours : son avancée est oubliée
+local LOCKED_NOTICE_COOLDOWN = 10 -- s
 local CORRIDOR_MARGIN = 12 -- avant le départ et après l'arrivée
 
 type Course = {
@@ -37,6 +39,7 @@ local ParkourService = {}
 
 local courses: { [string]: Course } = {} -- par id de zone
 local runs: { [Player]: Run } = {}
+local lastLockedNotice: { [Player]: number } = {}
 local progressEvent: RemoteEvent
 
 local function collectCourses()
@@ -109,6 +112,24 @@ local function complete(player: Player, course: Course)
 	print(`[ParkourService] {player.Name} a terminé le parcours {course.zone.id}`)
 end
 
+-- Au départ d'un parcours dont la zone est verrouillée : explique pourquoi il ne compte pas.
+local function noticeLocked(player: Player, course: Course, position: Vector3)
+	local now = os.clock()
+	if
+		not isInside(course.volumes[0], position)
+		or now - (lastLockedNotice[player] or -math.huge) < LOCKED_NOTICE_COOLDOWN
+	then
+		return
+	end
+	lastLockedNotice[player] = now
+	local name = course.zone.displayName
+	progressEvent:FireClient(
+		player,
+		"Notice",
+		`🔒 Débloque d'abord {name} à son portail : ce parcours ne compte pas encore.`
+	)
+end
+
 local function updateRun(player: Player, course: Course, position: Vector3)
 	local run = runs[player]
 	for index, volume in course.volumes do
@@ -144,7 +165,11 @@ local function checkPlayer(player: Player)
 	end
 	for _, course in courses do
 		if isInCorridor(course, position) then
-			updateRun(player, course, position)
+			if ZoneService.isUnlocked(player, course.zone.id) then
+				updateRun(player, course, position)
+			else
+				noticeLocked(player, course, position)
+			end
 			return
 		end
 	end
@@ -161,6 +186,21 @@ function ParkourService.getRespawn(player: Player): (Vector3?, Vector3)
 	return ground, ground + run.course.frame.LookVector * 10
 end
 
+-- Le joueur est-il sur un parcours (ou dans le vide autour) ? Les montures y sont interdites.
+function ParkourService.isOnCourse(player: Player): boolean
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if root == nil or not root:IsA("BasePart") then
+		return false
+	end
+	for _, course in courses do
+		if isInCorridor(course, root.Position) then
+			return true
+		end
+	end
+	return false
+end
+
 -- Le portail du hub vers ce monde est-il ouvert à ce joueur ? (parcours terminé une fois, ou monde sans parcours)
 function ParkourService.isPortalOpen(player: Player, zoneId: string): boolean
 	if courses[zoneId] == nil then
@@ -168,6 +208,15 @@ function ParkourService.isPortalOpen(player: Player, zoneId: string): boolean
 	end
 	local data = DataService.get(player)
 	return data ~= nil and data.parkoursDone[zoneId] ~= nil
+end
+
+-- Repère du tutoriel : départ du parcours, tant qu'il n'est ni terminé ni commencé
+function ParkourService.getGuidePoint(player: Player, zoneId: string): Vector3?
+	local course = courses[zoneId]
+	if course == nil or ParkourService.isPortalOpen(player, zoneId) or ParkourService.isOnCourse(player) then
+		return nil
+	end
+	return course.volumes[0].Position
 end
 
 function ParkourService.init()
@@ -180,6 +229,7 @@ end
 function ParkourService.start()
 	Players.PlayerRemoving:Connect(function(player)
 		runs[player] = nil
+		lastLockedNotice[player] = nil
 	end)
 	if next(courses) == nil then
 		return

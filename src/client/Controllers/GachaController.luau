@@ -7,11 +7,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local GachaPanel = require(script.Parent.Parent.UI.GachaPanel)
-local GrappleConfig = require(ReplicatedStorage.Shared.Config.GrappleConfig)
 local MenuController = require(script.Parent.MenuController)
+local MountController = require(script.Parent.MountController)
+local PetController = require(script.Parent.PetController)
 local RarityConfig = require(ReplicatedStorage.Shared.Config.RarityConfig)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local SoundPlayer = require(script.Parent.Parent.Effects.SoundPlayer)
+local SummonCatalog = require(ReplicatedStorage.Shared.Modules.SummonCatalog)
 local Window = require(script.Parent.Parent.UI.Window)
 
 local MENU_ID = "gacha"
@@ -33,7 +35,12 @@ end
 local function render(container: Instance)
 	showingResults = false
 	local inventory = MenuController.getInventory()
-	GachaPanel.render(container, state, inventory.grapples, inventory.fragments, coins(), {
+	-- Familiers et montures : identifiants uniques entre les deux listes
+	local owned = table.clone(PetController.getOwned())
+	for id, value in MountController.getState().owned do
+		owned[id] = value
+	end
+	GachaPanel.render(container, state, owned, inventory.fragments, coins(), {
 		refresh = function()
 			SoundPlayer.play("UiClick")
 			MenuController.refresh(MENU_ID)
@@ -49,8 +56,8 @@ local function render(container: Instance)
 				waiting = false -- le serveur peut refuser sans réponse de résultat (solde, délai)
 			end)
 		end,
-		exchange = function(grappleId)
-			Remotes.getEvent("RequestFragmentExchange"):FireServer(grappleId)
+		exchange = function(id)
+			Remotes.getEvent("RequestSummonExchange"):FireServer(id)
 		end,
 	})
 end
@@ -66,7 +73,7 @@ local function onResult(results: unknown)
 		local best: string? = nil
 		local bestOrder = 0
 		for _, result in list do
-			local base = GrappleConfig.GRAPPLES[result.id]
+			local base = SummonCatalog.get(result.id)
 			local order = if base then RarityConfig.get(base.rarity).order else 0
 			if base and order > bestOrder then
 				best, bestOrder = base.rarity, order
@@ -76,11 +83,11 @@ local function onResult(results: unknown)
 			Window.toast(`✨ {RarityConfig.get(best).displayName} obtenu !`, RarityConfig.get(best).color, 5)
 		end
 		if not Window.isOpen(MENU_ID) then
-			-- Échange fait depuis le Magasin de grappins : simple notification, la fenêtre du magasin se met à jour
+			-- Fenêtre fermée entre-temps : simple notification
 			for _, result in list do
-				local base = GrappleConfig.GRAPPLES[result.id]
+				local base = SummonCatalog.get(result.id)
 				if result.isNew and base then
-					Window.toast(`★ Nouveau grappin : {base.displayName} !`, RarityConfig.get(base.rarity).color, 4)
+					Window.toast(`★ Nouveau : {base.displayName} !`, RarityConfig.get(base.rarity).color, 4)
 				end
 			end
 		end
@@ -122,12 +129,15 @@ function GachaController.start()
 				freeSpinAt = if typeof(data.freeSpinAt) == "number" then data.freeSpinAt else 0,
 				clockOffset = if typeof(data.serverTime) == "number" then data.serverTime - os.time() else 0,
 			}
-		elseif section ~= "Inventory" then
+		elseif section ~= "Inventory" and section ~= "Pets" and section ~= "Mounts" then
 			return
 		end
-		if not showingResults then
-			MenuController.refresh(MENU_ID)
-		end
+		-- Après les autres écouteurs du même message (PetController, MenuController), qui mettent l'état à jour
+		task.defer(function()
+			if not showingResults then
+				MenuController.refresh(MENU_ID)
+			end
+		end)
 	end)
 	player:GetAttributeChangedSignal(Constants.ATTRIBUTES.COINS):Connect(function()
 		if not showingResults then

@@ -1,8 +1,10 @@
-"""Elderwood-Stag (Légendaire) : cerf de bois vivant couvert de feuillage, runes dorées, ramure fleurie et lucioles.
+"""Elderwood-Stag (Légendaire) : cerf de bois vivant couvert de feuillage, runes dorées, ramure fleurie et lucioles, au
+plus près de la planche.
 
 Re-exécutable (racine du repo) :
   & "C:\\Program Files\\Blender Foundation\\Blender 5.3\\blender.exe" --background --factory-startup \
       --python tools\\blender\\build_elderwood_stag.py -- --out assets\\monsters\\elderwood_stag [--norender] [--noanim]
+Coordonnées en pixels de la planche (mesh_kit) ; exporté en maillages par export_monster_mesh.py.
 Animations (48 images chacune) : Move (galop bondissant, traînée de pétales), Idle (tête fière, ramure qui ondule,
 lucioles en orbite), Hook (se cabre, secoue sa ramure, explosion de pétales, puis tiré), Attack (frappe du sabot,
 racines lumineuses, coup de tête circulaire).
@@ -13,140 +15,376 @@ import os
 import random
 import sys
 
+import numpy as np
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import mesh_kit as mk  # noqa: E402
 import voxel_kit as vk  # noqa: E402
-from voxel_kit import box, chain, group, k, km  # noqa: E402
+from voxel_kit import box, k, km  # noqa: E402
 
 OUT, RENDER, ANIM = vk.parse_out("assets/monsters/elderwood_stag")
 
 HEX = {
-    "bark": "6a4428",
-    "bark_dk": "4a2e1a",
-    "bark_lt": "8a5c36",
-    "tan": "a77e54",
-    "leaf": "4e8a2a",
-    "leaf_lt": "76ae3c",
-    "leaf_dk": "35661f",
-    "hoof": "3a2414",
-    "antler": "5c3b22",
-    "antler_dk": "45291a",
-    "pink": "f2a4c4",
-    "pink_dk": "d27ca2",
-    "nose": "2a1a10",
+    "bark": "6d4634", "bark_dk": "55352a", "bark_lt": "82573f", "tan": "c49c7c", "tan_dk": "a07a5d",
+    "leaf": "5f8a2c", "leaf_lt": "86ae3e", "leaf_dk": "3f6426", "leaf_deep": "2a4a28",
+    "hoof": "4a2c26", "hoof_dk": "2f1b18", "antler": "573529", "antler_t": "a87c50",
+    "pink": "ee9fb8", "pink_dk": "d27890", "yellow": "f5cf5a", "nose": "2e1c18", "cap": "4a3626",
 }
 GLOW = {
-    "rune": ("ffd24a", 2.4),
-    "eye": ("45e8e0", 2.0),
-    "flower": ("66f0e8", 2.0),
-    "flower_core": ("fff6c0", 2.0),
-    "firefly": ("ffe680", 4.0),
+    "rune": ("ffc24a", 2.4),
+    "eye": ("52e6f2", 2.0),
+    "flower": ("4fcfe0", 1.2),
+    "firefly": ("ffd65a", 4.0),
     "fx_petal": ("f8b4d2", 0.9),
     "fx_root": ("c8ff6a", 2.4),
 }
-vk.setup("ElderwoodStag", HEX, GLOW, texel=0.06, seed=41)
+mk.setup("ElderwoodStag", HEX, GLOW, px_height=500, height=6.05, texel=0.1, seed=41)
 rnd = random.Random(9)
 
-group("Torso_Grp", (0, 0, 2.4))
-group("Head_Grp", (0, -1.0, 2.75))
-group("Fireflies_Grp", (0, -1.4, 4.9), "Head_Grp")
-group("LegFL_Grp", (0.3, -0.85, 2.05))
-group("LegFR_Grp", (-0.3, -0.85, 2.05))
-group("LegBL_Grp", (0.3, 1.0, 2.05))
-group("LegBR_Grp", (-0.3, 1.0, 2.05))
-group("Tail_Grp", (0, 1.35, 2.75))
+mk.group("Torso_Grp", (0, 0, 190))
+mk.group("Head_Grp", (0, -108, 232))
+mk.group("Fireflies_Grp", (0, -70, 410), "Head_Grp")
+mk.group("LegFL_Grp", (40, -95, 150))
+mk.group("LegFR_Grp", (-40, -95, 150))
+mk.group("LegBL_Grp", (40, 90, 165))
+mk.group("LegBR_Grp", (-40, 90, 165))
+mk.group("Tail_Grp", (0, 132, 232))
+C = 8
+
+
+def noise(*k_):
+    return random.Random(hash(tuple(round(float(v)) for v in k_))).random()
+
+
+def seg_dist(y, z, a, b):
+    ax, ay, bx, by = *a, *b
+    t = max(0, min(1, ((y - ax) * (bx - ax) + (z - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2)))
+    return math.hypot(y - ax - t * (bx - ax), z - ay - t * (by - ay))
+
+
+def wood(x, y, z, n):
+    """Bois : veines verticales, quelques pixels clairs."""
+    r, v = noise(x, y, z, *n), noise(x // 16 if n[1] else y // 16, 7, n[0])
+    c = mk.mix("bark_dk", "bark", 0.35 + 0.65 * v)
+    return "bark_lt" if r > 0.9 else mk.shade(c, 1.05 if r > 0.5 else 0.96)
+
 
 # ---------------- CORPS ----------------
 G = "Torso_Grp"
-box("Body", (0, 0.1, 2.42), (0.98, 2.3, 0.9), "bark", G)
-box("Chest", (0, -0.85, 2.45), (1.06, 0.75, 1.12), "bark", G)
-box("Rump", (0, 1.0, 2.46), (1.0, 0.7, 1.0), "bark_dk", G)
-box("Belly", (0, 0.1, 1.96), (0.8, 1.6, 0.12), "tan", G)
-# couverture de feuilles sur le dos et les épaules (paliers)
-for i in range(16):
-    y = -1.1 + i * 0.16
-    w = 1.04 + 0.06 * math.sin(i)
-    box(f"BackLeaf{i}", (0, y, 2.9 + (0.05 if i % 2 else 0)), (w, 0.2, 0.12),
-        ("leaf", "leaf_lt", "leaf_dk")[i % 3], G)
-for side in (1, -1):
-    for i in range(9):
-        y = -1.05 + i * 0.28
-        drop = 0.35 + 0.12 * math.sin(i * 1.7)
-        box(f"FlankLeaf{'L' if side > 0 else 'R'}{i}", (0.52 * side, y, 2.86 - drop / 2), (0.06, 0.24, drop),
-            ("leaf", "leaf_dk", "leaf_lt")[i % 3], G, bevel=0.0)
-# poitrail feuillu qui retombe
-for i, (x, z, h) in enumerate(((0, 2.1, 0.6), (0.25, 2.2, 0.5), (-0.25, 2.2, 0.5), (0.12, 1.92, 0.3),
-                               (-0.12, 1.95, 0.32))):
-    box(f"ChestLeaf{i}", (x, -1.24, z), (0.24, 0.1, h), ("leaf", "leaf_lt", "leaf_dk")[i % 3], G)
-# runes dorées : traits en diagonale sur les flancs et V sur le poitrail
-for side in (1, -1):
-    s = "L" if side > 0 else "R"
-    for i, (y, z, a, ln) in enumerate(((-0.75, 2.4, 35, 0.4), (-0.35, 2.35, -30, 0.36), (0.1, 2.38, 40, 0.42),
-                                       (0.55, 2.32, -35, 0.38), (0.95, 2.4, 30, 0.34))):
-        box(f"Rune{s}{i}", (0.505 * side, y, z), (0.03, 0.06, ln), "rune", G, rot=(a, 0, 0), bevel=0.0)
-for i, (x, z, a) in enumerate(((0.16, 2.5, -30), (-0.16, 2.5, 30), (0.0, 2.3, 0))):
-    box(f"ChestRune{i}", (x, -1.225, z), (0.06, 0.03, 0.34 if i < 2 else 0.2), "rune", G, rot=(0, a, 0), bevel=0.0)
+
+
+def torso_solid(X, Y, Z, grow=0):
+    g = grow
+    a = np.abs(X)
+    body = (a < 58 + g) & (Y > -118 - g) & (Y < 138 + g) & (Z > 128 - g + np.maximum(0, Y) * 0.05) & (Z < 238 + g)
+    body &= ~((a > 48 + g) & ((Z > 228 + g) | (Z < 138 - g))) & ~((Y > 126 + g) & (Z < 160 - g))
+    chest = (a < 62 + g) & (Y > -152 - g) & (Y < -48 + g) & (Z > 118 - g + np.maximum(0, -118 - Y) * 0.9) & (Z < 246 + g)
+    chest &= ~((a > 46 + g) & (Y < -142 - g))
+    return body | chest
+
+
+RUNES = {
+    "side": (((-80, 148), (-88, 176)), ((-88, 176), (-62, 198)), ((-20, 146), (28, 212)), ((66, 192), (84, 160)), ((68, 160), (102, 128)),
+             ((-74, 160), (-66, 150))),
+    "neck": (((-100, 284), (-146, 204)),),
+}
+
+
+def rune_at(y, z, which):
+    return any(seg_dist(y, z, a, b) < 5.2 for a, b in RUNES[which]) and noise(y, z, 77) < 0.86
+
+
+def torso_color(x, y, z, n):
+    if n[0] and rune_at(y, z, "side"):
+        return "rune"
+    if n[2] < 0 or (z < 138 and abs(y) < 60):
+        return "tan" if noise(x, y, z) > 0.3 else "tan_dk"
+    if n[1] < 0 and abs(x) < 16 and z > 160:
+        return "tan"
+    return wood(x, y, z, n)
+
+
+mk.vgrid("Body", G, C, (-64, -152, 112), (64, 144, 248), torso_solid, torso_color)
+GREENS = ("leaf", "leaf_lt", "leaf", "leaf_dk", "leaf")
+
+
+def leaf_color(x, y, z, n):
+    c = GREENS[int(noise(x // 12, y // 12, z // 12, 5) * 5)]
+    return mk.shade(c, (1.12 if n[2] > 0 else 0.92) * (0.93 + 0.14 * noise(x, y, z, *n)))
+
+
+def mantle(X, Y, Z):
+    """Manteau de feuilles du dos et des épaules : coque d'un voxel ou deux autour du corps."""
+    shell = torso_solid(X, Y, Z, 12) & ~torso_solid(X, Y, Z)
+    F = np.zeros(X.shape, bool)
+    for i, j, q in zip(*np.nonzero(shell)):
+        x, y, z = X[i, j, q], Y[i, j, q], Z[i, j, q]
+        r = noise(y // 16, x > 0, 2)
+        if y < -128:
+            low = 138 + abs(x) * 0.85 + 10 * r
+        elif y < -46:
+            low = 176 + (y + 128) * 0.45 + 22 * r
+        elif y > 62:
+            low = 206 - 30 * r
+        else:
+            low = 232 - 14 * r
+        if y < -140 and abs(x) < 14 and z > 178:
+            continue
+        F[i, j, q] = z > low and (y > -112 or z < 226 + (y + 112) * 0.4) and noise(x, y, z, 8) < 0.93
+    return F
+
+
+mk.vgrid("Mantle", G, C, (-80, -168, 104), (80, 152, 256), mantle, leaf_color, jitter=0.07)
+# relief : feuilles-plaquettes et pousses sur le manteau
+for i in range(90):
+    sx = rnd.choice((1, -1))
+    zone = i % 3
+    if zone == 0:
+        p, d = (sx * 74, rnd.uniform(-140, -60), 0), (sx, 0, 0)
+        p = (p[0], p[1], 190 + (p[1] + 128) * 0.45 + rnd.uniform(0, 48))
+    elif zone == 1:
+        p, d = (rnd.uniform(-60, 60), rnd.uniform(-60, 140), 252), (0, 0, 1)
+    else:
+        x = rnd.uniform(-62, 62)
+        p, d = (x, -166, 146 + abs(x) * 0.8 + rnd.uniform(0, 34)), (0, -1, 0)
+        if abs(x) < 16 and p[2] > 180:
+            continue
+    mk.cbox(f"MLeaf{i}", p, (16, 16, 6) if d[2] else (7, 15, 18) if d[0] else (15, 7, 18), rnd.choice(GREENS), G,
+            rot=(rnd.uniform(-22, 22), rnd.uniform(-22, 22), rnd.uniform(-25, 25)), ch=0)
+for i, (x, y) in enumerate(((20, -20), (-30, 30), (34, 70), (-16, 100), (6, 50), (-40, -10))):
+    mk.cbox(f"Sprout{i}", (x, y, 262), (6, 6, 18), "leaf_dk", G, ch=0)
+    mk.cbox(f"SproutL{i}", (x + 7, y, 272), (15, 11, 8), "leaf_lt", G, ch=0, rot=(0, -20, 30 * i))
 
 # ---------------- COU ET TÊTE ----------------
 G = "Head_Grp"
-chain("Neck", [(0, -1.0, 2.6), (0, -1.2, 3.1), (0, -1.38, 3.6)], [0.62, 0.54], "bark", G)
-for i, z in enumerate((2.85, 3.1, 3.35, 3.55)):
-    box(f"NeckMane{i}", (0, -1.42 + i * -0.03 + 0.1, z), (0.6, 0.12, 0.3), ("leaf", "leaf_lt")[i % 2], G,
-        rot=(-20, 0, 0))
-box("Head", (0, -1.5, 3.86), (0.62, 0.72, 0.58), "bark", G)
-box("Crown", (0, -1.45, 4.18), (0.5, 0.5, 0.1), "leaf", G)
-box("Muzzle", (0, -1.95, 3.72), (0.42, 0.5, 0.38), "tan", G)
-box("Nose", (0, -2.2, 3.78), (0.26, 0.04, 0.16), "nose", G, bevel=0.0)
-box("Chin", (0, -1.9, 3.52), (0.34, 0.36, 0.08), "bark_dk", G)
-box("Blaze", (0, -1.86, 3.98), (0.2, 0.36, 0.06), "tan", G)
-box("Eye", (0.31, -1.72, 3.95), (0.04, 0.14, 0.1), "eye", G, sym=True, bevel=0.0)
-box("EyeFront", (0.22, -1.86, 3.95), (0.1, 0.04, 0.08), "eye", G, sym=True, bevel=0.0)
-box("Ear", (0.45, -1.42, 4.08), (0.34, 0.12, 0.16), "bark", G, rot=(0, -25, 0), sym=True)
-box("EarIn", (0.45, -1.49, 4.08), (0.22, 0.03, 0.08), "tan", G, rot=(0, -25, 0), sym=True, bevel=0.0)
 
-# ramure : arbre ramifié, miroir
-A = "antler"
-chain("Beam", [(0.2, -1.45, 4.18), (0.5, -1.4, 4.6), (0.9, -1.3, 5.0), (1.35, -1.2, 5.3), (1.7, -1.15, 5.38)],
-      [0.2, 0.17, 0.14, 0.11], A, G, sym=True)
-chain("TineA", [(0.5, -1.4, 4.6), (0.48, -1.62, 5.05), (0.55, -1.7, 5.35)], [0.12, 0.09], "antler_dk", G, sym=True)
-chain("TineB", [(0.9, -1.3, 5.0), (0.88, -1.4, 5.5), (0.95, -1.45, 5.8)], [0.12, 0.09], A, G, sym=True)
-chain("TineC", [(1.35, -1.2, 5.3), (1.5, -1.3, 5.7)], 0.09, "antler_dk", G, sym=True)
-chain("TineD", [(0.7, -1.35, 4.8), (1.0, -1.15, 4.75), (1.25, -1.05, 4.9)], [0.1, 0.08], A, G, sym=True)
-LEAF_CLUSTERS = [(0.55, -1.7, 5.35, 0.42), (0.95, -1.45, 5.8, 0.48), (1.5, -1.3, 5.7, 0.44), (1.7, -1.15, 5.4, 0.4),
-                 (1.25, -1.05, 4.92, 0.36), (1.1, -1.35, 5.3, 0.4), (0.72, -1.55, 5.05, 0.3)]
-for i, (x, y, z, s) in enumerate(LEAF_CLUSTERS):
-    box(f"Foliage{i}", (x, y, z), (s, s * 0.8, s * 0.7), ("leaf", "leaf_lt", "leaf_dk")[i % 3], G, sym=True)
-    box(f"FoliageTop{i}", (x + 0.05, y + 0.04, z + s * 0.38), (s * 0.6, s * 0.5, s * 0.2), "leaf_lt", G, sym=True)
-FLOWERS = [(0.95, -1.7, 5.82, "pink"), (1.55, -1.52, 5.72, "flower"), (0.58, -1.9, 5.38, "flower"),
-           (1.75, -1.35, 5.45, "pink"), (1.3, -1.25, 4.95, "pink"), (1.15, -1.56, 5.32, "flower")]
-for i, (x, y, z, m) in enumerate(FLOWERS):
-    box(f"Petal{i}a", (x, y, z), (0.24, 0.06, 0.08), m, G, sym=True, bevel=0.0)
-    box(f"Petal{i}b", (x, y, z), (0.08, 0.06, 0.24), m, G, sym=True, bevel=0.0)
-    box(f"FlowerCore{i}", (x, y - 0.02, z), (0.07, 0.05, 0.07), "flower_core" if m == "pink" else "pink_dk", G,
-        sym=True, bevel=0.0)
-# lucioles (tournent autour de la ramure)
-F = "Fireflies_Grp"
+
+def neck_c(Z):
+    t = np.clip((Z - 220) / 110, 0, 1)
+    return -104 - 24 * t, 50 - 14 * t, 46 - 13 * t  # centre y, demi-profondeur, demi-largeur
+
+
+def neck_solid(X, Y, Z, g=0):
+    cy, hd, hw = neck_c(Z)
+    ax, ay = np.abs(X), np.abs(Y - cy)
+    return (ax < hw + g) & (ay < hd + g) & ~((ax > hw + g - 8) & (ay > hd + g - 8)) & (Z > 214) & (Z < 322 + g)
+
+
+def neck_color(x, y, z, n):
+    if n[0] and rune_at(y, z, "neck"):
+        return "rune"
+    if n[1] < 0 and 20 < abs(x) < 34 and seg_dist(abs(x), z, (34, 286), (20, 214)) < 5 and noise(x, z, 3) < 0.85:
+        return "rune"
+    if n[1] < 0 and abs(x) < 20:
+        return mk.mix("tan", "tan_dk", noise(x, y, z) * 0.6)
+    return wood(x, y, z, n)
+
+
+mk.vgrid("Neck", G, C, (-48, -160, 214), (48, -48, 326), neck_solid, neck_color)
+
+
+def mane(X, Y, Z):
+    shell = neck_solid(X, Y, Z, 11) & ~neck_solid(X, Y, Z)
+    F = np.zeros(X.shape, bool)
+    for i, j, q in zip(*np.nonzero(shell)):
+        x, y, z = X[i, j, q], Y[i, j, q], Z[i, j, q]
+        cy = float(neck_c(np.array(z))[0])
+        F[i, j, q] = y > cy + 20 + (z - 250) * 0.1 + 14 * noise(z // 16, x > 0, 4) and noise(x, y, z, 9) < 0.93
+    return F
+
+
+mk.vgrid("Mane", G, C, (-64, -168, 214), (64, -32, 342), mane, leaf_color, jitter=0.07)
+for i in range(34):
+    z = rnd.uniform(236, 326)
+    cy, hd, hw = (float(v) for v in neck_c(np.array(z)))
+    if i % 2:
+        p, s = (rnd.uniform(-hw, hw), cy + hd + 12, z), (16, 7, 18)
+    else:
+        p, s = (rnd.choice((1, -1)) * (hw + 12), cy + rnd.uniform(34, hd + 6), z), (7, 16, 18)
+    mk.cbox(f"NLeaf{i}", p, s, rnd.choice(GREENS), G, rot=(rnd.uniform(-25, 25), rnd.uniform(-25, 25), rnd.uniform(-25, 25)), ch=0)
+
+SKULL = mk.boxes((-33, 33, -166, -96, 282, 334), (-27, 27, -160, -100, 334, 340), (-26, 26, -182, -160, 274, 318), (-20, 20, -204, -176, 268, 304),
+                 (-24, 24, -176, -110, 272, 284))
+
+
+def skull_color(x, y, z, n):
+    ax = abs(x)
+    if y < -192 and z > 286 and (n[1] < 0 or n[2] > 0) and ax < 14:
+        return "nose"
+    if n[2] < 0 or z < 276:
+        return "tan_dk"
+    if 276 <= z < 280 and y < -168:
+        return "hoof_dk"
+    if (n[1] < 0 or n[2] > 0) and 304 < z < 326 and ax < 10:
+        return "tan" if noise(x, y, z) > 0.4 else "tan_dk"
+    if n[1] < 0 and z < 300 and ax < 12:
+        return "tan_dk"
+    if n[0] and -162 < y < -134 and 292 < z < 300:
+        return "tan"
+    return wood(x, y, z, n)
+
+
+mk.vgrid("Skull", G, 6, (-36, -204, 266), (36, -96, 344), SKULL, skull_color)
+mk.vgrid("Crown", G, 7, (-35, -168, 330), (35, -91, 351),
+         lambda X, Y, Z: (Z < 337 + 7 * (np.abs(X) < 24) + 6 * (np.abs(X) < 14)) & (Y > -150 - 14 * (np.abs(X) < 14)) & (np.sin(X * 9.1 + Y * 7.7) < 0.9),
+         leaf_color)
+mk.cbox("EyeSide", (34, -150, 311), (4, 20, 13), "eye", G, ch=0, sym=True, glow="eye")
+mk.cbox("EyeFront", (30, -167, 311), (12, 4, 13), "eye", G, ch=0, sym=True, glow="eye")
+mk.cbox("EyeLine", (34, -148, 320), (5, 30, 6), "hoof_dk", G, ch=0, sym=True)
+mk.hull("Ear", [(28, -122, 330), (28, -104, 332), (30, -116, 310), (56, -122, 346), (58, -100, 342), (58, -114, 316), (84, -112, 338), (80, -108, 328)],
+        "bark_dk", G, col_top="bark_lt", sym=True)
+mk.hull("EarIn", [(36, -123, 328), (56, -125, 338), (56, -122, 320), (76, -116, 333), (50, -114, 326)], "tan_dk", G, sym=True)
+
+# ramure : perches de bois à section carrée
+for nm, pts, r in (
+    ("Beam", [(16, -122, 332), (40, -116, 352), (92, -108, 362), (136, -98, 378), (158, -94, 414), (152, -92, 480)], [12, 12, 11, 11, 9, 7]),
+    ("TineA", [(32, -118, 346), (38, -126, 378), (36, -128, 412)], [9, 8, 6]),
+    ("TineB", [(18, -114, 338), (14, -108, 366), (17, -106, 392)], [8, 7, 6]),
+    ("TineC", [(90, -106, 362), (92, -104, 416), (80, -102, 446), (62, -100, 474)], [10, 9, 8, 6]),
+    ("TineD", [(136, -96, 380), (184, -80, 392), (206, -70, 432), (200, -66, 468)], [9, 9, 8, 6]),
+    ("TineE", [(110, -104, 366), (130, -40, 372), (150, 0, 398), (146, 10, 440)], [9, 9, 8, 6]),
+    ("TineF", [(60, -112, 356), (70, -150, 372), (74, -168, 408), (70, -168, 440)], [9, 8, 7, 5]),
+):
+    mk.tube(nm, pts, r, "antler", G, sides=4, sub=2, col2=mk.mix("antler", "antler_t", 0.55), sym=True, smooth=False)
+# feuillage : masse sombre trouée puis feuilles-plaquettes
+BL = ((168, -8, 408, 74, 74, 66), (214, -20, 420, 44, 52, 50), (128, 6, 372, 48, 50, 34), (110, -36, 462, 34, 36, 24))
+
+
+def in_blob(x, y, z, k_=1.0):
+    return min(((x - a) / (d * k_)) ** 2 + ((y - b) / (e * k_)) ** 2 + ((z - c) / (f * k_)) ** 2 for a, b, c, d, e, f in BL)
+
+
+def foliage(X, Y, Z):
+    F = np.zeros(X.shape, bool)
+    for i, j, q in np.ndindex(X.shape):
+        x, y, z = X[i, j, q], Y[i, j, q], Z[i, j, q]
+        d = in_blob(x, y, z, 0.86)
+        # creux devant : on voit les perches, comme sur la planche
+        F[i, j, q] = d < 1 and y > -62 and noise(x, y, z, 12) < 0.66 - 0.25 * d
+    return F
+
+
+mk.vgrid("Foliage", G, 15, (76, -128, 320), (256, 67, 500), foliage,
+         lambda x, y, z, n: mk.mix("leaf_deep", "leaf_dk", noise(x, y, z, *n)), sym=True, jitter=0.08)
+i = 0
+while i < 105:
+    b = BL[(0, 0, 1, 2, 3, 0, 1)[i % 7]]
+    v = [rnd.gauss(0, 1) for _ in range(3)]
+    n = math.sqrt(sum(c * c for c in v))
+    p = [b[q] + v[q] / n * b[q + 3] * rnd.uniform(0.86, 1.06) for q in range(3)]
+    if in_blob(*p) < 0.72 or (p[1] < -56 and 84 < p[0] < 200 and p[2] < 470 and rnd.random() < 0.8):
+        i += rnd.random() < 0.2
+        continue
+    mk.cbox(f"FLeaf{i}", tuple(p), (rnd.uniform(15, 22), 6, rnd.uniform(17, 25)), rnd.choice(("leaf", "leaf_lt", "leaf", "leaf_dk", "leaf_lt")), G,
+            rot=(rnd.uniform(-50, 50), rnd.uniform(-50, 50), rnd.uniform(0, 180)), ch=0, sym=True)
+    i += 1
+
+
+def flower(name, p, n, r, kind, grp):
+    """Fleur à pétales carrés tournée vers n (4 pétales lumineux, ou 5 roses)."""
+    n = np.array(n, float) / np.linalg.norm(n)
+    s = np.cross((0, 0, 1), n)
+    s /= np.linalg.norm(s)
+    t = np.cross(n, s)
+    m = 4 if kind == "flower" else 5
+    p = np.array(p, float)
+    for q in range(m):
+        a = q / m * math.tau + math.pi / 2
+        d, e = s * math.cos(a) + t * math.sin(a), t * math.cos(a) - s * math.sin(a)
+        c = p + d * r * 0.62
+        P = [tuple(c + d * r * 0.4 * i_ + e * r * 0.3 * j_ + n * h) for i_ in (-1, 1) for j_ in (-1, 1) for h in (-3, 3 + (i_ > 0) * 2)]
+        mk.hull(f"{name}P{q}", P, kind, grp, glow=kind if kind == "flower" else None)
+    P = [tuple(p + s * r * 0.24 * i_ + t * r * 0.24 * j_ + n * h) for i_ in (-1, 1) for j_ in (-1, 1) for h in (-3, 7)]
+    mk.hull(f"{name}C", P, "yellow" if kind == "pink" else "ffffff", grp)
+
+
+for i, (p, n, r, kd) in enumerate((
+    ((226, -92, 456), (0.3, -1, 0.1), 24, "pink"), ((142, -122, 446), (0, -1, 0.1), 23, "pink"), ((134, -124, 392), (0, -1, 0), 25, "flower"),
+    ((84, -118, 472), (0, -1, 0.2), 20, "flower"), ((186, -104, 372), (0, -1, -0.2), 12, "pink"), ((244, -30, 430), (1, -0.2, 0.1), 22, "pink"),
+    ((214, -112, 414), (0.1, -1, 0), 14, "flower"), ((170, 48, 452), (0, 1, 0.2), 22, "pink"), ((120, 42, 396), (0, 1, 0), 15, "pink"),
+    ((226, 14, 398), (0.8, 0.6, 0), 14, "pink"), ((72, -178, 404), (0, -1, 0), 22, "flower"), ((236, 0, 470), (0.8, 0.3, 0.4), 20, "pink"))):
+    for sx in (1, -1):
+        flower(f"Fl{i}{'L' if sx > 0 else 'R'}", (p[0] * sx, p[1], p[2]), (n[0] * sx, n[1], n[2]), r * (0.8 if kd == "flower" else 1), kd, G)
+# petites lanternes de lucioles accrochées aux branches
+for i, (x, y, z) in enumerate(((132, -92, 326), (228, -70, 366), (166, -90, 498), (150, 40, 344), (236, 20, 484), (196, 50, 372))):
+    mk.cbox(f"Lamp{i}", (x, y, z), (11, 11, 15), "firefly", G, ch=0, sym=True, glow="firefly")
+    mk.cbox(f"LampCap{i}", (x, y, z + 11), (14, 14, 9), "cap", G, ch=0, sym=True)
+    if i not in (2, 4):
+        mk.cbox(f"LampStr{i}", (x, y, z + 24), (3, 3, 20), "cap", G, ch=0, sym=True)
 for i in range(10):
     a = i / 10 * math.tau
-    r = 1.2 + 0.5 * (i % 2)
-    box(f"Firefly{i}", (math.cos(a) * r, -1.4 + math.sin(a) * 0.5, 4.9 + 0.35 * math.sin(a * 2)),
-        (0.07, 0.07, 0.07), "firefly", F, bevel=0.0)
+    r = 200 + 70 * (i % 2)
+    mk.cbox(f"Firefly{i}", (math.cos(a) * r, -70 + math.sin(a) * 110, 410 + 70 * math.sin(a * 2 + 0.6)), (6, 6, 6), "firefly", "Fireflies_Grp", ch=0,
+            glow="firefly")
 
 # ---------------- PATTES ----------------
-for key, (x, y), back in (("FL", (0.3, -0.85), False), ("FR", (-0.3, -0.85), False),
-                          ("BL", (0.3, 1.0), True), ("BR", (-0.3, 1.0), True)):
-    G = f"Leg{key}_Grp"
-    up = (0.38, 0.5, 0.75) if back else (0.32, 0.36, 0.7)
-    box(f"Thigh{key}", (x, y, 1.72), up, "bark", G)
-    box(f"Shin{key}", (x, y + (0.06 if back else 0), 0.86), (0.2, 0.22, 1.1), "bark_dk" if back else "bark", G)
-    box(f"Moss{key}", (x, y + (0.06 if back else 0), 0.42), (0.26, 0.28, 0.12), "leaf", G)
-    box(f"Hoof{key}", (x, y + (0.04 if back else -0.02), 0.09), (0.26, 0.32, 0.18), "hoof", G)
-    box(f"LegLeaf{key}", (x + 0.1 * (1 if x > 0 else -1), y, 1.95), (0.14, 0.4, 0.3), "leaf_lt", G)
 
-# ---------------- QUEUE (touffe de feuilles) ----------------
+
+def leg(key, x0, y0, back):
+    g = f"Leg{key}_Grp"
+
+    def cy(Z):
+        return np.interp(Z, (0, 50, 84, 130, 180), (y0 + 2, y0 + 6, y0 + 20, y0 + 2, y0 - 4)) if back else np.interp(Z, (0, 60, 150), (y0 - 4, y0, y0 + 2))
+
+    def hd(Z):
+        return np.interp(Z, (0, 50, 84, 120, 180), (18, 16, 20, 36, 46)) if back else np.interp(Z, (0, 40, 90, 160), (20, 18, 20, 30))
+
+    def hw(Z):
+        return np.interp(Z, (0, 60, 120, 180), (19, 18, 21, 25)) if back else np.interp(Z, (0, 60, 150), (20, 19, 23))
+
+    top = 178 if back else 158
+
+    def solid(X, Y, Z):
+        return (np.abs(X - x0) < hw(Z)) & (np.abs(Y - cy(Z)) < hd(Z)) & (Z < top)
+
+    def color(x, y, z, n):
+        if z < 26:
+            return "hoof_dk" if n[1] < 0 and abs(x - x0) < 4 else ("hoof" if noise(x, y, z) > 0.3 else "hoof_dk")
+        if back and n[0] and rune_at(y, z, "side"):
+            return "rune"
+        return wood(x, y, z, n)
+
+    mk.vgrid(f"Leg{key}", g, C, (x0 - 28, y0 - 52, 0), (x0 + 28, y0 + 60, 184), solid, color)
+    # liane de feuilles en spirale, plus touffue à la cheville
+    for i in range(20):
+        t = i / 19
+        z = 34 + t * 112
+        a = t * math.tau * 1.25 + (0.5 if x0 > 0 else 2.2) + (1 if back else 0)
+        c, s = math.cos(a), math.sin(a)
+        m = max(abs(c), abs(s))
+        p = (x0 + c / m * (float(hw(z)) + 3), float(cy(z)) + s / m * (float(hd(z)) + 3), z)
+        mk.cbox(f"LLeaf{key}{i}", p, (10, 10, 10), ("leaf_dk", "leaf", "leaf_dk", "leaf_deep", "leaf")[i % 5], g, rot=(rnd.uniform(-30, 30), rnd.uniform(-30, 30), rnd.uniform(0, 90)), ch=0)
+    for i in range(10):
+        a = i / 10 * math.tau
+        c, s = math.cos(a), math.sin(a)
+        m = max(abs(c), abs(s))
+        z = 34 + 16 * noise(i, x0, y0)
+        mk.cbox(f"Ankle{key}{i}", (x0 + c / m * 24, float(cy(z)) + s / m * 23, z), (11, 11, 12), ("leaf_dk", "leaf", "leaf_dk")[i % 3], g,
+                rot=(rnd.uniform(-30, 30), 0, rnd.uniform(0, 90)), ch=0)
+
+
+leg("FL", 40, -95, False)
+leg("FR", -40, -95, False)
+leg("BL", 40, 88, True)
+leg("BR", -40, 88, True)
+
+# ---------------- QUEUE : cascade de feuilles ----------------
 G = "Tail_Grp"
-for i, (x, y, z, m) in enumerate(((0, 1.45, 2.62, "leaf"), (0.1, 1.55, 2.48, "leaf_lt"), (-0.1, 1.52, 2.45, "leaf_dk"),
-                                  (0, 1.6, 2.3, "leaf"))):
-    box(f"Tail{i}", (x, y, z), (0.22, 0.2, 0.34), m, G, rot=(-30, 0, 0))
+for r in range(8):
+    z = 236 - r * 20
+    n = (3, 4, 5, 5, 4, 4, 3, 1)[r]
+    for i in range(n):
+        x = (i - (n - 1) / 2) * (24 if r < 5 else 20)
+        y = 134 + r * 5 - abs(x) * 0.22
+        c = ("leaf", "leaf_dk", "leaf_lt", "leaf_deep")[(i * 3 + r) % 4] if r < 4 else ("leaf_dk", "leaf_deep", "leaf")[(i + r) % 3]
+        mk.leaf(f"Tail{r}_{i}", (x, y, z), (x * 0.006, 0.42, -0.9), (x * 0.012, 1, 0.45), 54 + r * 3, 34, mk.shade(c, 0.8), mk.shade(c, 1.15), G, thick=0.16)
+for sx in (1, -1):  # épaisseur de la queue, vue de côté
+    for i in range(11):
+        y, z = 128 + (i % 3) * 15 + i * 1.5, 232 - i * 13
+        c = ("leaf_dk", "leaf", "leaf_deep")[i % 3]
+        mk.leaf(f"TailS{sx}{i}", (sx * (30 - i * 1.6), y, z), (0.1 * sx, 0.5, -0.86), (sx, 0.3, 0.3), 52, 32, mk.shade(c, 0.8), mk.shade(c, 1.15), G, thick=0.16)
+for i, (x, y, z, r) in enumerate(((14, 176, 170, 17), (-26, 172, 144, 14), (8, 186, 116, 19), (22, 150, 230, 12))):
+    flower(f"TailFl{i}", (x, y - 12, z), (0, 1, 0.35), r, "pink", G)
 
 vk.ground()
 
@@ -238,10 +476,4 @@ for f, x, z in ((16, 0, 0), (20, 22, 0), (24, 22, -35), (29, 18, 0), (34, 22, 35
 for f, s in ((0, 2.4), (13, 6.0), (30, 6.0), (40, 2.4)):
     km("rune", "Attack", f, s)
 
-vk.finalize_anim()
-vk.studio()
-if RENDER:
-    vk.render_views(OUT, ("front", "side", "back", "front34"))
-if ANIM:
-    vk.anim_sheet(OUT)
-vk.save(OUT, "elderwood_stag.blend")
+mk.done(OUT, "elderwood_stag.blend", RENDER, ANIM)

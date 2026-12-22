@@ -13,6 +13,8 @@ local Workspace = game:GetService("Workspace")
 local CaptureConfig = require(ReplicatedStorage.Shared.Config.CaptureConfig)
 local CaptureService = require(script.Parent.CaptureService)
 local Constants = require(ReplicatedStorage.Shared.Constants)
+local EscapeConfig = require(ReplicatedStorage.Shared.Config.EscapeConfig)
+local EscapeLogic = require(ReplicatedStorage.Shared.Modules.EscapeLogic)
 local MapMode = require(script.Parent.Parent.World.MapMode)
 local MonsterBuilder = require(script.Parent.Parent.World.MonsterBuilder)
 local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
@@ -20,6 +22,7 @@ local MonsterMeshBuilder = require(script.Parent.Parent.World.MonsterMeshBuilder
 local MutationLogic = require(ReplicatedStorage.Shared.Modules.MutationLogic)
 local SpawnConfig = require(ReplicatedStorage.Shared.Config.SpawnConfig)
 local SpawnLogic = require(ReplicatedStorage.Shared.Modules.SpawnLogic)
+local SteerLogic = require(ReplicatedStorage.Shared.Modules.SteerLogic)
 local WeightedRandom = require(ReplicatedStorage.Shared.Modules.WeightedRandom)
 local WorldAreas = require(script.Parent.Parent.World.WorldAreas)
 local ZoneBuilder = require(script.Parent.Parent.World.ZoneBuilder)
@@ -49,6 +52,11 @@ type Area = {
 	ground: RaycastParams?, -- nouvelle map : même décor, pour vérifier qu'il y a bien un sol à l'arrivée
 }
 
+type EscapeDef = EscapeConfig.EscapeDef
+
+-- Trajet de fuite d'un point à un autre (vol, bond, tunnel).
+type Arc = { escape: EscapeDef, from: Vector3, to: Vector3, elapsed: number }
+
 type Monster = {
 	def: MonsterDef,
 	area: Area,
@@ -57,20 +65,44 @@ type Monster = {
 	position: Vector3, -- position au sol (y = sol de l'aire)
 	yaw: number,
 	target: Vector3?, -- destination de promenade
+	targetUntil: number, -- pas atteinte à cet instant : il en choisit une autre
+	alert: boolean, -- un joueur l'inquiète (marge de sortie : SteerLogic.isAlert)
+	heading: number?, -- cap suivi (rad, plan du sol), gardé jusqu'à steerAt
+	steerAt: number,
+	avoid: number?, -- cap qui vient de buter sur le décor, écarté jusqu'à avoidUntil
+	avoidUntil: number,
+	stuckFor: number, -- s passées à vouloir avancer sans y arriver
+	squeezing: boolean, -- se faufile hors d'un recoin (volume réduit)
 	idleUntil: number,
 	panicUntil: number,
-	nextBlinkAt: number,
+	nextEscapeAt: number, -- fuites Arc et Blink (EscapeConfig) : pas avant cet instant
+	height: number, -- au-dessus du sol (vol, bond)
+	arc: Arc?, -- trajet de fuite en cours
+	runStart: number?, -- début de la course de fuite (Run)
+	runIndex: number, -- effort en cours de cette course
+	runDirection: Vector3?,
+	escapePose: string?, -- dernière valeur envoyée aux clients
 }
 
 local MonsterService = {}
 
 local ZONE_MARGIN = 4 -- les monstres restent à cette distance du bord de la zone
 local GROUND_CLEARANCE = 0.8 -- le décor plus bas que ça (dalle, petite marche) ne gêne pas un monstre
+local CLEARANCE_RATIO = 0.1 -- un géant enjambe plus : le décor plus bas que 10 % de sa hauteur (dunes, galets) ne le gêne pas
 local ARRIVAL_MARGIN = 1.25 -- monsterRadius vaut 80 % de la hitbox : à l'arrivée, on exige la place entière
-local SPAWN_ATTEMPTS = 60 -- élevé : un échec ferait retirer un autre monstre et fausserait les chances affichées
+local SPAWN_ATTEMPTS = 300 -- élevé (Pyramid-Wyrm au Canyon : ~3 % de points libres) : un échec ferait retirer un autre monstre et fausserait les chances affichées
 local ACTIVE_RADIUS = 220 -- personne à cette distance : le monstre ne bouge pas (rien à voir, calculs évités)
-local BLINK_ATTEMPTS = 24
-local BLINK_RETRY_DELAY = 0.5 -- aucun point libre autour : nouvel essai après ce délai
+local ESCAPE_ATTEMPTS = 24
+local STEER_INTERVAL = 0.35 -- s pendant lesquelles un monstre garde son cap
+local AVOID_TIME = 0.8 -- s pendant lesquelles il écarte un cap qui a buté
+local LOOK_TIME = 0.9 -- s de marche regardées devant lui
+local SHORT_LOOK = 2 -- studs, pour sortir d'un recoin
+local FIRST_STEP = 0.6 -- studs : premier point relevé dans chaque direction (le pas à venir)
+local STUCK_DELAY = 0.6 -- s de blocage avant de se faufiler
+local SQUEEZE = 0.55 -- volume de déplacement pendant ce temps (la hitbox est plus large que le corps)
+local WANDER_ATTEMPTS = 12
+local MESH_LOAD_TIMEOUT = 20 -- s : attente maximale des maillages avant de peupler les îles
+local ESCAPE_RETRY_DELAY = 0.5 -- aucun point libre autour : nouvel essai après ce délai
 
 local monsters: { Monster } = {}
 local byModel: { [Model]: Monster } = {}
@@ -129,7 +161,6 @@ type Obstacle = { center: Vector3, radius: number }
 local obstacles: { [string]: { Obstacle } } = {}
 local OBSTACLE_NAMES =
 	{ Trunk = true, Rock = true, Dune = true, Arm = true, Machine = true, Chimney = true, Crate = true }
-local STEER_ANGLES = { math.rad(40), math.rad(-40), math.rad(80), math.rad(-80), math.rad(120), math.rad(-120) }
 
 -- `islandCenters` (nouvelle map) : centres des îles (y = sol). Une pièce ne compte que si elle dépasse du sol de SON
 -- île (la plus proche) : les paliers de roche sous les îles s'appellent aussi « Rock », et ceux d'une île haute sont à la
@@ -199,8 +230,9 @@ local function isSpotBlocked(area: Area, position: Vector3, radius: number, heig
 	if area.decor == nil then
 		return false
 	end
-	local boxHeight = math.max(1, height - GROUND_CLEARANCE)
-	local center = Vector3.new(position.X, area.center.Y + GROUND_CLEARANCE + boxHeight / 2, position.Z)
+	local clearance = math.max(GROUND_CLEARANCE, height * CLEARANCE_RATIO)
+	local boxHeight = math.max(1, height - clearance)
+	local center = Vector3.new(position.X, area.center.Y + clearance + boxHeight / 2, position.Z)
 	local size = Vector3.new(radius * 2, boxHeight, radius * 2)
 	return #Workspace:GetPartBoundsInBox(CFrame.new(center), size, area.decor) > 0
 end
@@ -245,7 +277,7 @@ local function nearestPlayer(position: Vector3, positions: { Vector3 }): (Vector
 end
 
 local function pivotOf(monster: Monster): CFrame
-	return CFrame.new(monster.position + Vector3.new(0, monster.def.rootHeight * monster.scale, 0))
+	return CFrame.new(monster.position + Vector3.new(0, monster.def.rootHeight * monster.scale + monster.height, 0))
 		* CFrame.Angles(0, monster.yaw, 0)
 end
 
@@ -270,9 +302,23 @@ local function createMonster(def: MonsterDef, area: Area, spot: Vector3, mutatio
 		position = spot,
 		yaw = rng:NextNumber(0, 2 * math.pi),
 		target = nil,
+		targetUntil = 0,
+		alert = false,
+		heading = nil,
+		steerAt = 0,
+		avoid = nil,
+		avoidUntil = 0,
+		stuckFor = 0,
+		squeezing = false,
 		idleUntil = os.clock() + rng:NextNumber(0.5, 2),
 		panicUntil = 0,
-		nextBlinkAt = 0,
+		nextEscapeAt = 0,
+		height = 0,
+		arc = nil,
+		runStart = nil,
+		runIndex = -1,
+		runDirection = nil,
+		escapePose = nil,
 	}
 	local model = MonsterBuilder.build(def, pivotOf(monster), mutation)
 	monster.model = model
@@ -284,6 +330,9 @@ local function createMonster(def: MonsterDef, area: Area, spot: Vector3, mutatio
 		if model:GetAttribute(Constants.TARGET_ATTRIBUTES.IS_HOOKED) ~= true and byModel[model] == monster then
 			monster.panicUntil = os.clock() + MonsterConfig.PANIC_DURATION
 			monster.target = nil
+			monster.runStart = nil
+			local escape = EscapeConfig.get(def.id)
+			monster.nextEscapeAt = os.clock() + (if escape then escape.panicDelay else 0)
 		end
 	end)
 
@@ -329,52 +378,98 @@ local function removeMonster(monster: Monster)
 	end
 end
 
-local function pickWanderTarget(monster: Monster): Vector3
-	local radius = monsterRadius(monster.def) * monster.scale
-	local height = monster.def.hitbox.Y * monster.scale
-	local target = monster.position
-	for _ = 1, 6 do
-		local angle = rng:NextNumber(0, 2 * math.pi)
-		local distance = rng:NextNumber(MonsterConfig.WANDER_DISTANCE.Min, MonsterConfig.WANDER_DISTANCE.Max)
-		target =
-			clampToArea(monster.area, monster.position + Vector3.new(math.cos(angle), 0, math.sin(angle)) * distance)
-		if not isSpotBlocked(monster.area, target, radius, height) then
-			break
-		end
-	end
-	return target
+-- Rayon utilisé pour marcher : réduit tant que le monstre se faufile hors d'un recoin.
+local function walkRadius(monster: Monster): number
+	return monsterRadius(monster.def) * monster.scale * (if monster.squeezing then SQUEEZE else 1)
 end
 
--- Téléportation à l'opposé du joueur (± 60°, puis de plus en plus large si le décor gêne), à une distance tirée dans
--- blinkDistance. Seul un point libre est accepté ; sinon le monstre reste sur place. Renvoie vrai s'il s'est téléporté.
-local function blink(monster: Monster, from: Vector3, now: number): boolean
+-- Distance libre depuis le monstre dans la direction `angle`, jusqu'à `look`. S'il est déjà pris dans le décor : plus il
+-- en sort vite, plus la valeur est grande.
+local function freeDistance(monster: Monster, angle: number, look: number): number
+	local area = monster.area
+	local radius = walkRadius(monster)
+	local height = monster.def.hitbox.Y * monster.scale
+	local direction = Vector3.new(math.cos(angle), 0, math.sin(angle))
+	local steps = math.clamp(math.ceil(look / (radius * 1.5)), 2, 6)
+	local trapped = isSpotBlocked(area, monster.position, radius, height)
+	for step = 0, steps do -- 0 : le tout premier pas
+		local reach = if step == 0 then math.min(FIRST_STEP, look / steps) else look * step / steps
+		local point = monster.position + direction * reach
+		local outside = flat(clampToArea(area, point) - point).Magnitude > 0.25
+		local blocked = outside or isSpotBlocked(area, point, radius, height)
+		if trapped and not blocked then
+			return look * (1 - math.max(0, step - 1) / steps)
+		elseif blocked and not trapped then
+			return look * math.max(0, step - 1) / steps
+		end
+	end
+	return if trapped then 0 else look
+end
+
+-- Destination de promenade atteignable en ligne droite, et hors de portée du joueur pour un monstre craintif ; nil si
+-- aucune (il attend un peu).
+local function pickWanderTarget(monster: Monster, player: Vector3?): Vector3?
+	local def = monster.def
+	local shy = def.behavior ~= "Wander"
+	for _ = 1, WANDER_ATTEMPTS do
+		local angle = rng:NextNumber(0, 2 * math.pi)
+		local distance = rng:NextNumber(MonsterConfig.WANDER_DISTANCE.Min, MonsterConfig.WANDER_DISTANCE.Max)
+		local target =
+			clampToArea(monster.area, monster.position + Vector3.new(math.cos(angle), 0, math.sin(angle)) * distance)
+		if shy and player then
+			local after = flat(target - player).Magnitude
+			if
+				after < def.detectRadius * SteerLogic.ALERT_EXIT
+				and after < flat(monster.position - player).Magnitude
+			then
+				continue
+			end
+		end
+		local travel = flat(target - monster.position)
+		local length = travel.Magnitude
+		if length > 2 and freeDistance(monster, math.atan2(travel.Z, travel.X), length) >= length * 0.6 then
+			return target
+		end
+	end
+	return nil
+end
+
+-- Point libre à l'opposé du joueur (± 60°, puis de plus en plus large si le décor gêne), à une distance tirée dans
+-- escape.distance (moitié moins loin au besoin dans la seconde moitié des essais) ; nil si aucun (nouvel essai un peu plus tard).
+local function findEscapeSpot(monster: Monster, from: Vector3, escape: EscapeDef, now: number): Vector3?
 	local def = monster.def
 	local area = monster.area
 	local radius = monsterRadius(def) * monster.scale
 	local height = def.hitbox.Y * monster.scale
 	local away = flat(monster.position - from)
 	local baseAngle = if away.Magnitude > 0.01 then math.atan2(away.Z, away.X) else rng:NextNumber(0, 2 * math.pi)
-	for attempt = 1, BLINK_ATTEMPTS do
-		local spread = math.pi / 3 * (1 + 2 * (attempt - 1) / (BLINK_ATTEMPTS - 1))
+	for attempt = 1, ESCAPE_ATTEMPTS do
+		local spread = math.pi / 3 * (1 + 2 * (attempt - 1) / (ESCAPE_ATTEMPTS - 1))
 		local angle = baseAngle + rng:NextNumber(-spread, spread)
-		local distance = rng:NextNumber(def.blinkDistance.Min, def.blinkDistance.Max)
+		local nearest = escape.distance.min * (if attempt > ESCAPE_ATTEMPTS / 2 then 0.5 else 1)
+		local distance = rng:NextNumber(nearest, escape.distance.max)
 		local spot = clampToArea(area, monster.position + Vector3.new(math.cos(angle), 0, math.sin(angle)) * distance)
 		-- jamais plus près du joueur qu'avant (angle élargi, ou point ramené au bord de l'île)
 		if flat(spot - from).Magnitude >= away.Magnitude and canArriveAt(area, spot, radius, height) then
-			local root = monster.model.PrimaryPart
-			if root then
-				monster.model:SetAttribute(Constants.TARGET_ATTRIBUTES.BLINK_FROM, root.Position)
-			end
-			monster.position = spot
-			monster.yaw = math.atan2(-math.cos(angle), -math.sin(angle)) -- regarde dans la direction de la fuite
-			monster.target = nil
-			monster.idleUntil = now + rng:NextNumber(0.5, 1.5)
-			monster.nextBlinkAt = now + def.blinkCooldown
-			return true
+			return spot
 		end
 	end
-	monster.nextBlinkAt = now + BLINK_RETRY_DELAY
-	return false
+	monster.nextEscapeAt = now + ESCAPE_RETRY_DELAY
+	return nil
+end
+
+-- Méthode de fuite en cours, lue par les clients pour l'animation (écrite seulement quand elle change).
+local function setEscapePose(monster: Monster, pose: string?)
+	if monster.escapePose ~= pose then
+		monster.escapePose = pose
+		monster.model:SetAttribute(Constants.TARGET_ATTRIBUTES.ESCAPE, pose)
+	end
+end
+
+local function settle(monster: Monster, escape: EscapeDef, now: number)
+	monster.target = nil
+	monster.idleUntil = now + rng:NextNumber(0.5, 1.5)
+	monster.nextEscapeAt = now + escape.cooldown
 end
 
 local function turnToward(monster: Monster, direction: Vector3, dt: number)
@@ -383,71 +478,209 @@ local function turnToward(monster: Monster, direction: Vector3, dt: number)
 	monster.yaw += diff * math.min(1, MonsterConfig.TURN_SPEED * dt)
 end
 
+-- Fuite Blink : téléportation (le client laisse des leurres au point de départ).
+local function blink(monster: Monster, spot: Vector3, escape: EscapeDef, now: number)
+	local root = monster.model.PrimaryPart
+	if root then
+		monster.model:SetAttribute(Constants.TARGET_ATTRIBUTES.BLINK_FROM, root.Position)
+	end
+	local travel = flat(spot - monster.position)
+	monster.position = spot
+	if travel.Magnitude > 0.01 then
+		monster.yaw = math.atan2(-travel.X, -travel.Z) -- regarde dans la direction de la fuite
+	end
+	settle(monster, escape, now)
+end
+
+-- Fuite Arc : un pas du trajet. Compté en temps écoulé hors accroche : accroché en plein vol, le monstre reste en
+-- l'air, et reprend son trajet s'il s'échappe.
+local function stepArc(monster: Monster, arc: Arc, now: number, dt: number)
+	local escape = arc.escape
+	arc.elapsed += dt
+	local alpha = math.min(1, arc.elapsed / escape.duration)
+	monster.position = arc.from:Lerp(arc.to, EscapeLogic.travel(escape.pose, alpha))
+	monster.height = escape.height * EscapeLogic.height(escape.pose, alpha)
+	turnToward(monster, arc.to - arc.from, dt)
+	if alpha >= 1 then
+		monster.arc = nil
+		monster.height = 0
+		setEscapePose(monster, nil)
+		settle(monster, escape, now)
+	end
+end
+
+-- Fuite Run : direction et vitesse du moment (efforts, pauses, zigzags).
+local function runEscape(monster: Monster, escape: EscapeDef, away: Vector3, now: number): (Vector3, number)
+	local start = monster.runStart
+	if start == nil then
+		start = now
+		monster.runStart = now
+		monster.runIndex = -1
+	end
+	local factor, angle, active, index = EscapeLogic.run(escape, now - (start :: number))
+	if index ~= monster.runIndex then
+		monster.runIndex = index
+		monster.runDirection = away
+	end
+	setEscapePose(monster, if active then escape.pose else nil)
+	local direction = if escape.straight and active then monster.runDirection or away else away
+	return CFrame.Angles(0, math.rad(angle), 0):VectorToWorldSpace(direction), monster.def.fleeSpeed * factor
+end
+
+-- Voulait avancer et n'a pas pu : après un court moment, il se faufile.
+local function markStuck(monster: Monster, dt: number)
+	monster.stuckFor += dt
+	if monster.stuckFor >= STUCK_DELAY then
+		monster.stuckFor = 0
+		monster.squeezing = true
+		monster.steerAt = 0
+	end
+end
+
 -- Fait avancer un monstre d'un pas. Renvoie vrai s'il a bougé (pour ne répliquer que ce qui change).
 local function stepMonster(monster: Monster, positions: { Vector3 }, now: number, dt: number): boolean
 	if monster.model:GetAttribute(Constants.TARGET_ATTRIBUTES.IS_HOOKED) == true then
 		return false -- accroché : immobile
 	end
+	local arc = monster.arc
+	if arc then
+		stepArc(monster, arc, now, dt) -- toujours mené à son terme (jamais arrêté en l'air)
+		return true
+	end
 	local def = monster.def
 	local player, distance = nearestPlayer(monster.position, positions)
 	if distance > ACTIVE_RADIUS then
+		setEscapePose(monster, nil)
 		return false
 	end
 	local direction: Vector3? = nil
 	local speed = def.walkSpeed
 
-	local threatened = player ~= nil and distance < def.detectRadius
-	if monster.panicUntil > now or (def.behavior == "Flee" and threatened) then
-		direction = if player then flat(monster.position - player) else nil
+	local escape = EscapeConfig.get(def.id)
+	monster.alert = player ~= nil and SteerLogic.isAlert(monster.alert, distance, def.detectRadius)
+	local threatened = monster.alert
+	local panicking = monster.panicUntil > now
+	local fleeing = panicking or (threatened and def.behavior ~= "Wander")
+	if fleeing and player and escape and escape.mode ~= "Run" and now >= monster.nextEscapeAt then
+		local spot = findEscapeSpot(monster, player, escape, now)
+		if spot then
+			if escape.mode == "Blink" then
+				blink(monster, spot, escape, now)
+			else
+				monster.arc = { escape = escape, from = monster.position, to = spot, elapsed = 0 }
+				setEscapePose(monster, escape.pose)
+			end
+			return true
+		end
+	end
+
+	local running = player ~= nil and (panicking or (def.behavior == "Flee" and threatened))
+	if not running and monster.runStart then
+		monster.runStart = nil
+		setEscapePose(monster, nil)
+	end
+	local look = math.max(5, (if running then def.fleeSpeed else def.walkSpeed) * LOOK_TIME)
+	if running and player then
+		direction = flat(monster.position - player)
 		speed = def.fleeSpeed
-	elseif def.behavior == "Blink" and threatened and now >= monster.nextBlinkAt and player then
-		return blink(monster, player, now)
+		monster.target = nil
 	else
 		local target = monster.target
 		if target == nil and now >= monster.idleUntil then
-			target = pickWanderTarget(monster)
+			target = pickWanderTarget(monster, player)
 			monster.target = target
+			monster.steerAt = 0
+			if target then
+				monster.targetUntil = now + flat(target - monster.position).Magnitude / def.walkSpeed * 1.6 + 1
+			else
+				monster.idleUntil = now + rng:NextNumber(0.5, 1.5)
+				markStuck(monster, STUCK_DELAY / 2) -- deux échecs de suite : il se faufile
+			end
 		end
 		if target then
 			local toTarget = flat(target - monster.position)
-			if toTarget.Magnitude < 1 then
+			if toTarget.Magnitude < 1 or now > monster.targetUntil then
 				monster.target = nil
 				monster.idleUntil = now + rng:NextNumber(MonsterConfig.IDLE_TIME.Min, MonsterConfig.IDLE_TIME.Max)
 			else
 				direction = toTarget
+				look = math.min(look, toTarget.Magnitude)
 			end
 		end
 	end
 
 	if direction == nil or direction.Magnitude < 0.01 then
+		monster.heading = nil
+		monster.steerAt = 0
 		return false
 	end
-	local unit = direction.Unit
-	local radius = monsterRadius(def) * monster.scale
+
+	if
+		monster.squeezing
+		and not isSpotBlocked(
+			monster.area,
+			monster.position,
+			monsterRadius(def) * monster.scale,
+			def.hitbox.Y * monster.scale
+		)
+	then
+		monster.squeezing = false -- sorti du recoin
+	end
+
+	-- Cap : choisi en regardant devant, puis gardé un instant (redécidé à chaque image, il hésiterait dans les coins).
+	if now >= monster.avoidUntil then
+		monster.avoid = nil
+	end
+	if now >= monster.steerAt then
+		local desired = math.atan2(direction.Z, direction.X)
+		local function lookFor(range: number, avoid: number?): number?
+			return SteerLogic.choose(desired, monster.heading, avoid, range, function(angle)
+				return freeDistance(monster, angle, range)
+			end)
+		end
+		-- Recoin étroit : rien de dégagé au loin, il en sort à petits pas
+		monster.heading = lookFor(look, monster.avoid) or lookFor(math.min(look, SHORT_LOOK), monster.avoid)
+		monster.steerAt = now + STEER_INTERVAL
+	end
+	local heading = monster.heading
+	if heading == nil then
+		markStuck(monster, dt)
+		-- Encerclé : il attend sur place, sans gesticuler, et cherche une autre destination
+		if monster.target then
+			monster.target = nil
+			monster.idleUntil = now + STEER_INTERVAL
+		end
+		return false
+	end
+	local course = Vector3.new(math.cos(heading), 0, math.sin(heading))
+	local unit = course
+	if running and escape and escape.mode == "Run" then
+		unit, speed = runEscape(monster, escape, course, now)
+	end
+
+	local radius = walkRadius(monster)
 	local height = def.hitbox.Y * monster.scale
 	local area = monster.area
-	local nextPosition = clampToArea(area, monster.position + unit * speed * dt)
 	-- (déjà dans un obstacle, ex. décor modifié : on le laisse en sortir librement)
-	if
-		isSpotBlocked(area, nextPosition, radius, height) and not isSpotBlocked(area, monster.position, radius, height)
-	then
-		-- Obstacle devant : essayer de le contourner en déviant de plus en plus
-		local found = false
-		for _, angle in STEER_ANGLES do
-			local steered = CFrame.Angles(0, angle, 0):VectorToWorldSpace(unit)
-			local candidate = clampToArea(area, monster.position + steered * speed * dt)
-			if not isSpotBlocked(area, candidate, radius, height) then
-				unit = steered
-				nextPosition = candidate
-				found = true
-				break
-			end
-		end
-		if not found then
-			monster.target = nil -- coincé : nouvelle destination au prochain pas
-			return false
-		end
+	local function canStep(position: Vector3): boolean
+		return not isSpotBlocked(area, position, radius, height)
+			or isSpotBlocked(area, monster.position, radius, height)
 	end
+	local nextPosition = clampToArea(area, monster.position + unit * speed * dt)
+	if not canStep(nextPosition) and unit ~= course then
+		-- Un zigzag ou une charge le mène dans le décor : il reprend le cap dégagé
+		unit = course
+		monster.runDirection = course
+		nextPosition = clampToArea(area, monster.position + unit * speed * dt)
+	end
+	if not canStep(nextPosition) then
+		monster.avoid = heading
+		monster.avoidUntil = now + AVOID_TIME
+		monster.steerAt = 0
+		markStuck(monster, dt)
+		return false
+	end
+	monster.stuckFor = 0
 	monster.position = nextPosition
 	turnToward(monster, unit, dt)
 	return true
@@ -697,7 +930,7 @@ function MonsterService.init()
 end
 
 function MonsterService.start()
-	-- Maillages texturés (Wyrm…) : quelques secondes ; les monstres apparus avant sont en blocs (repli).
+	-- Maillages texturés : quelques secondes, attendues avant la première apparition (voir plus bas).
 	task.spawn(MonsterMeshBuilder.preload)
 	CaptureService.Captured:Connect(onCaptured)
 	RunService.Heartbeat:Connect(onHeartbeat)
@@ -718,6 +951,7 @@ function MonsterService.start()
 				table.insert(areas, legacyArea(zone))
 			end
 		end
+		MonsterMeshBuilder.waitUntilLoaded(MESH_LOAD_TIMEOUT) -- sinon les premiers monstres resteraient en blocs
 		for _, area in areas do
 			task.spawn(runArea, area)
 		end

@@ -121,9 +121,34 @@ local ZONES: { [string]: ZoneDef } = {
 		spawnInterval = 3,
 		minSpawnDistance = 18,
 		order = 2,
-		unlock = { cost = 1500, requiredWave = 10 },
+		unlock = { cost = 1500, requiredWave = 15 },
 		coinMultiplier = 2.5,
 		collectionReward = 3000,
+		-- Nouvelle map : 4 lieux (docs/desert-plan.md). Le tombeau secret reste à brancher.
+		world = {
+			folder = "AncientDesert",
+			areas = {
+				{ id = "Oasis", displayName = "Oasis du grappin", tier = "Beginner" },
+				{ id = "Windmills", displayName = "Champ des éoliennes", tier = "Intermediate" },
+				{
+					id = "Canyon",
+					displayName = "Canyon des machines",
+					tier = "Advanced",
+					unlock = { requiredWave = 18 },
+				},
+				{
+					id = "Temple",
+					displayName = "Temple des Obélisques",
+					tier = "Landmark",
+					unlock = { requiredWave = 25 },
+				},
+			},
+			secrets = {
+				-- Salle cachée derrière la fresque de droite du sanctuaire (Temple des Obélisques)
+				{ id = "FirstHunterTomb", displayName = "Tombeau du premier chasseur", reward = 1250 },
+			},
+			parkour = { reward = 375 }, -- dalles qui s'effondrent, difficulté ★★
+		},
 		decor = {
 			style = "Desert",
 			seed = 7,

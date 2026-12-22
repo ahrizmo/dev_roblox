@@ -2,20 +2,20 @@
 -- Générateur des parcours entre le hub et les mondes (à la place des ponts). Outil de construction, PAS mappé par Rojo.
 -- Lancement dans Studio (mode Edit) via le MCP `execute_luau`, en collant ce fichier dans une fonction :
 --   local Parkour = (function() <contenu de ce fichier> end)()
---   return Parkour.build("EnchantedForest")   -- remplace Worlds/<Id>/Bridge (ou l'ancien Parkour) par le parcours
+--   return Parkour.build("EnchantedForest")   -- ou "AncientDesert" ; remplace Worlds/<Id>/Bridge (ou l'ancien Parkour) par le parcours
 --   return Parkour.audit("EnchantedForest")   -- sauts possibles en marchant, faces superposées
 -- Le portique (Gate) et le belvédère à mi-chemin de l'ancien pont sont gardés. L'ancien pont doit avoir une copie dans
--- assets/map-backups/ AVANT le premier lancement (Forêt : EnchantedForest_HubBridge.rbxm).
+-- assets/map-backups/ AVANT le premier lancement (<Id>_HubBridge.rbxm).
 --
 -- Repère d'un parcours : d = distance depuis HubEnd vers l'île, x = décalage à droite, y = hauteur au-dessus du sol du
 -- hub (dessus des pièces). Difficulté = longueur des sauts à plat et taille des appuis (voir COURSES).
--- Lu par le jeu : tag ParkourCheckpoint (ParkourService), tag ParkourBounce (ParkourController).
+-- Lu par le jeu : tag ParkourCheckpoint (ParkourService), tags ParkourBounce et ParkourCrumble (ParkourController).
 
 local CollectionService = game:GetService("CollectionService")
 local Workspace = game:GetService("Workspace")
 
 type Step = {
-	kind: "Stone" | "Stump" | "Log" | "Bounce" | "Deck",
+	kind: "Stone" | "Stump" | "Log" | "Bounce" | "Deck" | "Crumble" | "Safe" | "SandDeck",
 	d: number,
 	x: number,
 	y: number,
@@ -23,14 +23,28 @@ type Step = {
 	l: number, -- longueur (d)
 }
 type Checkpoint = { d: number, x: number, y: number, w: number, l: number, label: string? }
-type Course = { sign: string, steps: { Step }, checkpoints: { Checkpoint } }
+type Course = {
+	sign: string,
+	signD: number, -- distance du panneau
+	signColor: Color3,
+	lampColor: Color3, -- lanternes des checkpoints
+	belvedere: { d: number, w: number, l: number }, -- belvédère gardé de l'ancien pont (contrôle des sauts)
+	steps: { Step },
+	checkpoints: { Checkpoint },
+}
 
 local BOUNCE_POWER = 90 -- monte d'environ 20 studs
+local CRUMBLE_DELAY = 0.9 -- s entre le premier pas et la chute d'une dalle
+local CRUMBLE_RESPAWN = 2.5 -- s avant son retour
 
 local COURSES: { [string]: Course } = {
 	-- ★ : sauts de 3 à 4 studs, appuis de 7 ; champignons rebondissants pour monter
 	EnchantedForest = {
 		sign = "PARCOURS ★\nTermine-le pour ouvrir le portail",
+		signD = 11.5,
+		signColor = Color3.fromHex("2f5d34"),
+		lampColor = Color3.fromHex("7dffb0"),
+		belvedere = { d = 150, w = 17, l = 24 },
 		steps = {
 			{ kind = "Deck", d = 7, x = 0, y = 0.1, w = 14, l = 14 },
 			{ kind = "Stump", d = 21, x = 0, y = 0.1, w = 7, l = 7 },
@@ -62,6 +76,43 @@ local COURSES: { [string]: Course } = {
 			{ d = 296, x = 0, y = 0.1, w = 30, l = 9 },
 		},
 	},
+	-- ★★ : dalles fissurées qui tombent 0,9 s après le premier pas, sauts de 4,5 à 8 studs
+	AncientDesert = {
+		sign = "PARCOURS ★★\nLes dalles fissurées tombent : ne t'arrête pas !",
+		signD = 10.5,
+		signColor = Color3.fromHex("9c4d38"),
+		lampColor = Color3.fromHex("4ff0e6"),
+		belvedere = { d = 110, w = 17, l = 24 },
+		steps = {
+			{ kind = "SandDeck", d = 6, x = 0, y = 0.1, w = 14, l = 12 },
+			{ kind = "Crumble", d = 19.5, x = -2, y = 0.1, w = 6, l = 6 },
+			{ kind = "Crumble", d = 30, x = 3, y = 1.1, w = 6, l = 6 },
+			{ kind = "Crumble", d = 40.5, x = -2, y = 2.1, w = 6, l = 6 },
+			{ kind = "Safe", d = 53, x = 0, y = 3.1, w = 14, l = 10 }, -- checkpoint 1
+			{ kind = "Crumble", d = 65.5, x = 3, y = 4.1, w = 6, l = 6 },
+			{ kind = "Crumble", d = 76, x = -2, y = 5.1, w = 6, l = 6 },
+			{ kind = "Crumble", d = 87, x = 1, y = 4.1, w = 6, l = 6 },
+			-- d 98 à 122 : belvédère (checkpoint 2)
+			{ kind = "Crumble", d = 130.5, x = 0, y = 1.1, w = 6, l = 6 },
+			{ kind = "Crumble", d = 141.5, x = 4, y = 3.1, w = 6, l = 6 },
+			{ kind = "Crumble", d = 152, x = -1, y = 5.1, w = 6, l = 6 },
+			{ kind = "Safe", d = 165, x = 0, y = 6.1, w = 14, l = 10 }, -- checkpoint 3
+			-- pont de dalles : à traverser en courant, il s'écroule derrière le joueur
+			{ kind = "Crumble", d = 174.5, x = 0, y = 6.1, w = 5, l = 5 },
+			{ kind = "Crumble", d = 179.7, x = 0, y = 6.1, w = 5, l = 5 },
+			{ kind = "Crumble", d = 184.9, x = 0, y = 6.1, w = 5, l = 5 },
+			{ kind = "Crumble", d = 190.1, x = 0, y = 6.1, w = 5, l = 5 },
+			{ kind = "Crumble", d = 201.5, x = -3, y = 4.1, w = 6, l = 6 },
+			{ kind = "SandDeck", d = 216, x = 0, y = 0.1, w = 14, l = 8 },
+		},
+		checkpoints = {
+			{ d = 6.5, x = 0, y = 0.1, w = 14, l = 10 },
+			{ d = 53, x = 0, y = 3.1, w = 26, l = 9, label = "1" },
+			{ d = 103.5, x = 0, y = 0.1, w = 30, l = 9, label = "2" },
+			{ d = 165, x = 0, y = 6.1, w = 26, l = 9, label = "3" },
+			{ d = 216, x = 0, y = 0.1, w = 30, l = 8 },
+		},
+	},
 }
 
 local C = {
@@ -74,10 +125,15 @@ local C = {
 	ring = Color3.fromHex("c79a68"),
 	cap = Color3.fromHex("2fb8ad"),
 	rim = Color3.fromHex("7dffb0"),
+	sand = Color3.fromHex("e8b066"),
+	sandDark = Color3.fromHex("bd6833"),
+	clay = Color3.fromHex("d4864a"),
+	crack = Color3.fromHex("5b3a26"),
+	gold = Color3.fromHex("e0a83a"),
+	rune = Color3.fromHex("4ff0e6"),
 	stem = Color3.fromHex("e8dcc0"),
 	dot = Color3.fromHex("f4fff0"),
 	flag = Color3.fromHex("ffd34d"),
-	sign = Color3.fromHex("2f5d34"),
 }
 
 local Parkour = {}
@@ -214,6 +270,77 @@ function builders.Bounce(m: Instance, s: Step, at: At, _rng: Random)
 	CollectionService:AddTag(model, "ParkourBounce")
 end
 
+-- Dalle fissurée qui tombe (ParkourController) : orange et craquelée, alors que les appuis sûrs sont bordés d'or
+function builders.Crumble(m: Instance, s: Step, at: At, rng: Random)
+	local model = Instance.new("Model")
+	model.Name = "CrumbleTile"
+	local slab = part(model, "Slab", Vector3.new(s.w, 1, s.l), at(s.x, s.y - 0.5, s.d), C.clay, Enum.Material.Sandstone)
+	for _, crack in { { -0.9, -0.6, 25 }, { 0.8, 0.9, -40 }, { 0.4, -1.4, 80 } } do
+		local cf = at(s.x + crack[1], s.y - 0.04, s.d + crack[2])
+			* CFrame.Angles(0, math.rad(crack[3] + rng:NextNumber(-12, 12)), 0)
+		decor(part(model, "Crack", Vector3.new(0.35, 0.2, s.l * 0.5), cf, C.crack)).CastShadow = false
+	end
+	decor(
+		part(
+			model,
+			"Chunk",
+			Vector3.new(s.w * 0.65, 1.6, s.l * 0.6),
+			at(s.x + 0.3, s.y - 1.8, s.d),
+			C.sandDark,
+			Enum.Material.Sandstone
+		)
+	)
+	decor(
+		part(
+			model,
+			"Chunk",
+			Vector3.new(s.w * 0.3, 1.8, s.l * 0.3),
+			at(s.x - 0.4, s.y - 3.4, s.d + 0.3),
+			C.sandDark,
+			Enum.Material.Sandstone
+		)
+	)
+	local dust = Instance.new("ParticleEmitter")
+	dust.Name = "Dust"
+	dust.Enabled = false -- émis par ParkourController à la chute
+	dust.Color = ColorSequence.new(C.sand)
+	dust.Size = NumberSequence.new(1.6, 0)
+	dust.Lifetime = NumberRange.new(0.4, 0.8)
+	dust.Speed = NumberRange.new(4, 9)
+	dust.SpreadAngle = Vector2.new(180, 180)
+	dust.Parent = slab
+	model.PrimaryPart = slab
+	model.WorldPivot = slab.CFrame
+	model:SetAttribute("Delay", CRUMBLE_DELAY)
+	model:SetAttribute("Respawn", CRUMBLE_RESPAWN)
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	model.Parent = m
+	CollectionService:AddTag(model, "ParkourCrumble")
+end
+
+-- Appui sûr : grès bordé d'or, deux petits obélisques côté arrivée du joueur
+function builders.Safe(m: Instance, s: Step, at: At, _rng: Random)
+	local stone = Enum.Material.Sandstone
+	part(m, "Top", Vector3.new(s.w, 1, s.l), at(s.x, s.y - 0.5, s.d), C.sand, stone)
+	part(m, "Trim", Vector3.new(s.w + 0.6, 0.5, s.l + 0.6), at(s.x, s.y - 0.8, s.d), C.gold)
+	part(m, "Rock", Vector3.new(s.w - 1, 2.4, s.l - 1), at(s.x, s.y - 2.2, s.d), C.clay, stone)
+	part(m, "RockTip", Vector3.new(s.w * 0.55, 3, s.l * 0.55), at(s.x, s.y - 4.9, s.d), C.sandDark, stone)
+	for _, side in { -1, 1 } do
+		local x, d = s.x + side * (s.w / 2 - 1), s.d - s.l / 2 + 1
+		part(m, "Obelisk", Vector3.new(1.5, 4.6, 1.5), at(x, s.y + 2.2, d), C.clay, stone)
+		part(m, "ObeliskTip", Vector3.new(1, 0.8, 1), at(x, s.y + 4.8, d), C.gold)
+		decor(part(m, "Rune", Vector3.new(0.5, 2.4, 1.7), at(x, s.y + 2.4, d), C.rune, Enum.Material.Neon))
+	end
+end
+
+-- Bout de l'ancien pont du Désert : départ et arrivée
+function builders.SandDeck(m: Instance, s: Step, at: At, _rng: Random)
+	local stone = Enum.Material.Sandstone
+	part(m, "Deck", Vector3.new(s.w, 1, s.l), at(s.x, s.y - 0.5, s.d), C.sand, stone)
+	part(m, "Trim", Vector3.new(s.w + 0.6, 0.5, s.l - 0.4), at(s.x, s.y - 0.8, s.d), C.gold)
+	part(m, "Under", Vector3.new(s.w - 2, 1.6, s.l - 1), at(s.x, s.y - 1.8, s.d), C.sandDark, stone)
+end
+
 -- Bout de l'ancien pont : départ et arrivée
 function builders.Deck(m: Instance, s: Step, at: At, _rng: Random)
 	part(m, "Deck", Vector3.new(s.w, 1, s.l), at(s.x, s.y - 0.5, s.d), C.wood, Enum.Material.WoodPlanks)
@@ -246,23 +373,23 @@ local function label(face: Part, text: string)
 	gui.Parent = face
 end
 
-local function buildSign(m: Instance, x: number, y: number, d: number, at: At, text: string)
+local function buildSign(m: Instance, x: number, y: number, d: number, at: At, text: string, color: Color3)
 	local sign = Instance.new("Model")
 	sign.Name = "ParkourSign"
 	part(sign, "Post", Vector3.new(0.6, 3.2, 0.6), at(x, y + 1.6, d), C.bark, Enum.Material.Wood)
-	label(part(sign, "Board", Vector3.new(5, 2.6, 0.4), at(x, y + 4.4, d), C.sign), text)
+	label(part(sign, "Board", Vector3.new(5, 2.6, 0.4), at(x, y + 4.4, d), color), text)
 	sign.Parent = m
 end
 
-local function buildFlag(m: Instance, x: number, y: number, d: number, at: At, text: string)
+local function buildFlag(m: Instance, x: number, y: number, d: number, at: At, text: string, lampColor: Color3)
 	local flag = Instance.new("Model")
 	flag.Name = "CheckpointFlag"
 	decor(part(flag, "Pole", Vector3.new(0.4, 8, 0.4), at(x, y + 4, d), C.bark, Enum.Material.Wood))
 	local cloth = decor(part(flag, "Cloth", Vector3.new(3, 2, 0.2), at(x + 1.7, y + 6.8, d), C.flag))
 	label(cloth, text)
-	local lamp = decor(part(flag, "Lamp", Vector3.new(0.9, 0.9, 0.9), at(x, y + 8.4, d), C.rim, Enum.Material.Neon))
+	local lamp = decor(part(flag, "Lamp", Vector3.new(0.9, 0.9, 0.9), at(x, y + 8.4, d), lampColor, Enum.Material.Neon))
 	local light = Instance.new("PointLight")
-	light.Color = C.rim
+	light.Color = lampColor
 	light.Range = 18
 	light.Parent = lamp
 	flag.Parent = m
@@ -298,7 +425,7 @@ function Parkour.build(id: string): string
 		m.Parent = root
 	end
 
-	buildSign(root, 5, 0.1, 11.5, at, course.sign)
+	buildSign(root, 5, 0.1, course.signD, at, course.sign, course.signColor)
 	for i, c in course.checkpoints do
 		local v = part(root, `Checkpoint{i - 1}`, Vector3.new(c.w, 24, c.l), at(c.x, c.y + 12, c.d), C.flag)
 		decor(v)
@@ -308,7 +435,7 @@ function Parkour.build(id: string): string
 		v:SetAttribute("Index", i - 1)
 		CollectionService:AddTag(v, "ParkourCheckpoint")
 		if c.label then
-			buildFlag(root, c.x - 5.5, c.y, c.d + c.l / 2 - 1, at, c.label)
+			buildFlag(root, c.x - 5.5, c.y, c.d + c.l / 2 - 1, at, c.label, course.lampColor)
 		end
 	end
 
@@ -327,7 +454,8 @@ function Parkour.audit(id: string): string
 	local out = {}
 	local g, walk, jump = 196.2, 16, math.sqrt(2 * 196.2 * 7.2)
 	local steps: { any } = table.clone(COURSES[id].steps)
-	table.insert(steps, { kind = "Belvedere", d = 150, x = 0, y = 0.1, w = 17, l = 24 })
+	local rest = COURSES[id].belvedere
+	table.insert(steps, { kind = "Belvedere", d = rest.d, x = 0, y = 0.1, w = rest.w, l = rest.l })
 	table.sort(steps, function(a, b)
 		return a.d < b.d
 	end)

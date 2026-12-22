@@ -71,10 +71,27 @@ local BOAR_EYE = Color3.fromHex("ff5a1e")
 local STAG_PETAL = Color3.fromHex("f8b4d2")
 local STAG_ROOT = Color3.fromHex("c8ff6a")
 local STAG_RUNE = Color3.fromHex("ffd24a")
+local SYLVA_PETAL = Color3.fromHex("f4b0ec")
+local SYLVA_LILAC = Color3.fromHex("b46cf0")
+local SYLVA_LAMP = Color3.fromHex("7fe6d0")
 local GRIM_CROW = Color3.fromHex("1e1a22")
 local GRIM_RUNE = Color3.fromHex("b040ff")
 local GRIM_STRAW = Color3.fromHex("c8a860")
 local GRIM_GLOW = Color3.fromHex("ff8a3a")
+local SPHINX_GEM = Color3.fromHex("5cf5e0")
+local SPHINX_SUN = Color3.fromHex("ffd86a")
+local MIRAGE_RUNE = Color3.fromHex("4fe8c0")
+local MIRAGE_FLAME = Color3.fromHex("ffbe3c")
+local TOMB_RUNE = Color3.fromHex("35e6bc")
+local TOMB_STONE = Color3.fromHex("8a6a4a")
+local SCORPION_LAVA = Color3.fromHex("ffa21e")
+local SCORPION_SAND = Color3.fromHex("e2c48a")
+local SCORPION_ROCK = Color3.fromHex("8a3c24")
+local JACKAL_SUN = Color3.fromHex("ffb63e")
+local JACKAL_SHADE = Color3.fromHex("2a2530")
+local PYRAMID_SAND = Color3.fromHex("e0b676")
+local PYRAMID_RUNE = Color3.fromHex("35e6bc")
+local PYRAMID_GOLD = Color3.fromHex("ffc23a")
 
 local PROFILES: { [string]: Profile } = {
 	-- Rugit vers le ciel, puis abat la queue : onde de choc de sève et lianes.
@@ -91,7 +108,7 @@ local PROFILES: { [string]: Profile } = {
 				at = 0.85,
 				anchor = "tail",
 				ground = true,
-				shock = { color = WYRM_SAP, radius = 18, cubes = 24, size = 1.3 },
+				shock = { color = WYRM_SAP, radius = 24, cubes = 30, size = 1.7 },
 				spray = {
 					colors = { WYRM_LEAF, WYRM_LEAF, WYRM_SAP },
 					count = 14,
@@ -102,7 +119,7 @@ local PROFILES: { [string]: Profile } = {
 					duration = 0.9,
 				},
 				burst = { color = WYRM_SAP, count = 30, speed = 14, size = 1 },
-				shake = { force = 1, radius = 45 },
+				shake = { force = 1, radius = 60 },
 				sound = "MonsterSlam",
 			},
 		},
@@ -187,6 +204,33 @@ local PROFILES: { [string]: Profile } = {
 		gust = { colors = { STAG_PETAL, STAG_ROOT }, cubes = 18, size = 0.5, radius = 0.8, height = 1 },
 		shot = { colors = { STAG_ROOT, STAG_PETAL }, size = 0.9, impact = STAG_PETAL, arc = 1.2 },
 	},
+	-- Relève les bois : les lanternes s'illuminent, les fleurs lâchent une pluie de pétales.
+	SylvaStag = {
+		react = {
+			{
+				at = 0.15,
+				anchor = "head",
+				burst = { color = SYLVA_LAMP, count = 16, speed = 7, size = 0.5 },
+				flash = { color = SYLVA_LAMP, range = 9 },
+				sound = "MonsterCast",
+			},
+			{
+				at = 0.5,
+				anchor = "head",
+				spray = {
+					colors = { SYLVA_PETAL, SYLVA_PETAL, SYLVA_LILAC },
+					count = 16,
+					size = 0.35,
+					up = NumberRange.new(6, 11),
+					out = NumberRange.new(3, 8),
+					gravity = 12, -- les pétales retombent lentement
+					duration = 1.1,
+				},
+			},
+		},
+		gust = { colors = { SYLVA_PETAL, SYLVA_LAMP }, cubes = 14, size = 0.4, radius = 0.8, height = 1 },
+		shot = { colors = { SYLVA_PETAL, SYLVA_LAMP }, size = 0.7, impact = SYLVA_PETAL, arc = 1 },
+	},
 	-- Se fige, gueule éblouissante, puis corbeaux de paille et runes sombres qui s'envolent.
 	Grimopaille = {
 		react = {
@@ -214,6 +258,179 @@ local PROFILES: { [string]: Profile } = {
 		},
 		gust = { colors = { GRIM_STRAW, GRIM_RUNE }, cubes = 16, size = 0.45, radius = 0.9, height = 1 },
 		shot = { colors = { GRIM_RUNE, GRIM_CROW }, size = 0.9, impact = GRIM_RUNE, arc = 1.5 },
+	},
+	-- Désert mystérieux
+	-- Rugit, son soleil éclate et lâche des plumes turquoise.
+	DuneSphinx = {
+		react = {
+			{
+				at = 0.15,
+				anchor = "head",
+				burst = { color = SPHINX_SUN, count = 18, speed = 7, size = 0.5 },
+				flash = { color = SPHINX_SUN, range = 10 },
+				sound = "MonsterCast",
+			},
+			{
+				at = 0.5,
+				anchor = "root",
+				spray = {
+					colors = { SPHINX_GEM, SPHINX_GEM, SPHINX_SUN },
+					count = 14,
+					size = 0.35,
+					up = NumberRange.new(6, 11),
+					out = NumberRange.new(3, 8),
+					gravity = 12,
+					duration = 1.1,
+				},
+			},
+		},
+		gust = { colors = { SPHINX_GEM, SPHINX_SUN }, cubes = 14, size = 0.4, radius = 0.8, height = 1 },
+		shot = { colors = { SPHINX_GEM, SPHINX_SUN }, size = 0.7, impact = SPHINX_GEM, arc = 1 },
+	},
+	-- Déploie sa coiffe runique, puis fouette l'air d'étincelles de cristal.
+	MirageCobra = {
+		react = {
+			{
+				at = 0.15,
+				anchor = "head",
+				burst = { color = MIRAGE_RUNE, count = 18, speed = 7, size = 0.5 },
+				flash = { color = MIRAGE_RUNE, range = 10 },
+				sound = "MonsterCast",
+			},
+			{
+				at = 0.7,
+				anchor = "tail",
+				spray = {
+					colors = { MIRAGE_FLAME, MIRAGE_FLAME, MIRAGE_RUNE },
+					count = 14,
+					size = 0.35,
+					up = NumberRange.new(5, 10),
+					out = NumberRange.new(4, 9),
+					gravity = 16,
+					duration = 0.9,
+				},
+			},
+		},
+		gust = { colors = { MIRAGE_FLAME, MIRAGE_RUNE }, cubes = 14, size = 0.4, radius = 0.8, height = 1 },
+		shot = { colors = { MIRAGE_FLAME, MIRAGE_RUNE }, size = 0.7, impact = MIRAGE_FLAME, arc = 1 },
+	},
+	-- Les hiéroglyphes s'allument, puis des piliers de lumière sortent du sable.
+	SarcophagusCobra = {
+		react = {
+			{
+				at = 0.15,
+				anchor = "head",
+				burst = { color = TOMB_RUNE, count = 20, speed = 8, size = 0.6 },
+				flash = { color = TOMB_RUNE, range = 11 },
+				sound = "MonsterRoar",
+			},
+			{
+				at = 0.6,
+				anchor = "root",
+				ground = true,
+				shock = { color = TOMB_STONE, radius = 7, cubes = 14, size = 0.6 },
+				roots = { color = TOMB_RUNE, count = 7, radius = 4, height = 4 },
+				shake = { force = 0.45, radius = 24 },
+				sound = "MonsterSlam",
+			},
+		},
+		gust = { colors = { TOMB_STONE, TOMB_RUNE }, cubes = 16, size = 0.5, radius = 0.8, height = 1 },
+		shot = { colors = { TOMB_RUNE, TOMB_STONE }, size = 0.8, impact = TOMB_RUNE, arc = 0.8 },
+	},
+	-- Abat le dard : la roche se fend, sable et braises jaillissent vers l'avant.
+	SandstormScorpion = {
+		react = {
+			{
+				at = 0.1,
+				anchor = "root",
+				burst = { color = SCORPION_SAND, count = 22, speed = 9, size = 0.7 },
+				sound = "MonsterRoar",
+			},
+			{
+				at = 0.7,
+				anchor = "front",
+				ground = true,
+				burst = { color = SCORPION_LAVA, count = 24, speed = 10, size = 0.7 },
+				flash = { color = SCORPION_LAVA, range = 12 },
+				shock = { color = SCORPION_SAND, radius = 11, cubes = 18, size = 0.8 },
+				spray = {
+					colors = { SCORPION_LAVA, SCORPION_ROCK, SCORPION_SAND },
+					count = 18,
+					size = 0.5,
+					up = NumberRange.new(7, 14),
+					out = NumberRange.new(6, 13),
+					forward = 0.5,
+					gravity = 28,
+					duration = 0.9,
+				},
+				shake = { force = 0.6, radius = 30 },
+				sound = "MonsterSlam",
+			},
+		},
+		gust = { colors = { SCORPION_SAND, SCORPION_LAVA }, cubes = 22, size = 0.6, radius = 0.8, height = 0.9 },
+		shot = { colors = { SCORPION_LAVA, SCORPION_SAND }, size = 1, impact = SCORPION_LAVA, arc = 1 },
+	},
+	-- L'éclipse s'embrase, puis des ombres s'envolent en cercle.
+	EclipseJackal = {
+		react = {
+			{
+				at = 0.2,
+				anchor = "head",
+				burst = { color = JACKAL_SUN, count = 28, speed = 11, size = 0.8 },
+				flash = { color = JACKAL_SUN, range = 15 },
+				sound = "MonsterCast",
+			},
+			{
+				at = 0.5,
+				anchor = "root",
+				ground = true,
+				shock = { color = JACKAL_SUN, radius = 12, cubes = 20, size = 0.6 },
+				spray = {
+					colors = { JACKAL_SHADE, JACKAL_SHADE, JACKAL_SUN },
+					count = 16,
+					size = 0.5,
+					up = NumberRange.new(5, 10),
+					out = NumberRange.new(6, 12),
+					gravity = -5,
+					duration = 1.2,
+				},
+				shake = { force = 0.5, radius = 28 },
+			},
+		},
+		gust = { colors = { JACKAL_SHADE, JACKAL_SUN }, cubes = 18, size = 0.5, radius = 0.8, height = 1 },
+		shot = { colors = { JACKAL_SUN, JACKAL_SHADE }, size = 1, impact = JACKAL_SUN, arc = 1.4 },
+	},
+	-- Rugit, son pyramidion aveugle, puis il s'abat : onde de sable et blocs projetés.
+	PyramidWyrm = {
+		react = {
+			{
+				at = 0.15,
+				anchor = "head",
+				burst = { color = PYRAMID_GOLD, count = 36, speed = 16, size = 1.1 },
+				flash = { color = PYRAMID_GOLD, range = 14 },
+				sound = "MonsterRoar",
+			},
+			{
+				at = 0.85,
+				anchor = "front",
+				ground = true,
+				burst = { color = PYRAMID_RUNE, count = 26, speed = 13, size = 0.9 },
+				shock = { color = PYRAMID_SAND, radius = 20, cubes = 28, size = 1.4 },
+				spray = {
+					colors = { PYRAMID_SAND, PYRAMID_SAND, PYRAMID_RUNE },
+					count = 16,
+					size = 1,
+					up = NumberRange.new(14, 24),
+					out = NumberRange.new(5, 12),
+					gravity = 38,
+					duration = 0.9,
+				},
+				shake = { force = 0.9, radius = 50 },
+				sound = "MonsterSlam",
+			},
+		},
+		gust = { colors = { PYRAMID_SAND, PYRAMID_RUNE }, cubes = 26, size = 1.1, radius = 0.75, height = 1 },
+		shot = { colors = { PYRAMID_GOLD, PYRAMID_RUNE }, size = 1.5, impact = PYRAMID_GOLD, arc = 1.8 },
 	},
 }
 
@@ -447,6 +664,13 @@ local function findRolePart(root: BasePart, role: string): BasePart?
 	end
 	return best
 end
+
+-- Outils partagés avec EscapeFx (fuites des monstres)
+MonsterAttackFx.getFolder = getFolder
+MonsterAttackFx.newCube = newCube
+MonsterAttackFx.burstAt = burstAt
+MonsterAttackFx.shockwave = shockwave
+MonsterAttackFx.spray = spray
 
 function MonsterAttackFx.has(monsterId: string): boolean
 	return PROFILES[monsterId] ~= nil

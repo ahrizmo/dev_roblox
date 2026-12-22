@@ -26,6 +26,8 @@ Theme.COLORS = table.freeze({
 	DISABLED = Color3.fromRGB(62, 70, 102),
 	WOOD = Color3.fromRGB(120, 72, 38), -- logo
 	GOLD = Color3.fromRGB(255, 196, 36), -- pièces, médaillons
+	LIME = Color3.fromRGB(104, 214, 30), -- boutons de prix de la Boutique
+	SHEET = Color3.fromRGB(20, 21, 36), -- fond sombre des fenêtres à barre de titre
 })
 
 -- Police ronde et épaisse : titres, nombres, bandeaux.
@@ -119,6 +121,31 @@ function Theme.panel(frame: GuiObject, rim: Color3?, tint: Color3?, radius: numb
 	Theme.gradient(frame, base, Theme.COLORS.BG)
 	Theme.corner(frame, radius)
 	return Theme.outline(frame, rim or Theme.COLORS.RIM)
+end
+
+-- Cadre métallique du HUD : bord acier, fond bleu nuit, liseré lumineux et ombre portée.
+-- Renvoie l'intérieur (où mettre le contenu, ZIndex >= 2) et le liseré. Le ScreenGui doit être en ZIndexBehavior.Sibling.
+function Theme.metal(frame: GuiObject, radius: number, glowColor: Color3?): (Frame, UIStroke)
+	Theme.gradient(frame, Color3.fromRGB(214, 224, 244), Color3.fromRGB(92, 104, 142))
+	Theme.corner(frame, radius)
+	Theme.outline(frame)
+	local shadow = Instance.new("Frame")
+	shadow.Name = "Shadow"
+	shadow.Position = UDim2.fromOffset(-2, 3)
+	shadow.Size = UDim2.new(1, 4, 1, 4)
+	shadow.BackgroundColor3 = Theme.COLORS.OUTLINE
+	shadow.BackgroundTransparency = 0.55
+	shadow.ZIndex = -1
+	shadow.Parent = frame
+	Theme.corner(shadow, radius + 2)
+	local inner = Instance.new("Frame")
+	inner.Name = "Inner"
+	inner.Position = UDim2.fromOffset(3, 3)
+	inner.Size = UDim2.new(1, -6, 1, -6)
+	inner.Parent = frame
+	Theme.gradient(inner, Theme.COLORS.PANEL, Theme.COLORS.BG)
+	Theme.corner(inner, radius - 3)
+	return inner, Theme.outline(inner, glowColor or Theme.COLORS.RIM, 1.5)
 end
 
 -- Aspect brillant (boutons, médaillons, jauges) : un calque enfant, clair en haut et sombre en bas, transparent au

@@ -9,8 +9,9 @@
 -- Comportements :
 -- - Wander : se promène au hasard.
 -- - Flee   : se promène, et fuit le joueur qui s'approche à moins de detectRadius.
--- - Blink  : se promène, et se téléporte un peu plus loin quand un joueur approche (recharge blinkCooldown).
+-- - Blink  : se promène, et se téléporte un peu plus loin quand un joueur approche (distance, recharge : EscapeConfig).
 -- Après une fuite pendant le mini-jeu, le monstre panique quelques secondes (fuite rapide).
+-- Chaque monstre fuit à sa façon (charge, vol, tunnel, leurre…) : EscapeConfig.
 
 local BrierBoar = require(script.Parent.VoxelModels.BrierBoar)
 local ElderwoodStag = require(script.Parent.VoxelModels.ElderwoodStag)
@@ -85,8 +86,6 @@ export type MonsterDef = {
 	walkSpeed: number,
 	fleeSpeed: number,
 	detectRadius: number,
-	blinkDistance: NumberRange, -- distance de téléportation (Blink)
-	blinkCooldown: number,
 	hitbox: Vector3, -- taille du Root (plus grand que le corps : plus facile à viser, surtout au doigt)
 	rootHeight: number,
 	anim: { style: AnimStyle, speed: number, amplitude: number },
@@ -95,8 +94,6 @@ export type MonsterDef = {
 	-- (World/MonsterMeshBuilder), quand elle existe.
 	rig: VoxelRig?,
 }
-
-local VERTICAL = CFrame.Angles(0, 0, math.rad(90)) -- un Cylinder a son axe sur X : ceci le met debout
 
 local function part(
 	name: string,
@@ -210,6 +207,213 @@ local WYRM_RIG: VoxelRig = {
 	lights = { Eye_L = Color3.fromHex("40f0c0"), TailMushCap = Color3.fromHex("40e0b0") },
 }
 
+-- Articulations des autres monstres voxel (mêmes groupes Blender pour les blocs et les maillages).
+local FALOTIN_RIG: VoxelRig = {
+	roles = { Head = "head", Extras = "swing", Eyes = "blink" },
+	lights = { LampCore = Color3.fromHex("ffb444") },
+}
+
+local RUNE_OWL_RIG: VoxelRig = {
+	roles = { Head = "headTurn", Eyes = "headTurn", WingL = "wingFoldL", WingR = "wingFoldR", Tail = "tail" },
+	chain = { Tail = 0 },
+	pivotFrom = { Eyes = "Head" },
+	lights = { ForeheadRune = Color3.fromHex("49f0c8") },
+}
+
+local BRIER_BOAR_RIG: VoxelRig = {
+	roles = {
+		Head = "head",
+		LegFL = "legFL",
+		LegFR = "legFR",
+		LegBL = "legBL",
+		LegBR = "legBR",
+		Tail = "tail",
+	},
+	chain = { Tail = 0 },
+	lights = { Eye_L = Color3.fromHex("ff5a1e") },
+}
+
+local ELDERWOOD_STAG_RIG: VoxelRig = {
+	roles = {
+		Head = "head",
+		Fireflies = "circle",
+		LegFL = "legFL",
+		LegFR = "legFR",
+		LegBL = "legBL",
+		LegBR = "legBR",
+		Tail = "tail",
+	},
+	chain = { Tail = 0 },
+	lights = { Firefly0 = Color3.fromHex("ffe680"), ChestRune2 = Color3.fromHex("ffd24a") },
+}
+
+local GRIMOPAILLE_RIG: VoxelRig = {
+	roles = {
+		Head = "head",
+		ArmL = "armL",
+		ArmR = "armR",
+		Tail = "tail",
+		TailLamp = "tail",
+		BookL = "pageL",
+		BookR = "pageR",
+		Ghost = "circle",
+	},
+	chain = { Tail = 0, TailLamp = 1 },
+	lights = { TLCore = Color3.fromHex("ff8a3a"), Grin3 = Color3.fromHex("ff5a30") },
+}
+
+-- Monstres sans version en blocs : maillages texturés en jeu, quelques Parts simples en repli.
+local BRAMBLE_BUNNY_RIG: VoxelRig = {
+	roles = { Head = "head", LegFL = "legFL", LegFR = "legFR", LegBL = "legBL", LegBR = "legBR", Tail = "tail" },
+	chain = { Tail = 0 },
+}
+
+local SPORE_FOX_RIG: VoxelRig = {
+	roles = { Head = "head", LegFL = "legFL", LegFR = "legFR", LegBL = "legBL", LegBR = "legBR", Tail = "tail" },
+	chain = { Tail = 0 },
+}
+
+-- L'arbre se balance avec le rôle `head` (léger roulis) ; les lucioles-lanternes tournent autour de lui.
+local SAPLING_TURTLE_RIG: VoxelRig = {
+	roles = {
+		Head = "head",
+		Tree = "head",
+		Fireflies = "circle",
+		LegFL = "legFL",
+		LegFR = "legFR",
+		LegBL = "legBL",
+		LegBR = "legBR",
+		Tail = "tail",
+	},
+	chain = { Tail = 0 },
+}
+
+local SYLVA_STAG_RIG: VoxelRig = {
+	roles = {
+		Head = "head",
+		Motes = "circle",
+		LegFL = "legFL",
+		LegFR = "legFR",
+		LegBL = "legBL",
+		LegBR = "legBR",
+		Tail = "tail",
+	},
+	chain = { Tail = 0 },
+}
+
+-- Articulations des monstres du Désert (tools/blender/build_<monstre>.py). Pattes du milieu des insectes : legA / legB.
+local SCARAB_RIG: VoxelRig = {
+	roles = {
+		LegFL = "legFL",
+		LegFR = "legFR",
+		LegBL = "legBL",
+		LegBR = "legBR",
+		LegML = "legB",
+		LegMR = "legA",
+		Head = "head",
+	},
+}
+local SAND_PUFF_RIG: VoxelRig = {
+	roles = {
+		Head = "head",
+		EarL = "head",
+		EarR = "head",
+		ArmL = "armL",
+		ArmR = "armR",
+		LegL = "legA",
+		LegR = "legB",
+		Tail = "tail",
+		Puff = "tail",
+	},
+	chain = { Tail = 0, Puff = 1 },
+	pivotFrom = { EarL = "Head", EarR = "Head" },
+}
+local CACTUS_PUG_RIG: VoxelRig = {
+	roles = { LegFL = "legFL", LegFR = "legFR", LegBL = "legBL", LegBR = "legBR", Head = "head", Tail = "tail" },
+	chain = { Tail = 0 },
+}
+local SUN_SCARAB_RIG: VoxelRig = {
+	roles = {
+		LegFL = "legFL",
+		LegFR = "legFR",
+		LegBL = "legBL",
+		LegBR = "legBR",
+		LegML = "legB",
+		LegMR = "legA",
+		Head = "head",
+		Orb = "circle",
+	},
+}
+local DUNE_SPHINX_RIG: VoxelRig = {
+	roles = {
+		Head = "head",
+		Halo = "circle",
+		LegFL = "legFL",
+		LegFR = "legFR",
+		WingL = "wingFoldL",
+		WingR = "wingFoldR",
+		Tail = "tail",
+		TailTip = "tail",
+	},
+	chain = { Tail = 0, TailTip = 1 },
+}
+local MIRAGE_COBRA_RIG: VoxelRig = {
+	roles = { Neck = "head", Head = "head", Gem = "circle", Tail = "tail" },
+	chain = { Tail = 0 },
+	pivotFrom = { Head = "Neck" },
+}
+local SARCOPHAGUS_COBRA_RIG: VoxelRig = { roles = { Neck = "head", Head = "head" }, pivotFrom = { Head = "Neck" } }
+local SANDSTORM_SCORPION_RIG: VoxelRig = {
+	roles = {
+		LegFL = "legFL",
+		LegFR = "legFR",
+		LegBL = "legBL",
+		LegBR = "legBR",
+		LegML = "legB",
+		LegMR = "legA",
+		Head = "head",
+		ClawL = "armL",
+		ClawR = "armR",
+		Storm = "circle",
+		Dust = "circle",
+		Tail0 = "tail",
+		Tail1 = "tail",
+		Tail2 = "tail",
+		Tail3 = "tail",
+		Tail4 = "tail",
+		Tail5 = "tail",
+	},
+	chain = { Tail0 = 0, Tail1 = 1, Tail2 = 2, Tail3 = 3, Tail4 = 4, Tail5 = 5 },
+}
+local ECLIPSE_JACKAL_RIG: VoxelRig = {
+	roles = {
+		LegFL = "legFL",
+		LegFR = "legFR",
+		LegBL = "legBL",
+		LegBR = "legBR",
+		Head = "head",
+		Eclipse = "head",
+		Tail0 = "tail",
+		Tail1 = "tail",
+		Smoke = "tail",
+	},
+	chain = { Tail0 = 0, Tail1 = 1, Smoke = 2 },
+	pivotFrom = { Eclipse = "Head" },
+}
+local PYRAMID_WYRM_RIG: VoxelRig = {
+	roles = {
+		Head = "head",
+		Cap = "circle",
+		Storm = "circle",
+		Shard = "circle",
+		Seg0 = "tail",
+		Seg1 = "tail",
+		Seg2 = "tail",
+		Tip = "tail",
+	},
+	chain = { Seg0 = 0, Seg1 = 1, Seg2 = 2, Tip = 3 },
+}
+
 local MONSTERS: { MonsterDef } = {
 	{
 		-- Petit champignon violet aux taches lumineuses, une lanterne pendue dans le dos ; modèle voxel
@@ -223,61 +427,85 @@ local MONSTERS: { MonsterDef } = {
 		walkSpeed = 5,
 		fleeSpeed = 11,
 		detectRadius = 0,
-		blinkDistance = NumberRange.new(0),
-		blinkCooldown = 0,
 		hitbox = Vector3.new(4.4, 4.2, 4.4),
 		rootHeight = 2.1,
 		anim = { style = "Hop", speed = 3, amplitude = 0.4 },
-		parts = voxelModel(Falotin, 2.1, {
-			roles = { Head = "head", Extras = "swing", Eyes = "blink" },
-			lights = { LampCore = Color3.fromHex("ffb444") },
-		}),
+		parts = voxelModel(Falotin, 2.1, FALOTIN_RIG),
+		rig = FALOTIN_RIG,
 	},
 	{
-		-- Gland dodu qui se dandine, chapeau en écorce.
-		id = "Glandouille",
-		displayName = "Glandouille",
+		-- Lapin de feuillage aux oreilles en feuilles, fleurs roses ; modèle de tools/blender/build_bramble_bunny.py.
+		id = "BrambleBunny",
+		displayName = "Bramble-Bunny",
+		rarity = "Common",
+		zone = "EnchantedForest",
+		spawnWeight = 40,
+		behavior = "Wander",
+		walkSpeed = 7,
+		fleeSpeed = 14,
+		detectRadius = 0,
+		hitbox = Vector3.new(4, 4.2, 4.6),
+		rootHeight = 2.1,
+		anim = { style = "Hop", speed = 5, amplitude = 0.7 },
+		parts = concat({
+			part("Body", "Block", Vector3.new(2.2, 1.9, 2.6), CFrame.new(0, -1, 0.6), Color3.fromHex("6f8432")),
+			part("Head", "Block", Vector3.new(1.9, 1.4, 1.4), CFrame.new(0, -0.4, -1.1), Color3.fromHex("b3c26c")),
+			part("EarL", "Block", Vector3.new(0.6, 1.5, 0.3), CFrame.new(-0.5, 1.2, -0.9), Color3.fromHex("8aa142")),
+			part("EarR", "Block", Vector3.new(0.6, 1.5, 0.3), CFrame.new(0.5, 1.2, -0.9), Color3.fromHex("8aa142")),
+			part("Tail", "Ball", Vector3.new(0.9, 0.9, 0.9), CFrame.new(0, -1.1, 2), Color3.fromHex("dbe5ae")),
+		}, eyes(-0.3, -1.8, 0.5, 0.4)),
+		rig = BRAMBLE_BUNNY_RIG,
+	},
+	{
+		-- Renard roux en cubes, collier de mousse, queue-champignon géante ; modèle de tools/blender/build_spore_fox.py.
+		id = "SporeFox",
+		displayName = "Spore-Fox",
 		rarity = "Uncommon",
 		zone = "EnchantedForest",
 		spawnWeight = 25,
 		behavior = "Wander",
 		walkSpeed = 8,
-		fleeSpeed = 14,
+		fleeSpeed = 15,
 		detectRadius = 0,
-		blinkDistance = NumberRange.new(0),
-		blinkCooldown = 0,
-		hitbox = Vector3.new(4, 4.6, 4),
-		rootHeight = 2.1,
-		anim = { style = "Bob", speed = 7, amplitude = 0.25 },
+		hitbox = Vector3.new(4, 5.2, 6),
+		rootHeight = 2.6,
+		anim = { style = "Gallop", speed = 8, amplitude = 0.25 },
 		parts = concat({
-			part(
-				"Body",
-				"Ball",
-				Vector3.one * 3,
-				CFrame.new(0, -0.5, 0),
-				Color3.fromRGB(196, 140, 70),
-				Enum.Material.Wood
-			),
-			part(
-				"Cap",
-				"Cylinder",
-				Vector3.new(1, 3.4, 3.4),
-				CFrame.new(0, 0.9, 0) * VERTICAL,
-				Color3.fromRGB(110, 72, 40),
-				Enum.Material.Fabric
-			),
-			part(
-				"Stem",
-				"Cylinder",
-				Vector3.new(0.7, 0.35, 0.35),
-				CFrame.new(0, 1.7, 0) * VERTICAL,
-				Color3.fromRGB(90, 60, 35),
-				Enum.Material.Wood,
-				"head"
-			),
-		}, eyes(-0.2, -1.3, 0.55, 0.6)),
+			part("Body", "Block", Vector3.new(1.4, 1.2, 2.8), CFrame.new(0, -0.8, 0.2), Color3.fromHex("c4602a")),
+			part("Head", "Block", Vector3.new(1.8, 1.3, 1.3), CFrame.new(0, 0.3, -1.4), Color3.fromHex("dc7c3a")),
+			part("Snout", "Block", Vector3.new(0.7, 0.5, 0.8), CFrame.new(0, 0, -2.4), Color3.fromHex("d9c9b2")),
+			part("Legs", "Block", Vector3.new(1.3, 1.4, 2.2), CFrame.new(0, -1.9, 0.2), Color3.fromHex("5c2c24")),
+			part("Stem", "Block", Vector3.new(1, 1.5, 1), CFrame.new(0, 0, 2), Color3.fromHex("b3a594")),
+			part("Cap", "Block", Vector3.new(2.6, 0.7, 2.6), CFrame.new(0, 1, 2), Color3.fromHex("8a5fd0")),
+			part("CapTop", "Block", Vector3.new(1.6, 1.1, 1.6), CFrame.new(0, 1.9, 2), Color3.fromHex("4a3796")),
+		}, eyes(0.4, -2.1, 0.5, 0.4)),
+		rig = SPORE_FOX_RIG,
 	},
-	-- Désert mystérieux
+	{
+		-- Tortue de racines et de mousse, un arbre fleuri sur la carapace ; modèle de tools/blender/build_sapling_turtle.py.
+		id = "SaplingTurtle",
+		displayName = "Sapling-Turtle",
+		rarity = "Uncommon",
+		zone = "EnchantedForest",
+		spawnWeight = 25,
+		behavior = "Wander",
+		walkSpeed = 4,
+		fleeSpeed = 9,
+		detectRadius = 0,
+		hitbox = Vector3.new(5, 6.4, 6),
+		rootHeight = 3.2,
+		anim = { style = "Gallop", speed = 5, amplitude = 0.12 },
+		parts = concat({
+			part("Shell", "Block", Vector3.new(3.6, 1.8, 4.2), CFrame.new(0, -0.9, 0.2), Color3.fromHex("74902f")),
+			part("Belly", "Block", Vector3.new(3, 0.7, 3.6), CFrame.new(0, -2, 0.2), Color3.fromHex("553528")),
+			part("Head", "Block", Vector3.new(1.8, 1.3, 1.6), CFrame.new(0, -1.6, -2.5), Color3.fromHex("98a573")),
+			part("LegsF", "Block", Vector3.new(4, 1.3, 1.1), CFrame.new(0, -2.5, -1.2), Color3.fromHex("7a5140")),
+			part("LegsB", "Block", Vector3.new(4, 1.3, 1.1), CFrame.new(0, -2.5, 1.6), Color3.fromHex("7a5140")),
+			part("Trunk", "Block", Vector3.new(0.6, 1.4, 0.6), CFrame.new(0, 0.7, 0), Color3.fromHex("7a5140")),
+			part("Canopy", "Block", Vector3.new(3, 1.6, 3), CFrame.new(0, 2.1, 0), Color3.fromHex("6f9a35")),
+		}, eyes(-1.5, -3.3, 0.5, 0.4)),
+		rig = SAPLING_TURTLE_RIG,
+	},
 	{
 		-- Hibou d'écorce moussue, ailes de feuilles, runes cyan ; modèle voxel de tools/blender/build_rune_owl.py.
 		id = "RuneOwl",
@@ -289,17 +517,38 @@ local MONSTERS: { MonsterDef } = {
 		walkSpeed = 7,
 		fleeSpeed = 15,
 		detectRadius = 22,
-		blinkDistance = NumberRange.new(0),
-		blinkCooldown = 0,
 		hitbox = Vector3.new(4.6, 5, 4.6),
 		rootHeight = 2.3,
 		anim = { style = "Fly", speed = 3, amplitude = 1.2 },
-		parts = voxelModel(RuneOwl, 2.3, {
-			roles = { Head = "headTurn", Eyes = "headTurn", WingL = "wingFoldL", WingR = "wingFoldR", Tail = "tail" },
-			chain = { Tail = 0 },
-			pivotFrom = { Eyes = "Head" },
-			lights = { ForeheadRune = Color3.fromHex("49f0c8") },
-		}),
+		parts = voxelModel(RuneOwl, 2.3, RUNE_OWL_RIG),
+		rig = RUNE_OWL_RIG,
+	},
+	{
+		-- Jeune cerf aux bois fleuris, collier de clochettes, queue de fougères ; modèle de
+		-- tools/blender/build_sylva_stag.py.
+		id = "SylvaStag",
+		displayName = "Sylva-Stag",
+		rarity = "Rare",
+		zone = "EnchantedForest",
+		spawnWeight = 13,
+		behavior = "Flee",
+		walkSpeed = 8,
+		fleeSpeed = 15,
+		detectRadius = 22,
+		hitbox = Vector3.new(4.6, 7.2, 5.8),
+		rootHeight = 3.6,
+		anim = { style = "Gallop", speed = 8, amplitude = 0.4 },
+		parts = concat({
+			part("Body", "Block", Vector3.new(1.7, 1.5, 3), CFrame.new(0, -1.4, 0.2), Color3.fromHex("80503e")),
+			part("Moss", "Block", Vector3.new(1.8, 0.3, 2.6), CFrame.new(0, -0.6, 0.3), Color3.fromHex("76852c")),
+			part("LegsF", "Block", Vector3.new(1.6, 1.5, 0.6), CFrame.new(0, -2.8, -0.8), Color3.fromHex("663e31")),
+			part("LegsB", "Block", Vector3.new(1.6, 1.5, 0.6), CFrame.new(0, -2.8, 1.2), Color3.fromHex("663e31")),
+			part("Collar", "Block", Vector3.new(2.2, 0.8, 1.8), CFrame.new(0, -0.8, -1.3), Color3.fromHex("3f8f7c")),
+			part("Head", "Block", Vector3.new(1.5, 1.3, 1.5), CFrame.new(0, 0.4, -1.8), Color3.fromHex("a0694a")),
+			part("AntlerL", "Block", Vector3.new(0.4, 2.3, 0.4), CFrame.new(-1.2, 2.2, -1.2), Color3.fromHex("6e4435")),
+			part("AntlerR", "Block", Vector3.new(0.4, 2.3, 0.4), CFrame.new(1.2, 2.2, -1.2), Color3.fromHex("6e4435")),
+		}, eyes(0.5, -2.6, 0.45, 0.4)),
+		rig = SYLVA_STAG_RIG,
 	},
 	{
 		-- Sanglier violet-noir enserré de ronces, épines et baies ; modèle voxel de tools/blender/build_brier_boar.py.
@@ -312,23 +561,11 @@ local MONSTERS: { MonsterDef } = {
 		walkSpeed = 7,
 		fleeSpeed = 18,
 		detectRadius = 24,
-		blinkDistance = NumberRange.new(0),
-		blinkCooldown = 0,
 		hitbox = Vector3.new(5, 6, 8.5),
 		rootHeight = 2.8,
 		anim = { style = "Gallop", speed = 9, amplitude = 0.3 },
-		parts = voxelModel(BrierBoar, 2.8, {
-			roles = {
-				Head = "head",
-				LegFL = "legFL",
-				LegFR = "legFR",
-				LegBL = "legBL",
-				LegBR = "legBR",
-				Tail = "tail",
-			},
-			chain = { Tail = 0 },
-			lights = { Eye_L = Color3.fromHex("ff5a1e") },
-		}),
+		parts = voxelModel(BrierBoar, 2.8, BRIER_BOAR_RIG),
+		rig = BRIER_BOAR_RIG,
 	},
 	{
 		-- Cerf de bois vivant, ramure fleurie, runes dorées, lucioles ; modèle voxel de
@@ -342,24 +579,11 @@ local MONSTERS: { MonsterDef } = {
 		walkSpeed = 9,
 		fleeSpeed = 16,
 		detectRadius = 26,
-		blinkDistance = NumberRange.new(16, 26),
-		blinkCooldown = 4,
 		hitbox = Vector3.new(4.5, 10, 7.5),
 		rootHeight = 5,
 		anim = { style = "Gallop", speed = 7, amplitude = 0.9 },
-		parts = voxelModel(ElderwoodStag, 5, {
-			roles = {
-				Head = "head",
-				Fireflies = "circle",
-				LegFL = "legFL",
-				LegFR = "legFR",
-				LegBL = "legBL",
-				LegBR = "legBR",
-				Tail = "tail",
-			},
-			chain = { Tail = 0 },
-			lights = { Firefly0 = Color3.fromHex("ffe680"), ChestRune2 = Color3.fromHex("ffd24a") },
-		}),
+		parts = voxelModel(ElderwoodStag, 5, ELDERWOOD_STAG_RIG),
+		rig = ELDERWOOD_STAG_RIG,
 	},
 	{
 		-- Chat-épouvantail encapuchonné qui lévite, grimoire et chat fantôme en orbite, queue-lanterne ;
@@ -373,28 +597,14 @@ local MONSTERS: { MonsterDef } = {
 		walkSpeed = 6,
 		fleeSpeed = 14,
 		detectRadius = 30,
-		blinkDistance = NumberRange.new(18, 30),
-		blinkCooldown = 3,
 		hitbox = Vector3.new(5.5, 7, 4.5),
 		rootHeight = 4.2,
 		anim = { style = "Twitch", speed = 1.6, amplitude = 0.6 },
-		parts = voxelModel(Grimopaille, 4.2, {
-			roles = {
-				Head = "head",
-				ArmL = "armL",
-				ArmR = "armR",
-				Tail = "tail",
-				TailLamp = "tail",
-				BookL = "pageL",
-				BookR = "pageR",
-				Ghost = "circle",
-			},
-			chain = { Tail = 0, TailLamp = 1 },
-			lights = { TLCore = Color3.fromHex("ff8a3a"), Grin3 = Color3.fromHex("ff5a30") },
-		}),
+		parts = voxelModel(Grimopaille, 4.2, GRIMOPAILLE_RIG),
+		rig = GRIMOPAILLE_RIG,
 	},
 	{
-		-- Secret : grand dragon de la forêt primordiale (~20 studs de haut, 27 d'envergure, 25 de long), ailes de canopée,
+		-- Secret : grand dragon de la forêt primordiale (~30 studs de haut, 50 d'envergure, 37 de long), ailes de canopée,
 		-- ramure de racines, longue queue articulée ;
 		-- modèle voxel de tools/blender/build_primordial_wyrm.py.
 		id = "PrimordialWyrm",
@@ -406,251 +616,228 @@ local MONSTERS: { MonsterDef } = {
 		walkSpeed = 6,
 		fleeSpeed = 14,
 		detectRadius = 36,
-		blinkDistance = NumberRange.new(24, 36),
-		blinkCooldown = 4,
-		hitbox = Vector3.new(14, 20, 22),
-		rootHeight = 10,
+		hitbox = Vector3.new(18, 27, 29),
+		rootHeight = 13.5,
 		anim = { style = "Fly", speed = 1.6, amplitude = 3 },
-		parts = voxelModel(PrimordialWyrm, 10, WYRM_RIG),
+		parts = voxelModel(PrimordialWyrm, 13.5, WYRM_RIG),
 		rig = WYRM_RIG,
 	},
+	-- Désert mystérieux (d'après les planches du porteur du projet) : maillages texturés, quelques Parts en repli.
 	{
-		-- Petite boule de sable curieuse, une fleur de cactus sur la tête.
-		id = "Sablotin",
-		displayName = "Sablotin",
+		-- Scarabée-dune : carapace en vagues de sable durci, yeux d'émeraude ; modèle de
+		-- tools/blender/build_dune_scarab.py.
+		id = "DuneScarab",
+		displayName = "Dune-Scarab",
 		rarity = "Common",
 		zone = "DesertMystery",
-		spawnWeight = 50,
+		spawnWeight = 25,
 		behavior = "Wander",
-		walkSpeed = 7,
-		fleeSpeed = 13,
+		walkSpeed = 5,
+		fleeSpeed = 11,
 		detectRadius = 0,
-		blinkDistance = NumberRange.new(0),
-		blinkCooldown = 0,
-		hitbox = Vector3.new(4, 3.6, 4),
-		rootHeight = 1.6,
-		anim = { style = "Hop", speed = 3.6, amplitude = 0.5 },
+		hitbox = Vector3.new(4.5, 4, 7),
+		rootHeight = 2,
+		anim = { style = "Gallop", speed = 7, amplitude = 0.12 },
 		parts = concat({
-			part(
-				"Body",
-				"Ball",
-				Vector3.one * 3,
-				CFrame.new(0, 0, 0),
-				Color3.fromRGB(232, 200, 140),
-				Enum.Material.Sand
-			),
-			part(
-				"Flower",
-				"Ball",
-				Vector3.one * 0.9,
-				CFrame.new(0.3, 1.6, 0.2),
-				Color3.fromRGB(255, 120, 170),
-				Enum.Material.SmoothPlastic,
-				"head"
-			),
-		}, eyes(0.3, -1.3, 0.55, 0.65)),
+			part("Body", "Block", Vector3.new(2.48, 1.8, 4.2), CFrame.new(0, -1.08, 0.56), Color3.fromHex("d9a65c")),
+			part("Head", "Block", Vector3.new(1.89, 1.4, 2.1), CFrame.new(0, 0.4, -1.96), Color3.fromHex("ebc07a")),
+		}, eyes(0.6, -3.08, 0.49, 0.45)),
+		rig = SCARAB_RIG,
 	},
 	{
-		-- Cactus râleur qui agite les bras en marchant.
-		id = "Cactouille",
-		displayName = "Cactouille",
+		-- Petit fennec du désert à la queue en nuage de sable ; modèle de
+		-- tools/blender/build_sand_puff.py.
+		id = "SandPuff",
+		displayName = "Sand-Puff",
+		rarity = "Common",
+		zone = "DesertMystery",
+		spawnWeight = 25,
+		behavior = "Wander",
+		walkSpeed = 8,
+		fleeSpeed = 15,
+		detectRadius = 0,
+		hitbox = Vector3.new(4, 4.5, 5.5),
+		rootHeight = 2.25,
+		anim = { style = "Hop", speed = 5, amplitude = 0.6 },
+		parts = concat({
+			part("Body", "Block", Vector3.new(2.2, 2.02, 4.2), CFrame.new(0, -1.22, 0.56), Color3.fromHex("d9a65c")),
+			part("Head", "Block", Vector3.new(1.68, 1.57, 2.1), CFrame.new(0, 0.45, -1.96), Color3.fromHex("ebc07a")),
+		}, eyes(0.67, -3.08, 0.44, 0.4)),
+		rig = SAND_PUFF_RIG,
+	},
+	{
+		-- Carlin-cactus grognon, une fleur sur la tête ; modèle de
+		-- tools/blender/build_cactus_pug.py.
+		id = "CactusPug",
+		displayName = "Cactus-Pug",
 		rarity = "Uncommon",
 		zone = "DesertMystery",
-		spawnWeight = 30,
+		spawnWeight = 14,
 		behavior = "Wander",
 		walkSpeed = 6,
-		fleeSpeed = 12,
+		fleeSpeed = 13,
 		detectRadius = 0,
-		blinkDistance = NumberRange.new(0),
-		blinkCooldown = 0,
-		hitbox = Vector3.new(4.4, 5.4, 3.4),
-		rootHeight = 2.6,
-		anim = { style = "Bob", speed = 6, amplitude = 0.2 },
+		hitbox = Vector3.new(3.5, 4.5, 6),
+		rootHeight = 2.25,
+		anim = { style = "Gallop", speed = 8, amplitude = 0.25 },
 		parts = concat({
-			part(
-				"Body",
-				"Cylinder",
-				Vector3.new(4.6, 2.2, 2.2),
-				CFrame.new(0, -0.2, 0) * VERTICAL,
-				Color3.fromRGB(90, 165, 85),
-				Enum.Material.Grass
-			),
-			part(
-				"Top",
-				"Ball",
-				Vector3.one * 2.2,
-				CFrame.new(0, 2.1, 0),
-				Color3.fromRGB(90, 165, 85),
-				Enum.Material.Grass
-			),
-			part(
-				"ArmL",
-				"Cylinder",
-				Vector3.new(1.6, 0.8, 0.8),
-				CFrame.new(-1.5, 0.6, 0) * VERTICAL,
-				Color3.fromRGB(80, 150, 75),
-				Enum.Material.Grass,
-				"wingL"
-			),
-			part(
-				"ArmR",
-				"Cylinder",
-				Vector3.new(1.6, 0.8, 0.8),
-				CFrame.new(1.5, 0.2, 0) * VERTICAL,
-				Color3.fromRGB(80, 150, 75),
-				Enum.Material.Grass,
-				"wingR"
-			),
-			part(
-				"Blossom",
-				"Ball",
-				Vector3.one * 0.8,
-				CFrame.new(0, 3.2, 0),
-				Color3.fromRGB(255, 200, 60),
-				nil,
-				"head"
-			),
-		}, eyes(1.2, -1.05, 0.45, 0.55)),
+			part("Body", "Block", Vector3.new(1.93, 2.02, 3.6), CFrame.new(0, -1.22, 0.48), Color3.fromHex("4f8f4a")),
+			part("Head", "Block", Vector3.new(1.47, 1.57, 1.8), CFrame.new(0, 0.45, -1.68), Color3.fromHex("5fa052")),
+		}, eyes(0.67, -2.64, 0.39, 0.35)),
+		rig = CACTUS_PUG_RIG,
 	},
 	{
-		-- Scarabée au dos de nacre qui détale dès qu'on approche.
-		id = "Scarabelle",
-		displayName = "Scarabelle",
-		rarity = "Rare",
+		-- Scarabée solaire : élytres turquoise et or, orbe de soleil entre les cornes ; modèle de
+		-- tools/blender/build_sun_scarab.py.
+		id = "SunScarab",
+		displayName = "Sun-Scarab",
+		rarity = "Uncommon",
 		zone = "DesertMystery",
 		spawnWeight = 14,
-		behavior = "Flee",
-		walkSpeed = 8,
-		fleeSpeed = 17,
-		detectRadius = 22,
-		blinkDistance = NumberRange.new(0),
-		blinkCooldown = 0,
-		hitbox = Vector3.new(3.8, 2.6, 4.6),
-		rootHeight = 1.2,
-		anim = { style = "Bob", speed = 12, amplitude = 0.08 },
+		behavior = "Wander",
+		walkSpeed = 6,
+		fleeSpeed = 13,
+		detectRadius = 0,
+		hitbox = Vector3.new(5.5, 5, 6.5),
+		rootHeight = 2.5,
+		anim = { style = "Gallop", speed = 7, amplitude = 0.15 },
 		parts = concat({
-			part(
-				"Shell",
-				"Ball",
-				Vector3.one * 3.2,
-				CFrame.new(0, 0.2, 0.3),
-				Color3.fromRGB(70, 190, 200),
-				Enum.Material.Glass
-			),
-			part("Head", "Ball", Vector3.one * 1.4, CFrame.new(0, 0, -1.6), Color3.fromRGB(40, 45, 70)),
-			part(
-				"Horn",
-				"Block",
-				Vector3.new(0.25, 1.1, 0.25),
-				CFrame.new(0, 0.7, -2) * CFrame.Angles(math.rad(-25), 0, 0),
-				Color3.fromRGB(40, 45, 70),
-				nil,
-				"head"
-			),
-			part(
-				"Leg1",
-				"Cylinder",
-				Vector3.new(0.9, 0.3, 0.3),
-				CFrame.new(-1.3, -0.7, -0.6) * VERTICAL,
-				Color3.fromRGB(40, 45, 70),
-				nil,
-				"legA"
-			),
-			part(
-				"Leg2",
-				"Cylinder",
-				Vector3.new(0.9, 0.3, 0.3),
-				CFrame.new(1.3, -0.7, -0.6) * VERTICAL,
-				Color3.fromRGB(40, 45, 70),
-				nil,
-				"legB"
-			),
-			part(
-				"Leg3",
-				"Cylinder",
-				Vector3.new(0.9, 0.3, 0.3),
-				CFrame.new(-1.3, -0.7, 0.9) * VERTICAL,
-				Color3.fromRGB(40, 45, 70),
-				nil,
-				"legB"
-			),
-			part(
-				"Leg4",
-				"Cylinder",
-				Vector3.new(0.9, 0.3, 0.3),
-				CFrame.new(1.3, -0.7, 0.9) * VERTICAL,
-				Color3.fromRGB(40, 45, 70),
-				nil,
-				"legA"
-			),
-		}, eyes(0.2, -2.15, 0.35, 0.4)),
+			part("Body", "Block", Vector3.new(3.03, 2.25, 3.9), CFrame.new(0, -1.35, 0.52), Color3.fromHex("2f8f8a")),
+			part("Head", "Block", Vector3.new(2.31, 1.75, 1.95), CFrame.new(0, 0.5, -1.82), Color3.fromHex("d9a437")),
+		}, eyes(0.75, -2.86, 0.6, 0.55)),
+		rig = SUN_SCARAB_RIG,
 	},
 	{
-		-- Mirage vivant : une flamme de sable translucide entourée de grains en orbite. Fuit très vite.
-		id = "Mirajou",
-		displayName = "Mirajou",
+		-- Chat-sphinx ailé, collier de pharaon et petit soleil au-dessus de la tête ; modèle de
+		-- tools/blender/build_dune_sphinx.py.
+		id = "DuneSphinx",
+		displayName = "Dune-Sphinx",
+		rarity = "Rare",
+		zone = "DesertMystery",
+		spawnWeight = 6.5,
+		behavior = "Flee",
+		walkSpeed = 7,
+		fleeSpeed = 16,
+		detectRadius = 24,
+		hitbox = Vector3.new(6, 6.5, 7),
+		rootHeight = 3.25,
+		anim = { style = "Fly", speed = 3, amplitude = 1.4 },
+		parts = concat({
+			part("Body", "Block", Vector3.new(3.3, 2.93, 5.4), CFrame.new(0, -1.76, 0.72), Color3.fromHex("d9a868")),
+			part("Head", "Block", Vector3.new(2.52, 2.27, 2.7), CFrame.new(0, 0.65, -2.52), Color3.fromHex("e8bd80")),
+		}, eyes(0.97, -3.96, 0.66, 0.6)),
+		rig = DUNE_SPHINX_RIG,
+	},
+	{
+		-- Cobra ocre à la coiffe runique, une flamme de cristal au bout de la queue ; modèle de
+		-- tools/blender/build_mirage_cobra.py.
+		id = "MirageCobra",
+		displayName = "Mirage-Cobra",
+		rarity = "Rare",
+		zone = "DesertMystery",
+		spawnWeight = 6.5,
+		behavior = "Flee",
+		walkSpeed = 6,
+		fleeSpeed = 15,
+		detectRadius = 24,
+		hitbox = Vector3.new(6, 7, 5.5),
+		rootHeight = 3.5,
+		anim = { style = "Bob", speed = 2.5, amplitude = 0.08 },
+		parts = concat({
+			part("Body", "Block", Vector3.new(3.3, 3.15, 3.3), CFrame.new(0, -1.89, 0.44), Color3.fromHex("d99a42")),
+			part("Head", "Block", Vector3.new(2.52, 2.45, 1.65), CFrame.new(0, 0.7, -1.54), Color3.fromHex("e3bd86")),
+		}, eyes(1.05, -2.42, 0.66, 0.6)),
+		rig = MIRAGE_COBRA_RIG,
+	},
+	{
+		-- Cobra-sarcophage en blocs de pierre gravés, coiffe bleue et or ; modèle de
+		-- tools/blender/build_sarcophagus_cobra.py.
+		id = "SarcophagusCobra",
+		displayName = "Sarcophagus-Cobra",
 		rarity = "Epic",
 		zone = "DesertMystery",
 		spawnWeight = 6,
 		behavior = "Flee",
-		walkSpeed = 7,
-		fleeSpeed = 19,
+		walkSpeed = 5,
+		fleeSpeed = 16,
 		detectRadius = 26,
-		blinkDistance = NumberRange.new(0),
-		blinkCooldown = 0,
-		hitbox = Vector3.new(3.6, 4.4, 3.6),
-		rootHeight = 3.6,
-		anim = { style = "Float", speed = 1.8, amplitude = 0.7 },
+		hitbox = Vector3.new(6.5, 8.5, 8.5),
+		rootHeight = 4.25,
+		anim = { style = "Bob", speed = 2, amplitude = 0.08 },
 		parts = concat({
+			part("Body", "Block", Vector3.new(3.58, 3.83, 5.1), CFrame.new(0, -2.29, 0.68), Color3.fromHex("6b5646")),
+			part("Head", "Block", Vector3.new(2.73, 2.97, 2.55), CFrame.new(0, 0.85, -2.38), Color3.fromHex("d9c39a")),
+		}, eyes(1.27, -3.74, 0.71, 0.65)),
+		rig = SARCOPHAGUS_COBRA_RIG,
+	},
+	{
+		-- Scorpion de roche rouge à veines de lave, pris dans sa propre tempête de sable ; modèle de
+		-- tools/blender/build_sandstorm_scorpion.py.
+		id = "SandstormScorpion",
+		displayName = "Sandstorm-Scorpion",
+		rarity = "Legendary",
+		zone = "DesertMystery",
+		spawnWeight = 2.5,
+		behavior = "Flee",
+		walkSpeed = 6,
+		fleeSpeed = 14,
+		detectRadius = 28,
+		hitbox = Vector3.new(10, 8.5, 8.5),
+		rootHeight = 4.25,
+		anim = { style = "Gallop", speed = 7, amplitude = 0.2 },
+		parts = concat({
+			part("Body", "Block", Vector3.new(5.5, 3.83, 5.1), CFrame.new(0, -2.29, 0.68), Color3.fromHex("b0532f")),
+			part("Head", "Block", Vector3.new(4.2, 2.97, 2.55), CFrame.new(0, 0.85, -2.38), Color3.fromHex("2f2733")),
+		}, eyes(1.27, -3.74, 1.1, 1)),
+		rig = SANDSTORM_SCORPION_RIG,
+	},
+	{
+		-- Chacal d'ombre marqué de runes dorées, une éclipse derrière la tête ; modèle de
+		-- tools/blender/build_eclipse_jackal.py.
+		id = "EclipseJackal",
+		displayName = "Eclipse-Jackal",
+		rarity = "Mythic",
+		zone = "DesertMystery",
+		spawnWeight = 0.45,
+		behavior = "Blink",
+		walkSpeed = 8,
+		fleeSpeed = 17,
+		detectRadius = 30,
+		hitbox = Vector3.new(4.5, 9, 10),
+		rootHeight = 4.5,
+		anim = { style = "Gallop", speed = 8, amplitude = 0.35 },
+		parts = concat({
+			part("Body", "Block", Vector3.new(2.48, 4.05, 7.5), CFrame.new(0, -2.43, 1), Color3.fromHex("2a2530")),
+			part("Head", "Block", Vector3.new(1.89, 3.15, 3.75), CFrame.new(0, 0.9, -3.5), Color3.fromHex("3a3442")),
+		}, eyes(1.35, -5.5, 0.49, 0.45)),
+		rig = ECLIPSE_JACKAL_RIG,
+	},
+	{
+		-- Ver des sables bâti en blocs de temple, pyramidion d'or flottant ; modèle de
+		-- tools/blender/build_pyramid_wyrm.py.
+		id = "PyramidWyrm",
+		displayName = "Pyramid-Wyrm",
+		rarity = "Secret",
+		zone = "DesertMystery",
+		spawnWeight = 0.05,
+		behavior = "Blink",
+		walkSpeed = 5,
+		fleeSpeed = 13,
+		detectRadius = 36,
+		hitbox = Vector3.new(13, 20.5, 27),
+		rootHeight = 10.25,
+		anim = { style = "Gallop", speed = 2.4, amplitude = 0.3 },
+		parts = concat({
+			part("Body", "Block", Vector3.new(7.15, 9.22, 21.9), CFrame.new(0, -5.54, 2.92), Color3.fromHex("c8a06c")),
 			part(
-				"Core",
-				"Ball",
-				Vector3.one * 2.4,
-				CFrame.new(0, 0, 0),
-				Color3.fromRGB(255, 170, 80),
-				Enum.Material.Neon,
-				"glow",
-				0.3,
-				Color3.fromRGB(255, 180, 90)
+				"Head",
+				"Block",
+				Vector3.new(5.46, 7.17, 10.95),
+				CFrame.new(0, 2.05, -10.22),
+				Color3.fromHex("d9a437")
 			),
-			part(
-				"Veil",
-				"Ball",
-				Vector3.one * 3.2,
-				CFrame.new(0, 0.2, 0),
-				Color3.fromRGB(255, 230, 180),
-				Enum.Material.Glass,
-				"body",
-				0.7
-			),
-			part(
-				"Grain1",
-				"Ball",
-				Vector3.one * 0.5,
-				CFrame.new(2, 0.4, 0),
-				Color3.fromRGB(240, 210, 150),
-				Enum.Material.Sand,
-				"orbit"
-			),
-			part(
-				"Grain2",
-				"Ball",
-				Vector3.one * 0.4,
-				CFrame.new(-1, -0.3, 1.7),
-				Color3.fromRGB(240, 210, 150),
-				Enum.Material.Sand,
-				"orbit"
-			),
-			part(
-				"Grain3",
-				"Ball",
-				Vector3.one * 0.45,
-				CFrame.new(-1, 0.6, -1.7),
-				Color3.fromRGB(240, 210, 150),
-				Enum.Material.Sand,
-				"orbit"
-			),
-		}, eyes(0.3, -1.15, 0.4, 0.5)),
+		}, eyes(3.07, -16.06, 1.43, 1.3)),
+		rig = PYRAMID_WYRM_RIG,
 	},
 }
 

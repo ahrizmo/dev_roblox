@@ -1,18 +1,21 @@
 --!strict
 -- Générateur d'une base individuelle (tower defense + mécanicien), d'après le plan validé le 21/12/2026.
--- Construit Workspace.Map.Bases.Base<N> pour la parcelle N (1 à 8, 9 à 12 = extension), toujours identique :
--- même code = 8 bases identiques. Outil de construction, PAS mappé par Rojo (dossier tools/) : rien ne tourne en jeu.
+-- Refait le 22/12/2026 (demande du porteur) : hydre de pierre à 8 têtes (une par voie), crêtes entre les voies, fort à
+-- la couleur de la base. La géométrie du combat (route, socles, ligne de défense, estrade, promenade) n'a pas changé.
+-- Construit Workspace.Map.Bases.Base<N> pour la parcelle N (1 à 8, 9 à 12 = extension) : même plan partout, seuls la
+-- couleur, les cornes et le petit décor (graine = numéro de base) varient. Outil de construction, PAS mappé par Rojo (dossier tools/) : rien ne tourne en jeu.
 --
 -- Lancement dans Studio (mode Edit) via le MCP `execute_luau`, en collant ce fichier dans une fonction :
 --   local BaseBuilder = (function() <contenu de ce fichier> end)()
 --   return BaseBuilder.build(4)              -- construit la base 4 (refuse si elle existe déjà)
 --   return BaseBuilder.build(4, { replace = true })   -- la reconstruit
+--   BaseBuilder.buildRidges() ; BaseBuilder.buildHydra() ; BaseBuilder.buildUnderside()   -- ensembles communs
 --   return BaseBuilder.overlaps(4)           -- ce qui, dans Workspace.Map, gêne la parcelle 4 (aucune modification)
 --   return BaseBuilder.audit(4)              -- faces superposées (z-fighting) dans la base 4
 --   return BaseBuilder.clearance(4)          -- hauteur libre < 7.5 au-dessus des sols de la base 4
 --
 -- Repères (plan validé) : nord = −Z ; parcelle de 60 de large (56 + 2 × 2 de séparation) centrée en X = PLOT_X[N] ;
--- route de 10 de large du fond de la grotte (Z −518) à la ligne de défense (Z −271) ; socles 12 × 12 en X ±16,
+-- route de 10 de large du fond de la gueule (Z −518) à la ligne de défense (Z −271) ; socles 12 × 12 en X ±16,
 -- Z −280 / −298 / −316 / −334 ; estrade (Y 2.65) de Z −271 à −241 ; promenade (Y 8.2) de Z −241 à −225.
 -- Les éléments d'amélioration sont rangés dans Tiers/Tier2…Tier8 (attribut Tier) : le serveur (étape 5) n'affichera
 -- que ceux dont Tier ≤ niveau de la base. Les socles 1 à 8 portent un cadenas (Lock) et un anneau (Ring) que le serveur
@@ -51,10 +54,11 @@ local Z_PROM_S = -225 -- bord sud de la promenade
 local Z_SOUTH = -241 -- bord sud de l'estrade = bord nord de la promenade
 local Z_DECK_N = -265 -- bord nord de l'estrade (après les marches avant)
 local Z_LINE = -271 -- ligne de défense (cœur de la base)
-local Z_CLIFF = -505 -- face de la falaise
-local Z_SPAWN_S = -508 -- début du sol de la grotte (fin de la route)
-local Z_SPAWN_N = -518 -- fond du sol de la grotte
-local Z_END = -540 -- arrière de la falaise
+local Z_JAW = -484 -- bout de la langue : la route pavée s'arrête là
+local Z_SPAWN_S = -508 -- début du sol de la gueule (fin de la route)
+local Z_SPAWN_N = -518 -- fond du sol de la gueule
+local Z_END = -540 -- arrière des têtes
+local BRIDGE_HALF = 9 -- demi-ouverture du garde-corps devant le chemin du hub (X = 0)
 
 local HALF = 30 -- demi-largeur de la parcelle, séparation comprise
 local SLOT_U = 16
@@ -62,33 +66,46 @@ local SLOT_Z = { -280, -298, -316, -334 }
 local SLOT_HALF = 6
 
 -- Palette
+-- Pas de matériau Metal (il reflète le ciel, l'or vire au vert) ; pas de Neon clair (blanc avec le Bloom)
 local C = {
-	grass = "6aa84f",
+	grass = "5f9e48",
 	grassDark = "4f8a3a",
-	dirt = "7a5a3a",
-	stone = "a8a29a",
-	stoneDark = "5b5f6e",
-	stoneLight = "d6c4a0",
-	road = "c9b48a",
-	roadEdge = "8a7a5e",
-	rock = "6e6a7a",
-	rockDark = "4a4656",
-	cave = "3a2f4a",
-	caveGlow = "7a3ab8",
-	wood = "8a5a32",
-	woodDark = "6b4a2e",
-	roof = "a5502e",
-	roofDark = "7e3a20",
+	stone = "a48c68",
+	stoneLight = "b89e78",
+	stoneDark = "6e5a48",
+	slab = "a08a68",
+	slabLight = "b09a76",
+	slabDark = "57496a",
+	road = "7a6548",
+	roadEdge = "6e5a48",
+	ridge = "7d6c5c",
+	rock = "5c5168",
+	rockDark = "473e55",
+	mossDark = "4d4a5e",
+	dead = "4a3b42",
+	scale = "566a72",
+	scaleDark = "43545e",
+	scaleLight = "7b9090",
+	belly = "93a096",
+	horn = "cdb98e",
+	bone = "e2d3ac",
+	gum = "6e2a44",
+	tongue = "a83452",
+	cave = "1e1628",
+	caveGlow = "5a1f9c",
+	wood = "8c5e3a",
+	woodDark = "5f3f2a",
+	woodLight = "a8784c",
 	metal = "7d8491",
 	metalDark = "4a4d57",
-	gold = "ffcf4a",
-	crystal = "8ff0ff",
-	crystalCore = "4ad9ff",
-	neonTeal = "5fe0c8",
-	neonRed = "e04a4a",
-	neonGreen = "6aff9a",
-	lamp = "ffd27a",
-	flame = "ff9a3a",
+	gold = "f0a828",
+	goldDark = "c98618",
+	night = "232a44",
+	crystal = "4fc3dc",
+	neonRed = "d83a3a",
+	neonGreen = "3ccf6a",
+	lamp = "ffb347",
+	flame = "ff7a1f",
 	leaf = "3f8f3a",
 	leafLight = "5cb04a",
 	skin = "e8b98a",
@@ -98,12 +115,28 @@ local C = {
 	cap = "2f5d8a",
 }
 
+local M = Enum.Material
+local HEAD = 1.28 -- échelle de la mâchoire haute des têtes d'hydre
+
+-- Cornes des têtes (repère de la mâchoire haute, côté +X) : dressées, enroulées vers l'avant, couchées vers l'arrière
+local HORNS = {
+	{ Vector3.new(9, 13, 6), Vector3.new(13, 20, 0), Vector3.new(15, 28, -3), Vector3.new(14, 35, 1) },
+	{ Vector3.new(10, 12, 4), Vector3.new(17, 16, -2), Vector3.new(20, 14, 8), Vector3.new(18, 11, 17) },
+	{ Vector3.new(8, 13, 4), Vector3.new(10, 19, -4), Vector3.new(14, 23, -13), Vector3.new(19, 25, -21) },
+}
+
 type Props = { [string]: any }
 
 type Ctx = {
 	plot: number,
 	xc: number,
-	color: string,
+	color: string, -- couleur de la base
+	glow: string, -- même teinte, saturée, pour le Neon
+	dark: string,
+	roof: string,
+	leaf: string,
+	leafLight: string,
+	rng: Random,
 	parts: number,
 	lights: number,
 }
@@ -232,7 +265,7 @@ local function label(parent: BasePart, face: Enum.NormalId, name: string, text: 
 	text_.BackgroundTransparency = 1
 	text_.Size = UDim2.fromScale(1, height or 1)
 	text_.Position = UDim2.fromScale(0, (1 - (height or 1)) / 2)
-	text_.Font = Enum.Font.Arcade
+	text_.Font = Enum.Font.FredokaOne
 	text_.TextScaled = true
 	text_.TextColor3 = hex(color)
 	text_.TextStrokeTransparency = 0.2
@@ -280,75 +313,237 @@ local function crystal(
 	)
 end
 
+-- Prisme hexagonal (3 pavés tournés, même couleur) : rappel des écailles du hub. Renvoie le pavé non tourné.
+local function hexPrism(
+	ctx: Ctx,
+	parent: Instance,
+	name: string,
+	u: number,
+	y0: number,
+	y1: number,
+	z: number,
+	apothem: number,
+	color: string,
+	material: Enum.Material?,
+	props: Props?
+): Part
+	local size = Vector3.new(apothem * 2, y1 - y0, apothem * 2 / math.sqrt(3))
+	local first: Part? = nil
+	for i = 0, 2 do
+		local p = rotated(
+			ctx,
+			parent,
+			name,
+			size,
+			u,
+			(y0 + y1) / 2,
+			z,
+			CFrame.Angles(0, math.rad(60 * i), 0),
+			color,
+			material,
+			if i == 0 then props else nil
+		)
+		first = first or p
+	end
+	return first :: Part
+end
+
+-- Poutre entre deux points du monde (cornes, cous, griffes)
+local function beam(
+	ctx: Ctx,
+	parent: Instance,
+	name: string,
+	a: Vector3,
+	b: Vector3,
+	width: number,
+	height: number,
+	color: string,
+	material: Enum.Material?,
+	props: Props?
+): Part
+	local size = Vector3.new(width, height, (b - a).Magnitude)
+	return part(ctx, parent, name, size, CFrame.lookAt((a + b) / 2, b), color, material, props)
+end
+
+-- Toit à deux pans (faîtage le long de X) : deux dalles inclinées, faîtière, pignons en gradins
+local function gableRoof(
+	ctx: Ctx,
+	parent: Instance,
+	u0: number,
+	u1: number,
+	eave: number,
+	z: number,
+	half: number,
+	rise: number,
+	color: string,
+	ridgeColor: string
+)
+	local angle = math.atan2(rise, half)
+	local length = math.sqrt(half * half + rise * rise) + 0.8
+	for _, side in { -1, 1 } do
+		rotated(
+			ctx,
+			parent,
+			if side < 0 then "RoofN" else "RoofS",
+			Vector3.new(u1 - u0, 0.8, length),
+			(u0 + u1) / 2,
+			eave + rise / 2,
+			z + side * half / 2,
+			CFrame.Angles(side * angle, 0, 0),
+			color,
+			M.WoodPlanks
+		)
+	end
+	box(ctx, parent, "Ridge", u0 - 0.3, u1 + 0.3, eave + rise - 0.1, eave + rise + 0.8, z - 0.6, z + 0.6, ridgeColor)
+	for _, u in { u0 + 0.6, u1 - 1.4 } do
+		box(ctx, parent, "Gable1", u, u + 0.8, eave - 0.4, eave + rise * 0.4, z - half * 0.55, z + half * 0.55, C.wood)
+		box(
+			ctx,
+			parent,
+			"Gable2",
+			u,
+			u + 0.8,
+			eave + rise * 0.4,
+			eave + rise * 0.75,
+			z - half * 0.22,
+			z + half * 0.22,
+			C.wood
+		)
+	end
+end
+
+-- Toit en flèche (étages de blocs) avec boule dorée
+local function spire(
+	ctx: Ctx,
+	parent: Instance,
+	u: number,
+	y: number,
+	z: number,
+	half: number,
+	height: number,
+	color: string
+)
+	local step = height / 4
+	for i = 0, 3 do
+		local h = half * (1 - i * 0.24)
+		box(ctx, parent, "Spire", u - h, u + h, y + step * i, y + step * (i + 1), z - h, z + h, color, M.WoodPlanks)
+	end
+	rotated(ctx, parent, "Finial", Vector3.new(0.9, 1.6, 0.9), u, y + height + 0.7, z, Y45, C.gold, nil, NO_HIT)
+end
+
+-- Mélange de deux couleurs (teintes propres à la base)
+local function mix(a: string, b: string, t: number): string
+	return hex(a):Lerp(hex(b), t):ToHex()
+end
+
 ------------------------------------------------------------------------------------------------------------------------
 -- Sections
 ------------------------------------------------------------------------------------------------------------------------
 
--- Sol du champ, séparations basses, bandes de décor
+-- Sol : de l'herbe fraîche (base) à la terre corrompue (gueule), avec des plaques irrégulières aux transitions
+local BANDS = {
+	{ z = Z_SOUTH, color = "5f9e48", material = M.Grass },
+	{ z = -352, color = "7d8f45", material = M.Grass },
+	{ z = -412, color = "6f6348", material = M.Ground },
+	{ z = -462, color = "4a3f55", material = M.Ground },
+}
+
 local function buildGround(ctx: Ctx, root: Model)
 	local g = model(root, "Ground")
-	box(ctx, g, "Field", -HALF, HALF, GY - 4, GY, Z_END, Z_SOUTH, C.grass, Enum.Material.Grass)
+	for i, band in BANDS do
+		local z0 = if BANDS[i + 1] then BANDS[i + 1].z else Z_END
+		box(ctx, g, "Field", -HALF, HALF, GY - 4, GY, z0, band.z, band.color, band.material)
+	end
+	-- Plaques : la couleur du voisin déborde de chaque côté d'une transition
+	for i = 2, #BANDS do
+		for k = 0, 5 do
+			local side = if k % 2 == 0 then -1 else 1
+			local u = side * ctx.rng:NextNumber(10, 23)
+			local w, d = ctx.rng:NextNumber(5, 9), ctx.rng:NextNumber(5, 11)
+			local north = k < 3
+			local z = BANDS[i].z + (if north then -d / 2 - 0.5 else d / 2 + 0.5)
+			local source = BANDS[if north then i - 1 else i]
+			local top = GY + 0.05 * (1 + k // 2)
+			local half = math.min(w / 2, HALF - math.abs(u), math.abs(u) - 6)
+			box(ctx, g, "Patch", u - half, u + half, GY - 0.3, top, z - d / 2, z + d / 2, source.color, source.material)
+		end
+	end
 	for _, side in { -1, 1 } do
 		local u0, u1 = if side < 0 then -HALF else HALF - 2, if side < 0 then -HALF + 2 else HALF
-		box(ctx, g, "Curb", u0, u1, GY, GY + 1.2, Z_CLIFF, Z_LINE, C.stone, Enum.Material.Slate)
-		box(ctx, g, "Parapet", u0, u1, GY, DECK + 1.2, Z_LINE, Z_SOUTH, C.stone, Enum.Material.Slate)
+		box(ctx, g, "Parapet", u0, u1, GY, DECK + 1.2, Z_LINE, Z_SOUTH, C.stone, M.Slate)
 	end
 
 	local decor = model(root, "FieldDecor")
-	-- Buissons voxel (≤ 3 de haut) dans les bandes latérales (u ±23 à ±28), jamais entre la route et les socles
-	for _, z in { -300, -345, -390, -440, -485 } do
-		for _, side in { -1, 1 } do
-			local u = side * 25.5
-			box(ctx, decor, "Bush", u - 1.5, u + 1.5, GY, GY + 2.2, z - 1.5, z + 1.5, C.leaf, Enum.Material.Grass)
-			box(ctx, decor, "BushTop", u - 1, u + 1, GY + 2.2, GY + 3, z - 1, z + 1, C.leafLight, Enum.Material.Grass)
+	-- Touffes et fleurs près de la base, rochers au milieu, ossements et cristaux près de la gueule
+	for k = 1, 16 do
+		local z = -356 - k * 7.4 + ctx.rng:NextNumber(-2, 2)
+		local side = if k % 2 == 0 then -1 else 1
+		local u = side * ctx.rng:NextNumber(9, 22)
+		local spin = CFrame.Angles(0, ctx.rng:NextNumber(0, math.pi), 0)
+		if z > -412 then
+			local s = ctx.rng:NextNumber(1.6, 2.8)
+			rotated(ctx, decor, "Bush", Vector3.new(s * 1.5, s, s * 1.3), u, GY + s / 2 - 0.1, z, spin, C.leaf, M.Grass)
+			rotated(ctx, decor, "Flower", Vector3.new(0.7, 0.7, 0.7), u, GY + s + 0.1, z, spin, ctx.color, nil, NO_HIT)
+		elseif z > -446 then
+			local s = ctx.rng:NextNumber(1.6, 3.4)
+			rotated(
+				ctx,
+				decor,
+				"Boulder",
+				Vector3.new(s * 1.6, s, s * 1.2),
+				u,
+				GY + s / 2 - 0.2,
+				z,
+				spin,
+				C.rock,
+				M.Slate
+			)
+		else
+			-- Côte plantée dans le sol, courbée vers la route
+			local base = Vector3.new(ctx.xc + u, GY - 0.3, z)
+			local knee = base + Vector3.new(side * 0.8, 3.6, 0)
+			beam(ctx, decor, "Rib", base, knee, 0.9, 0.9, C.bone)
+			beam(ctx, decor, "Rib", knee, knee + Vector3.new(-side * 2.2, 2, 0), 0.7, 0.7, C.bone)
 		end
 	end
-	-- Lanternes du champ (une sur deux éclaire)
-	local lit = true
-	for _, z in { -362, -468 } do
-		for _, side in { -1, 1 } do
-			local u = side * 25.5
-			box(
-				ctx,
-				decor,
-				"LanternPost",
-				u - 0.4,
-				u + 0.4,
-				GY,
-				GY + 4,
-				z - 0.4,
-				z + 0.4,
-				C.woodDark,
-				Enum.Material.Wood
-			)
-			local lamp = box(
-				ctx,
-				decor,
-				"Lantern",
-				u - 0.7,
-				u + 0.7,
-				GY + 4,
-				GY + 5.4,
-				z - 0.7,
-				z + 0.7,
-				C.lamp,
-				Enum.Material.Neon
-			)
-			if lit then
-				light(ctx, lamp, C.lamp, 18, 1)
-			end
-			lit = not lit
+	-- Lampadaires de la base au milieu du champ, un sur deux éclaire
+	for i, side in { -1, 1 } do
+		local u, z = side * 23.6, -354
+		box(ctx, decor, "PostFoot", u - 0.8, u + 0.8, GY, GY + 0.8, z - 0.8, z + 0.8, C.stoneDark, M.Slate)
+		box(ctx, decor, "LanternPost", u - 0.35, u + 0.35, GY + 0.8, GY + 6.4, z - 0.35, z + 0.35, C.woodDark, M.Wood)
+		local lamp = box(ctx, decor, "Lantern", u - 0.7, u + 0.7, GY + 6.4, GY + 7.9, z - 0.7, z + 0.7, C.lamp, M.Neon)
+		box(ctx, decor, "LanternCap", u - 1, u + 1, GY + 7.9, GY + 8.4, z - 1, z + 1, ctx.dark, M.WoodPlanks)
+		if i == 1 then
+			light(ctx, lamp, C.lamp, 20, 1)
 		end
 	end
 end
 
--- Route, ligne de défense, grotte d'apparition et falaise
+-- Route pavée : dalles irrégulières, de plus en plus sombres et cassées vers la gueule
 local function buildLane(ctx: Ctx, root: Model)
 	local r = model(root, "Road")
-	box(ctx, r, "Road", -5, 5, -0.1, ROAD, Z_SPAWN_S, Z_LINE, C.road, Enum.Material.Cobblestone)
-	box(ctx, r, "EdgeW", -5.5, -5, -0.1, ROAD + 0.05, Z_SPAWN_S, Z_LINE, C.roadEdge, Enum.Material.Slate)
-	box(ctx, r, "EdgeE", 5, 5.5, -0.1, ROAD + 0.05, Z_SPAWN_S, Z_LINE, C.roadEdge, Enum.Material.Slate)
-	box(ctx, r, "DefenseGlow", -5, 5, ROAD, ROAD + 0.05, Z_LINE - 1.5, Z_LINE - 0.5, C.neonRed, Enum.Material.Neon)
+	box(ctx, r, "Road", -5, 5, -0.1, ROAD, Z_SPAWN_S, Z_LINE, C.road, M.Ground)
+	local z = Z_LINE - 2.4
+	local row = 0
+	while z - 7 > Z_JAW do
+		row += 1
+		local depth = ctx.rng:NextNumber(5.4, 7)
+		local t = math.clamp((Z_LINE - z) / 215, 0, 1)
+		local split = ctx.rng:NextNumber(-1.8, 1.8)
+		for i, span in { { -4.8, split - 0.2 }, { split + 0.2, 4.8 } } do
+			if t < 0.45 or ctx.rng:NextNumber() > (t - 0.35) * 0.8 then
+				local shade = mix(if (row + i) % 2 == 0 then C.slab else C.slabLight, C.slabDark, t)
+				local top = ROAD + 0.05 + 0.05 * ((row + i) % 2)
+				box(ctx, r, "Slab", span[1], span[2], ROAD - 0.1, top, z - depth, z, shade, M.Slate)
+			end
+		end
+		z -= depth + 0.4
+	end
+	for _, side in { -1, 1 } do
+		local u0, u1 = if side < 0 then -5.8 else 5, if side < 0 then -5 else 5.8
+		box(ctx, r, "Edge", u0, u1, -0.1, ROAD + 0.25, Z_JAW, Z_LINE, C.roadEdge, M.Slate)
+	end
+	box(ctx, r, "DefenseGlow", -5, 5, ROAD, ROAD + 0.15, Z_LINE - 1.6, Z_LINE - 0.6, C.neonRed, M.Neon)
 	-- Repère lu par BattleService : centre = fin de la route
 	box(
 		ctx,
@@ -364,166 +559,220 @@ local function buildLane(ctx: Ctx, root: Model)
 		nil,
 		merge(MARKER, { Tags = { "LaneDefenseLine" } })
 	)
-	-- Sol de la grotte : son dessus (0.3) = hauteur de marche des ennemis
-	box(
-		ctx,
-		r,
-		"EnemySpawn",
-		-5,
-		5,
-		0.1,
-		ROAD,
-		Z_SPAWN_N,
-		Z_SPAWN_S,
-		C.cave,
-		Enum.Material.Slate,
-		{ Tags = { "LaneEnemySpawn" } }
-	)
-
-	local cliff = model(root, "Cliff")
-	local top = GY + 24
-	box(ctx, cliff, "CliffW", -HALF, -6, GY, top, Z_END, Z_CLIFF, C.rock, Enum.Material.Rock)
-	box(ctx, cliff, "CliffE", 6, HALF, GY, top, Z_END, Z_CLIFF, C.rock, Enum.Material.Rock)
-	box(ctx, cliff, "Lintel", -6, 6, GY + 12, top, Z_END, Z_CLIFF, C.rock, Enum.Material.Rock)
-	box(ctx, cliff, "CaveBack", -6, 6, GY, GY + 12, Z_END, Z_END + 5, C.rockDark, Enum.Material.Rock)
-	box(
-		ctx,
-		cliff,
-		"CaveGlow",
-		-5.5,
-		5.5,
-		GY + 0.5,
-		GY + 11.5,
-		Z_END + 5.05,
-		Z_END + 5.25,
-		C.caveGlow,
-		Enum.Material.Neon,
-		NO_HIT
-	)
-	-- Encadrement lumineux de la bouche (devant la face de la falaise)
-	box(ctx, cliff, "RimW", -6.4, -6, GY, GY + 12, Z_CLIFF, Z_CLIFF + 0.4, C.caveGlow, Enum.Material.Neon)
-	box(ctx, cliff, "RimE", 6, 6.4, GY, GY + 12, Z_CLIFF, Z_CLIFF + 0.4, C.caveGlow, Enum.Material.Neon)
-	box(ctx, cliff, "RimTop", -6.4, 6.4, GY + 12, GY + 12.4, Z_CLIFF, Z_CLIFF + 0.4, C.caveGlow, Enum.Material.Neon)
-	-- Rochers en gradins sur le dessus (style voxel)
-	box(ctx, cliff, "Crest1", -22, -10, top, top + 3, Z_END + 4, Z_CLIFF - 8, C.rockDark, Enum.Material.Rock)
-	box(ctx, cliff, "Crest2", 12, 24, top, top + 2, Z_END + 6, Z_CLIFF - 6, C.rockDark, Enum.Material.Rock)
-	crystal(ctx, cliff, "CrestCrystal", -16, top + 3, Z_END + 14, 4)
+	-- Sol de la gueule : son dessus (0.3) = hauteur de marche des ennemis
+	box(ctx, r, "EnemySpawn", -5, 5, 0.1, ROAD, Z_SPAWN_N, Z_SPAWN_S, C.gum, M.Slate, { Tags = { "LaneEnemySpawn" } })
 end
 
--- Un socle : dalle en croix (octogone voxel), anneau, numéro, cadenas
+-- Tête d'hydre pétrifiée : les ennemis sortent de sa gueule (passage 14 × 13.5 au plus étroit)
+local function buildHead(ctx: Ctx, root: Model)
+	local head = model(root, "HydraHead")
+	local tilt = math.rad(ctx.rng:NextNumber(6, 9))
+	local frame = CFrame.new(ctx.xc, 14, -534) * CFrame.Angles(-tilt, 0, 0)
+	-- Repère de la mâchoire haute : y = 0 au palais, +Z vers le museau
+	local function up(
+		name: string,
+		x: number,
+		y: number,
+		z: number,
+		size: Vector3,
+		color: string,
+		rotation: CFrame?,
+		material: Enum.Material?,
+		props: Props?
+	): Part
+		local cframe = frame * CFrame.new(x * HEAD, y * HEAD, z * HEAD) * (rotation or CFrame.identity)
+		return part(ctx, head, name, size * HEAD, cframe, color, material or M.Slate, props)
+	end
+	up("Skull", 0, 5.5, 5, Vector3.new(25, 11, 28), C.scale)
+	up("SkullTop", 0, 11.6, 2, Vector3.new(17, 3, 22), C.scaleDark)
+	up("Snout", 0, 4, 27, Vector3.new(21, 8, 19), C.scale)
+	up("SnoutTip", 0, 3.4, 40, Vector3.new(17, 6.6, 10), C.scale)
+	up("Bridge", 0, 8.4, 29, Vector3.new(7, 1.6, 20), C.scaleLight)
+	up("Palate", 0, -0.2, 20, Vector3.new(15, 0.6, 46), C.gum)
+	for _, side in { -1, 1 } do
+		up("Lip", side * 10.6, 0.9, 20, Vector3.new(1.6, 2.6, 33), C.scaleLight)
+		up("Nostril", side * 4.6, 6.6, 42.6, Vector3.new(2.6, 1.4, 3), C.scaleDark, CFrame.Angles(0, side * 0.3, 0))
+		up("Socket", side * 7.6, 11.4, 17.5, Vector3.new(8.4, 6.6, 9), C.scaleDark)
+		local slant = CFrame.Angles(0, 0, math.rad(side * 14))
+		-- Œil aux couleurs de la base : on repère sa voie de loin
+		up("Eye", side * 7.4, 11.4, 22.1, Vector3.new(6.4, 3.2, 0.6), ctx.glow, slant, M.Neon, NO_HIT)
+		up("Pupil", side * 7.1, 11.4, 22.4, Vector3.new(0.9, 3, 0.5), C.cave, slant, nil, NO_HIT)
+		up("Brow", side * 7.8, 14.6, 18.6, Vector3.new(10, 2.2, 10.5), C.scale, slant)
+		up("CheekFin", side * 14, 6, -1, Vector3.new(1.2, 8, 11), C.scaleDark, CFrame.Angles(0, side * -0.45, 0))
+		up("CheekFin", side * 14.4, 3, 7, Vector3.new(1.2, 5, 8), C.scaleLight, CFrame.Angles(0, side * -0.4, 0))
+		-- Crocs
+		up("Fang", side * 6.9, -1.6, 43.4, Vector3.new(2.2, 4, 2.2), C.bone)
+		up("FangTip", side * 6.9, -4.6, 43.4, Vector3.new(1.3, 2.6, 1.3), C.bone)
+		up("Tooth", side * 2.3, -1, 43.8, Vector3.new(1.6, 2.2, 1.6), C.bone)
+		for i, z in { 20, 26, 32, 37.5 } do
+			local length = if i % 2 == 0 then 3.6 else 2.4
+			up("Tooth", side * 8.6, -length / 2 + 0.2, z, Vector3.new(1.5, length, 1.7), C.bone)
+		end
+		-- Cornes : trois formes selon la base
+		local shape = HORNS[(ctx.plot - 1) % #HORNS + 1]
+		for i = 1, #shape - 1 do
+			local a, b = shape[i], shape[i + 1]
+			beam(
+				ctx,
+				head,
+				"Horn",
+				frame * (Vector3.new(a.X * side, a.Y, a.Z) * HEAD),
+				frame * (Vector3.new(b.X * side, b.Y, b.Z) * HEAD),
+				6 - i * 1.4,
+				6 - i * 1.4,
+				if i == #shape - 1 then ctx.color else C.horn
+			)
+		end
+		-- Mâchoire basse, de part et d'autre de la route
+		local function side_(a: number, b: number): (number, number)
+			return if side < 0 then -b else a, if side < 0 then -a else b
+		end
+		local u0, u1 = side_(7, 15.4)
+		box(ctx, head, "Hinge", u0, u1, GY - 0.5, 15, Z_END + 0.2, -517, C.scale, M.Slate)
+		u0, u1 = side_(7, 13)
+		box(ctx, head, "Jaw", u0, u1, GY - 0.5, 3.6, -517, -489, C.scale, M.Slate)
+		u0, u1 = side_(7.05, 11.4)
+		box(ctx, head, "JawTip", u0, u1, GY - 0.5, 2.8, -489, -483, C.scaleLight, M.Slate)
+		for i, z in { -486, -492, -498, -504, -510 } do
+			local base = if i == 1 then 2.8 else 3.6
+			local h = if i % 2 == 1 then 3.4 else 2
+			local u = side * 9
+			box(ctx, head, "LowTooth", u - 0.8, u + 0.8, base - 0.3, base + h, z - 0.9, z + 0.9, C.bone)
+		end
+	end
+	for i, spot in { { 13.6, 9 }, { 13.8, 2 }, { 13.4, -5 } } do
+		up("Crest", 0, spot[1], spot[2], Vector3.new(1.8, 7 - i, 5), ctx.color, CFrame.Angles(-0.5, 0, 0))
+	end
+	-- Fond de la gorge et langue fourchue posée sur la route
+	box(ctx, head, "Throat", -7, 7, GY - 0.5, 16, Z_END + 0.3, Z_END + 4, C.cave, M.Slate)
+	local glow =
+		box(ctx, head, "ThroatGlow", -5.5, 5.5, GY + 0.6, 12.5, Z_END + 4, Z_END + 4.3, C.caveGlow, M.Neon, NO_HIT)
+	light(ctx, glow, C.caveGlow, 40, 2.5)
+	local y0, y1 = ROAD - 0.1, ROAD + 0.2
+	box(ctx, head, "Tongue", -3.6, 3.6, y0, y1, Z_END + 4.5, -492, C.tongue, nil, NO_HIT)
+	box(ctx, head, "Tongue", -2.7, 2.7, y0, y1, -492, -484, C.tongue, nil, NO_HIT)
+	for _, side in { -1, 1 } do
+		beam(
+			ctx,
+			head,
+			"TongueFork",
+			Vector3.new(ctx.xc + side * 1.4, (y0 + y1) / 2, -485),
+			Vector3.new(ctx.xc + side * 3.6, (y0 + y1) / 2, -477),
+			1.8,
+			y1 - y0,
+			C.tongue,
+			nil,
+			NO_HIT
+		)
+	end
+
+	-- Éboulis de part et d'autre : la tête est prise dans la roche
+	local cliff = model(root, "Cliff")
+	for _, side in { -1, 1 } do
+		for k = 0, 2 do
+			local a, b = 15 + k * 14.95 / 3, 15 + (k + 1) * 14.95 / 3
+			local u0, u1 = if side < 0 then -b else a, if side < 0 then -a else b
+			local back = GY + 19 + ctx.rng:NextNumber(0, 5) + k * 1.8
+			local front = GY + 7 + ctx.rng:NextNumber(0, 4) + k * 2.6
+			local zf = -511 + ctx.rng:NextNumber(-3, 3) + k * 2
+			local tone = if k % 2 == 0 then C.rock else C.rockDark
+			box(ctx, cliff, "RockBack", u0, u1, GY - 0.5, back, Z_END + 0.1, -526, tone, M.Slate)
+			box(
+				ctx,
+				cliff,
+				"RockFront",
+				u0,
+				u1,
+				GY - 0.5,
+				front,
+				-526,
+				zf,
+				if k % 2 == 0 then C.rockDark else C.rock,
+				M.Slate
+			)
+			box(ctx, cliff, "Moss", u0 + 0.6, u1 - 0.6, back, back + 0.5, Z_END + 1, -527.5, C.mossDark, M.Grass)
+		end
+		local u = side * ctx.rng:NextNumber(18, 22)
+		for j, tall in { 7, 4.5, 3.2 } do
+			rotated(
+				ctx,
+				cliff,
+				"Corruption",
+				Vector3.new(tall * 0.32, tall, tall * 0.32),
+				u + (j - 2) * 1.9,
+				GY + tall / 2 - 0.4,
+				-503 + j * 0.8,
+				CFrame.Angles(0, j, math.rad((2 - j) * 16)),
+				C.caveGlow,
+				if j == 1 then M.Neon else M.SmoothPlastic,
+				NO_HIT
+			)
+		end
+	end
+end
+
+-- Socle hexagonal (écaille sertie d'or), anneau, numéro, cadenas
 local function buildSlot(ctx: Ctx, parent: Instance, index: number, uc: number, zc: number)
 	local s = model(parent, `Slot{index}`, { Slot = index })
-	local pad = box(
+	hexPrism(ctx, s, "Seam", uc, GY - 0.1, GY + 0.5, zc, 6.4, C.gold)
+	-- Repère lu par BattleService : le monstre est posé sur le dessus de cette pièce (0.6 au-dessus du champ)
+	hexPrism(
 		ctx,
 		s,
 		"Pad",
-		uc - SLOT_HALF,
-		uc + SLOT_HALF,
+		uc,
 		GY,
 		GY + 0.6,
-		zc - 4,
-		zc + 4,
-		C.stoneLight,
-		Enum.Material.Slate,
+		zc,
+		SLOT_HALF,
+		C.stone,
+		M.Slate,
 		{ Tags = { "LaneSlot" }, Attributes = { Slot = index } }
 	)
-	box(ctx, s, "CapN", uc - 4, uc + 4, GY, GY + 0.6, zc - SLOT_HALF, zc - 4, C.stoneLight, Enum.Material.Slate)
-	box(ctx, s, "CapS", uc - 4, uc + 4, GY, GY + 0.6, zc + 4, zc + SLOT_HALF, C.stoneLight, Enum.Material.Slate)
-	label(pad, Enum.NormalId.Top, "Number", tostring(index), C.stoneDark, 0.5)
+	local plate = box(ctx, s, "NumberPlate", uc - 2, uc + 2, GY + 0.5, GY + 0.66, zc - 2, zc + 2, C.stoneDark, M.Slate)
+	label(plate, Enum.NormalId.Top, "Number", tostring(index), C.gold, 0.8)
 
-	-- Anneau (Neon) : le serveur le colorera (rareté du monstre posé) ou le cachera (socle verrouillé)
+	-- Anneau (Neon) : montré par le serveur quand le socle est débloqué
 	local ring = model(s, "Ring")
-	local y0, y1 = GY + 0.6, GY + 0.7
-	box(ctx, ring, "N", uc - 3.9, uc + 3.9, y0, y1, zc - 3.9, zc - 3.3, C.neonTeal, Enum.Material.Neon)
-	box(ctx, ring, "S", uc - 3.9, uc + 3.9, y0, y1, zc + 3.3, zc + 3.9, C.neonTeal, Enum.Material.Neon)
-	box(ctx, ring, "W", uc - 3.9, uc - 3.3, y0, y1, zc - 3.3, zc + 3.3, C.neonTeal, Enum.Material.Neon)
-	box(ctx, ring, "E", uc + 3.3, uc + 3.9, y0, y1, zc - 3.3, zc + 3.3, C.neonTeal, Enum.Material.Neon)
+	for i = 0, 5 do
+		local a = math.rad(60 * i)
+		rotated(
+			ctx,
+			ring,
+			"Edge",
+			Vector3.new(0.5, 0.16, 5.3),
+			uc + math.cos(a) * 4.6,
+			GY + 0.64,
+			zc - math.sin(a) * 4.6,
+			CFrame.Angles(0, a, 0),
+			ctx.glow,
+			M.Neon,
+			NO_HIT
+		)
+	end
 
 	-- Cadenas et chaînes (sans collision) : montrés tant que le socle est verrouillé
 	local lock = model(s, "Lock")
-	local ly = GY + 2.6
-	box(
-		ctx,
-		lock,
-		"Body",
-		uc - 0.9,
-		uc + 0.9,
-		ly,
-		ly + 1.6,
-		zc - 0.45,
-		zc + 0.45,
-		C.metalDark,
-		Enum.Material.Metal,
-		NO_HIT
-	)
-	box(
-		ctx,
-		lock,
-		"Keyhole",
-		uc - 0.15,
-		uc + 0.15,
-		ly + 0.5,
-		ly + 1.0,
-		zc + 0.45,
-		zc + 0.55,
-		C.gold,
-		Enum.Material.Neon,
-		NO_HIT
-	)
-	box(
-		ctx,
-		lock,
-		"ShackleW",
-		uc - 0.75,
-		uc - 0.4,
-		ly + 1.6,
-		ly + 2.4,
-		zc - 0.2,
-		zc + 0.2,
-		C.metal,
-		Enum.Material.Metal,
-		NO_HIT
-	)
-	box(
-		ctx,
-		lock,
-		"ShackleE",
-		uc + 0.4,
-		uc + 0.75,
-		ly + 1.6,
-		ly + 2.4,
-		zc - 0.2,
-		zc + 0.2,
-		C.metal,
-		Enum.Material.Metal,
-		NO_HIT
-	)
-	box(
-		ctx,
-		lock,
-		"ShackleTop",
-		uc - 0.75,
-		uc + 0.75,
-		ly + 2.4,
-		ly + 2.75,
-		zc - 0.2,
-		zc + 0.2,
-		C.metal,
-		Enum.Material.Metal,
-		NO_HIT
-	)
+	local y = GY + 2.2
+	box(ctx, lock, "Body", uc - 1.2, uc + 1.2, y, y + 2, zc - 0.55, zc + 0.55, C.goldDark, nil, NO_HIT)
+	box(ctx, lock, "Keyhole", uc - 0.25, uc + 0.25, y + 0.5, y + 1.3, zc - 0.62, zc + 0.62, C.cave, nil, NO_HIT)
+	for _, side in { -1, 1 } do
+		local u = uc + side * 0.8
+		box(ctx, lock, "Shackle", u - 0.22, u + 0.22, y + 2, y + 3.1, zc - 0.22, zc + 0.22, C.metal, nil, NO_HIT)
+	end
+	box(ctx, lock, "ShackleTop", uc - 1.02, uc + 1.02, y + 3.1, y + 3.5, zc - 0.22, zc + 0.22, C.metal, nil, NO_HIT)
 	for i, angle in { 45, -45 } do
 		rotated(
 			ctx,
 			lock,
 			`Chain{i}`,
-			Vector3.new(0.35, 0.35, 10.5),
+			Vector3.new(0.45, 0.45, 11),
 			uc,
-			GY + 1.2 + (i - 1) * 0.4,
+			GY + 1.1 + (i - 1) * 0.5,
 			zc,
 			CFrame.Angles(0, math.rad(angle), 0),
 			C.metalDark,
-			Enum.Material.Metal,
+			nil,
 			NO_HIT
 		)
 	end
@@ -541,32 +790,23 @@ local function buildSlots(ctx: Ctx, root: Model)
 	end
 end
 
--- Estrade, marches avant, cœur, escalier, promenade, arche d'entrée et enseigne
+-- Estrade du fort, bastions, cœur, escalier, promenade, porte d'entrée et enseigne
 local function buildDeck(ctx: Ctx, root: Model)
 	local d = model(root, "Deck")
-	box(
-		ctx,
-		d,
-		"Deck",
-		-HALF + 2,
-		HALF - 2,
-		GY,
-		DECK,
-		Z_DECK_N,
-		Z_SOUTH,
-		C.stone,
-		Enum.Material.Slate,
-		{ Tags = { "LaneBase" } }
-	)
-	-- 4 marches de 0.6 × 1.5 de chaque côté du cœur
+	box(ctx, d, "Deck", -HALF + 2, HALF - 2, GY, DECK, Z_DECK_N, Z_SOUTH, C.stone, M.Slate, { Tags = { "LaneBase" } })
+	-- 4 marches de 0.6 × 1.5 de chaque côté du cœur, entre le cœur et les bastions
 	for k = 1, 4 do
 		local z0 = Z_LINE + 1.5 * (k - 1)
 		local z1 = Z_LINE + 1.5 * k
-		box(ctx, d, `StepW{k}`, -HALF + 2, -8, GY, GY + 0.6 * k, z0, z1, C.stone, Enum.Material.Slate)
-		box(ctx, d, `StepE{k}`, 8, HALF - 2, GY, GY + 0.6 * k, z0, z1, C.stone, Enum.Material.Slate)
+		local tone = if k % 2 == 0 then C.stone else C.stoneLight
+		box(ctx, d, `StepW{k}`, -23.5, -8, GY, GY + 0.6 * k, z0, z1, tone, M.Slate)
+		box(ctx, d, `StepE{k}`, 8, 23.5, GY, GY + 0.6 * k, z0, z1, tone, M.Slate)
 	end
+	-- Médaillon aux couleurs de la base entre l'escalier et le cœur
+	hexPrism(ctx, d, "MedalSeam", 0, DECK - 0.2, DECK + 0.05, -260.6, 4, C.gold)
+	hexPrism(ctx, d, "Medal", 0, DECK - 0.2, DECK + 0.1, -260.6, 3.6, ctx.dark, M.Slate)
 	-- Tapis devant l'atelier (zone d'interaction du mécanicien)
-	box(ctx, d, "WorkshopMat", -26, -12, DECK, DECK + 0.05, -264, -257, C.cap, Enum.Material.Fabric)
+	box(ctx, d, "WorkshopMat", -25, -13, DECK, DECK + 0.05, -262, -256, ctx.dark, M.Fabric)
 	-- Point d'arrivée pour un futur « Voir ma base »
 	box(
 		ctx,
@@ -583,53 +823,54 @@ local function buildDeck(ctx: Ctx, root: Model)
 		merge(MARKER, { Tags = { "BaseArrival" } })
 	)
 
-	-- Cœur de la base, sur la ligne de défense : seule cible des ennemis
+	-- Bastions aux deux angles avant
+	for _, side in { -1, 1 } do
+		local b = model(d, if side < 0 then "BastionW" else "BastionE")
+		local u = side * 26.5
+		local z = -268
+		box(ctx, b, "Foot", u - 3.2, u + 3.2, GY - 0.1, DECK + 1.6, z - 3.2, z + 3.2, C.stoneDark, M.Slate)
+		box(ctx, b, "Shaft", u - 2.6, u + 2.6, DECK + 1.6, DECK + 8, z - 2.6, z + 2.6, C.stone, M.Slate)
+		box(ctx, b, "Crown", u - 3.2, u + 3.2, DECK + 8, DECK + 9.4, z - 3.2, z + 3.2, C.woodDark, M.WoodPlanks)
+		spire(ctx, b, u, DECK + 9.4, z, 3.6, 5.6, ctx.roof)
+		-- Meurtrière éclairée côté champ et côté fort
+		for _, face in { -1, 1 } do
+			local zf = z + face * 2.6
+			box(ctx, b, "Slit", u - 0.5, u + 0.5, DECK + 3.4, DECK + 6, zf - 0.1, zf + 0.1, C.lamp, M.Neon, NO_HIT)
+		end
+	end
+
+	-- Cœur de la base, sur la ligne de défense : seule cible des ennemis. Cristal tenu par des griffes de grappin
 	local core = model(root, "Core")
-	box(ctx, core, "Pedestal1", -8, 8, GY, GY + 1, Z_LINE, Z_DECK_N, C.stoneDark, Enum.Material.Slate)
-	box(ctx, core, "Pedestal2", -5, 5, GY + 1, GY + 2, Z_LINE + 1, Z_DECK_N - 1, C.stoneDark, Enum.Material.Slate)
-	box(ctx, core, "Pedestal3", -3, 3, GY + 2, DECK, Z_LINE + 1.5, Z_DECK_N - 1.5, C.gold, Enum.Material.Metal)
 	local coreZ = (Z_LINE + Z_DECK_N) / 2
+	box(ctx, core, "Pedestal1", -8, 8, GY, GY + 1, Z_LINE, Z_DECK_N, C.stoneDark, M.Slate)
+	hexPrism(ctx, core, "Pedestal2", 0, GY + 0.8, GY + 1.8, coreZ, 2.9, C.gold)
+	hexPrism(ctx, core, "Pedestal3", 0, GY + 1.6, DECK + 0.2, coreZ, 2.4, C.stoneDark, M.Slate)
 	rotated(
 		ctx,
 		core,
 		"Crystal",
-		Vector3.new(2.6, 6, 2.6),
+		Vector3.new(2.8, 6, 2.8),
 		0,
-		DECK + 3,
+		DECK + 3.4,
 		coreZ,
 		Y45,
-		C.crystal,
-		Enum.Material.Glass,
-		{ Transparency = 0.2, Tags = { "BaseCore" } }
+		ctx.glow,
+		M.Glass,
+		{ Transparency = 0.35, Tags = { "BaseCore" } }
 	)
-	local heart = rotated(
-		ctx,
-		core,
-		"Heart",
-		Vector3.new(1.2, 4.5, 1.2),
-		0,
-		DECK + 3,
-		coreZ,
-		Y45,
-		C.crystalCore,
-		Enum.Material.Neon,
-		NO_HIT
-	)
-	light(ctx, heart, C.crystalCore, 16, 1.5)
-	for i, side in { -1, 1 } do
-		rotated(
-			ctx,
-			core,
-			`SideCrystal{i}`,
-			Vector3.new(1, 3, 1),
-			side * 2.1,
-			DECK + 1.3,
-			coreZ,
-			CFrame.Angles(0, 0, math.rad(-side * 20)),
-			C.crystal,
-			Enum.Material.Glass,
-			{ Transparency = 0.2 }
-		)
+	local heart =
+		rotated(ctx, core, "Heart", Vector3.new(1.4, 4.4, 1.4), 0, DECK + 3.4, coreZ, Y45, ctx.glow, M.Neon, NO_HIT)
+	light(ctx, heart, ctx.glow, 18, 1.5)
+	rotated(ctx, core, "CrystalTip", Vector3.new(1.6, 1.4, 1.6), 0, DECK + 6.9, coreZ, Y45, ctx.glow, M.Neon, NO_HIT)
+	for i = 0, 3 do
+		local a = math.rad(45 + 90 * i)
+		local dir = Vector3.new(math.cos(a), 0, math.sin(a))
+		local at = Vector3.new(ctx.xc, 0, coreZ)
+		local foot = at + dir * 1.8 + Vector3.new(0, GY + 1.6, 0)
+		local knee = at + dir * 3.1 + Vector3.new(0, DECK + 2.6, 0)
+		local tip = at + dir * 1.9 + Vector3.new(0, DECK + 5, 0)
+		beam(ctx, core, "Claw", foot, knee, 0.8, 0.8, C.woodDark, nil, NO_HIT)
+		beam(ctx, core, "ClawTip", knee, tip, 0.6, 0.6, C.woodDark, nil, NO_HIT)
 	end
 
 	-- Escalier estrade → promenade : 10 marches de 0.555 × 1.5, murets de chaque côté
@@ -637,39 +878,96 @@ local function buildDeck(ctx: Ctx, root: Model)
 	local rise = (PROM - DECK) / 10
 	for j = 1, 10 do
 		local z0 = Z_SOUTH - 15 + 1.5 * (j - 1)
-		box(ctx, stairs, `Step{j}`, -6, 6, DECK, DECK + rise * j, z0, z0 + 1.5, C.stoneLight, Enum.Material.Slate)
+		local tone = if j % 2 == 0 then C.stone else C.stoneLight
+		box(ctx, stairs, `Step{j}`, -6, 6, DECK, DECK + rise * j, z0, z0 + 1.5, tone, M.Slate)
 	end
 	for s = 1, 5 do
 		local z0 = Z_SOUTH - 15 + 3 * (s - 1)
 		local topY = DECK + rise * 2 * s + 1
-		box(ctx, stairs, `WallW{s}`, -7, -6, DECK, topY, z0, z0 + 3, C.stone, Enum.Material.Slate)
-		box(ctx, stairs, `WallE{s}`, 6, 7, DECK, topY, z0, z0 + 3, C.stone, Enum.Material.Slate)
+		for _, side in { -1, 1 } do
+			local u0, u1 = if side < 0 then -7.2 else 6, if side < 0 then -6 else 7.2
+			box(ctx, stairs, `Wall{s}`, u0, u1, DECK, topY, z0, z0 + 3, C.stoneDark, M.Slate)
+			box(ctx, stairs, "WallCap", u0 - 0.1, u1 + 0.1, topY, topY + 0.3, z0, z0 + 3, C.woodLight, M.WoodPlanks)
+		end
 	end
 
-	-- Tronçon de promenade (les tronçons des bases voisines se touchent) et garde-corps au-dessus de l'estrade
+	-- Tronçon de promenade (les tronçons voisins se touchent), garde-corps des deux côtés
 	local p = model(root, "Promenade")
-	box(ctx, p, "Walk", -HALF, HALF, PROM - 10, PROM, Z_SOUTH, Z_PROM_S, C.stoneLight, Enum.Material.Slate)
-	box(ctx, p, "RailW", -HALF, -7, PROM, PROM + 1.2, Z_SOUTH, Z_SOUTH + 1, C.stone, Enum.Material.Slate)
-	box(ctx, p, "RailE", 7, HALF, PROM, PROM + 1.2, Z_SOUTH, Z_SOUTH + 1, C.stone, Enum.Material.Slate)
+	box(ctx, p, "Walk", -HALF, HALF, PROM - 10, PROM, Z_SOUTH, Z_PROM_S, C.stone, M.Slate)
+	box(ctx, p, "Carpet", -HALF, HALF, PROM - 0.1, PROM + 0.05, -234.4, -228.4, C.woodLight, M.WoodPlanks)
+	box(ctx, p, "CarpetEdge", -HALF, HALF, PROM - 0.1, PROM + 0.1, -234.8, -234.4, C.goldDark)
+	box(ctx, p, "CarpetEdge", -HALF, HALF, PROM - 0.1, PROM + 0.1, -228.4, -228, C.goldDark)
+	for _, side in { -1, 1 } do
+		local u0, u1 = if side < 0 then -HALF else 10.5, if side < 0 then -10.5 else HALF
+		box(ctx, p, "Rail", u0, u1, PROM, PROM + 2.2, Z_SOUTH, Z_SOUTH + 0.8, C.stoneDark, M.Slate)
+		box(
+			ctx,
+			p,
+			"RailCap",
+			u0,
+			u1,
+			PROM + 2.2,
+			PROM + 2.6,
+			Z_SOUTH - 0.15,
+			Z_SOUTH + 0.95,
+			C.woodLight,
+			M.WoodPlanks
+		)
+	end
+	-- Côté vide : ouvert seulement devant le chemin du hub (|X| < BRIDGE_HALF)
+	for _, side in { -1, 1 } do
+		local x0 = ctx.xc + (if side < 0 then -HALF else 0)
+		local x1 = x0 + HALF
+		if x0 >= -0.01 then
+			x0 = math.max(x0, BRIDGE_HALF)
+		else
+			x1 = math.min(x1, -BRIDGE_HALF)
+		end
+		local u0, u1 = x0 - ctx.xc, x1 - ctx.xc
+		box(ctx, p, "SouthRail", u0, u1, PROM, PROM + 2.2, Z_PROM_S - 0.8, Z_PROM_S, C.stoneDark, M.Slate)
+		box(
+			ctx,
+			p,
+			"SouthRailCap",
+			u0,
+			u1,
+			PROM + 2.2,
+			PROM + 2.6,
+			Z_PROM_S - 0.95,
+			Z_PROM_S + 0.15,
+			C.woodLight,
+			M.WoodPlanks
+		)
+		-- Contreforts et bannière côté hub, sous la promenade
+		local u = side * 20
+		box(ctx, p, "Buttress", u - 2, u + 2, GY - 3, PROM - 1.4, Z_PROM_S, Z_PROM_S + 1.6, C.stoneDark, M.Slate)
+	end
 
-	-- Arche d'entrée (passage 15 × 9) et enseigne « BASE N » + propriétaire, lisible des deux côtés
+	-- Porte d'entrée (passage 15 × 9), enseigne « BASE N » + propriétaire, lisible des deux côtés, toit de la couleur
 	local arch = model(root, "Entrance")
-	local az0, az1 = Z_SOUTH + 1, Z_SOUTH + 3
-	box(ctx, arch, "PillarW", -9.5, -7.5, PROM, PROM + 9, az0, az1, C.stoneDark, Enum.Material.Slate)
-	box(ctx, arch, "PillarE", 7.5, 9.5, PROM, PROM + 9, az0, az1, C.stoneDark, Enum.Material.Slate)
-	box(ctx, arch, "Lintel", -10, 10, PROM + 9, PROM + 11, az0, az1, C.stoneDark, Enum.Material.Slate)
+	local az0, az1 = Z_SOUTH + 1, Z_SOUTH + 4
+	for _, side in { -1, 1 } do
+		local u = side * 9
+		box(ctx, arch, "PillarFoot", u - 1.8, u + 1.8, PROM, PROM + 1.4, az0 - 0.3, az1 + 0.3, C.stoneDark, M.Slate)
+		box(ctx, arch, "Pillar", u - 1.45, u + 1.45, PROM + 1.4, PROM + 9, az0, az1, C.stone, M.Slate)
+	end
+	box(ctx, arch, "Lintel", -11.4, 11.4, PROM + 9, PROM + 10.9, az0 - 0.2, az1 + 0.2, C.woodDark, M.WoodPlanks)
+	for _, u in { -8.8, 8.8 } do
+		box(ctx, arch, "SignPost", u - 0.7, u + 0.7, PROM + 10.9, PROM + 15.2, az0 + 0.7, az1 - 0.7, C.woodDark, M.Wood)
+	end
+	gableRoof(ctx, arch, -12.5, 12.5, PROM + 15, (az0 + az1) / 2, 3.6, 3.4, ctx.roof, C.gold)
 	local sign = box(
 		ctx,
 		arch,
 		"Sign",
-		-7,
-		7,
+		-7.8,
+		7.8,
 		PROM + 11,
 		PROM + 14.5,
-		Z_SOUTH + 1.7,
-		Z_SOUTH + 2.3,
-		C.woodDark,
-		Enum.Material.Wood,
+		Z_SOUTH + 1.6,
+		Z_SOUTH + 3.4,
+		C.night,
+		nil,
 		{ Attributes = { Lane = ctx.plot } }
 	)
 	for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
@@ -682,8 +980,9 @@ local function buildDeck(ctx: Ctx, root: Model)
 		local title = Instance.new("TextLabel")
 		title.Name = "Title"
 		title.BackgroundTransparency = 1
-		title.Size = UDim2.fromScale(1, 0.55)
-		title.Font = Enum.Font.Arcade
+		title.Position = UDim2.fromScale(0, 0.04)
+		title.Size = UDim2.fromScale(1, 0.54)
+		title.Font = Enum.Font.FredokaOne
 		title.TextScaled = true
 		title.TextColor3 = hex(C.gold)
 		title.TextStrokeTransparency = 0
@@ -692,8 +991,8 @@ local function buildDeck(ctx: Ctx, root: Model)
 		local owner = Instance.new("TextLabel")
 		owner.Name = "Owner" -- texte posé par le serveur : DisplayName du propriétaire, ou « Libre »
 		owner.BackgroundTransparency = 1
-		owner.Position = UDim2.fromScale(0, 0.55)
-		owner.Size = UDim2.fromScale(1, 0.4)
+		owner.Position = UDim2.fromScale(0.04, 0.6)
+		owner.Size = UDim2.fromScale(0.92, 0.32)
 		owner.Font = Enum.Font.BuilderSansBold
 		owner.TextScaled = true
 		owner.TextColor3 = Color3.new(1, 1, 1)
@@ -702,40 +1001,13 @@ local function buildDeck(ctx: Ctx, root: Model)
 		owner.Parent = gui
 		gui.Parent = sign
 	end
-	-- Bannières aux couleurs de la base (attribut BaseBanner : recolorées par le serveur si besoin)
-	for _, u in { -8.5, 8.5 } do
-		box(
-			ctx,
-			arch,
-			"BannerS",
-			u - 0.8,
-			u + 0.8,
-			PROM + 2.3,
-			PROM + 7.3,
-			az1,
-			az1 + 0.2,
-			ctx.color,
-			Enum.Material.Fabric,
-			{
+	-- Bannières aux couleurs de la base
+	for _, u in { -9, 9 } do
+		for _, zf in { az0 - 0.2, az1 } do
+			box(ctx, arch, "Banner", u - 1, u + 1, PROM + 2.6, PROM + 8, zf, zf + 0.2, ctx.color, M.Fabric, {
 				Attributes = { BaseBanner = true },
-			}
-		)
-		box(
-			ctx,
-			arch,
-			"BannerN",
-			u - 0.8,
-			u + 0.8,
-			PROM + 2.3,
-			PROM + 7.3,
-			az0 - 0.2,
-			az0,
-			ctx.color,
-			Enum.Material.Fabric,
-			{
-				Attributes = { BaseBanner = true },
-			}
-		)
+			})
+		end
 	end
 end
 
@@ -802,138 +1074,158 @@ end
 -- Atelier au coin sud-ouest de l'estrade (u −28 à −10, Z −253 à −241)
 local function buildWorkshop(ctx: Ctx, root: Model)
 	local w = model(root, "Workshop")
-	local roofY = DECK + 8 -- hauteur libre 8 sous le toit
-	box(ctx, w, "WallW", -28, -27, DECK, roofY, -253, Z_SOUTH, C.woodDark, Enum.Material.WoodPlanks)
-	box(ctx, w, "PostFront", -11, -10, DECK, roofY, -253, -252, C.woodDark, Enum.Material.Wood)
-	box(ctx, w, "PostBack", -11, -10, DECK, roofY, -242, Z_SOUTH, C.woodDark, Enum.Material.Wood)
-	box(ctx, w, "Roof", -28, -10, roofY, roofY + 0.6, -253, Z_SOUTH, C.roof, Enum.Material.WoodPlanks)
-	box(ctx, w, "RoofTop", -27, -11, roofY + 0.6, roofY + 1.2, -252, Z_SOUTH - 1, C.roofDark, Enum.Material.WoodPlanks)
-	local sign = box(ctx, w, "Sign", -26, -12, roofY + 0.6, roofY + 2.6, -253, -252.5, C.wood, Enum.Material.Wood)
+	local eave = DECK + 8 -- hauteur libre 8 sous le toit
+	box(ctx, w, "Floor", -27, -10.1, DECK - 0.1, DECK + 0.05, -252.9, Z_SOUTH, C.woodLight, M.WoodPlanks)
+	box(ctx, w, "WallW", -28, -27, DECK, eave, -253, Z_SOUTH, C.wood, M.WoodPlanks)
+	box(ctx, w, "PostFront", -11, -10, DECK, eave, -253, -252, C.woodDark, M.Wood)
+	box(ctx, w, "PostBack", -11, -10, DECK, eave, -242, Z_SOUTH, C.woodDark, M.Wood)
+	box(ctx, w, "BeamFront", -28, -10, eave, eave + 0.8, -253.1, -252.1, C.woodDark, M.Wood)
+	box(ctx, w, "BeamBack", -28, -10, eave, eave + 0.8, -242.2, Z_SOUTH - 0.1, C.woodDark, M.Wood)
+	gableRoof(ctx, w, -29, -9, eave + 0.7, -247, 6.2, 4, ctx.roof, C.gold)
+	local sign = box(ctx, w, "Sign", -26, -12, eave - 0.2, eave + 2, -254.7, -254.2, C.night)
 	label(sign, Enum.NormalId.Front, "SignText", "AMÉLIORATIONS", C.gold, 0.8)
-	local lamp = box(ctx, w, "Lantern", -11, -10, DECK + 4.85, DECK + 6.05, -253.8, -253, C.lamp, Enum.Material.Neon)
+	for _, u in { -25, -13 } do
+		box(ctx, w, "SignArm", u - 0.2, u + 0.2, eave + 0.2, eave + 0.6, -254.2, -253.1, C.woodDark, M.Wood)
+	end
+	local lamp = box(ctx, w, "Lantern", -11, -10, DECK + 4.85, DECK + 6.05, -253.8, -253, C.lamp, M.Neon)
 	light(ctx, lamp, C.lamp, 16, 1)
+
+	-- Forge : foyer rougeoyant et cheminée qui traverse le toit
+	local forge = model(w, "Forge")
+	box(ctx, forge, "Body", -26.9, -22.4, DECK, DECK + 3.2, -251.6, -247, C.stoneDark, M.Slate)
+	box(ctx, forge, "Fire", -22.5, -22.3, DECK + 0.8, DECK + 2.4, -250.6, -248, C.flame, M.Neon, NO_HIT)
+	box(ctx, forge, "Hood", -26.6, -23, DECK + 3.2, DECK + 5, -251.2, -247.4, C.metalDark)
+	box(ctx, forge, "Chimney", -26.2, -23.6, DECK + 5, eave + 7, -250.6, -248, C.stoneDark, M.Slate)
+	box(ctx, forge, "ChimneyTop", -26.6, -23.2, eave + 7, eave + 7.8, -251, -247.6, C.stone, M.Slate)
 
 	-- Établi + panneau à outils contre le mur de la promenade
 	local bench = model(w, "Workbench")
-	box(ctx, bench, "Top", -26, -20, DECK + 2.8, DECK + 3.2, -244, Z_SOUTH - 0.5, C.wood, Enum.Material.WoodPlanks)
+	box(ctx, bench, "Top", -26, -20, DECK + 2.8, DECK + 3.2, -244, Z_SOUTH - 0.5, C.wood, M.WoodPlanks)
 	for _, u in { -26, -20.4 } do
 		for _, z in { -244, Z_SOUTH - 0.9 } do
-			box(ctx, bench, "Leg", u, u + 0.4, DECK, DECK + 2.8, z, z + 0.4, C.woodDark, Enum.Material.Wood)
+			box(ctx, bench, "Leg", u + 0.05, u + 0.35, DECK, DECK + 2.8, z + 0.05, z + 0.35, C.woodDark, M.Wood)
 		end
 	end
-	box(ctx, bench, "Vise", -21.6, -20.6, DECK + 3.2, DECK + 4.0, -243.6, -242.6, C.metalDark, Enum.Material.Metal)
-	box(ctx, bench, "Wrench", -25, -23.4, DECK + 3.2, DECK + 3.35, -243.2, -242.8, C.metal, Enum.Material.Metal)
-	box(ctx, bench, "HammerHead", -23, -22.2, DECK + 3.2, DECK + 3.6, -242.6, -242.2, C.metalDark, Enum.Material.Metal)
-	box(ctx, bench, "HammerHandle", -22.8, -22.4, DECK + 3.2, DECK + 3.4, -243.8, -242.6, C.wood, Enum.Material.Wood)
-	box(
-		ctx,
-		bench,
-		"Pegboard",
-		-26,
-		-20,
-		DECK + 3.6,
-		PROM - 0.1,
-		Z_SOUTH - 0.2,
-		Z_SOUTH,
-		C.woodDark,
-		Enum.Material.WoodPlanks
-	)
+	box(ctx, bench, "Vise", -21.6, -20.6, DECK + 3.2, DECK + 4.0, -243.6, -242.6, C.metalDark)
+	box(ctx, bench, "Wrench", -25, -23.4, DECK + 3.2, DECK + 3.35, -243.2, -242.8, C.metal)
+	box(ctx, bench, "HammerHead", -23, -22.2, DECK + 3.2, DECK + 3.6, -242.6, -242.2, C.metalDark)
+	box(ctx, bench, "HammerHandle", -22.8, -22.4, DECK + 3.2, DECK + 3.4, -243.8, -242.6, C.wood, M.Wood)
+	box(ctx, bench, "Pegboard", -26, -20, DECK + 3.6, PROM - 0.1, Z_SOUTH - 0.2, Z_SOUTH, C.woodDark, M.WoodPlanks)
 	for i, u in { -25, -23, -21.2 } do
-		box(
-			ctx,
-			bench,
-			`Tool{i}`,
-			u - 0.3,
-			u + 0.3,
-			DECK + 4.0,
-			DECK + 5.2,
-			Z_SOUTH - 0.4,
-			Z_SOUTH - 0.2,
-			C.metal,
-			Enum.Material.Metal
-		)
+		box(ctx, bench, `Tool{i}`, u - 0.3, u + 0.3, DECK + 4.0, DECK + 5.2, Z_SOUTH - 0.4, Z_SOUTH - 0.2, C.metal)
 	end
 
-	-- Machine (manomètre lumineux, cheminée, engrenage qui tourne : tag DecorSpin lu par HubDecorController)
-	local machine = model(w, "Machine")
-	box(ctx, machine, "Body", -26.5, -22.5, DECK, DECK + 3.5, -251, -247, C.metal, Enum.Material.Metal)
-	box(ctx, machine, "Top", -26, -23, DECK + 3.5, DECK + 4.5, -250.5, -247.5, C.metalDark, Enum.Material.Metal)
-	box(ctx, machine, "Gauge", -25.2, -24, DECK + 2, DECK + 3.2, -251.1, -251, C.neonGreen, Enum.Material.Neon)
-	box(ctx, machine, "Pipe", -23.3, -22.7, DECK + 4.5, DECK + 6.5, -247.9, -247.3, C.metalDark, Enum.Material.Metal)
-	local gear = model(machine, "Gear", { SpinSpeed = 40 })
+	-- Engrenage qui tourne au mur (tag DecorSpin lu par HubDecorController) et caisses
+	local gear = model(w, "Gear", { SpinSpeed = 40 })
 	CollectionService:AddTag(gear, "DecorSpin")
 	rotated(
 		ctx,
 		gear,
 		"Wheel",
-		Vector3.new(0.4, 2.4, 2.4),
-		-24.5,
-		DECK + 4.7,
-		-249,
+		Vector3.new(0.5, 2.6, 2.6),
+		-18.4,
+		DECK + 3.4,
+		-242.6,
 		CFrame.Angles(0, 0, math.rad(90)),
 		C.gold,
-		Enum.Material.Metal,
+		nil,
 		{ Shape = Enum.PartType.Cylinder }
 	)
-
-	-- Caisses et planches
-	box(ctx, w, "Crate", -13.5, -11.2, DECK, DECK + 2.3, -244, -241.7, C.wood, Enum.Material.WoodPlanks)
-	box(ctx, w, "CrateSmall", -13.2, -11.5, DECK + 2.3, DECK + 4.0, -243.7, -242, C.wood, Enum.Material.WoodPlanks)
-	box(ctx, w, "Planks1", -14, -11, DECK, DECK + 0.3, -249, -247.5, C.wood, Enum.Material.WoodPlanks)
-	box(ctx, w, "Planks2", -13.8, -11.2, DECK + 0.3, DECK + 0.6, -248.9, -247.6, C.woodDark, Enum.Material.WoodPlanks)
-	box(ctx, w, "Planks3", -13.6, -11.4, DECK + 0.6, DECK + 0.9, -248.8, -247.7, C.wood, Enum.Material.WoodPlanks)
+	box(ctx, w, "GearStand", -19, -17.8, DECK, DECK + 3.1, -243.2, -242, C.metalDark)
+	box(ctx, w, "Crate", -13.5, -11.2, DECK, DECK + 2.3, -244.2, -241.9, C.wood, M.WoodPlanks)
+	box(ctx, w, "CrateSmall", -13.2, -11.5, DECK + 2.3, DECK + 4.0, -243.9, -242.2, C.woodLight, M.WoodPlanks)
 
 	buildMechanic(ctx, w, -19, -255)
 end
 
--- Jardin à l'est de l'estrade (décors de niveau)
+-- Jardin à l'est de l'estrade : le grand arbre de la base, à sa couleur
 local function buildGarden(ctx: Ctx, root: Model)
 	local g = model(root, "Garden")
-	box(ctx, g, "Grass", 10, HALF - 2, DECK, DECK + 0.3, -256, Z_SOUTH, C.grassDark, Enum.Material.Grass)
-	local top = DECK + 0.3
-	box(ctx, g, "Bush", 22, 25, top, top + 2.2, -246, -243, C.leaf, Enum.Material.Grass)
-	box(ctx, g, "BushTop", 22.5, 24.5, top + 2.2, top + 3, -245.5, -243.5, C.leafLight, Enum.Material.Grass)
-	box(ctx, g, "LanternPost", 11.6, 12.4, top, top + 4, -255.4, -254.6, C.woodDark, Enum.Material.Wood)
-	local lamp = box(ctx, g, "Lantern", 11.3, 12.7, top + 4, top + 5.4, -255.7, -254.3, C.lamp, Enum.Material.Neon)
+	box(ctx, g, "Border", 9.6, HALF - 2, DECK - 0.1, DECK + 0.35, -256.4, Z_SOUTH, C.woodDark, M.Wood)
+	box(ctx, g, "Grass", 10, HALF - 2, DECK, DECK + 0.45, -256, Z_SOUTH, C.grassDark, M.Grass)
+	local top = DECK + 0.45
+	local u, z = 21.5, -248
+	box(ctx, g, "Trunk", u - 1.1, u + 1.1, top, top + 9.5, z - 1.1, z + 1.1, C.woodDark, M.Wood)
+	for _, side in { -1, 1 } do
+		box(
+			ctx,
+			g,
+			"Root",
+			u - 1.8,
+			u + 1.8,
+			top,
+			top + 0.9,
+			z + side * 1.2 - 0.6,
+			z + side * 1.2 + 0.6,
+			C.wood,
+			M.Wood
+		)
+	end
+	local light_, dark = mix(ctx.color, "ffffff", 0.18), ctx.leaf
+	box(ctx, g, "Crown1", u - 5.5, u + 5.5, top + 8.6, top + 12.2, z - 4.6, z + 4.6, dark, M.Grass, NO_HIT)
+	box(ctx, g, "Crown2", u - 4.4, u + 4.8, top + 12.2, top + 15, z - 5.2, z + 3.8, ctx.leafLight, M.Grass, NO_HIT)
+	box(ctx, g, "Crown3", u - 2.8, u + 2.6, top + 15, top + 17.2, z - 3, z + 2.4, light_, M.Grass, NO_HIT)
+	for i, spot in { { 12, -243.5 }, { 13.4, -254 }, { 26.6, -254.4 } } do
+		local s = 1.8 + i * 0.3
+		box(
+			ctx,
+			g,
+			"Bush",
+			spot[1] - s / 2,
+			spot[1] + s / 2,
+			top,
+			top + s * 0.8,
+			spot[2] - s / 2,
+			spot[2] + s / 2,
+			C.leaf,
+			M.Grass
+		)
+		rotated(
+			ctx,
+			g,
+			"Flower",
+			Vector3.new(0.7, 0.7, 0.7),
+			spot[1],
+			top + s * 0.8 + 0.2,
+			spot[2],
+			Y45,
+			ctx.color,
+			nil,
+			NO_HIT
+		)
+	end
+	box(ctx, g, "LanternPost", 9.85, 10.55, top, top + 4.6, -255.9, -255.2, C.woodDark, M.Wood)
+	local lamp = box(ctx, g, "Lantern", 9.5, 10.9, top + 4.6, top + 6, -256.25, -254.85, C.lamp, M.Neon)
+	box(ctx, g, "LanternCap", 9.2, 11.2, top + 6, top + 6.5, -256.55, -254.55, ctx.dark, M.WoodPlanks)
 	light(ctx, lamp, C.lamp, 16, 1)
 end
 
--- Éléments d'amélioration, un modèle par niveau (attribut Tier)
+-- Éléments d'amélioration, un modèle par niveau (attribut Tier) ; libellés dans BaseConfig.LEVEL_DECOR
 local function buildTiers(ctx: Ctx, root: Model)
 	local tiers = model(root, "Tiers")
 	local function tier(n: number): Model
 		return model(tiers, `Tier{n}`, { Tier = n })
 	end
-	local az0, az1 = Z_SOUTH + 1, Z_SOUTH + 3
+	local coreZ = (Z_LINE + Z_DECK_N) / 2
+	local flagAttributes = { Attributes = { BaseBanner = true } }
 
-	-- 2 : lanternes sur l'arche
+	-- 2 : lanternes sous la porte d'entrée
 	local t2 = tier(2)
-	for i, u in { -8.5, 8.5 } do
-		box(
-			ctx,
-			t2,
-			"Bracket",
-			u - 0.15,
-			u + 0.15,
-			PROM + 8.6,
-			PROM + 8.9,
-			az1,
-			az1 + 1.4,
-			C.metalDark,
-			Enum.Material.Metal
-		)
+	for i, u in { -6.4, 6.4 } do
+		local z = Z_SOUTH + 2.5
+		box(ctx, t2, "Hook", u - 0.12, u + 0.12, PROM + 8.7, PROM + 9, z - 0.12, z + 0.12, C.gold, nil, NO_HIT)
 		local lamp = box(
 			ctx,
 			t2,
 			"Lantern",
-			u - 0.5,
-			u + 0.5,
-			PROM + 7.4,
-			PROM + 8.6,
-			az1 + 0.7,
-			az1 + 1.7,
+			u - 0.55,
+			u + 0.55,
+			PROM + 7.5,
+			PROM + 8.7,
+			z - 0.55,
+			z + 0.55,
 			C.lamp,
-			Enum.Material.Neon,
+			M.Neon,
 			NO_HIT
 		)
 		if i == 1 then
@@ -941,315 +1233,438 @@ local function buildTiers(ctx: Ctx, root: Model)
 		end
 	end
 
-	-- 3 : premiers cristaux du jardin
+	-- 3 : cristaux au pied du grand arbre
 	local t3 = tier(3)
-	local gardenTop = DECK + 0.3
-	crystal(ctx, t3, "Crystal1", 15, gardenTop, -250, 3.5)
-	crystal(ctx, t3, "Crystal2", 19, gardenTop, -253, 2.5)
-	crystal(ctx, t3, "Crystal3", 26, gardenTop, -250.5, 3)
+	local gardenTop = DECK + 0.4
+	for i, spot in { { 16.5, -252, 3.4 }, { 17.6, -244.2, 2.6 }, { 25.8, -250.6, 3 }, { 25.4, -243.8, 2.2 } } do
+		crystal(ctx, t3, `Crystal{i}`, spot[1], gardenTop, spot[2], spot[3], { Color = hex(ctx.glow) })
+	end
 
-	-- 4 : bordures dorées (parapets, bord de l'estrade) et drapeaux sur le linteau
+	-- 4 : parapets dorés et étendards sur les bastions
 	local t4 = tier(4)
 	for _, side in { -1, 1 } do
-		local u0, u1 = if side < 0 then -HALF else HALF - 2, if side < 0 then -HALF + 2 else HALF
-		box(ctx, t4, "ParapetCap", u0, u1, DECK + 1.2, DECK + 1.4, Z_LINE, Z_SOUTH, C.gold, Enum.Material.Metal)
-	end
-	box(ctx, t4, "EdgeW", -HALF + 2, -8, DECK, DECK + 0.1, Z_DECK_N - 0.6, Z_DECK_N, C.gold, Enum.Material.Metal)
-	box(ctx, t4, "EdgeE", 8, HALF - 2, DECK, DECK + 0.1, Z_DECK_N - 0.6, Z_DECK_N, C.gold, Enum.Material.Metal)
-	for _, u in { -9, 9 } do
-		box(
-			ctx,
-			t4,
-			"FlagPole",
-			u - 0.2,
-			u + 0.2,
-			PROM + 11,
-			PROM + 17,
-			az0 + 0.8,
-			az0 + 1.2,
-			C.metalDark,
-			Enum.Material.Metal
-		)
-		box(
-			ctx,
-			t4,
-			"Flag",
-			u - (if u < 0 then 2.6 else -0.2),
-			u + (if u < 0 then -0.2 else 2.6),
-			PROM + 15,
-			PROM + 16.8,
-			az0 + 0.9,
-			az0 + 1.1,
-			ctx.color,
-			Enum.Material.Fabric,
-			merge(NO_HIT, {
-				Attributes = { BaseBanner = true },
-			})
-		)
-	end
-
-	-- 5 : piliers à braseros le long des bandes latérales (une flamme sur deux éclaire)
-	local t5 = tier(5)
-	local lit = true
-	for _, z in { -290, -325 } do
-		for _, side in { -1, 1 } do
-			local u = side * 25.5
+		local u0, u1 = if side < 0 then -HALF - 0.1 else HALF - 2.1, if side < 0 then -HALF + 2.1 else HALF + 0.1
+		box(ctx, t4, "ParapetCap", u0, u1, DECK + 1.2, DECK + 1.6, -264.7, Z_SOUTH, C.gold)
+		local e0, e1 = if side < 0 then -23 else 8, if side < 0 then -8 else 23
+		box(ctx, t4, "Edge", e0, e1, DECK - 0.3, DECK + 0.08, Z_DECK_N + 0.05, Z_DECK_N + 0.6, C.gold)
+		local u = side * 26.5
+		for _, face in { -1, 1 } do
+			local z = -268 + face * 2.7
 			box(
 				ctx,
-				t5,
-				"BrazierBase",
-				u - 1.2,
-				u + 1.2,
-				GY,
-				GY + 0.6,
-				z - 1.2,
-				z + 1.2,
-				C.stoneDark,
-				Enum.Material.Slate
+				t4,
+				"Banner",
+				u - 1.5,
+				u + 1.5,
+				DECK + 1.9,
+				DECK + 7.6,
+				z - 0.12,
+				z + 0.12,
+				ctx.color,
+				M.Fabric,
+				merge(NO_HIT, flagAttributes)
 			)
 			box(
 				ctx,
-				t5,
-				"BrazierColumn",
-				u - 0.8,
-				u + 0.8,
-				GY + 0.6,
-				GY + 5.1,
-				z - 0.8,
-				z + 0.8,
-				C.stone,
-				Enum.Material.Slate
-			)
-			box(
-				ctx,
-				t5,
-				"BrazierBowl",
-				u - 1.3,
-				u + 1.3,
-				GY + 5.1,
-				GY + 5.9,
-				z - 1.3,
-				z + 1.3,
-				C.metalDark,
-				Enum.Material.Metal
-			)
-			local flame = box(
-				ctx,
-				t5,
-				"Flame",
+				t4,
+				"BannerBadge",
 				u - 0.7,
 				u + 0.7,
-				GY + 5.9,
-				GY + 7.5,
-				z - 0.7,
-				z + 0.7,
-				C.flame,
-				Enum.Material.Neon,
+				DECK + 4.4,
+				DECK + 5.8,
+				z - 0.14,
+				z + 0.14,
+				C.gold,
+				nil,
 				NO_HIT
 			)
-			if lit then
-				light(ctx, flame, C.flame, 18, 1.2)
-			end
-			lit = not lit
 		end
 	end
 
-	-- 6 : deuxième machine dans l'atelier + arche de cristal au-dessus du cœur
+	-- 5 : quatre braseros entre les socles (une flamme sur deux éclaire)
+	local t5 = tier(5)
+	for i, z in { -289, -325 } do
+		for _, side in { -1, 1 } do
+			local u = side * 16
+			box(ctx, t5, "BrazierBase", u - 1.1, u + 1.1, GY - 0.1, GY + 0.8, z - 1.1, z + 1.1, C.stoneDark, M.Slate)
+			box(ctx, t5, "BrazierColumn", u - 0.6, u + 0.6, GY + 0.8, GY + 4.4, z - 0.6, z + 0.6, C.stone, M.Slate)
+			hexPrism(ctx, t5, "BrazierBowl", u, GY + 4.4, GY + 5.3, z, 1.3, C.gold)
+			local flame =
+				box(ctx, t5, "Flame", u - 0.8, u + 0.8, GY + 5.3, GY + 6.6, z - 0.8, z + 0.8, C.flame, M.Neon, NO_HIT)
+			rotated(ctx, t5, "FlameTip", Vector3.new(0.9, 1.3, 0.9), u, GY + 7.1, z, Y45, C.lamp, M.Neon, NO_HIT)
+			if (side < 0) == (i == 1) then
+				light(ctx, flame, C.flame, 20, 1.2)
+			end
+		end
+	end
+
+	-- 6 : seconde machine dans l'atelier + grandes griffes d'or autour du cœur
 	local t6 = tier(6)
-	box(ctx, t6, "Machine2Body", -18, -14, DECK, DECK + 3, -244, -241.5, C.metal, Enum.Material.Metal)
-	box(ctx, t6, "Machine2Top", -17.5, -14.5, DECK + 3, DECK + 3.8, -243.6, -241.9, C.metalDark, Enum.Material.Metal)
-	box(ctx, t6, "Machine2Gauge", -16.6, -15.4, DECK + 1.4, DECK + 2.4, -244.1, -244, C.neonGreen, Enum.Material.Neon)
-	box(
-		ctx,
-		t6,
-		"Machine2Coil",
-		-16.4,
-		-15.6,
-		DECK + 3.8,
-		DECK + 5.2,
-		-243.2,
-		-242.4,
-		C.crystalCore,
-		Enum.Material.Neon
-	)
-	local coreZ = (Z_LINE + Z_DECK_N) / 2
+	box(ctx, t6, "Machine2Body", -17.4, -14.2, DECK, DECK + 3, -244.3, -241.5, C.metal)
+	box(ctx, t6, "Machine2Top", -16.9, -14.7, DECK + 3, DECK + 3.8, -243.9, -241.9, C.metalDark)
+	box(ctx, t6, "Machine2Gauge", -16.4, -15.2, DECK + 1.4, DECK + 2.4, -244.4, -244.2, C.neonGreen, M.Neon)
+	box(ctx, t6, "Machine2Coil", -16.2, -15.4, DECK + 3.8, DECK + 5.2, -243.3, -242.5, ctx.glow, M.Neon)
 	for _, side in { -1, 1 } do
-		local u0, u1 = if side < 0 then -8 else 6.5, if side < 0 then -6.5 else 8
+		local at = Vector3.new(ctx.xc, 0, coreZ)
+		local points = {
+			at + Vector3.new(side * 6.4, GY + 0.8, 0),
+			at + Vector3.new(side * 7.4, DECK + 4, 0),
+			at + Vector3.new(side * 5.6, DECK + 8.4, 0),
+			at + Vector3.new(side * 2.2, DECK + 10.2, 0),
+		}
 		box(
 			ctx,
 			t6,
-			"CrystalColumn",
-			u0,
-			u1,
+			"GreatClawFoot",
+			side * 6.4 - 1.2,
+			side * 6.4 + 1.2,
 			GY + 1,
-			GY + 9,
-			coreZ - 0.75,
-			coreZ + 0.75,
-			C.crystal,
-			Enum.Material.Glass,
-			{
-				Transparency = 0.2,
-			}
+			GY + 2.2,
+			coreZ - 1.4,
+			coreZ + 1.4,
+			C.woodDark
 		)
+		for i = 1, 3 do
+			beam(ctx, t6, "GreatClaw", points[i], points[i + 1], 1.6 - i * 0.25, 1.8 - i * 0.3, C.gold, nil, NO_HIT)
+		end
 	end
-	box(ctx, t6, "CrystalLintel", -8, 8, GY + 9, GY + 10, coreZ - 0.75, coreZ + 0.75, C.crystalCore, Enum.Material.Neon)
 
-	-- 7 : îlots de cristal flottants au-dessus du jardin + bords de route lumineux
+	-- 7 : îlots de cristal flottants au-dessus des bastions + runes le long de la route
 	local t7 = tier(7)
-	for i, spot in { { 16, 13, -248 }, { 23, 15, -251 } } do
+	for i, side in { -1, 1 } do
 		local islet = model(t7, `Islet{i}`, { SpinSpeed = 10, BobHeight = 0.6, BobSpeed = 0.15 })
 		CollectionService:AddTag(islet, "DecorSpin")
-		local u, y, z = spot[1], spot[2], spot[3]
-		box(
-			ctx,
-			islet,
-			"Rock",
-			u - 1.5,
-			u + 1.5,
-			y - 0.75,
-			y + 0.75,
-			z - 1.5,
-			z + 1.5,
-			C.rock,
-			Enum.Material.Rock,
-			NO_HIT
-		)
-		box(ctx, islet, "Under", u - 1, u + 1, y - 1.75, y - 0.75, z - 1, z + 1, C.rockDark, Enum.Material.Rock, NO_HIT)
-		box(
-			ctx,
-			islet,
-			"Moss",
-			u - 1.5,
-			u + 1.5,
-			y + 0.75,
-			y + 0.95,
-			z - 1.5,
-			z + 1.5,
-			C.grass,
-			Enum.Material.Grass,
-			NO_HIT
-		)
-		crystal(ctx, islet, "Crystal", u, y + 0.95, z, 2, NO_HIT)
+		local u, y, z = side * 26.5, 23.5, -268
+		box(ctx, islet, "Rock", u - 2, u + 2, y - 0.75, y + 0.75, z - 2, z + 2, C.rock, M.Slate, NO_HIT)
+		box(ctx, islet, "Under", u - 1.2, u + 1.2, y - 2, y - 0.75, z - 1.2, z + 1.2, C.rockDark, M.Slate, NO_HIT)
+		box(ctx, islet, "Moss", u - 2.1, u + 2.1, y + 0.75, y + 1.05, z - 2.1, z + 2.1, C.grass, M.Grass, NO_HIT)
+		crystal(ctx, islet, "Crystal", u, y + 1.05, z, 3, merge(NO_HIT, { Color = hex(ctx.glow) }))
 	end
-	for _, u in { -5.4, 5.1 } do
-		box(
-			ctx,
-			t7,
-			"RoadGlow",
-			u,
-			u + 0.3,
-			ROAD + 0.05,
-			ROAD + 0.1,
-			Z_SPAWN_S,
-			Z_LINE,
-			C.neonTeal,
-			Enum.Material.Neon,
-			NO_HIT
-		)
+	for k = 0, 13 do
+		local z = Z_LINE - 8 - k * 14
+		for _, u in { -5.4, 5.4 } do
+			box(
+				ctx,
+				t7,
+				"RoadRune",
+				u - 0.25,
+				u + 0.25,
+				ROAD + 0.2,
+				ROAD + 0.33,
+				z - 2,
+				z + 2,
+				ctx.glow,
+				M.Neon,
+				NO_HIT
+			)
+		end
 	end
 
-	-- 8 : arche monumentale, cadre doré de l'enseigne, drapeaux, couronne de cristaux autour du cœur
+	-- 8 : deux grandes tours de part et d'autre de la porte, couronne de cristaux autour du cœur
 	local t8 = tier(8)
-	local oz0, oz1 = Z_SOUTH + 1, Z_SOUTH + 4
-	box(ctx, t8, "GrandPillarW", -14, -11, PROM, PROM + 14, oz0, oz1, C.stoneDark, Enum.Material.Slate)
-	box(ctx, t8, "GrandPillarE", 11, 14, PROM, PROM + 14, oz0, oz1, C.stoneDark, Enum.Material.Slate)
-	box(ctx, t8, "GrandCrown", -15, 15, PROM + 14, PROM + 16, oz0, oz1, C.gold, Enum.Material.Metal)
-	crystal(ctx, t8, "CrownCrystal", 0, PROM + 16, (oz0 + oz1) / 2, 4)
-	box(
-		ctx,
-		t8,
-		"SignFrameTop",
-		-7.3,
-		7.3,
-		PROM + 14.5,
-		PROM + 14.8,
-		Z_SOUTH + 1.6,
-		Z_SOUTH + 2.4,
-		C.gold,
-		Enum.Material.Metal
-	)
-	box(
-		ctx,
-		t8,
-		"SignFrameW",
-		-7.3,
-		-7,
-		PROM + 11,
-		PROM + 14.5,
-		Z_SOUTH + 1.6,
-		Z_SOUTH + 2.4,
-		C.gold,
-		Enum.Material.Metal
-	)
-	box(
-		ctx,
-		t8,
-		"SignFrameE",
-		7,
-		7.3,
-		PROM + 11,
-		PROM + 14.5,
-		Z_SOUTH + 1.6,
-		Z_SOUTH + 2.4,
-		C.gold,
-		Enum.Material.Metal
-	)
-	for _, u in { -29, 29 } do
-		for _, z in { Z_LINE + 1, Z_SOUTH - 10 } do
+	for _, side in { -1, 1 } do
+		local u = side * 15.6
+		local z = Z_SOUTH + 2.9
+		box(ctx, t8, "TowerFoot", u - 2.8, u + 2.8, PROM, PROM + 2, z - 2.8, z + 2.8, C.stoneDark, M.Slate)
+		box(ctx, t8, "TowerShaft", u - 2.3, u + 2.3, PROM + 2, PROM + 17, z - 2.3, z + 2.3, C.stone, M.Slate)
+		box(ctx, t8, "TowerBand", u - 2.5, u + 2.5, PROM + 10, PROM + 10.8, z - 2.5, z + 2.5, C.gold)
+		box(ctx, t8, "TowerCrown", u - 3, u + 3, PROM + 17, PROM + 18.4, z - 3, z + 3, C.woodDark, M.WoodPlanks)
+		spire(ctx, t8, u, PROM + 18.4, z, 3.4, 8, ctx.roof)
+		for _, face in { -1, 1 } do
+			local zf = z + face * 2.4
 			box(
 				ctx,
 				t8,
-				"FlagPole",
-				u - 0.2,
-				u + 0.2,
-				DECK + 1.4,
-				DECK + 8.4,
-				z - 0.2,
-				z + 0.2,
-				C.metalDark,
-				Enum.Material.Metal
+				"Window",
+				u - 0.8,
+				u + 0.8,
+				PROM + 12.4,
+				PROM + 15,
+				zf - 0.15,
+				zf + 0.15,
+				C.lamp,
+				M.Neon,
+				NO_HIT
 			)
 			box(
 				ctx,
 				t8,
-				"Flag",
-				u - 0.05,
-				u + 0.05,
-				DECK + 6.4,
-				DECK + 8.2,
-				z + 0.2,
-				z + 2.8,
+				"Banner",
+				u - 1.3,
+				u + 1.3,
+				PROM + 3.4,
+				PROM + 9.6,
+				zf - 0.12,
+				zf + 0.12,
 				ctx.color,
-				Enum.Material.Fabric,
-				merge(NO_HIT, {
-					Attributes = { BaseBanner = true },
-				})
+				M.Fabric,
+				merge(NO_HIT, flagAttributes)
 			)
 		end
 	end
 	local crown = model(t8, "CoreCrown", { SpinSpeed = 30 })
 	CollectionService:AddTag(crown, "DecorSpin")
-	local coreCenter = Vector3.new(ctx.xc, DECK + 4, coreZ)
 	for i = 0, 3 do
 		local a = math.rad(i * 90)
-		crystal(ctx, crown, `Orbit{i + 1}`, math.cos(a) * 2.8, DECK + 4.2, coreZ + math.sin(a) * 2.8, 1.6, NO_HIT)
+		crystal(
+			ctx,
+			crown,
+			`Orbit{i + 1}`,
+			math.cos(a) * 4,
+			DECK + 4.2,
+			coreZ + math.sin(a) * 4,
+			1.8,
+			merge(NO_HIT, { Color = hex(ctx.glow) })
+		)
 	end
-	crown.WorldPivot = CFrame.new(coreCenter)
-	local glow = box(
-		ctx,
-		t8,
-		"CoreGlow",
-		-0.3,
-		0.3,
-		DECK + 6.1,
-		DECK + 6.5,
-		coreZ - 0.3,
-		coreZ + 0.3,
-		C.crystalCore,
-		Enum.Material.Neon,
-		NO_HIT
-	)
-	light(ctx, glow, C.crystalCore, 28, 2)
+	crown.WorldPivot = CFrame.new(ctx.xc, DECK + 4, coreZ)
+	local star =
+		rotated(ctx, t8, "CoreStar", Vector3.new(1.6, 2.6, 1.6), 0, DECK + 10.6, coreZ, Y45, ctx.glow, M.Neon, NO_HIT)
+	light(ctx, star, ctx.glow, 22, 1)
+end
+
+local function newCtx(plot: number, xc: number, seed: number): Ctx
+	local color = PLOT_COLOR[plot] or PLOT_COLOR[1]
+	return {
+		plot = plot,
+		xc = xc,
+		color = color,
+		glow = mix(color, "000000", 0.12),
+		dark = mix(color, "1a1a2a", 0.45),
+		roof = mix(color, "3a2a2a", 0.22),
+		leaf = mix(color, "2f6a35", 0.35),
+		leafLight = mix(color, "5cb04a", 0.12),
+		rng = Random.new(seed),
+		parts = 0,
+		lights = 0,
+	}
+end
+
+------------------------------------------------------------------------------------------------------------------------
+-- Ensembles communs aux 8 bases : crêtes entre les voies, corps de l'hydre
+------------------------------------------------------------------------------------------------------------------------
+
+local function sharedModel(name: string, options: { replace: boolean? }?): (Model, Instance)
+	local map = Workspace:FindFirstChild("Map")
+	local folder = map and map:FindFirstChild("Bases")
+	assert(folder, "Workspace.Map.Bases introuvable (construire une base d'abord)")
+	local existing = folder:FindFirstChild(name)
+	if existing then
+		assert(options and options.replace, `{name} existe déjà : passer replace = true pour le refaire`)
+		existing:Destroy()
+	end
+	local m = Instance.new("Model")
+	m.Name = name
+	return m, folder
+end
+
+local function sharedCtx(seed: number): Ctx
+	return newCtx(0, 0, seed)
+end
+
+-- Crêtes rocheuses entre les voies : basses près des socles (on voit ses voisins), hautes vers les gueules
+function BaseBuilder.buildRidges(options: { replace: boolean? }?): { parts: number }
+	local root, folder = sharedModel("Ridges", options)
+	local total = 0
+	for index = 0, 8 do
+		local ctx = sharedCtx(700 + index)
+		ctx.xc = -240 + index * 60
+		local r = model(root, `Ridge{index}`)
+		local z = Z_LINE - 3.4
+		local k = 0
+		while z > -508 do
+			k += 1
+			local t = math.clamp((-345 - z) / 150, 0, 1)
+			local depth = ctx.rng:NextNumber(7, 11)
+			local height = 1.4 + ctx.rng:NextNumber(0, 1.4) + t * (9 + ctx.rng:NextNumber(0, 5))
+			local half = 2.4 + ctx.rng:NextNumber(0, 0.5) + t * ctx.rng:NextNumber(1.2, 2.6)
+			local shift = ctx.rng:NextNumber(-0.4, 0.4)
+			local z0 = z - depth
+			local tone = mix(if k % 2 == 0 then C.stoneDark else C.ridge, if k % 2 == 0 then C.rockDark else C.rock, t)
+			box(ctx, r, "Rock", shift - half, shift + half, GY - 0.3, GY + height, z0, z, tone, M.Slate)
+			local cap = if z > -412 then mix(C.grass, "7d8f45", t * 1.6) else mix("6f6348", C.mossDark, t)
+			box(
+				ctx,
+				r,
+				"Cap",
+				shift - half + 0.3,
+				shift + half - 0.3,
+				GY + height,
+				GY + height + 0.6,
+				z0 + 0.3,
+				z - 0.3,
+				cap,
+				M.Grass
+			)
+			-- Bloc en contrebas, d'un côté puis de l'autre
+			if t > 0.1 then
+				local side = if k % 2 == 0 then -1 else 1
+				local low = height * ctx.rng:NextNumber(0.35, 0.6)
+				local u0 = shift + side * (half + 0.6)
+				rotated(
+					ctx,
+					r,
+					"Ledge",
+					Vector3.new(3.4, low, depth * 0.6),
+					u0,
+					GY + low / 2 - 0.3,
+					z - depth / 2,
+					CFrame.Angles(0, ctx.rng:NextNumber(-0.3, 0.3), 0),
+					C.ridge,
+					M.Slate
+				)
+			end
+			local top = GY + height + 0.5
+			local zc = z - depth / 2
+			if z > -420 and k % 3 == 2 then
+				-- Arbre vivant
+				local trunk = ctx.rng:NextNumber(6.5, 8.5)
+				local leafy = if ctx.rng:NextNumber() < 0.5 then C.leaf else C.leafLight
+				local s = ctx.rng:NextNumber(2.6, 3.6)
+				box(ctx, r, "Trunk", -0.6, 0.6, top, top + trunk, zc - 0.6, zc + 0.6, C.woodDark, M.Wood)
+				box(ctx, r, "Leaves", -s, s, top + trunk - 1, top + trunk + 2, zc - s, zc + s, leafy, M.Grass, NO_HIT)
+				box(
+					ctx,
+					r,
+					"LeavesTop",
+					-s * 0.6,
+					s * 0.7,
+					top + trunk + 2,
+					top + trunk + 3.8,
+					zc - s * 0.7,
+					zc + s * 0.5,
+					C.leafLight,
+					M.Grass,
+					NO_HIT
+				)
+			elseif z <= -420 and k % 3 == 1 then
+				-- Arbre mort
+				local at = Vector3.new(ctx.xc, top - 0.3, zc)
+				local fork = at + Vector3.new(0.5, 6, 0.4)
+				beam(ctx, r, "DeadTrunk", at, fork, 1.1, 1.1, C.dead, M.Wood, NO_HIT)
+				beam(ctx, r, "DeadBranch", fork, fork + Vector3.new(2.8, 3.2, -0.6), 0.7, 0.7, C.dead, M.Wood, NO_HIT)
+				beam(ctx, r, "DeadBranch", fork, fork + Vector3.new(-2.2, 3.6, 0.8), 0.6, 0.6, C.dead, M.Wood, NO_HIT)
+			elseif z <= -440 then
+				for j, tall in { 4.6, 2.8 } do
+					local tilt = CFrame.Angles(0, j, math.rad((j - 1.5) * 34))
+					rotated(
+						ctx,
+						r,
+						"Corruption",
+						Vector3.new(tall * 0.34, tall, tall * 0.34),
+						j * 1.4 - 2,
+						top + tall / 2 - 0.5,
+						zc,
+						tilt,
+						C.caveGlow,
+						if j == 1 then M.Neon else nil,
+						NO_HIT
+					)
+				end
+			end
+			z = z0
+		end
+		total += ctx.parts
+		task.wait()
+	end
+	root.Parent = folder
+	return { parts = total }
+end
+
+-- Cous et corps de l'hydre pétrifiée, derrière les bases (au-dessus du vide, hors de portée des joueurs)
+function BaseBuilder.buildHydra(options: { replace: boolean? }?): { parts: number }
+	local root, folder = sharedModel("Hydra", options)
+	local ctx = sharedCtx(99)
+	for plot = 1, 8 do
+		local neck = model(root, `Neck{plot}`)
+		local x = PLOT_X[plot]
+		local center = 1 - math.abs(x) / 230
+		local lift = ctx.rng:NextNumber(-7, 7) + center * 26
+		local p0 = Vector3.new(x, 16, -546)
+		local p1 = Vector3.new(x * 1.06, 80 + lift, -556)
+		local p2 = Vector3.new(x * 0.8, 104 + lift, -622)
+		local p3 = Vector3.new(x * 0.34, 14, -660)
+		local function at(t: number): Vector3
+			local s = 1 - t
+			return p0 * (s * s * s) + p1 * (3 * s * s * t) + p2 * (3 * s * t * t) + p3 * (t * t * t)
+		end
+		local count = 13
+		for i = 1, count do
+			local a, b = at((i - 1) / count), at(i / count)
+			local forward = (b - a).Unit
+			local width = 15 + 9 * (i / count)
+			local tone = if i % 2 == 0 then C.scale else C.scaleDark
+			beam(
+				ctx,
+				neck,
+				"Neck",
+				a - forward * 1.6,
+				b + forward * 1.6,
+				width - (i % 2) * 1.2,
+				width - (i % 2) * 1.2,
+				tone,
+				M.Slate,
+				NO_HIT
+			)
+			local frame = CFrame.lookAt((a + b) / 2, b)
+			-- Crête dorsale (vers l'extérieur de la courbe) et plaque ventrale
+			part(
+				ctx,
+				neck,
+				"Spike",
+				Vector3.new(2.4, 9 + center * 3, 6),
+				frame * CFrame.new(0, width / 2 + 2.5, 0) * CFrame.Angles(0.45, 0, 0),
+				if i % 3 == 0 then PLOT_COLOR[plot] else C.scaleLight,
+				M.Slate,
+				NO_HIT
+			)
+			if i <= 8 then
+				part(
+					ctx,
+					neck,
+					"Belly",
+					Vector3.new(width * 0.62, 2, (b - a).Magnitude * 0.8),
+					frame * CFrame.new(0, -width / 2, 0),
+					C.belly,
+					M.Slate,
+					NO_HIT
+				)
+			end
+			if i == 4 then
+				-- Collier d'or : les premiers chasseurs l'avaient enchaînée
+				part(ctx, neck, "Collar", Vector3.new(width + 3, width + 3, 4), frame, C.goldDark, nil, NO_HIT)
+			end
+		end
+		neck.Parent = root
+	end
+	local body = model(root, "Body")
+	local yc, height = -14, 62
+	for i = 0, 8 do
+		local y = -66 + i * 13
+		local f = math.sqrt(math.max(0.05, 1 - ((y + 6.5 - yc) / height) ^ 2))
+		local hx, hz = 112 * f, 46 * f
+		local tone = if i % 2 == 0 then C.scale else C.scaleDark
+		box(ctx, body, "Mass", -hx, hx, y, y + 13, -676 - hz * 0.7, -676 + hz * 0.7, tone, M.Slate, NO_HIT)
+		box(ctx, body, "Mass", -hx * 0.76, hx * 0.76, y + 0.3, y + 12.7, -676 - hz, -676 + hz, tone, M.Slate, NO_HIT)
+	end
+	for i = -4, 4 do
+		local tall = 34 - math.abs(i) * 4
+		rotated(
+			ctx,
+			body,
+			"DorsalPlate",
+			Vector3.new(15, tall, 5),
+			i * 21,
+			44 - math.abs(i) * 5,
+			-688,
+			CFrame.Angles(-0.35, 0, math.rad(45)),
+			if i % 2 == 0 then C.scaleLight else C.caveGlow,
+			M.Slate,
+			NO_HIT
+		)
+	end
+	root.Parent = folder
+	return { parts = ctx.parts }
 end
 
 ------------------------------------------------------------------------------------------------------------------------
@@ -1282,7 +1697,7 @@ function BaseBuilder.build(plot: number, options: { replace: boolean? }?): Build
 		assert(options and options.replace, `Base{plot} existe déjà : passer replace = true pour la reconstruire`)
 		existing:Destroy()
 	end
-	local ctx: Ctx = { plot = plot, xc = xc, color = PLOT_COLOR[plot], parts = 0, lights = 0 }
+	local ctx = newCtx(plot, xc, 1000 + plot)
 	-- Construit hors de la map puis rangé d'un coup (un seul ajout pour la réplication et l'historique)
 	local root = Instance.new("Model")
 	root.Name = `Base{plot}`
@@ -1290,6 +1705,7 @@ function BaseBuilder.build(plot: number, options: { replace: boolean? }?): Build
 	root:SetAttribute("BaseColor", ctx.color)
 	buildGround(ctx, root)
 	buildLane(ctx, root)
+	buildHead(ctx, root)
 	buildSlots(ctx, root)
 	buildDeck(ctx, root)
 	buildWorkshop(ctx, root)
@@ -1328,7 +1744,7 @@ function BaseBuilder.buildUnderside(options: { replace: boolean? }?): { parts: n
 		assert(options and options.replace, "Underside existe déjà : passer replace = true pour la refaire")
 		existing:Destroy()
 	end
-	local ctx: Ctx = { plot = 0, xc = 0, color = PLOT_COLOR[1], parts = 0, lights = 0 }
+	local ctx = newCtx(0, 0, 1)
 	local root = model(folder, "Underside")
 	local xMin, xMax = PLOT_X[1] - HALF, PLOT_X[8] + HALF
 	-- { x0, x1, z0, z1, bords extérieurs (ouest, est, nord) }

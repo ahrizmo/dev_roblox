@@ -93,7 +93,7 @@ local function renderStats(pane: Frame, id: string, inventory: InventoryState, c
 
 	if owned == nil then
 		centered(pane, "🔒 Non possédé", 20, 226, 28)
-		centered(pane, "À obtenir par invocation ou échange de fragments", 15, 256, 40, COLORS.MUTED)
+		centered(pane, "En vente au Magasin de grappins, une fois sa zone débloquée", 15, 256, 40, COLORS.MUTED)
 		return
 	end
 	local cost = GrappleConfig.getUpgradeCost(id, level)

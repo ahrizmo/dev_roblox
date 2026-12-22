@@ -5,6 +5,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
 
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local EconomyConfig = require(ReplicatedStorage.Shared.Config.EconomyConfig)
@@ -12,8 +13,10 @@ local Theme = require(script.Parent.Theme)
 
 local CoinsHud = {}
 
+local NARROW_WIDTH = 900 -- largeur (avant mise à l'échelle) sous laquelle le compteur descend
+
 local counter: TextLabel? = nil
-local counterScale: UIScale? = nil
+local coinScale: UIScale? = nil
 local gui: ScreenGui? = nil
 local shown = 0
 local countTween: Tween? = nil
@@ -24,39 +27,56 @@ function CoinsHud.mount(playerGui: PlayerGui)
 	screen.Name = "CoinsHud"
 	screen.ResetOnSpawn = false
 	screen.DisplayOrder = 5
+	screen.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 
-	Theme.autoScale(screen)
+	local screenScale = Theme.autoScale(screen)
 
 	local frame = Instance.new("Frame")
 	frame.AnchorPoint = Vector2.new(1, 0)
-	frame.Position = UDim2.new(1, -16, 0, 56)
-	frame.Size = UDim2.fromOffset(180, 46)
+	frame.Size = UDim2.fromOffset(156, 40)
 	frame.Parent = screen
-	Theme.panel(frame, nil, nil, 14)
+	local inner = Theme.metal(frame, 13)
+
+	-- En haut, à l'écart du bord droit. Écran étroit (téléphone vertical) : plus bas, sous le bandeau de combat
+	local function place()
+		local camera = Workspace.CurrentCamera
+		local width = (if camera then camera.ViewportSize.X else 1280) / screenScale.Scale
+		frame.Position = if width < NARROW_WIDTH then UDim2.new(1, -16, 0, 66) else UDim2.new(1, -56, 0, 14)
+	end
+	place()
+	screenScale:GetPropertyChangedSignal("Scale"):Connect(place)
+	local camera = Workspace.CurrentCamera
+	if camera then
+		camera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+			task.defer(place) -- après la mise à jour de l'échelle
+		end)
+	end
 
 	-- Grosse pièce dorée qui dépasse à gauche du compteur
-	local coin = Theme.coin(frame, 54)
+	local coin = Theme.coin(frame, 46)
 	coin.AnchorPoint = Vector2.new(0.5, 0.5)
-	coin.Position = UDim2.new(0, 14, 0.5, 0)
+	coin.Position = UDim2.new(0, 11, 0.5, 0)
+	coin.ZIndex = 3
 
 	local label = Instance.new("TextLabel")
-	label.Size = UDim2.new(1, -60, 1, -14)
-	label.Position = UDim2.fromOffset(46, 7)
+	label.Size = UDim2.new(1, -44, 1, -6)
+	label.Position = UDim2.fromOffset(34, 3)
 	label.BackgroundTransparency = 1
 	label.Font = Theme.FONT_TITLE
 	label.TextScaled = true
 	label.TextColor3 = Theme.COLORS.ACCENT
 	label.TextXAlignment = Enum.TextXAlignment.Right
 	label.Text = "0"
-	label.Parent = frame
+	label.ZIndex = 3
+	label.Parent = inner
 	Theme.stroke(label, 2)
 	local scale = Instance.new("UIScale")
-	scale.Parent = frame
+	scale.Parent = coin
 
 	screen.Parent = playerGui
 	gui = screen
 	counter = label
-	counterScale = scale
+	coinScale = scale
 
 	displayed.Changed:Connect(function(value: number)
 		label.Text = Theme.number(value)
@@ -80,13 +100,19 @@ function CoinsHud.setTotal(total: number)
 	shown = total
 	if countTween then
 		countTween:Cancel()
+		countTween = nil
+	end
+	-- Dépense : le nouveau solde s'affiche tout de suite
+	if not gained then
+		displayed.Value = total
+		return
 	end
 	local tween = TweenService:Create(displayed, TweenInfo.new(0.6, Enum.EasingStyle.Quad), { Value = total })
 	countTween = tween
 	tween:Play()
-	local scale = counterScale
-	if scale and gained then
-		scale.Scale = 1.15
+	local scale = coinScale
+	if scale then
+		scale.Scale = 1.3
 		TweenService:Create(scale, TweenInfo.new(0.3, Enum.EasingStyle.Back), { Scale = 1 }):Play()
 	end
 end

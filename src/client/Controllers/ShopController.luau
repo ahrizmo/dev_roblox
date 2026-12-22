@@ -12,10 +12,11 @@ local PremiumConfig = require(ReplicatedStorage.Shared.Config.PremiumConfig)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local ShopPanel = require(script.Parent.Parent.UI.ShopPanel)
 local SoundPlayer = require(script.Parent.Parent.Effects.SoundPlayer)
+local Theme = require(script.Parent.Parent.UI.Theme)
 local Window = require(script.Parent.Parent.UI.Window)
 
 local MENU_ID = "shop"
-local OPTIONS: Window.Options = { icon = "⭐", ribbon = Color3.fromRGB(62, 160, 40) }
+local WINDOW_SIZE = Vector2.new(860, 630)
 local COSMETICS_MENU_ID = "cosmetics"
 
 local ShopController = {}
@@ -29,10 +30,20 @@ local state: ShopPanel.PremiumState = {
 	randomAllowed = false, -- bloqué tant que le serveur n'a pas confirmé la politique du joueur
 	policyKnown = false,
 }
+
+-- Barre de titre violette avec le solde d'Étoiles
+local function windowOptions(): Window.Options
+	return {
+		bar = Color3.fromRGB(112, 40, 226),
+		chip = `{PremiumConfig.CURRENCY_ICON} {Theme.number(state.stars)}`,
+		size = WINDOW_SIZE,
+	}
+end
+
 local prices: { [number]: number } = {}
 local showingResults = false
 
-local function makeActions(): ShopPanel.Actions
+local function makeActions(menuId: string): ShopPanel.Actions
 	return {
 		buyProduct = function(productId)
 			if productId ~= 0 then
@@ -43,23 +54,26 @@ local function makeActions(): ShopPanel.Actions
 			SoundPlayer.play("GachaRoll")
 			Remotes.getEvent("RequestPremiumPull"):FireServer(bannerId, count)
 		end,
-		buyStyle = function(styleId)
-			Remotes.getEvent("RequestStyleBuy"):FireServer(styleId)
+		buyStyle = function(styleId, price)
+			Remotes.getEvent("RequestStyleBuy"):FireServer(styleId, price)
 		end,
 		equipStyle = function(styleId)
 			Remotes.getEvent("RequestEquipStyle"):FireServer(styleId)
+		end,
+		refresh = function()
+			MenuController.refresh(menuId)
 		end,
 	}
 end
 
 local function render(container: Instance)
 	showingResults = false
-	ShopPanel.render(container, state, prices, makeActions())
+	ShopPanel.render(container, state, prices, makeActions(MENU_ID))
 end
 
 -- Fenêtre de la Boutique cosmétique (comptoir de la map) : styles en achat direct seulement
 local function renderCosmetics(container: Instance)
-	ShopPanel.renderCosmetics(container, state, makeActions(), function()
+	ShopPanel.renderCosmetics(container, state, makeActions(COSMETICS_MENU_ID), function()
 		MenuController.open(MENU_ID)
 	end)
 end
@@ -91,7 +105,7 @@ local function onResult(results: unknown)
 	task.delay(0.6, function()
 		SoundPlayer.play("GachaReveal")
 		if Window.isOpen(MENU_ID) then
-			local container = Window.open(MENU_ID, "Boutique", nil, OPTIONS)
+			local container = Window.open(MENU_ID, "Boutique", nil, windowOptions())
 			if container then
 				showingResults = true
 				ShopPanel.renderResults(container, list, function()
@@ -109,9 +123,7 @@ function ShopController.start()
 		id = MENU_ID,
 		label = `{PremiumConfig.CURRENCY_ICON} Boutique`,
 		title = "Boutique",
-		options = function()
-			return OPTIONS
-		end,
+		options = windowOptions,
 		order = 4,
 		render = render,
 	})
@@ -119,9 +131,7 @@ function ShopController.start()
 		id = COSMETICS_MENU_ID,
 		label = "Cosmétiques",
 		title = "Boutique cosmétique",
-		options = function()
-			return { icon = "🎨", ribbon = Color3.fromRGB(134, 62, 226) }
-		end,
+		options = windowOptions,
 		order = 52,
 		hidden = true,
 		render = renderCosmetics,

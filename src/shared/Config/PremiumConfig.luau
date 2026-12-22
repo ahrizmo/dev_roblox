@@ -126,6 +126,11 @@ local PremiumConfig = {
 	STYLES = STYLES,
 	STYLE_ORDER = { "Ember", "Lagoon", "Aurora", "Amethyst", "RoyalGold", "Nebula" },
 	BANNERS = BANNERS,
+
+	-- Offre de la semaine (Modules/ShopLogic) : un style à prix réduit, vraiment limité à la semaine (lundi 00:00 UTC),
+	-- puis le suivant de la liste. Chaque style revient donc à son tour.
+	OFFER_ROTATION = { "Amethyst", "Ember", "RoyalGold", "Aurora", "Nebula", "Lagoon" },
+	OFFER_DISCOUNT = 20, -- réduction en % du prix direct
 	DEFAULT_BANNER = "Starlight",
 
 	-- Étoiles rendues pour un style déjà possédé, selon sa rareté
@@ -151,6 +156,25 @@ function PremiumConfig.getProductById(productId: number): Product?
 		end
 	end
 	return nil
+end
+
+-- Étoiles en plus par Robux de chaque pack, en % entiers (arrondi vers le bas), par rapport au pack le moins avantageux.
+-- `prices` : productId -> prix en Robux lu auprès de Roblox. Vide tant qu'un prix manque : on n'annonce jamais une
+-- « meilleure offre » sans l'avoir calculée sur les vrais prix.
+function PremiumConfig.getPackBonuses(prices: { [number]: number }): { [string]: number }
+	local worst = math.huge
+	for _, product in PRODUCTS do
+		local price = prices[product.productId]
+		if product.productId == 0 or price == nil or price <= 0 then
+			return {}
+		end
+		worst = math.min(worst, product.stars / price)
+	end
+	local bonuses = {}
+	for _, product in PRODUCTS do
+		bonuses[product.key] = math.floor((product.stars / prices[product.productId] / worst - 1) * 100 + 1e-6)
+	end
+	return bonuses
 end
 
 return table.freeze(PremiumConfig)

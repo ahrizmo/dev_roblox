@@ -15,6 +15,7 @@ local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
 local MutationConfig = require(ReplicatedStorage.Shared.Config.MutationConfig)
 local RarityConfig = require(ReplicatedStorage.Shared.Config.RarityConfig)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local Theme = require(script.Parent.Parent.UI.Theme)
 local Window = require(script.Parent.Parent.UI.Window)
 local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 
@@ -42,11 +43,13 @@ local function build(playerGui: PlayerGui, debugTune: RemoteEvent)
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "DebugPanel"
 	gui.ResetOnSpawn = false
-	gui.DisplayOrder = 50
+	gui.DisplayOrder = 15 -- sous les fenêtres (20)
+	Theme.autoScale(gui)
 
 	local toggle = Instance.new("TextButton")
 	toggle.Name = "Toggle"
-	toggle.Position = UDim2.fromOffset(10, 10)
+	-- À droite du bouton principal et du bouton Test (UI/SideMenu)
+	toggle.Position = UDim2.fromOffset(190, 26)
 	toggle.Size = UDim2.fromOffset(110, 30)
 	toggle.BackgroundColor3 = Color3.fromRGB(60, 40, 90)
 	toggle.TextColor3 = Color3.new(1, 1, 1)
@@ -57,7 +60,7 @@ local function build(playerGui: PlayerGui, debugTune: RemoteEvent)
 
 	local window = Instance.new("Frame")
 	window.Name = "Window"
-	window.Position = UDim2.fromOffset(10, 46)
+	window.Position = UDim2.fromOffset(190, 62)
 	window.Size = UDim2.fromOffset(280, 44 + #CaptureConfig.DIFFICULTY_FIELDS * 30)
 	window.BackgroundColor3 = Color3.fromRGB(20, 20, 30)
 	window.BackgroundTransparency = 0.1
@@ -163,6 +166,7 @@ function DebugController.start()
 		label = "🧪 Test",
 		title = "Outils de test (Studio uniquement)",
 		order = 99,
+		standalone = true,
 		render = function(container)
 			Window.label(
 				container,
@@ -190,7 +194,7 @@ function DebugController.start()
 					local world = zone.world
 					local island = if world then worlds:FindFirstChild(world.folder) else nil
 					island = island and island:FindFirstChild("Island")
-					if world == nil or island == nil then
+					if world == nil or island == nil or #world.areas == 0 then
 						continue
 					end
 					Window.label(container, `Aller sur une île : {zone.displayName}`, 16, nil, true)

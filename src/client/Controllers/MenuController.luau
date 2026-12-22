@@ -1,5 +1,5 @@
 --!strict
--- MenuController : barre de menus (bas gauche), fenêtres Grappins / Bestiaire, notifications de progression,
+-- MenuController : menu dépliable (UI/SideMenu), fenêtres Grappins / Bestiaire, notifications de progression,
 -- et barrières des zones débloquées rendues traversables localement.
 -- L'état affiché vient uniquement du serveur (ProgressUpdated) ; les boutons n'envoient que des demandes.
 
@@ -10,7 +10,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local BestiaryPanel = require(script.Parent.Parent.UI.BestiaryPanel)
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local EconomyConfig = require(ReplicatedStorage.Shared.Config.EconomyConfig)
+local FeatureConfig = require(ReplicatedStorage.Shared.Config.FeatureConfig)
 local GrappleConfig = require(ReplicatedStorage.Shared.Config.GrappleConfig)
+local GrappleStoreConfig = require(ReplicatedStorage.Shared.Config.GrappleStoreConfig)
 local GrappleStorePanel = require(script.Parent.Parent.UI.GrappleStorePanel)
 local GrapplesPanel = require(script.Parent.Parent.UI.GrapplesPanel)
 local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
@@ -18,13 +20,23 @@ local MutationFx = require(script.Parent.Parent.Effects.MutationFx)
 local MutationLogic = require(ReplicatedStorage.Shared.Modules.MutationLogic)
 local RarityConfig = require(ReplicatedStorage.Shared.Config.RarityConfig)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local SideMenu = require(script.Parent.Parent.UI.SideMenu)
 local SoundPlayer = require(script.Parent.Parent.Effects.SoundPlayer)
 local Theme = require(script.Parent.Parent.UI.Theme)
 local UpgradesPanel = require(script.Parent.Parent.UI.UpgradesPanel)
 local Window = require(script.Parent.Parent.UI.Window)
 local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 
-local BAR_WIDTH = 146
+-- Fond de l'icône de chaque bouton du menu dépliable
+local ICON_COLORS: { [string]: Color3 } = {
+	battle = Theme.COLORS.RED,
+	grapples = Theme.COLORS.BLUE,
+	bestiary = Theme.COLORS.GREEN,
+	pets = Theme.COLORS.ORANGE,
+	gacha = Theme.COLORS.PURPLE,
+	shop = Color3.fromRGB(20, 150, 170),
+	settings = Color3.fromRGB(196, 206, 230), -- clair : l'engrenage est gris foncé
+}
 
 local MenuController = {}
 
@@ -35,12 +47,12 @@ export type MenuEntry = {
 	order: number,
 	render: (container: Instance) -> (),
 	options: (() -> Window.Options)?, -- habillage de la fenêtre (icône, taille…), relu à chaque ouverture
-	hidden: boolean?, -- fenêtre sans bouton dans la barre (ouverte par un comptoir de la map)
+	standalone: boolean?, -- bouton indépendant, hors du menu dépliable (Test)
+	hidden: boolean?, -- fenêtre sans bouton (ouverte par un comptoir de la map)
 }
 
 local player = Players.LocalPlayer
 local entries: { MenuEntry } = {}
-local bar: Frame? = nil
 
 local inventory: GrapplesPanel.InventoryState = {
 	grapples = { [GrappleConfig.DEFAULT_GRAPPLE] = { level = 1 } },
@@ -60,9 +72,20 @@ function MenuController.getInventory(): GrapplesPanel.InventoryState
 	return inventory
 end
 
+-- Vrai si la zone de ce grappin existe et est débloquée (affichage ; le serveur revérifie à l'achat).
+function MenuController.isGrappleZoneOpen(grappleId: string): boolean
+	local offer = GrappleStoreConfig.getOffer(grappleId)
+	local zone = if offer then ZoneConfig.get(offer.zone) else nil
+	return zone ~= nil and (zone.unlock == nil or unlockedZones[zone.id] == true)
+end
+
 function MenuController.open(id: string)
 	for _, entry in entries do
 		if entry.id == id then
+			if FeatureConfig.isWip(id) then
+				Window.toast(`🚧 {entry.title} : en cours de création, bientôt disponible !`, Theme.COLORS.ORANGE)
+				return
+			end
 			local container = Window.open(entry.id, entry.title, nil, if entry.options then entry.options() else nil)
 			if container then
 				entry.render(container)
@@ -79,65 +102,33 @@ function MenuController.refresh(id: string)
 	end
 end
 
-local function rebuildBar()
-	local frame = bar
-	if frame == nil then
-		return
-	end
-	for _, child in frame:GetChildren() do
-		if child:IsA("TextButton") then
-			child:Destroy()
-		end
-	end
+local function rebuildMenu()
 	table.sort(entries, function(a: MenuEntry, b: MenuEntry)
 		return a.order < b.order
 	end)
-	for index, entry in entries do
+	local items: { SideMenu.Item } = {}
+	for _, entry in entries do
 		if entry.hidden then
 			continue
 		end
-		local button = Instance.new("TextButton")
-		button.LayoutOrder = index
-		button.Size = UDim2.fromOffset(BAR_WIDTH, 48)
-		button.BackgroundColor3 = Theme.COLORS.PANEL
-		button.Text = ""
-		button.Parent = frame
-		Theme.corner(button, 12)
-		Theme.outline(button, Theme.COLORS.RIM)
-		Theme.bevel(button)
-		Theme.pressEffect(button)
-		-- « 🎣 Grappins » : icône à gauche, texte à droite
+		-- « 🎣 Grappins » : icône puis nom
 		local icon, name = entry.label:match("^(%S+)%s+(.+)$")
-		local iconLabel = Theme.icon(button, icon or "", 34)
-		iconLabel.Position = UDim2.new(0, 8, 0.5, -17)
-		iconLabel.ZIndex = 2
-		local text = Instance.new("TextLabel")
-		text.BackgroundTransparency = 1
-		text.Position = UDim2.fromOffset(48, 0)
-		text.Size = UDim2.new(1, -52, 1, 0)
-		text.Font = Theme.FONT_BOLD
-		text.TextSize = 18
-		text.TextColor3 = Theme.COLORS.TEXT
-		text.TextXAlignment = Enum.TextXAlignment.Left
-		text.Text = name or entry.label
-		text.ZIndex = 2
-		text.Parent = button
-		Theme.stroke(text, 1.8)
-		button.Activated:Connect(function()
-			SoundPlayer.play("UiClick")
-			if Window.isOpen(entry.id) then
-				Window.close()
-			else
-				MenuController.open(entry.id)
-			end
-		end)
+		table.insert(items, {
+			id = entry.id,
+			icon = icon or "",
+			name = name or entry.label,
+			color = ICON_COLORS[entry.id] or Theme.COLORS.BLUE,
+			standalone = entry.standalone == true,
+			wip = FeatureConfig.isWip(entry.id),
+		})
 	end
+	SideMenu.setItems(items)
 end
 
--- Ajoute un menu à la barre (utilisé aussi par GachaController).
+-- Ajoute un menu (appelé aussi par les autres contrôleurs).
 function MenuController.addEntry(entry: MenuEntry)
 	table.insert(entries, entry)
-	rebuildBar()
+	rebuildMenu()
 end
 
 local function applyBarrier(instance: Instance)
@@ -176,6 +167,7 @@ local function onProgressUpdated(section: unknown, state: unknown)
 			applyBarrier(barrier)
 		end
 		MenuController.refresh("bestiary")
+		MenuController.refresh("grappleStore")
 	end
 end
 
@@ -207,6 +199,12 @@ local function onProgressEvent(kind: unknown, a: unknown, b: unknown)
 		local base = GrappleConfig.GRAPPLES[a]
 		Window.toast(`⬆ {if base then base.displayName else a} : niveau {b} !`, Color3.fromRGB(255, 190, 80))
 		SoundPlayer.play("Upgrade")
+	elseif kind == "GrappleBought" and typeof(a) == "string" then
+		local base = GrappleConfig.GRAPPLES[a]
+		if base then
+			Window.toast(`★ Nouveau grappin : {base.displayName} !`, RarityConfig.get(base.rarity).color, 4)
+			SoundPlayer.play("GachaReveal")
+		end
 	elseif kind == "ZoneUnlocked" and typeof(a) == "string" then
 		local zone = ZoneConfig.get(a)
 		Window.toast(`🔓 {if zone then zone.displayName else a} est débloqué !`, Color3.fromRGB(170, 120, 255), 5)
@@ -221,6 +219,10 @@ local function onProgressEvent(kind: unknown, a: unknown, b: unknown)
 			Color3.fromRGB(140, 220, 255),
 			4
 		)
+		SoundPlayer.play("Upgrade")
+	elseif kind == "GuideDone" and typeof(a) == "string" and typeof(b) == "number" then
+		local text = if b > 1 then `{b} objectifs accomplis` else `Objectif accompli : {a}`
+		Window.toast(`🎯 {text} !`, Color3.fromRGB(255, 196, 36), 4)
 		SoundPlayer.play("Upgrade")
 	elseif kind == "EventTier" and typeof(a) == "string" then
 		Window.toast(
@@ -238,32 +240,23 @@ function MenuController.init()
 	local playerGui = player:WaitForChild("PlayerGui") :: PlayerGui
 	Window.mount(playerGui)
 	local screen = Window.getScreen()
-	local frame = Instance.new("Frame")
-	frame.Name = "MenuBar"
-	-- Colonne à gauche, centrée en hauteur : laisse libres le bas de l'écran (barre d'objets de Roblox
-	-- au centre, endurance) et le coin bas-gauche (joystick tactile).
-	frame.AnchorPoint = Vector2.new(0, 0.5)
-	frame.Position = UDim2.new(0, 16, 0.5, 0)
-	frame.Size = UDim2.fromOffset(BAR_WIDTH, 0)
-	frame.AutomaticSize = Enum.AutomaticSize.Y -- s'allonge avec le nombre de menus
-	frame.BackgroundTransparency = 1
-	frame.Parent = screen
-	local layout = Instance.new("UIListLayout")
-	layout.FillDirection = Enum.FillDirection.Vertical
-	layout.Padding = UDim.new(0, 10)
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Parent = frame
-	bar = frame
-	-- Écran étroit : la colonne s'efface tant qu'une fenêtre passe dessous
-	local window = screen and screen:FindFirstChild("Window")
-	if window and window:IsA("GuiObject") then
-		local function refresh()
-			local barRight = frame.AbsolutePosition.X + frame.AbsoluteSize.X
-			frame.Visible = not (window.Visible and window.AbsolutePosition.X < barRight)
-		end
-		window:GetPropertyChangedSignal("Visible"):Connect(refresh)
-		window:GetPropertyChangedSignal("AbsolutePosition"):Connect(refresh)
+	if screen == nil then
+		return
 	end
+	SideMenu.mount(screen, {
+		select = MenuController.open,
+		toggleStandalone = function(id)
+			if Window.isOpen(id) then
+				Window.close()
+			else
+				MenuController.open(id)
+			end
+		end,
+		opening = Window.close, -- jamais la liste et une fenêtre en même temps
+		click = function()
+			SoundPlayer.play("UiClick")
+		end,
+	})
 end
 
 function MenuController.start()
@@ -310,7 +303,7 @@ function MenuController.start()
 		end,
 	})
 
-	-- Fenêtres des comptoirs de la map (sans bouton dans la barre)
+	-- Fenêtres des comptoirs de la map (sans bouton)
 	MenuController.addEntry({
 		id = "grappleStore",
 		label = "Magasin",
@@ -321,15 +314,16 @@ function MenuController.start()
 		order = 50,
 		hidden = true,
 		render = function(container)
-			GrappleStorePanel.render(container, inventory, {
+			GrappleStorePanel.render(container, inventory, coins(), {
+				isZoneOpen = MenuController.isGrappleZoneOpen,
+				buy = function(id)
+					Remotes.getEvent("RequestGrappleBuy"):FireServer(id)
+				end,
 				equip = function(id)
 					requestEquip:FireServer(id)
 				end,
 				exchange = function(id)
 					Remotes.getEvent("RequestFragmentExchange"):FireServer(id)
-				end,
-				openSummoning = function()
-					MenuController.open("gacha")
 				end,
 			})
 		end,
@@ -358,6 +352,7 @@ function MenuController.start()
 	-- Le solde change : les boutons « Améliorer » doivent se réactiver / se griser
 	player:GetAttributeChangedSignal(Constants.ATTRIBUTES.COINS):Connect(function()
 		MenuController.refresh("grapples")
+		MenuController.refresh("grappleStore")
 		MenuController.refresh("upgrades")
 	end)
 end

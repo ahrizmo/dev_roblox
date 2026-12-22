@@ -2,6 +2,9 @@
 -- ParkourController : pièces spéciales des parcours, côté client (chaque joueur simule son propre personnage).
 -- - ParkourBounce : champignon qui fait rebondir (Model dont le PrimaryPart est le chapeau ; attribut Power = vitesse
 --   verticale en studs/s). Le chapeau s'écrase brièvement, en local.
+-- - ParkourCrumble : dalle qui tremble dès qu'on marche dessus, tombe, puis revient (Model dont le PrimaryPart est la
+--   dalle solide ; attributs Delay et Respawn, en secondes). Chacun a ses propres dalles : celles qu'un autre joueur
+--   fait tomber restent là, et la latence ne vole jamais un saut.
 -- Rien n'est envoyé au serveur : il valide lui-même les checkpoints à partir de la position (ParkourService), et un
 -- rebond est purement vertical, donc SecurityService (vitesse horizontale) ne le gêne pas.
 
@@ -23,10 +26,20 @@ local SQUASH_DEPTH = 0.7
 local SQUASH_TIME = 0.35
 local SPORES = 14
 
+local DEFAULT_DELAY = 0.9
+local DEFAULT_RESPAWN = 2.5
+local SHAKE_AMOUNT = 0.2 -- studs, à l'horizontale (la hauteur du sol ne bouge pas sous les pieds)
+local FALL_TIME = 0.7
+local FALL_GRAVITY = 120
+local DUST = 26
+local WARNING_DUST = 8 -- dès le premier pas
+
+type Tile = { model: Model, base: CFrame?, steppedAt: number, fallen: boolean }
 type Pad = { model: Model, base: CFrame?, squashedAt: number }
 
 local player = Players.LocalPlayer
 local pads: { [Instance]: Pad } = {}
+local tiles: { [Instance]: Tile } = {}
 local lastBounce = -math.huge
 
 local function addPad(instance: Instance)
@@ -73,10 +86,96 @@ local function animate(now: number)
 	end
 end
 
+local function addTile(instance: Instance)
+	if instance:IsA("Model") and tiles[instance] == nil then
+		tiles[instance] = { model = instance, base = nil, steppedAt = -math.huge, fallen = false }
+	end
+end
+
+local function removeTile(instance: Instance)
+	tiles[instance] = nil
+end
+
+local function duration(model: Model, name: string, default: number): number
+	local value = model:GetAttribute(name)
+	return if typeof(value) == "number" then value else default
+end
+
+local function setHidden(model: Model, hidden: boolean)
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.LocalTransparencyModifier = if hidden then 1 else 0
+		end
+	end
+end
+
+-- Le corps est-il à la place de la dalle ? Elle ne doit pas réapparaître dans le personnage.
+local function isBlocked(slab: BasePart, base: CFrame, root: BasePart?): boolean
+	if root == nil then
+		return false
+	end
+	local offset = base:PointToObjectSpace(root.Position)
+	return math.abs(offset.X) < slab.Size.X / 2 + 2
+		and math.abs(offset.Z) < slab.Size.Z / 2 + 2
+		and offset.Y < 2.5
+		and offset.Y > -5
+end
+
+local function animateTiles(now: number, root: BasePart?)
+	for _, tile in tiles do
+		local base, slab = tile.base, tile.model.PrimaryPart
+		if base == nil or slab == nil then
+			continue
+		end
+		local delay = duration(tile.model, "Delay", DEFAULT_DELAY)
+		local elapsed = now - tile.steppedAt
+		if elapsed < delay then
+			local strength = SHAKE_AMOUNT * (0.4 + elapsed / delay)
+			tile.model:PivotTo(base * CFrame.new(math.sin(now * 61) * strength, 0, math.cos(now * 53) * strength))
+			continue
+		end
+		local falling = elapsed - delay
+		if not tile.fallen then
+			tile.fallen = true
+			slab.CanCollide = false
+			local dust = slab:FindFirstChildOfClass("ParticleEmitter")
+			if dust then
+				dust:Emit(QualityManager.burstCount(DUST))
+			end
+		end
+		if falling < FALL_TIME then
+			tile.model:PivotTo(
+				base
+					* CFrame.new(0, -FALL_GRAVITY / 2 * falling * falling, 0)
+					* CFrame.Angles(falling * 0.5, 0, falling * 0.3)
+			)
+		elseif falling < duration(tile.model, "Respawn", DEFAULT_RESPAWN) or isBlocked(slab, base, root) then
+			setHidden(tile.model, true)
+		else
+			tile.model:PivotTo(base)
+			setHidden(tile.model, false)
+			slab.CanCollide = true
+			tile.fallen = false
+			tile.base = nil
+		end
+	end
+end
+
+-- Les pieds sont-ils posés sur cette pièce ?
+local function isStandingOn(part: BasePart, feet: Vector3): boolean
+	local offset = part.CFrame:PointToObjectSpace(feet)
+	local half = part.Size / 2
+	return math.abs(offset.X) <= half.X + EDGE_TOLERANCE
+		and math.abs(offset.Z) <= half.Z + EDGE_TOLERANCE
+		and math.abs(offset.Y - half.Y) <= FEET_TOLERANCE
+end
+
 local function step()
 	local now = os.clock()
 	animate(now)
-	if now - lastBounce < COOLDOWN or player:GetAttribute(Constants.ATTRIBUTES.IS_CAPTURING) == true then
+	local body = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	animateTiles(now, if body and body:IsA("BasePart") then body else nil)
+	if player:GetAttribute(Constants.ATTRIBUTES.IS_CAPTURING) == true then
 		return
 	end
 	local character = player.Character
@@ -91,18 +190,23 @@ local function step()
 	-- R6 : HipHeight vaut 0, les jambes (2 studs) portent le corps
 	local legs = if humanoid.RigType == Enum.HumanoidRigType.R6 then 2 else humanoid.HipHeight
 	local feet = root.Position - Vector3.new(0, root.Size.Y / 2 + legs, 0)
+	for _, tile in tiles do
+		local slab = tile.model.PrimaryPart
+		if slab and tile.base == nil and isStandingOn(slab, feet) then
+			tile.base = tile.model:GetPivot()
+			tile.steppedAt = now
+			local dust = slab:FindFirstChildOfClass("ParticleEmitter")
+			if dust then
+				dust:Emit(QualityManager.burstCount(WARNING_DUST))
+			end
+		end
+	end
+	if now - lastBounce < COOLDOWN then
+		return
+	end
 	for _, pad in pads do
 		local cap = pad.model.PrimaryPart -- nil tant que le chapeau n'est pas arrivé (StreamingEnabled)
-		if cap == nil then
-			continue
-		end
-		local offset = cap.CFrame:PointToObjectSpace(feet)
-		local half = cap.Size / 2
-		if
-			math.abs(offset.X) <= half.X + EDGE_TOLERANCE
-			and math.abs(offset.Z) <= half.Z + EDGE_TOLERANCE
-			and math.abs(offset.Y - half.Y) <= FEET_TOLERANCE
-		then
+		if cap and isStandingOn(cap, feet) then
 			lastBounce = now
 			bounce(pad, cap, root, humanoid)
 			return
@@ -112,13 +216,17 @@ end
 
 function ParkourController.init() end
 
-function ParkourController.start()
-	local tag = Constants.TAGS.PARKOUR_BOUNCE
-	CollectionService:GetInstanceAddedSignal(tag):Connect(addPad)
-	CollectionService:GetInstanceRemovedSignal(tag):Connect(removePad)
+local function watch(tag: string, add: (Instance) -> (), remove: (Instance) -> ())
+	CollectionService:GetInstanceAddedSignal(tag):Connect(add)
+	CollectionService:GetInstanceRemovedSignal(tag):Connect(remove)
 	for _, instance in CollectionService:GetTagged(tag) do
-		addPad(instance)
+		add(instance)
 	end
+end
+
+function ParkourController.start()
+	watch(Constants.TAGS.PARKOUR_BOUNCE, addPad, removePad)
+	watch(Constants.TAGS.PARKOUR_CRUMBLE, addTile, removeTile)
 	RunService.Heartbeat:Connect(step)
 end
 

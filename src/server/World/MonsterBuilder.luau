@@ -142,7 +142,7 @@ local function buildFromTemplate(
 	return count
 end
 
--- Apparence d'une mutation : teinte, transparence et taille. Les particules et lumières sont ajoutées par chaque
+-- Apparence d'une mutation : teinte et transparence (la taille est réglée par applyScale). Les particules et lumières sont ajoutées par chaque
 -- client (Effects/MutationFx) à partir de l'attribut Mutation.
 local function applyMutation(def: MonsterConfig.MonsterDef, model: Model, root: BasePart, mutation: string)
 	local info = MutationLogic.get(mutation)
@@ -162,21 +162,36 @@ local function applyMutation(def: MonsterConfig.MonsterDef, model: Model, root: 
 			index += 1
 		end
 	end
-	local scale = MutationLogic.scaleFor(mutation, def.hitbox.Y)
-	if scale ~= 1 then
-		model:ScaleTo(scale) -- agrandit aussi les Motor6D ; les articulations sont des attributs, à suivre à la main
-		for _, motor in root:GetChildren() do
-			local jointPivot = motor:GetAttribute("Pivot")
-			if typeof(jointPivot) == "Vector3" then
-				motor:SetAttribute("Pivot", jointPivot * scale)
-			end
+end
+
+local function applyScale(model: Model, root: BasePart, scale: number)
+	if scale == 1 then
+		return
+	end
+	model:ScaleTo(scale) -- agrandit aussi les Motor6D ; les articulations sont des attributs, à suivre à la main
+	for _, motor in root:GetChildren() do
+		local jointPivot = motor:GetAttribute("Pivot")
+		if typeof(jointPivot) == "Vector3" then
+			motor:SetAttribute("Pivot", jointPivot * scale)
 		end
 	end
 end
 
+-- Échelle du modèle : mutation, puis réduction éventuelle à `maxHeight` studs de haut (hitbox).
+function MonsterBuilder.scaleFor(def: MonsterConfig.MonsterDef, mutation: string?, maxHeight: number?): number
+	local scale = MutationLogic.scaleFor(mutation or "", def.hitbox.Y)
+	return if maxHeight then math.min(scale, maxHeight / def.hitbox.Y) else scale
+end
+
 -- Construit le monstre au point `pivot` (CFrame du Root). Le modèle n'est pas encore parenté.
--- `mutation` ("" ou nil = monstre normal) : l'appelant tient compte de MutationLogic.scaleFor pour la hauteur du Root.
-function MonsterBuilder.build(def: MonsterConfig.MonsterDef, pivot: CFrame, mutation: string?): Model
+-- `mutation` ("" ou nil = monstre normal) : l'appelant tient compte de MonsterBuilder.scaleFor pour la hauteur du Root.
+-- `maxHeight` : hauteur maximale (socles des bases, trop serrés pour les très grandes espèces).
+function MonsterBuilder.build(
+	def: MonsterConfig.MonsterDef,
+	pivot: CFrame,
+	mutation: string?,
+	maxHeight: number?
+): Model
 	local model = Instance.new("Model")
 	model.Name = def.displayName
 	model:SetAttribute(Constants.TARGET_ATTRIBUTES.MONSTER_ID, def.id)
@@ -211,6 +226,7 @@ function MonsterBuilder.build(def: MonsterConfig.MonsterDef, pivot: CFrame, muta
 	end
 	root:SetAttribute("JointCount", jointCount)
 	applyMutation(def, model, root, mutation or "")
+	applyScale(model, root, MonsterBuilder.scaleFor(def, mutation, maxHeight))
 
 	CollectionService:AddTag(model, Constants.TAGS.GRABBABLE)
 	CollectionService:AddTag(model, Constants.TAGS.MONSTER)

@@ -1,12 +1,12 @@
 --!strict
 -- GrappleStorePanel : fenêtre du Magasin de grappins (comptoir de la rue marchande).
--- Catalogue de tous les grappins : stats, moyen d'obtention, équiper (si possédé), échange contre des fragments
--- (achat direct, sans hasard). Aucun achat ici n'est aléatoire : les invocations restent dans la fenêtre Invocation.
+-- Catalogue de tous les grappins (un par zone) : stats, zone, équiper (si possédé), achat en pièces ou en fragments
+-- (achat direct, sans hasard). Aucun achat ici n'est aléatoire.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local GachaConfig = require(ReplicatedStorage.Shared.Config.GachaConfig)
 local GrappleConfig = require(ReplicatedStorage.Shared.Config.GrappleConfig)
+local GrappleStoreConfig = require(ReplicatedStorage.Shared.Config.GrappleStoreConfig)
 local GrapplesPanel = require(script.Parent.GrapplesPanel)
 local ModelPreview = require(script.Parent.ModelPreview)
 local RarityConfig = require(ReplicatedStorage.Shared.Config.RarityConfig)
@@ -15,34 +15,35 @@ local Window = require(script.Parent.Window)
 
 export type Actions = {
 	equip: (string) -> (),
+	buy: (string) -> (),
 	exchange: (string) -> (),
-	openSummoning: () -> (),
+	isZoneOpen: (string) -> boolean, -- zone du grappin existante et débloquée
 }
 
 local GrappleStorePanel = {}
 
-local CARD_HEIGHT = 192
+local CARD_HEIGHT = 240
 
 local function fmt(value: number): string
 	local text = string.format("%.1f", value):gsub("%.0$", "")
 	return text
 end
 
-function GrappleStorePanel.render(container: Instance, inventory: GrapplesPanel.InventoryState, actions: Actions)
+function GrappleStorePanel.render(
+	container: Instance,
+	inventory: GrapplesPanel.InventoryState,
+	coins: number,
+	actions: Actions
+)
 	local owned = 0
 	for _ in inventory.grapples do
 		owned += 1
 	end
 	Window.info(
 		container,
-		`Collection : <b>{owned}/{#GrappleConfig.GRAPPLE_ORDER}</b> · Fragments : <b>{inventory.fragments}</b> · Les fragments viennent des doublons d'invocation, des missions et des événements.`
+		`Collection : <b>{owned}/{#GrappleConfig.GRAPPLE_ORDER}</b> · Fragments : <b>{inventory.fragments}</b> · Un grappin par zone : les monstres d'une zone résistent aux grappins des zones précédentes.`
 	)
-	Window.button(container, {
-		text = "✨ Voir les invocations (probabilités exactes)",
-		enabled = true,
-		color = Theme.COLORS.PURPLE,
-		onClick = actions.openSummoning,
-	})
+	Window.coins(container, coins, 32, "Ton argent :")
 
 	local grid = Window.grid(container, CARD_HEIGHT)
 	for order, id in GrappleConfig.GRAPPLE_ORDER do
@@ -81,12 +82,8 @@ function GrappleStorePanel.render(container: Instance, inventory: GrapplesPanel.
 			Window.COLOR_MUTED
 		)
 
-		local price = GachaConfig.FRAGMENT_PRICES[id]
-		local origin = if id == GrappleConfig.DEFAULT_GRAPPLE
-			then "Grappin de départ"
-			elseif price then "Invocation ou échange de fragments"
-			else "Invocation"
-		Window.label(card, origin, 13, Theme.COLORS.ACCENT)
+		local offer = GrappleStoreConfig.getOffer(id)
+		Window.label(card, if offer then offer.zoneName else "Grappin de départ", 13, Theme.COLORS.ACCENT)
 
 		if ownedEntry then
 			local equipped = inventory.equipped == id
@@ -98,10 +95,20 @@ function GrappleStorePanel.render(container: Instance, inventory: GrapplesPanel.
 					actions.equip(id)
 				end,
 			})
-		elseif price then
+		elseif offer and not actions.isZoneOpen(id) then
+			Window.button(card, { text = "🔒 Zone à débloquer", enabled = false, onClick = function() end })
+		elseif offer then
 			Window.button(card, {
-				text = `Échanger · {price} fragments`,
-				enabled = inventory.fragments >= price,
+				text = `Acheter · {Theme.number(offer.price)} pièces`,
+				enabled = coins >= offer.price,
+				color = Theme.COLORS.GREEN,
+				onClick = function()
+					actions.buy(id)
+				end,
+			})
+			Window.button(card, {
+				text = `Échanger · {offer.fragments} fragments`,
+				enabled = inventory.fragments >= offer.fragments,
 				color = Theme.COLORS.PURPLE,
 				onClick = function()
 					actions.exchange(id)

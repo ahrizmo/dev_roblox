@@ -34,7 +34,6 @@ local InfiniteMode = require(script.Parent.Parent.Battle.InfiniteMode)
 local MapMode = require(script.Parent.Parent.World.MapMode)
 local MonsterBuilder = require(script.Parent.Parent.World.MonsterBuilder)
 local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
-local MutationLogic = require(ReplicatedStorage.Shared.Modules.MutationLogic)
 local MutationService = require(script.Parent.MutationService)
 local RarityConfig = require(ReplicatedStorage.Shared.Config.RarityConfig)
 local RateLimiter = require(ReplicatedStorage.Shared.Modules.RateLimiter)
@@ -238,16 +237,19 @@ local function release(player: Player, reason: string?, sendBack: boolean?)
 	end
 end
 
+-- Socles espacés de 18 studs : un très grand monstre (Primordial-Wyrm) y est réduit pour ne pas couvrir ses voisins.
+local DEFENDER_MAX_HEIGHT = 15
+
 -- (Re)construit le modèle du monstre posé sur un socle, avec la mutation active de l'espèce
 local function buildDefender(lane: Lane, slotIndex: number, def: MonsterConfig.MonsterDef, mutation: string)
 	local slot = lane.slots[slotIndex]
 	if slot.model then
 		slot.model:Destroy()
 	end
-	local height = def.rootHeight * MutationLogic.scaleFor(mutation, def.hitbox.Y)
+	local height = def.rootHeight * MonsterBuilder.scaleFor(def, mutation, DEFENDER_MAX_HEIGHT)
 	local top = slot.part.Position + Vector3.new(0, slot.part.Size.Y / 2 + height, 0)
 	-- Regard tourné vers l'arrivée des ennemis (avant d'un modèle = -Z)
-	local model = MonsterBuilder.build(def, CFrame.lookAt(top, top - lane.direction), mutation)
+	local model = MonsterBuilder.build(def, CFrame.lookAt(top, top - lane.direction), mutation, DEFENDER_MAX_HEIGHT)
 	CollectionService:RemoveTag(model, Constants.TAGS.GRABBABLE) -- un défenseur ne s'accroche pas au grappin
 	CollectionService:AddTag(model, Constants.TAGS.BATTLE_DEFENDER)
 	model:SetAttribute(Constants.DEFENDER_LEVEL, slot.level)

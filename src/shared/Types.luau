@@ -39,6 +39,7 @@ export type PlayerData = {
 	totalCaptures: number,
 	bestStreak: number,
 	tutorialDone: boolean,
+	guideStep: number, -- objectifs du tutoriel guidé déjà terminés (GuideConfig.STEPS)
 	bestiary: { [string]: BestiaryEntry }, -- clé : identifiant de MonsterConfig
 	-- Étape 6
 	grapples: { [string]: OwnedGrapple }, -- clé : identifiant de GrappleConfig
@@ -49,6 +50,12 @@ export type PlayerData = {
 	fragments: number,
 	gachaPity: { [string]: number }, -- tirages depuis le dernier objet de haute rareté, par bannière
 	freeSpinAt: number, -- os.time() à partir duquel le tirage gratuit quotidien est de nouveau disponible
+	-- Familiers (PetConfig) : possédés, et familier actif ("" = aucun)
+	pets: { [string]: boolean },
+	equippedPet: string,
+	-- Montures (MountConfig) : possédées, et monture choisie ("" = aucune)
+	mounts: { [string]: boolean },
+	equippedMount: string,
 	-- Étape 8 (Premium, cosmétique uniquement)
 	stars: number, -- Étoiles (monnaie achetée en Robux)
 	styles: { [string]: boolean }, -- styles de corde possédés (PremiumConfig.STYLES)

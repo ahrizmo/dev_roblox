@@ -20,11 +20,14 @@ end
 
 register("HudController", require(script.Controllers.HudController))
 register("MenuController", require(script.Controllers.MenuController))
+register("MountController", require(script.Controllers.MountController))
+register("PetController", require(script.Controllers.PetController))
 register("GachaController", require(script.Controllers.GachaController))
 register("LobbyController", require(script.Controllers.LobbyController))
 register("BattleController", require(script.Controllers.BattleController))
 register("ShopController", require(script.Controllers.ShopController))
 register("MissionsController", require(script.Controllers.MissionsController))
+register("GuideController", require(script.Controllers.GuideController))
 register("BaseController", require(script.Controllers.BaseController))
 register("SettingsController", require(script.Controllers.SettingsController))
 register("SprintController", require(script.Controllers.SprintController))
@@ -35,6 +38,7 @@ register("EnemyVisualsController", require(script.Controllers.EnemyVisualsContro
 register("MonsterInspectController", require(script.Controllers.MonsterInspectController))
 register("HubDecorController", require(script.Controllers.HubDecorController))
 register("ParkourController", require(script.Controllers.ParkourController))
+register("SkyController", require(script.Controllers.SkyController))
 register("DebugController", require(script.Controllers.DebugController)) -- actif dans Studio uniquement
 
 for _, name in order do

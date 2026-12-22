@@ -2,6 +2,7 @@
 -- Règles des missions quotidiennes (pur, sans API Roblox : testé par Lune).
 -- Le serveur appelle ensureCurrent / apply / claim ; le client n'affiche que l'état reçu.
 
+local FeatureConfig = require(script.Parent.Parent.Config.FeatureConfig)
 local MissionConfig = require(script.Parent.Parent.Config.MissionConfig)
 
 export type MissionEntry = { id: string, progress: number, claimed: boolean }
@@ -30,14 +31,19 @@ function MissionLogic.secondsUntilReset(now: number): number
 	return (MissionLogic.dayIndex(now) + 1) * MissionConfig.RESET_PERIOD - now
 end
 
--- Tire DAILY_COUNT missions distinctes, au plus une par groupe.
+-- Une mission d'invocation est impossible tant que l'Invocation est en travaux.
+local function isAvailable(def: MissionConfig.MissionDef): boolean
+	return not (def.kind == "Pull" and FeatureConfig.isWip("gacha"))
+end
+
+-- Tire DAILY_COUNT missions distinctes et réalisables, au plus une par groupe.
 function MissionLogic.pickDaily(rng: Rng): { string }
 	local picked: { string } = {}
 	local usedGroups: { [string]: boolean } = {}
 	for _ = 1, MissionConfig.DAILY_COUNT do
 		local candidates: { MissionConfig.MissionDef } = {}
 		for _, def in MissionConfig.MISSIONS do
-			if not usedGroups[def.group] then
+			if not usedGroups[def.group] and isAvailable(def) then
 				table.insert(candidates, def)
 			end
 		end

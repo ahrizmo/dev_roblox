@@ -52,7 +52,10 @@ local function updatePortal(surface: Instance)
 	if prompt then
 		-- Monde relié par un parcours : portail fermé tant qu'il n'a pas été terminé (revérifié par LobbyService)
 		local needsParkour = zone.world ~= nil and zone.world.parkour ~= nil and parkoursDone[zone.id] == nil
-		prompt.ActionText = if needsParkour then "🔒 Termine le parcours" elseif open then "Voyager" else "Débloquer"
+		prompt.ActionText = if not open
+			then "Débloquer"
+			elseif needsParkour then "🔒 Termine le parcours"
+			else "Voyager"
 	end
 end
 

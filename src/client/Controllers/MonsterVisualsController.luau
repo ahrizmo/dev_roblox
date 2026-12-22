@@ -12,12 +12,14 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Constants = require(ReplicatedStorage.Shared.Constants)
+local EscapeFx = require(script.Parent.Parent.Effects.EscapeFx)
 local MonsterAttackFx = require(script.Parent.Parent.Effects.MonsterAttackFx)
 local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
 local MutationFx = require(script.Parent.Parent.Effects.MutationFx)
 local MutationLogic = require(ReplicatedStorage.Shared.Modules.MutationLogic)
 local QualityManager = require(script.Parent.Parent.Effects.QualityManager)
 local RarityConfig = require(ReplicatedStorage.Shared.Config.RarityConfig)
+local TailMotion = require(ReplicatedStorage.Shared.Modules.TailMotion)
 local Theme = require(script.Parent.Parent.UI.Theme)
 
 type Joint = {
@@ -38,6 +40,14 @@ type Pose = {
 	hooked: number, -- 0..1 (lissé)
 	react: number, -- 0..1 (enveloppe de la réaction)
 	reactProgress: number, -- 0..1 pendant la réaction
+	escape: string, -- méthode de fuite (EscapeConfig.Pose), "" = aucune
+	escaping: number, -- 0..1 (lissé), nul quand il est accroché
+	climb: number, -- vitesse verticale lissée (studs / s)
+	-- Angles accumulés image par image : leur vitesse varie, `t × vitesse` les ferait sauter
+	tailPhase: number,
+	circlePhase: number,
+	bookPhase: number,
+	spin: number, -- roulade ou toupie en cours (rad, 0 = droit)
 }
 
 type Animated = {
@@ -47,16 +57,30 @@ type Animated = {
 	joints: { Joint },
 	phase: number,
 	lastPosition: Vector3,
+	lastMoveAt: number, -- os.clock() du dernier changement de position reçu du serveur
+	walking: boolean,
+	tailPhase: number,
+	circlePhase: number,
+	bookPhase: number,
+	spin: number,
 	moving: number, -- 0 (immobile) .. 1 (en marche), lissé
 	hooked: number, -- 0 .. 1, lissé
 	reactStart: number, -- os.clock() du début de la dernière réaction
 	chainPivots: { [number]: Vector3 },
 	chainLength: number,
 	connections: { RBXScriptConnection },
+	escape: string, -- dernière méthode de fuite (gardée le temps du fondu)
+	escapeActive: boolean,
+	escaping: number, -- 0 .. 1, lissé
+	climb: number,
+	escapeFx: EscapeFx.Instance_?,
 	fx: MonsterAttackFx.Instance_?, -- effets propres au monstre (rugissement, bourrasque...), nil sinon
 }
 
 local REACT_DURATION = 1.2 -- s
+local SPIN_SPEED: { [string]: number } = { Roll = 13, Shell = 16 } -- rad / s
+local MOVE_HOLD = 0.15 -- s sans nouvelle position avant de considérer le monstre arrêté
+local SHELL_DROP = 0.16 -- Toupie-carapace : le corps descend de cette part de sa hauteur, les pattes rentrent d'autant
 -- Tête de hibou : angles successifs (rad) d'une rotation par saccades, une étape toutes les TURN_STEP secondes.
 local HEAD_TURN = { 0, 0, 0.9, 3.14, 3.14, 1.4, 0, 0, -1.1, 0 }
 local TURN_STEP = 0.8
@@ -120,6 +144,12 @@ local function createNameTag(root: BasePart, def: MonsterConfig.MonsterDef, muta
 	billboard.Parent = root
 end
 
+-- Assez près de la caméra pour jouer des effets
+local function isNear(root: BasePart): boolean
+	local camera = Workspace.CurrentCamera
+	return camera ~= nil and (camera.CFrame.Position - root.Position).Magnitude <= QualityManager.getAnimationDistance()
+end
+
 local function untrack(model: Model)
 	local entry = animated[model]
 	if entry == nil then
@@ -132,6 +162,10 @@ local function untrack(model: Model)
 	local fx = entry.fx
 	if fx then
 		fx:destroy()
+	end
+	local escapeFx = entry.escapeFx
+	if escapeFx then
+		escapeFx:destroy()
 	end
 end
 
@@ -207,20 +241,55 @@ local function track(instance: Instance)
 		joints = joints,
 		phase = math.random() * 10,
 		lastPosition = root.Position,
+		lastMoveAt = 0,
+		walking = false,
+		tailPhase = 0,
+		circlePhase = 0,
+		bookPhase = 0,
+		spin = 0,
 		moving = 0,
 		hooked = 0,
 		reactStart = -math.huge,
 		chainPivots = chainPivots,
 		chainLength = chainLength,
 		connections = {},
+		escape = "",
+		escapeActive = false,
+		escaping = 0,
+		climb = 0,
+		escapeFx = EscapeFx.new(model, root, def),
 		fx = MonsterAttackFx.new(model, root, def),
 	}
+	local function onEscapeChanged()
+		local value = model:GetAttribute(Constants.TARGET_ATTRIBUTES.ESCAPE)
+		local escapeFx = entry.escapeFx
+		entry.escapeActive = typeof(value) == "string"
+		if typeof(value) == "string" then
+			entry.escape = value
+		end
+		if escapeFx == nil then
+			return
+		end
+		if typeof(value) == "string" and isNear(root) then
+			escapeFx:start(value)
+		else
+			escapeFx:stop()
+		end
+	end
+	table.insert(
+		entry.connections,
+		model:GetAttributeChangedSignal(Constants.TARGET_ATTRIBUTES.ESCAPE):Connect(onEscapeChanged)
+	)
 	table.insert(
 		entry.connections,
 		model:GetAttributeChangedSignal(Constants.TARGET_ATTRIBUTES.BLINK_FROM):Connect(function()
 			local from = model:GetAttribute(Constants.TARGET_ATTRIBUTES.BLINK_FROM)
 			if typeof(from) == "Vector3" then
 				emitBurst(from, rarityColor)
+				local escapeFx = entry.escapeFx
+				if escapeFx and isNear(root) then
+					escapeFx:decoys(from)
+				end
 			end
 			entry.reactStart = os.clock()
 			if entry.fx then
@@ -263,6 +332,35 @@ local function track(instance: Instance)
 	animated[model] = entry
 end
 
+-- Posture du corps pendant une fuite spéciale (EscapeConfig.pose). L'avant du modèle regarde vers -Z.
+local function escapeOffset(entry: Animated, pose: Pose): CFrame
+	local e = pose.escaping
+	if e < 0.01 and pose.spin == 0 then
+		return CFrame.identity
+	end
+	local t = pose.t
+	local kind = pose.escape
+	local size = entry.root.Size
+	if kind == "Roll" then
+		return CFrame.Angles(-pose.spin, 0, 0) -- galipettes vers l'avant
+	elseif kind == "Shell" then
+		return CFrame.new(0, -size.Y * SHELL_DROP * e, 0) * CFrame.Angles(0, pose.spin, 0)
+	elseif kind == "Burrow" then
+		return CFrame.new(0, -size.Y * 1.1 * e, 0) * CFrame.Angles(-0.5 * math.sin(math.pi * e), 0, 0)
+	elseif kind == "Zigzag" then
+		return CFrame.Angles(0, 0, math.sin(t * 7) * 0.3 * e)
+	elseif kind == "Charge" then
+		return CFrame.Angles(-0.2 * e, 0, math.sin(t * 30) * 0.03 * e) -- tête baissée
+	elseif kind == "Drift" then
+		return CFrame.Angles(math.sin(t * 2.3) * 0.12 * e, 0, math.sin(t * 3) * 0.28 * e)
+	elseif kind == "Leap" then
+		return CFrame.Angles(math.clamp(pose.climb * 0.02, -0.5, 0.5) * e, 0, 0)
+	elseif kind == "Soar" or kind == "Takeoff" then
+		return CFrame.Angles(math.clamp(pose.climb * 0.025, -0.45, 0.45) * e, 0, math.sin(t * 2.4) * 0.16 * e)
+	end
+	return CFrame.identity
+end
+
 -- Mouvement global (rebond, flottement) selon le style d'animation du monstre, puis accroche et réaction.
 local function bodyOffset(entry: Animated, pose: Pose): CFrame
 	local anim = entry.def.anim
@@ -301,7 +399,7 @@ local function bodyOffset(entry: Animated, pose: Pose): CFrame
 	local shake = CFrame.new(math.sin(t * 31) * 0.08 * h, 0, 0)
 		* CFrame.Angles(0.14 * h, 0, math.sin(t * 23) * 0.05 * h)
 	local lunge = if anim.style == "Gallop" then -1.5 * r else 0
-	return CFrame.new(0, 0.4 * r, lunge) * base * shake
+	return CFrame.new(0, 0.4 * r, lunge) * base * shake * escapeOffset(entry, pose)
 end
 
 -- Ouverture (rad, > 0 = vers l'extérieur / le haut) d'une aile, selon l'état.
@@ -310,17 +408,14 @@ local function wingSpread(pose: Pose): number
 	local idle = 0.04 * math.sin(t * 2)
 	local flap = (0.45 + 0.45 * math.sin(t * pose.speed * 3)) * pose.moving * (1 - h)
 	local frantic = (0.25 + 0.55 * (1 + math.sin(t * 28))) * h
-	return math.min(1.7, idle + flap + frantic + 1.4 * r)
+	local flying = if pose.escape == "Soar" or pose.escape == "Takeoff" then pose.escaping else 0
+	local beat = 0.55 * (1 + math.sin(t * (if pose.escape == "Takeoff" then 7 else 14))) * flying -- grands battements
+	return math.min(1.7, idle + flap * (1 - flying) + beat + frantic + 1.4 * r)
 end
 
--- Rotation d'un segment de queue (rang i).
-local function tailRotation(i: number, pose: Pose): CFrame
-	local t, h = pose.t, pose.hooked
-	local amp = 0.12 + 0.18 * pose.moving
-	local yaw = math.sin(t * (2 + 3 * pose.moving) - i * 0.8) * amp * (1 - h)
-		- 0.45 * h -- s'enroule
-		+ math.sin(t * 19 + i) * 0.06 * h
-	local pitch = -0.6 * math.sin(math.pi * 2 * pose.reactProgress) * math.min(1, pose.react * 3) -- lève puis abat
+-- Rotation d'un segment de queue (rang i sur `count`).
+local function tailRotation(i: number, count: number, pose: Pose): CFrame
+	local yaw, pitch = TailMotion.angles(i, count, pose.tailPhase, pose.t, pose)
 	return CFrame.Angles(pitch, yaw, 0)
 end
 
@@ -351,7 +446,9 @@ local function roleRotation(role: string, pose: Pose): CFrame
 		-- accroché : pattes avant plantées devant, arrière en appui ; réaction : la patte avant gauche frappe
 		local brace = (if front then 0.45 else -0.3) * h + math.sin(t * 30) * 0.04 * h
 		local stomp = if role == "legFL" then 0.9 * r else 0
-		return CFrame.Angles(swing + brace + stomp, 0, 0)
+		-- bond : pattes avant tendues, arrière étirées
+		local leap = if pose.escape == "Leap" then (if front then 0.9 else -0.9) * pose.escaping else 0
+		return CFrame.Angles(swing * (1 - math.abs(leap)) + brace + stomp + leap, 0, 0)
 	elseif role == "armL" or role == "armR" then
 		local side = if role == "armL" then -1 else 1
 		local idle = math.sin(t * 1.5) * 0.08
@@ -359,7 +456,7 @@ local function roleRotation(role: string, pose: Pose): CFrame
 		local pitch = math.sin(t * 17 + side) * 0.7 * h
 		return CFrame.Angles(pitch - 0.4 * r, 0, side * (idle + flail + 1.1 * r))
 	elseif role == "circle" then
-		return CFrame.Angles(0, t * (1.2 + 3 * h), 0)
+		return CFrame.Angles(0, pose.circlePhase, 0)
 	elseif role == "blink" then
 		-- Clignement : les yeux rentrent dans le corps (vers +Z, l'arrière) 0,15 s toutes les 4 s.
 		return if t % 4 < 0.15 then CFrame.new(0, 0, 0.15) else CFrame.identity
@@ -374,14 +471,63 @@ local function around(pivot: Vector3, rotation: CFrame): CFrame
 	return CFrame.new(pivot) * rotation * CFrame.new(-pivot)
 end
 
+-- Toupie-carapace : pattes et queue rentrent dans la carapace, la tête recule. L'arbre de la tortue a aussi le rôle
+-- `head`, mais son articulation est au milieu du dos : il ne bouge pas.
+local function shellTuck(entry: Animated, joint: Joint, pose: Pose): CFrame
+	if pose.escape ~= "Shell" or pose.escaping < 0.01 then
+		return CFrame.identity
+	end
+	local size = entry.root.Size
+	local role = joint.role
+	if role == "legFL" or role == "legFR" or role == "legBL" or role == "legBR" then
+		return CFrame.new(0, size.Y * SHELL_DROP * pose.escaping, 0)
+	elseif role == "head" and joint.pivot.Z < -size.Z * 0.15 then
+		return CFrame.new(0, 0, size.Z * 0.25 * pose.escaping)
+	end
+	return CFrame.identity
+end
+
 local function animate(entry: Animated, now: number, dt: number)
 	local position = entry.root.Position
 	local speed = if dt > 0 then (position - entry.lastPosition).Magnitude / dt else 0
+	if dt > 0 and speed < 60 then
+		local climb = (position.Y - entry.lastPosition.Y) / dt
+		entry.climb += (climb - entry.climb) * math.min(1, dt * 10)
+	end
+	-- Le serveur n'envoie pas une position à chaque image : la vitesse se mesure entre deux positions reçues, et le
+	-- monstre reste « en marche » dans l'intervalle (sinon l'animation s'allume et s'éteint à chaque image).
+	if position ~= entry.lastPosition then
+		local travelled = (position - entry.lastPosition).Magnitude
+		local walkSpeed = travelled / math.clamp(now - entry.lastMoveAt, 1 / 60, MOVE_HOLD)
+		entry.walking = walkSpeed > 0.5 and walkSpeed < 60 -- > 60 : téléportation, pas de la marche
+		entry.lastMoveAt = now
+	elseif now - entry.lastMoveAt > MOVE_HOLD then
+		entry.walking = false
+	end
 	entry.lastPosition = position
-	local target = if speed > 0.5 and speed < 60 then 1 else 0 -- > 60 : téléportation, pas de la marche
+	local target = if entry.walking then 1 else 0
 	entry.moving += (target - entry.moving) * math.min(1, dt * 8)
 	local hookedTarget = if entry.model:GetAttribute(Constants.TARGET_ATTRIBUTES.IS_HOOKED) == true then 1 else 0
 	entry.hooked += (hookedTarget - entry.hooked) * math.min(1, dt * 6)
+
+	local escapeTarget = if entry.escapeActive then 1 - hookedTarget else 0
+	entry.escaping += (escapeTarget - entry.escaping) * math.min(1, dt * 9)
+
+	entry.tailPhase = (entry.tailPhase + dt * TailMotion.speed(entry.moving)) % (2 * math.pi)
+	entry.circlePhase = (entry.circlePhase + dt * (1.2 + 3 * entry.hooked)) % (2 * math.pi)
+	entry.bookPhase = (entry.bookPhase + dt * (0.6 + 2.4 * entry.hooked)) % (2 * math.pi)
+
+	-- Roulade / toupie : une fois la fuite finie, le tour en cours se termine (jamais de retour en arrière brusque).
+	local spinSpeed = SPIN_SPEED[entry.escape]
+	if spinSpeed and (escapeTarget > 0 or entry.spin > 0) then
+		local spin = entry.spin + dt * spinSpeed
+		if spin >= 2 * math.pi then
+			spin = if escapeTarget > 0 then spin % (2 * math.pi) else 0
+		end
+		entry.spin = spin
+	else
+		entry.spin = 0
+	end
 
 	local age = now - entry.reactStart
 	local progress = if age >= 0 and age < REACT_DURATION then age / REACT_DURATION else 0
@@ -392,12 +538,23 @@ local function animate(entry: Animated, now: number, dt: number)
 		hooked = entry.hooked,
 		react = if progress > 0 then math.sin(math.pi * progress) else 0,
 		reactProgress = progress,
+		escape = entry.escape,
+		escaping = entry.escaping,
+		climb = entry.climb,
+		tailPhase = entry.tailPhase,
+		circlePhase = entry.circlePhase,
+		bookPhase = entry.bookPhase,
+		spin = entry.spin,
 	}
 	local t = pose.t
 	local body = bodyOffset(entry, pose)
 	local fx = entry.fx
 	if fx then
 		fx:update(now, entry.hooked)
+	end
+	local escapeFx = entry.escapeFx
+	if escapeFx then
+		escapeFx:update(now, entry.hooked)
 	end
 
 	-- Queue articulée : chaque segment suit les rotations de ceux qui le précèdent.
@@ -406,7 +563,7 @@ local function animate(entry: Animated, now: number, dt: number)
 	for i = 0, entry.chainLength - 1 do
 		local pivot = entry.chainPivots[i]
 		if pivot then
-			frame *= around(pivot, tailRotation(i, pose))
+			frame *= around(pivot, tailRotation(i, entry.chainLength, pose))
 		end
 		chainFrames[i] = frame
 	end
@@ -420,7 +577,7 @@ local function animate(entry: Animated, now: number, dt: number)
 			desired = body * (chainFrames[joint.chain] or CFrame.identity) * joint.c0
 		elseif role == "pageL" or role == "pageR" then
 			-- grimoire : tourne autour du monstre et s'ouvre / se ferme sur sa reliure (s'affole si accroché)
-			local orbit = CFrame.Angles(0, t * (0.6 + 2.4 * pose.hooked), 0)
+			local orbit = CFrame.Angles(0, pose.bookPhase, 0)
 			local open = 0.5 * (0.5 + 0.5 * math.sin(t * 1.5)) * (1 - pose.hooked)
 				+ 0.8 * (0.5 + 0.5 * math.sin(t * 20)) * pose.hooked
 				- 0.5 * pose.react
@@ -428,7 +585,7 @@ local function animate(entry: Animated, now: number, dt: number)
 			desired = body * orbit * around(joint.pivot, CFrame.Angles(0, side * open, 0)) * joint.c0
 		else
 			-- Rotation du rôle autour de l'articulation (pivot), puis la part à sa place (C0)
-			desired = body * around(joint.pivot, roleRotation(role, pose)) * joint.c0
+			desired = body * shellTuck(entry, joint, pose) * around(joint.pivot, roleRotation(role, pose)) * joint.c0
 		end
 		-- Part1 = Part0 * C0 * Transform : on en déduit le Transform qui donne la position voulue.
 		joint.motor.Transform = joint.c0Inverse * desired

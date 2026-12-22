@@ -857,6 +857,170 @@ Remplace à terme le camp, l'île flottante et les zones actuelles. Hors des 11 
     « Missions du jour » ; `Hall_Events` : panneau « Événement de la semaine à découvrir ici ! », Mélodie « Événement de la
     semaine » ; bulles des deux PNJ (`Greeting`) mises à jour. « Combats de boss : bientôt ! » reste (système absent).
     Vu en Edit seulement, à valider.
+  - **Forêt : herbe animée sur les 4 îles (22/12/2026, version de place 243 ; avant : 241)**, demande du porteur :
+    `tools/studio/build_forest_grass.luau` (`build()`). Couche de Smooth Terrain cachée dans la dalle `Top` (surface 0,08 stud
+    sous l'herbe des pièces à la Clairière et au Bois sombre, 0,2 aux Ruines et à l'Arbre-mère) : seuls les brins dépassent, le
+    sol marchable ne change pas. ~11 150 cellules de 4 × 4, aucune pièce ajoutée. Sans brins : chemins, place runique, mare,
+    souche creuse, butte et salle de l'Arbre-mère, EntryPad, portail de retour, 7 studs au bord des îles.
+    **À relancer après `buildHills()`**, qui réécrit le terrain. Les brins mettent quelques secondes à s'afficher après un
+    déplacement de caméra. Vu en Play (1 joueur), à valider : marche à la Clairière sans variation de hauteur, 54 monstres
+    apparus (maximum des 4 îles), ~57 images/s dans Studio, aucune erreur liée. Non testé : mobile, capture au grappin.
+    **Herbe raccourcie (22/12/2026)**, demande du porteur : elle cachait les petits monstres. `Terrain.GrassLength` (0,7 dans la
+    place) est global : il passe à 0,1 dans la Forêt seulement, en local, par `SkyConfig.WORLDS.EnchantedForest.grassLength` et
+    `SkyController`. La place n'est pas modifiée ; hub et bases gardent 0,7.
+  - **Désert, étape 1 : sol et falaises (22/12/2026, version de place 268 ; avant : 232)**, plan dans `docs/desert-plan.md` :
+    généré par `tools/studio/build_desert.luau` (`shortenBridge()`, `buildGround()`, graine fixe). L'île unique de 750 × 750 est
+    remplacée (copie relue avec Lune : `assets/map-backups/AncientDesert_v232_single_island.rbxm`, île + pont, 532 pièces).
+    **Rapproché du hub** (demande du porteur) : pont du hub 700 → 220 studs (belvédère à d 110), `IslandEnd` (200.2, 12.18, 531.7) ;
+    `EntryPad` et `ReturnPortalSpot` ont suivi, `LandmarkBlock` supprimé, `Center` = Temple.
+    **Île principale à 3 niveaux** : `Isle_Oasis` (centre monde (257, 687), Y 12.2, R 130), `Isle_Windmills` ((490, 788), Y 24.2,
+    R 95, avec la terrasse), `Isle_Temple` ((285, 1028), Y 36.2, R 125) ; **`Isle_Canyon`** à part ((−56, 822), Y 4.2, R 100) ;
+    îlots sans monstres `Islet_Derrick` (Y 12.2) et `Islet_Lookout` (Y 36.2). Attribut `Radius` = R − 6 (`WorldAreas` ajoute la
+    marge). 3 escaliers de 20 marches (0,6 × 1,5), 4 ponts de corde de 9 de large (`Bridges`). Grille de cases de 15 : sable en
+    `Top`, colonnes de grès `Cliffs` (rebords, gradins `Mesa` jusqu'à 25 de haut), `Underside`. Monde : 2 140 pièces.
+    Contrôles : 0 face visible confondue (ponts de corde non relevés) ; ~87 studs entre le Canyon et le pont du Volcan
+    (mesuré de centre à centre). Testé à pied en Play (avatar max, 1 joueur), à valider : pont du hub, les 4 lieux, les
+    2 îlots, escaliers et ponts dans les deux sens. Non testé : mobile, sprint. Pas encore de monstres ni de décor ; tomber
+    renvoie au hub tant que `ZoneConfig.world` n'existe pas pour le Désert.
+  - **Désert, étape 2 : décor de l'Oasis du grappin (22/12/2026, version de place 270 ; avant : 268)** :
+    `tools/studio/build_desert_decor.luau` (`buildOasis()`, graine fixe) -> `Isle_Oasis/Decor`, 1 476 pièces, 8 lumières,
+    4 émetteurs. **À relancer après `buildGround()`**, qui remplace toute l'île. Coordonnées locales (x à droite, z depuis le pont).
+    `GrappleCrane` (socle (−28, 278), coude à 78 de haut, câble Neon, `GiantClaw` qui tourne : tag `DecorSpin`), `Pond`
+    (−78, 128) sans collision (on y marche) et 9 palmiers, `ArenaMosaic` (0, 165), 2 pylônes à câble lumineux en z 47, `ReturnArch`
+    autour de `ReturnPortalSpot`, `ExplorerCamp`, `PumpTower` (100, 222), 2 tuyaux `CliffPipe` face au pont, cristaux, ruines,
+    7 dunes en couches de 0,5, chemins, 5 panneaux, lanternes, cactus. `EntryPad` et `ReturnPortalSpot` recolorés en grès.
+    Règles apprises : pas de matériau `Metal` (il reflète le ciel, l'or vire au vert) ; décor plat sans collision, sinon il
+    bloque les monstres. Contrôles : 0 face confondue (blocs parallèles ; cylindres non relevés) ; place libre dans l'aire des
+    monstres 73 % (rayon 2,5), 63 % (rayon 4), 36 % (rayon 9). Testé à pied en Play (avatar max, 1 joueur), à valider : arrivée,
+    camp, eau, mosaïque, 2 dunes, grue, 2 escaliers, îlot, arche ; ~56 images/s dans Studio. Non testé : mobile, effets réduits.
+    Monde : 3 616 pièces (il en reste ~3 400 pour les Éoliennes, le Canyon, le Temple et le parcours).
+  - **Désert, étape 3a : décor du Champ des éoliennes (22/12/2026, version de place 273 ; avant : 270)** :
+    `buildWindmills()` dans `tools/studio/build_desert_decor.luau` -> `Isle_Windmills/Decor`, 787 pièces, 6 lumières,
+    3 émetteurs. 3 `Windmill` : grande (−230, 390), moyeu à 78 de haut, pales de 36 ; petites (−258, 294) et (−96, 390).
+    Modèle `Rotor` : tag `DecorSpin`, tourne autour de l'axe Y de son pivot, couché vers l'avant ; pales au moins 22 au-dessus
+    du sol, sans collision. Attribut `SpinDistance` (nouveau, lu par `HubDecorController`) : animé de plus loin que le reste
+    (620 et 480), sauf en effets réduits. Câbles Neon : éoliennes -> `Capacitor` (−214, 300) et coude de la grue de l'Oasis.
+    `KeeperHouse` (−262, 345) ouverte, `GiantSkeleton` (−152, 392), dunes, cristaux, cactus, chemins, 3 panneaux, 4 lanternes.
+    Contrôles : 0 face confondue (blocs parallèles) ; place libre 71 % (rayon 2,5), 61 % (rayon 4), 34 % (rayon 9), mesurée
+    avant le déplacement de deux dunes. Testé en Play (avatar max, 1 joueur), à valider : escaliers 1 et 3 dans les deux sens,
+    maison, 3 dunes, dessous du squelette ; rotation vérifiée, ~50 images/s dans Studio. Après ce test : dune et crâne déplacés,
+    os foncés, distance des petites éoliennes portée à 480 (celle de l'ouest était immobile vue de l'entrée) : non rejoué.
+    Non testé : mobile, effets réduits. Monde : 4 403 pièces (il en reste ~2 600 pour le Canyon, le Temple et le parcours).
+  - **Désert, étape 3b : décor du Canyon des machines (22/12/2026, version de place 276 ; avant : 273)** :
+    `buildCanyon()` dans `tools/studio/build_desert_decor.luau` -> `Isle_Canyon/Decor`, 633 pièces, 8 lumières, 7 émetteurs.
+    `GorgeWalls` : muraille nord (z ~210) et sud (z ~153, passage couvert en x 303) qui font une gorge de x 260 à 345, arche
+    d'entrée, 4 aiguilles. Salle de forage : `DrillRig` (396, 188), tour de 46 ; deux petites en (300, 108) et (322, 256).
+    Vérin `Drill` = tag `DecorPiston` (existant), `PitGlow` s'éclaire à chaque coup. `GearHouse` (322, 196) : 2 engrenages
+    `DecorSpin`. 2 cuves, 4 tuyaux (dont 2 au-dessus de la gorge), 2 toiles d'ombrage, voie et wagonnet, 3 bouches de vapeur.
+    Contrôles : 0 face confondue (blocs parallèles) ; place libre 61 % (rayon 2,5), 49 % (rayon 4), 12 % (rayon 9 : un monstre
+    de la taille du Wyrm y apparaîtra difficilement). Testé en Play (avatar max, 1 joueur), à valider : 24 trajets sans blocage,
+    dont l'arrivée par le pont de l'Oasis et la sortie par celui du Derrick ; courses des foreuses et vitesses des engrenages
+    exactes. Non testé : mobile, effets réduits, images/s (vue 3D de Studio noire pendant la mesure).
+    Monde : 5 036 pièces (il en reste ~1 960 pour le Temple, le tombeau et le parcours).
+  - **Désert, étape 3c : Temple des Obélisques et tombeau secret (22/12/2026, version de place 280 ; avant : 276)** :
+    `buildTemple()` dans `tools/studio/build_desert_decor.luau` -> `Isle_Temple/Decor`, 969 pièces, 9 lumières, 2 émetteurs.
+    Repère local de l'île (x, z ; hauteurs depuis le sol du lieu, 36.2). 2 obélisques de 66 en (17 / 73, 396) dans l'axe de
+    l'escalier, 4 de 28, câbles lumineux entre eux et vers le sommet. Esplanade dégagée avec un soleil au sol (90, 450).
+    `Temple` : pyramide creuse (90, 576), terrasse à 6, porche à 6 colonnes, pyramidion flottant (`DecorSpin`,
+    `SpinDistance` 620), 2 gardiens de pierre avec une lance-grappin, sanctuaire et relique.
+    **Tombeau** : derrière la fresque de DROITE du sanctuaire (`FalseWall`, sans collision, fente lumineuse au ras du sol),
+    8 marches vers un sol à 1. Indice : pyramide marquée à droite sur le plan mural de la maison du gardien (éoliennes).
+    Volume `SecretZone_FirstHunterTomb` (`WorldId` AncientDesert, `SecretId` FirstHunterTomb) posé **sans le tag
+    `SecretZone`** à l'époque ; tag posé et récompense (1 250 pièces) branchée le 23/12/2026.
+    Contrôles : 0 face confondue (blocs parallèles) ; place libre 61 % (rayon 2,5), 54 % (rayon 4), 29 % (rayon 9) ; aucun
+    monstre ne peut apparaître dans le tombeau. Testé en Play (avatar max, 1 joueur), à valider : escalier, esplanade,
+    temple, tombeau aller-retour, tour de la terrasse, aller-retour au Belvédère, côtés est et ouest. Bande derrière la
+    terrasse (z > 612) trop étroite pour passer. Reliques et pyramidion : vitesses
+    exactes. Rendu vu **hors Studio** (pièces exportées puis rendues avec Blender, fenêtre de Studio réduite) : formes et
+    couleurs jugées, gardiens (coiffe, barbe) et soleil corrigés ; lumière, ombres et matières de Roblox pas encore vues.
+    Non testé : mobile, effets réduits. Monde : 6 009 pièces (~990 libres pour le parcours).
+  - **Désert, étape 4 : parcours hub → Désert (22/12/2026, version de place 282 ; avant : 280)** :
+    `Worlds/AncientDesert/Bridge` remplacé par `Parkour` (copie `assets/map-backups/AncientDesert_HubBridge.rbxm`, 125 pièces,
+    relue avec Lune). Même axe : `HubEnd` (125, 12.18, 325) → `IslandEnd` (200.2, 12.18, 531.7), 220 studs. `Gate` et
+    `Belvedere` gardés. 14 dalles fissurées `CrumbleTile` (tag `ParkourCrumble`, `Delay` 0,9 s, `Respawn` 2,5 s), dont 4 à la
+    suite à traverser en courant ; appuis sûrs bordés d'or avec deux petits obélisques (d 53 et d 165) ; 5 volumes
+    `Checkpoint0…4`. 177 pièces, 4 lumières ; monde : 6 061. `audit` : tous les sauts (4,5 à 8 studs) faisables en
+    marchant ; 3 faces confondues, anciennes, sur `Gate`.
+    Testé en Play via le MCP (avatar max, en marchant, 1 joueur), à valider : parcours entier en deux passages, sans chute ;
+    dalle qui tombe si on s'arrête puis revient ; chute → checkpoint 1 ; prime de 375 versée une fois ; portail refusé
+    avant, ouvert après, aller et retour ; message si la zone n'est pas débloquée. Formes vues dans Blender seulement
+    (Studio réduit). Non testé : sprint, mobile, effets réduits, plusieurs joueurs, sauvegarde réelle, chute aux checkpoints 2 et 3.
+  - **Désert, étape 5 : ciel, lumière, brume, animations (22/12/2026, version de place 287 ; avant : 282)**, effets
+    accentués à la demande du porteur :
+    `SkyConfig.WORLDS.AncientDesert` = lumière dorée, brume (`haze`), étalonnage (`grade`), sable au vent (`sandWind`) ; tout est
+    local au client et rendu au hub en repartant. Au-delà de `haze` ~1,5, le voile cache l'image du ciel.
+    Dans la map (aucune pièce déplacée) : 14 `Palm/Crown` et 2 `ShadeSail` (tag `DecorSway`), 8 `GlowCableLine` (tag
+    `EnergyLine`, enfants avec `Order`), cristaux `MaxBrightness` 4, `SandDrift` et poussière des dalles plus denses.
+    **Corrigé** : le tombeau était vert (lumière cyan sur grès orange). Les 18 lumières cyan éclairent maintenant en blanc bleuté
+    (`d8ecff`), les pièces restent cyan. Règle : jamais de lumière cyan pure sur du grès ou de l'or.
+    `ServerStorage.OldScriptCopies` : deux vieilles copies de `SkyConfig` / `SkyController` trouvées en double dans la place (elles
+    remplaçaient celles du dépôt), mises de côté, à supprimer avec l'accord du porteur.
+    Testé en Play via le MCP (1 joueur), à valider : captures de l'Oasis, du Temple, du tombeau, du Canyon ; rafales ; vent coupé
+    sous un toit et en effets réduits ; ~54 images/s dans Studio. Non testé : vrai mobile, plusieurs joueurs.
+    Images du ciel générées (`assets/skies/AncientDesert/`) et publiées sur le compte du porteur (`image_ids.json`).
+  - **Forêt enchantée refaite de zéro (22/12/2026, version de place 292)**, demande du porteur, d'après son image :
+    `tools/studio/build_forest.luau` (`buildGround()`, `clearTerrain()`, `separate()`, `audit()`), `build_forest_decor.luau`, puis
+    `build_forest_grass.luau`. Remplace les entrées « collines et décor des 4 îles » et « herbe animée » ci-dessus (l'ancienne
+    `Island` et `HillVegetation` sont supprimées ; copie relue avec Lune : `assets/map-backups/EnchantedForest_v2_loop_islands.rbxm`).
+    `Parkour`, `EntryPad` et `ReturnPortalSpot` sont gardés. Repère local (attribut `Island.Frame`) : z = distance depuis le bout du
+    parcours, x = à droite en arrivant.
+    **Lieux** : `Isle_Clearing` (0, 145) R 117 Y 12.2 ; `Isle_Ruins` (−195, 300) R 95 Y 24.2 ; `Isle_MotherTree` (15, 508) R 140
+    Y 36.2 ; `Isle_DarkWood` (300, 300) R 100 Y 4.2, à part ; `Islet_Shrine` (−290, 492) R 34 Y 30.2, sans monstres. 3 escaliers de
+    20 marches, 4 ponts-racines (64 à 83 studs). Arbre géant : salle, `SecretPainting` traversable, trappe, `SecretRoom` (sol Y 11,
+    zone secrète et `SecretSpawnPoint`), échelle. `Backdrop` hors de `Island` : 4 îlots lointains, 7 disques de brume, 16 émetteurs.
+    Monde : 7 301 pièces (budget indicatif 7 000), 58 lumières ; herbe ~8 500 cellules, enfoncée de 1,4 stud.
+    **Contrôles** : 81 blocs de falaise et de tronc resserrés, plus aucune face confondue entre eux ; hauteur libre ≥ 7,5 sur les
+    370 dalles, marches et tabliers, sauf 3 dalles en partie sous une lanterne ou une colonne posée au bord. Place libre pour un
+    monstre de rayon 9 : 53 / 31 / 37 / 46 %.
+    **Testé à pied en Play** (avatar max, 1 joueur), à valider : dalle d'arrivée → escaliers → Arbre-mère → tableau → trappe → secret
+    (+500) → échelle → les 4 ponts, sans saut ; chute dans le vide -> `EntryPad` ; 53 monstres sur 54 après 25 s ; ciel du hub rendu
+    au retour. ~38 images/s dans Studio (hub : 45 au même moment, fenêtre en arrière-plan). Non testé : parcours joué en entier, invite du
+    portail de retour, capture au grappin, mobile, plusieurs joueurs.
+    **Pièges** : une pièce `CanQuery = false` est invisible pour `GetPartBoundsInBox` (l'herbe poussait dans la mare) ;
+    `Terrain.GrassLength` n'est pas modifiable par un script du jeu ; un `Neon` clair devient blanc avec le `Bloom`.
+  - **Hub refait de zéro : « Port-Écaille » (22/12/2026, version de place 298)**, demande du porteur (« refais le hub de 0 surprend
+    moi »), testé via le MCP (1 joueur), **à valider**. Une ville sur le dos d'une tortue géante qui nage dans une mer de nuages.
+    Remplace tous les quartiers décrits plus haut (place, collines, îlots, arène des boss, `Surroundings`, `IsletBridges`).
+    Copie de l'ancien, relue avec Lune : `assets/map-backups/Hub_v1_quarters.rbxm` (Hub, Portals, Shops, Surroundings + terrain
+    `HubTerrain_corner_-90_-20_-52` ; tags dans `_BackupTags`).
+    **Outils** : `tools/studio/build_hub.luau` (tortue, écailles, pontons, grappin, nuages, `audit()`), puis
+    `build_hub_town.luau` (spawn, boutiques, portails, vie). Tout se reconstruit section par section. Ils demandent
+    `ServerStorage.HubKit` (grappins exposés, panneaux, émetteurs repris de l'ancien hub) : **ne pas le supprimer**. Lancement :
+    les mapper le temps du chantier dans `default.project.json` (`ServerStorage.HubTool` / `HubTown`), puis retirer.
+    **Plan** : écailles hexagonales (pas de 48) autour de (0, 60). Place Y 21,8 (7 écailles, `FirstHook` au centre) ; anneau 2
+    Y 17 (spawn au sud (0, 162), avenues est / ouest à gradins, 7 boutiques ouvertes et le mur des classements) ; anneau 3 Y 12,2
+    (portails, 4 hameaux, 2 étangs à cascade). Portails : à l'est Dimension, Forêt, Désert ; à l'ouest Ciel, Glace, Volcan,
+    du côté de leur monde. Belvédère sur le crâne (Y 38) par l'escalier de la nuque ; bases par la queue.
+    **Pontons** (`Hub.CONNECT` = raccords) : ceux des pattes arrière sont des courbes (`via`) qui suivent la patte et arrivent
+    dans l'axe du pont du monde (demande du porteur) ; `Pier_Dimension` va d'un trait jusqu'à (570, 12.3, −30).
+    **Yeux** (tag `TitanEye`, `Effects/TitanEye`) : suivent chaque joueur, clignent, se plissent de près.
+    5 747 pièces (ancien : ~10 100), 43 lumières.
+    **Contrôles** : 3 paires de faces confondues, sans gravité (poteau dans la carapace, une planche de la queue) ; à pied, avatar
+    max : spawn, place, 7 comptoirs, 6 portails, nuque et crâne, queue jusqu'à la promenade, pontons Forêt, Désert (début),
+    Dimension et Ciel jusqu'au pont du monde ; chute dans le vide -> spawn ; invites présentes ; aucune erreur de script.
+    Non testé : mobile, effets réduits, plusieurs joueurs, pontons Glace et Volcan, voyage par un portail, animation des yeux
+    vérifiée sur captures seulement.
+    **Retirés** : arène des boss (`BossSpawnPoint`), points `GrappleAnchor`, collines du hub (`Hub.HillVegetation`, source de
+    `build_base_hills.luau` : la reprendre dans la copie).
+    **Piège** : les `Veil` de `CloudSea` (1 000 studs) s'attrapaient à la souris dans Studio, la mer de nuages avait été
+    déplacée de 134 studs : ces pièces sont verrouillées.
+  - **Champs de bataille refaits (22/12/2026, version de place 300 ; dernière version avec les anciennes bases : 298, sauvegarde du hub)**, demande du porteur (« je te fais confiance ») :
+    `tools/studio/build_base.luau` réécrit (`build(1..8)`, `buildRidges()`, `buildHydra()`) ; ancien générateur : commit 2eb367b.
+    **Géométrie du combat inchangée** (route, 64 socles, ligne de défense, estrade, promenade, tags) : simulateur et code valables.
+    **Côté ennemi** : hydre de pierre à 8 têtes, une par voie (`Base<N>/HydraHead`, yeux à la couleur de la base, 3 formes de
+    cornes) ; les ennemis sortent de la gueule (Z −513). Cous et corps dans `Bases.Hydra` (sans collision, au-dessus du vide, jusqu'à
+    Z ~−725). Sol en 4 bandes, de l'herbe à la terre corrompue ; `Bases.Ridges` : 9 crêtes entre les voies, basses près des
+    socles, hautes vers les têtes. **Côté joueur** : fort à la couleur de la base (porte à toit, 2 bastions, atelier avec forge, grand
+    arbre), socles hexagonaux sertis d'or, cristal tenu par des griffes de grappin, garde-corps au sud de la promenade
+    (ouvert sur |X| < 9 devant le chemin du hub). Décors `Tier2`…`Tier8` refaits, libellés dans `BaseConfig.LEVEL_DECOR`.
+    Pièces : ~690 par base (dont ~130 de décors de niveau, non répliqués tant que la base ne les a pas), crêtes 952, hydre 307 ;
+    `Bases` : 7 375 pièces avec la végétation, 72 lumières (avant : ~3 270 instances au total) ; budget indicatif dépassé.
+    **Décor validé par le porteur le 22/12/2026.** Testé en Play via le MCP (1 joueur) : à pied avec l'avatar max (pont → base 5 → atelier → champ → gueule → retour,
+    promenade vers l'est) ; prise de la base 5, mécanicien, niveaux 1 à 8, 8 monstres posés, vague 1 et boss
+    gagnés ; ~59 images/s dans Studio. Relevé des faces : cas restants cachés (sous une pièce ou contre la voisine).
+    Non testé : plusieurs joueurs, mobile, vraie défaite (seul le masquage de l'estrade a été regardé), mode Infini.
+    **Astuce** : pour lancer un générateur sans toucher à `default.project.json`, le copier un moment dans
+    `assets/monsters/models/` (synchronisé dans `ServerStorage.MonsterModels`), `require(module:Clone())`, puis le supprimer.
 - Explorer : `Workspace.Map` → `Hub`, `BattleArena`, `Bases`, `Portals`, `Shops`, `Worlds`.
   Repères utiles aux systèmes futurs (emplacements, apparitions, lignes de défense) à taguer (`CollectionService`).
 - **La map construite à la main vit dans le fichier de place** (pas dans Rojo) : sauvegarder la place souvent et exporter

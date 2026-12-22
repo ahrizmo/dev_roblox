@@ -15,10 +15,11 @@ function MonsterLevelLogic.clampLevel(level: unknown): number
 end
 
 -- EXP gagnée par une capture (entier). multiplier : palier de l'île ; valeur absente ou invalide -> 1.
-function MonsterLevelLogic.captureXp(rarity: string, multiplier: unknown): number
+-- bonus : part en plus (capture parfaite, EconomyConfig.getPerfectBonus), 0 par défaut.
+function MonsterLevelLogic.captureXp(rarity: string, multiplier: unknown, bonus: number?): number
 	local base = MonsterLevelConfig.CAPTURE_XP[rarity] or MonsterLevelConfig.CAPTURE_XP.Common
 	local factor = if typeof(multiplier) == "number" and multiplier > 0 then multiplier else 1
-	return math.floor(base * factor + 0.5)
+	return math.floor(base * factor * (1 + (bonus or 0)) + 0.5)
 end
 
 -- EXP du niveau suivant (nil au niveau maximal)

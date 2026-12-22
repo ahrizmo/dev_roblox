@@ -51,7 +51,7 @@ local MISSIONS: { MissionDef } = {
 	mission("CaptureEpic1", "rarity", "CaptureRarity", 1, "Capturer 1 monstre Épique ou mieux", 600, "Epic"),
 	mission("Streak3", "streak", "Streak", 3, "Atteindre une série de 3 captures", 200),
 	mission("Streak6", "streak", "Streak", 6, "Atteindre une série de 6 captures", 450),
-	mission("Pull3", "pull", "Pull", 3, "Faire 3 invocations de grappin", 200),
+	mission("Pull3", "pull", "Pull", 3, "Faire 3 invocations", 200),
 	mission("Wave3", "wave", "Wave", 3, "Repousser 3 vagues au champ de bataille", 300),
 	mission("Upgrade1", "upgrade", "Upgrade", 1, "Améliorer un grappin", 250),
 }

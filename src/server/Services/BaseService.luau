@@ -368,7 +368,9 @@ local function collect(model: Model): Base?
 		warn(`[BaseService] base {lane} sans mécanicien (tag BaseMechanic)`)
 	end
 	-- Invite « Prendre cette base » sous l'arche d'entrée (repère invisible créé ici, au niveau de la promenade)
-	local sign = model:FindFirstChild("Sign", true)
+	-- L'enseigne de l'arche (Entrance) : celle de l'atelier s'appelle aussi « Sign »
+	local entrance = model:FindFirstChild("Entrance", true)
+	local sign = entrance and entrance:FindFirstChild("Sign")
 	if sign and sign:IsA("BasePart") then
 		local anchor = Instance.new("Part")
 		anchor.Name = "ClaimAnchor"
@@ -402,6 +404,31 @@ end
 function BaseService.laneOf(player: Player): number?
 	local base = baseOf[player]
 	return if base then base.lane else nil
+end
+
+-- Repère du tutoriel : son mécanicien, ou l'entrée de la base libre la plus proche s'il n'a pas de base
+function BaseService.getGuidePoint(player: Player): Vector3?
+	local own = baseOf[player]
+	if own then
+		return if own.mechanic then own.mechanic.Position else nil
+	end
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if root == nil or not root:IsA("BasePart") then
+		return nil
+	end
+	local best: Vector3? = nil
+	local bestDistance = math.huge
+	for _, base in bases do
+		local anchor = base.claimAnchor
+		if base.owner == nil and anchor then
+			local distance = (anchor.Position - root.Position).Magnitude
+			if distance < bestDistance then
+				best, bestDistance = anchor.Position, distance
+			end
+		end
+	end
+	return best
 end
 
 -- Renvoie l'état de sa base au joueur (après un changement fait ailleurs, ex. EXP du menu Test)

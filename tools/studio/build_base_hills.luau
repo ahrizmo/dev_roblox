@@ -133,7 +133,10 @@ end
 -- Gabarits pris dans la végétation du hub, rangés par sorte (Tree, Pine, Bush, Flowers, Boulder)
 local function samples(): { [string]: { Instance } }
 	local source = Workspace.Map.Hub:FindFirstChild("HillVegetation")
-	assert(source, "Workspace.Map.Hub.HillVegetation introuvable")
+	assert(
+		source,
+		"Hub.HillVegetation introuvable : retirée avec l'ancien hub, la reprendre dans assets/map-backups/Hub_v1_quarters.rbxm"
+	)
 	local out: { [string]: { Instance } } = {}
 	for _, child in source:GetChildren() do
 		local kind = string.gsub(child.Name, "%d+$", "")

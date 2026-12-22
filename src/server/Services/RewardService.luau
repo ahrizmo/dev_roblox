@@ -1,5 +1,5 @@
 --!strict
--- RewardService : récompense d'une capture réussie (pièces selon la rareté, la zone et la mutation + bonus de série), EXP de monstre (rareté et palier de l'île) et statistiques
+-- RewardService : récompense d'une capture réussie (pièces selon la rareté, la zone et la mutation + bonus de série et de capture parfaite), EXP de monstre (rareté et palier de l'île) et statistiques
 -- du joueur (captures totales, meilleure série, tutoriel terminé). Le bestiaire est géré par BestiaryService.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -11,12 +11,13 @@ local DataService = require(script.Parent.DataService)
 local EconomyConfig = require(ReplicatedStorage.Shared.Config.EconomyConfig)
 local MonsterLevelLogic = require(ReplicatedStorage.Shared.Modules.MonsterLevelLogic)
 local MutationLogic = require(ReplicatedStorage.Shared.Modules.MutationLogic)
+local PetService = require(script.Parent.PetService)
 
 local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 
 local RewardService = {}
 
-local function onCaptured(player: Player, target: Model, streak: number)
+local function onCaptured(player: Player, target: Model, streak: number, perfectStreak: number)
 	local data = DataService.get(player)
 	if data == nil then
 		return
@@ -29,10 +30,19 @@ local function onCaptured(player: Player, target: Model, streak: number)
 		rarityId,
 		streak,
 		ZoneConfig.getCoinMultiplier(zoneId)
-			* MutationLogic.coinMultiplier(target:GetAttribute(Constants.TARGET_ATTRIBUTES.MUTATION))
+			* MutationLogic.coinMultiplier(target:GetAttribute(Constants.TARGET_ATTRIBUTES.MUTATION)),
+		perfectStreak
 	)
 
-	local xp = MonsterLevelLogic.captureXp(rarityId, target:GetAttribute(Constants.TARGET_ATTRIBUTES.XP_MULTIPLIER))
+	local xp = MonsterLevelLogic.captureXp(
+		rarityId,
+		target:GetAttribute(Constants.TARGET_ATTRIBUTES.XP_MULTIPLIER),
+		EconomyConfig.getPerfectBonus(perfectStreak)
+	)
+
+	-- Petit bonus du familier actif (pièces ou EXP), après tous les autres
+	reward = PetService.applyBonus(player, "Coins", reward)
+	xp = PetService.applyBonus(player, "MonsterXp", xp)
 
 	data.totalCaptures += 1
 	data.monsterXp += xp
@@ -46,6 +56,9 @@ local function onCaptured(player: Player, target: Model, streak: number)
 	local label = if typeof(name) == "string" then `Capture : {name}` else "Capture"
 	if streak >= 2 then
 		label ..= ` (série x{streak})`
+	end
+	if perfectStreak >= 1 then
+		label ..= " · parfaite"
 	end
 	label ..= ` · +{xp} EXP`
 	CurrencyService.add(player, reward, label)

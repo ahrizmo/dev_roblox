@@ -1,6 +1,10 @@
 --!strict
 -- HubDecorController : anime localement le décor de la map faite à la main (Workspace.Map), sans rien répliquer.
 -- - DecorSpin : rotation lente autour du pivot (SpinSpeed en °/s) et flottement (BobHeight, BobSpeed en tours/s).
+--   SpinDistance (facultatif) : visible et animé de plus loin que le reste (grande éolienne), sauf en effets réduits.
+-- - DecorSway : palmes, toiles… bercées par le vent (SwayAngle, SwaySpeed) ; la vague traverse le décor.
+-- - TitanEye : œil de la tortue géante, il suit le joueur et cligne (Effects/TitanEye).
+-- - EnergyLine : une impulsion claire parcourt un câble lumineux, morceau par morceau (Order, Speed).
 -- - SummonCircle : à l'approche du cercle d'invocation, il pulse, une lumière s'allume et des étincelles montent.
 -- - GrappleDisplay : en s'approchant d'un grappin exposé, ses stats (niveau 1) s'affichent. Lecture seule.
 -- - EquippedGrappleShowcase : la vitrine montre le grappin équipé du joueur (copie locale d'un grappin exposé).
@@ -34,6 +38,7 @@ local QualityManager = require(script.Parent.Parent.Effects.QualityManager)
 local RarityConfig = require(ReplicatedStorage.Shared.Config.RarityConfig)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Theme = require(script.Parent.Parent.UI.Theme)
+local TitanEye = require(script.Parent.Parent.Effects.TitanEye)
 
 local HubDecorController = {}
 
@@ -64,8 +69,30 @@ local FIREWORK_COLORS = {
 
 local player = Players.LocalPlayer
 
-type Spinner = { model: PVInstance, base: CFrame, speed: number, bob: number, bobSpeed: number, phase: number }
+type Spinner = {
+	model: PVInstance,
+	base: CFrame,
+	speed: number,
+	bob: number,
+	bobSpeed: number,
+	farDistance: number, -- 0 = distance d'animation habituelle
+	phase: number,
+}
 local spinners: { [Instance]: Spinner } = {}
+
+type Sway = { model: Model, base: CFrame, angle: number, speed: number, phase: number }
+local sways: { [Instance]: Sway } = {}
+
+type EnergyLine = {
+	parts: { BasePart },
+	sizes: { Vector3 },
+	color: Color3,
+	center: Vector3,
+	speed: number,
+	lit: number,
+	light: PointLight,
+}
+local energyLines: { [Instance]: EnergyLine } = {}
 
 type StatsCard = { model: Model, gui: BillboardGui, refresh: () -> () }
 local cards: { [Instance]: StatsCard } = {}
@@ -189,6 +216,7 @@ local function addSpinner(instance: Instance, base: CFrame?)
 		speed = math.rad(num(instance:GetAttribute("SpinSpeed"), 0)),
 		bob = num(instance:GetAttribute("BobHeight"), 0),
 		bobSpeed = num(instance:GetAttribute("BobSpeed"), 0) * 2 * math.pi,
+		farDistance = num(instance:GetAttribute("SpinDistance"), 0),
 		phase = math.random() * 2 * math.pi, -- pour que deux objets voisins ne bougent pas en même temps
 	}
 end
@@ -210,11 +238,130 @@ local function updateSpinners()
 			spinners[instance] = nil
 			continue
 		end
-		if (spinner.base.Position - eye).Magnitude > maxDistance then
+		local distance = if not QualityManager.isLow() then math.max(maxDistance, spinner.farDistance) else maxDistance
+		if (spinner.base.Position - eye).Magnitude > distance then
 			continue
 		end
 		local lift = if spinner.bob > 0 then math.sin(t * spinner.bobSpeed + spinner.phase) * spinner.bob else 0
 		spinner.model:PivotTo(spinner.base * CFrame.new(0, lift, 0) * CFrame.Angles(0, t * spinner.speed, 0))
+	end
+end
+
+-- Vent et câbles lumineux ------------------------------------------------------------------------------------
+
+local SWAY_WAVE = 0.03 -- rad par stud : décalage entre deux objets voisins, comme une rafale qui passe
+local ENERGY_GAP = 6 -- morceaux « vides » entre deux passages de l'impulsion
+local ENERGY_COLOR = Color3.fromRGB(255, 255, 255)
+local ENERGY_TAIL = 3 -- morceaux éclairés, de la tête (large et blanche) à la queue
+local ENERGY_SWELL = 1.4 -- la tête est plus épaisse de 140 %
+
+local function addSway(instance: Instance)
+	if not instance:IsA("Model") or sways[instance] then
+		return
+	end
+	if whenPartsArrive(instance, addSway) then
+		return
+	end
+	local base = instance:GetPivot()
+	sways[instance] = {
+		model = instance,
+		base = base,
+		angle = math.rad(num(instance:GetAttribute("SwayAngle"), 2)),
+		speed = num(instance:GetAttribute("SwaySpeed"), 0.2) * 2 * math.pi,
+		phase = (base.Position.X + base.Position.Z) * SWAY_WAVE,
+	}
+end
+
+local function updateSways()
+	local camera = Workspace.CurrentCamera
+	if camera == nil then
+		return
+	end
+	local eye = camera.CFrame.Position
+	local maxDistance = QualityManager.getAnimationDistance()
+	local t = os.clock()
+	for instance, sway in sways do
+		if instance.Parent == nil then
+			sways[instance] = nil
+		elseif (sway.base.Position - eye).Magnitude <= maxDistance then
+			local a = t * sway.speed + sway.phase
+			-- Deux rythmes mélangés : le vent n'est jamais régulier
+			local pitch = (math.sin(a) * 0.7 + math.sin(a * 2.3) * 0.3) * sway.angle
+			local roll = math.sin(a * 0.8 + 1.3) * sway.angle * 0.6
+			sway.model:PivotTo(sway.base * CFrame.Angles(pitch, 0, roll))
+		end
+	end
+end
+
+local function addEnergyLine(instance: Instance)
+	if not instance:IsA("Model") or energyLines[instance] then
+		return
+	end
+	if whenPartsArrive(instance, addEnergyLine) then
+		return
+	end
+	local parts: { BasePart } = {}
+	for _, child in instance:GetChildren() do
+		if child:IsA("BasePart") then
+			table.insert(parts, child)
+		end
+	end
+	if #parts == 0 then
+		return
+	end
+	table.sort(parts, function(a: BasePart, b: BasePart): boolean
+		return num(a:GetAttribute("Order"), 0) < num(b:GetAttribute("Order"), 0)
+	end)
+	local sizes: { Vector3 } = {}
+	for _, part in parts do
+		table.insert(sizes, part.Size)
+	end
+	local light = Instance.new("PointLight") -- suit la tête de l'impulsion
+	light.Name = "EnergyLight"
+	light.Color = parts[1].Color
+	light.Range = 18
+	light.Brightness = 2.5
+	light.Shadows = false
+	energyLines[instance] = {
+		parts = parts,
+		sizes = sizes,
+		light = light,
+		color = parts[1].Color,
+		center = parts[math.ceil(#parts / 2)].Position,
+		speed = num(instance:GetAttribute("Speed"), 9),
+		lit = 0,
+	}
+end
+
+local function updateEnergyLines()
+	local camera = Workspace.CurrentCamera
+	if camera == nil then
+		return
+	end
+	local eye = camera.CFrame.Position
+	local maxDistance = QualityManager.getAnimationDistance()
+	for instance, energy in energyLines do
+		if instance.Parent == nil then
+			energyLines[instance] = nil
+			continue
+		end
+		local lit = 0 -- trop loin : câble au repos
+		if (energy.center - eye).Magnitude <= maxDistance then
+			lit = math.floor(os.clock() * energy.speed) % (#energy.parts + ENERGY_GAP) + 1
+		end
+		if lit ~= energy.lit then
+			for i, part in energy.parts do
+				-- 1 sur la tête, puis dégradé vers la queue, 0 ailleurs
+				local behind = lit - i
+				local glow = if lit > 0 and behind >= 0 and behind < ENERGY_TAIL then 1 - behind / ENERGY_TAIL else 0
+				local size = energy.sizes[i]
+				local width = size.X * (1 + ENERGY_SWELL * glow)
+				part.Color = energy.color:Lerp(ENERGY_COLOR, glow)
+				part.Size = Vector3.new(width, width, size.Z)
+			end
+			energy.light.Parent = energy.parts[lit]
+			energy.lit = lit
+		end
 	end
 end
 
@@ -1256,6 +1403,9 @@ function HubDecorController.start()
 	watchTag(TAGS.DECOR_SPIN, function(instance)
 		addSpinner(instance)
 	end, removeSpinner)
+	watchTag(TAGS.DECOR_SWAY, addSway)
+	watchTag(TAGS.TITAN_EYE, TitanEye.add, TitanEye.remove)
+	watchTag(TAGS.ENERGY_LINE, addEnergyLine)
 	watchTag(TAGS.GRAPPLE_DISPLAY, addDisplay, removeDisplay)
 	watchTag(TAGS.SUMMON_CIRCLE, addCircle)
 	watchTag(TAGS.EQUIPPED_GRAPPLE_SHOWCASE, refreshShowcase)
@@ -1279,8 +1429,11 @@ function HubDecorController.start()
 	end)
 	player:GetAttributeChangedSignal(Constants.ATTRIBUTES.GRAPPLE_LEVEL):Connect(refreshAllShowcases)
 
-	RunService.RenderStepped:Connect(function()
+	RunService.RenderStepped:Connect(function(dt)
+		TitanEye.update(dt)
 		updateSpinners()
+		updateSways()
+		updateEnergyLines()
 		updateCirclePulse()
 		updatePistons()
 		updateMarquees()

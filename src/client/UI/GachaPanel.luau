@@ -1,6 +1,6 @@
 --!strict
 -- GachaPanel : contenu de la fenêtre « Invocation » (gacha gratuit).
--- Affiche AVANT tout tirage : prix, probabilité exacte de chaque grappin (GachaLogic.odds, la même fonction que
+-- Affiche AVANT tout tirage : prix, probabilité exacte de chaque objet (GachaLogic.odds, la même fonction que
 -- le serveur), compteur de pity, règle des doublons et échange de fragments (alternative sans hasard).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -8,9 +8,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local EconomyConfig = require(ReplicatedStorage.Shared.Config.EconomyConfig)
 local GachaConfig = require(ReplicatedStorage.Shared.Config.GachaConfig)
 local GachaLogic = require(ReplicatedStorage.Shared.Modules.GachaLogic)
-local GrappleConfig = require(ReplicatedStorage.Shared.Config.GrappleConfig)
 local ModelPreview = require(script.Parent.ModelPreview)
 local RarityConfig = require(ReplicatedStorage.Shared.Config.RarityConfig)
+local SummonCatalog = require(ReplicatedStorage.Shared.Modules.SummonCatalog)
 local Theme = require(script.Parent.Theme)
 local Window = require(script.Parent.Window)
 
@@ -23,14 +23,22 @@ export type GachaState = {
 export type Actions = {
 	refresh: () -> (),
 	pull: (bannerId: string, count: number, free: boolean) -> (),
-	exchange: (grappleId: string) -> (),
+	exchange: (id: string) -> (),
 }
 
 export type Result = { id: string, isNew: boolean, fragments: number }
 
 local GachaPanel = {}
 
+local selectedBanner = GachaConfig.DEFAULT_BANNER -- œuf affiché
 local selectedChoice = "" -- option choisie, gardée tant que le jeu est ouvert ("" = pas encore choisie)
+
+-- Œuf à afficher à la prochaine ouverture (boutons « Invoquer » de la fenêtre Compagnons).
+function GachaPanel.selectBanner(bannerId: string)
+	if GachaConfig.BANNERS[bannerId] then
+		selectedBanner = bannerId
+	end
+end
 
 local function percent(p: number): string
 	local text = string.format("%.2f", p * 100):gsub("0+$", ""):gsub("%.$", "")
@@ -50,19 +58,33 @@ end
 function GachaPanel.render(
 	container: Instance,
 	state: GachaState,
-	owned: { [string]: { level: number } },
+	owned: { [string]: boolean },
 	fragments: number,
 	coins: number,
 	actions: Actions
 )
-	local banner = GachaConfig.BANNERS[GachaConfig.DEFAULT_BANNER]
+	local banner = GachaConfig.BANNERS[selectedBanner]
 	local pity = state.pity[banner.id] or 0
 	local odds = GachaLogic.odds(banner, pity)
 	local guaranteed = GachaLogic.isPityDraw(banner, pity)
 
+	local tabs: { Window.Button } = {}
+	for _, id in GachaConfig.BANNER_ORDER do
+		table.insert(tabs, {
+			text = `{if GachaConfig.BANNERS[id].kind == "Mount" then "🏇" else "🐾"} {GachaConfig.BANNERS[id].displayName}`,
+			enabled = true,
+			color = if id == banner.id then Theme.COLORS.BLUE else Theme.COLORS.PANEL_DARK,
+			onClick = function()
+				selectedBanner = id
+				actions.refresh()
+			end,
+		})
+	end
+	Window.buttonRow(container, tabs)
+
 	local heading = Window.label(
 		container,
-		`Invoque de nouveaux grappins ! Payé uniquement en {EconomyConfig.CURRENCY_NAME} gagnées en jeu.`,
+		`Invoque des {if banner.kind == "Mount" then "montures" else "familiers"} ! Payé uniquement en {EconomyConfig.CURRENCY_NAME} gagnées en jeu.`,
 		17,
 		nil,
 		true
@@ -128,6 +150,12 @@ function GachaPanel.render(
 				end,
 			},
 		}
+	if not banner.freeDaily then
+		table.remove(choices, 1) -- le tirage gratuit du jour est réservé à l'œuf de familier
+		if selectedChoice == "free" then
+			selectedChoice = "one"
+		end
+	end
 	if selectedChoice == "" then
 		selectedChoice = if freeReady then "free" else "one"
 	end
@@ -179,7 +207,7 @@ function GachaPanel.render(
 			price.Position = UDim2.fromOffset(68, 36)
 			price.ZIndex = 2
 		else
-			local note = Window.label(button, choice.note, 18, Theme.COLORS.ACCENT, true)
+			local note = Window.label(button, choice.note, 16, Theme.COLORS.ACCENT, true)
 			note.Position = UDim2.fromOffset(80, 40)
 			note.Size = UDim2.new(1, -90, 0, 26)
 			note.ZIndex = 2
@@ -224,20 +252,27 @@ function GachaPanel.render(
 	Window.section(container, "Probabilités exactes du prochain tirage")
 	Window.info(
 		container,
-		`Doublon = fragments, à échanger contre le grappin de ton choix. Tes fragments : <b>{fragments}</b>`
+		`Doublon = fragments, à échanger contre l'objet de ton choix. Tes fragments : <b>{fragments}</b>`
 	)
-	local grid = Window.grid(container, 150)
+	local grid = Window.grid(container, 172)
 	for order, item in banner.items do
-		local base = GrappleConfig.GRAPPLES[item.id]
+		local base = SummonCatalog.get(item.id) :: SummonCatalog.Entry -- vérifié au démarrage (GachaService)
 		local rarity = RarityConfig.get(item.rarity)
-		local isOwned = owned[item.id] ~= nil
-		local card = Window.card(grid, rarity.color, 150)
+		local isOwned = owned[item.id] == true
+		local card = Window.card(grid, rarity.color, 172)
 		card.LayoutOrder = order
-		Window.label(card, `{base.displayName}{if isOwned then " ✓" else ""}`, 16, Window.COLOR_TEXT, true)
+		Window.label(
+			card,
+			`{base.icon} {base.displayName}{if isOwned then " ✓" else ""}`,
+			16,
+			Window.COLOR_TEXT,
+			true
+		)
+		Window.label(card, base.effect, 13, Theme.COLORS.ACCENT)
 		Window.label(card, `{rarity.displayName} · <b>{percent(odds[item.id])}</b>`, 14, rarity.color)
 		Window.label(
 			card,
-			`Doublon : +{GachaConfig.DUPLICATE_FRAGMENTS[item.rarity] or 0} fragments`,
+			`Doublon : +{GachaConfig.getDuplicateFragments(banner, item.rarity)} fragments`,
 			13,
 			Window.COLOR_MUTED
 		)
@@ -258,10 +293,13 @@ end
 -- Affiche les résultats d'un tirage (dans la fenêtre déjà ouverte), du plus rare au plus commun.
 function GachaPanel.renderResults(container: Instance, results: { Result }, onBack: () -> ())
 	Window.section(container, "Résultats")
+	local function entry(id: string): SummonCatalog.Entry
+		return SummonCatalog.get(id) :: SummonCatalog.Entry
+	end
 	local sorted = table.clone(results)
 	table.sort(sorted, function(a: Result, b: Result)
-		local ra = RarityConfig.get(GrappleConfig.GRAPPLES[a.id].rarity).order
-		local rb = RarityConfig.get(GrappleConfig.GRAPPLES[b.id].rarity).order
+		local ra = RarityConfig.get(entry(a.id).rarity).order
+		local rb = RarityConfig.get(entry(b.id).rarity).order
 		if ra ~= rb then
 			return ra > rb
 		end
@@ -269,7 +307,7 @@ function GachaPanel.renderResults(container: Instance, results: { Result }, onBa
 	end)
 	local grid = Window.grid(container, 110)
 	for order, result in sorted do
-		local base = GrappleConfig.GRAPPLES[result.id]
+		local base = entry(result.id)
 		local rarity = RarityConfig.get(base.rarity)
 		-- L'aperçu 3D est posé par-dessus la carte (dedans, sa mise en liste le décalerait)
 		local holder = Instance.new("Frame")
@@ -278,7 +316,9 @@ function GachaPanel.renderResults(container: Instance, results: { Result }, onBa
 		holder.Parent = grid
 		local card = Window.card(holder, rarity.color, 110)
 		card.Size = UDim2.fromScale(1, 1)
-		ModelPreview.grappleThumb(holder, result.id, 72, 34)
+		local icon = Theme.icon(holder, base.icon, 56)
+		icon.AnchorPoint = Vector2.new(1, 0.5)
+		icon.Position = UDim2.new(1, -12, 0.5, 0)
 		Window.label(card, base.displayName, 16, Window.COLOR_TEXT, true)
 		Window.label(card, rarity.displayName, 14, rarity.color, true)
 		Window.label(

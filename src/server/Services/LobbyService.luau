@@ -167,16 +167,17 @@ local function travelToZone(player: Player, zoneId: unknown, portal: Instance?)
 	if arrival == nil or not canTravel(player) then
 		return
 	end
+	-- Zone verrouillée : le portail tente le déblocage (mêmes conditions que le panneau de la zone).
+	-- Avant le parcours : celui d'une zone verrouillée ne compte pas (ParkourService), il faut pouvoir l'ouvrir d'abord.
+	if not ZoneService.tryUnlock(player, zone) then
+		return
+	end
 	if not ParkourService.isPortalOpen(player, zone.id) then
 		progressEvent:FireClient(
 			player,
 			"Notice",
 			`🔒 Termine le parcours vers {zone.displayName} pour débloquer ce portail.`
 		)
-		return
-	end
-	-- Zone verrouillée : le portail tente le déblocage (mêmes conditions que le panneau de la zone)
-	if not ZoneService.tryUnlock(player, zone) then
 		return
 	end
 	teleport(player, arrival, lookAt)
@@ -345,24 +346,37 @@ local function setupWorldPortals()
 		local folder = if world and worlds then worlds:FindFirstChild(world.folder) else nil
 		local island = folder and folder:FindFirstChild("Island")
 		if island and island:IsA("Model") then
-			local frame, size = island:GetBoundingBox()
-			table.insert(worldBounds, { zone = zone, frame = frame, halfSize = size / 2 })
+			-- Une emprise par île (Isle_ / Islet_) : la boîte d'un monde entier déborderait sur le monde voisin
+			local isles: { Model } = {}
+			for _, child in island:GetChildren() do
+				if child:IsA("Model") and string.match(child.Name, "^Isle") then
+					table.insert(isles, child)
+				end
+			end
+			for _, isle in if #isles > 0 then isles else { island } do
+				local frame, size = isle:GetBoundingBox()
+				table.insert(worldBounds, { zone = zone, frame = frame, halfSize = size / 2 })
+			end
 		end
 	end
 end
 
 -- Monde (nouvelle map) dont l'emprise contient cette position (à l'horizontale), ou nil.
+-- Si deux emprises se chevauchent, on garde celle dont on est le plus au centre.
 local function worldAt(position: Vector3): ZoneConfig.ZoneDef?
+	local best: ZoneConfig.ZoneDef? = nil
+	local bestRatio = 1
 	for _, bounds in worldBounds do
 		local localPosition = bounds.frame:PointToObjectSpace(position)
-		if
-			math.abs(localPosition.X) <= bounds.halfSize.X + WORLD_BOUNDS_MARGIN
-			and math.abs(localPosition.Z) <= bounds.halfSize.Z + WORLD_BOUNDS_MARGIN
-		then
-			return bounds.zone
+		local ratio = math.max(
+			math.abs(localPosition.X) / (bounds.halfSize.X + WORLD_BOUNDS_MARGIN),
+			math.abs(localPosition.Z) / (bounds.halfSize.Z + WORLD_BOUNDS_MARGIN)
+		)
+		if ratio <= bestRatio then
+			best, bestRatio = bounds.zone, ratio
 		end
 	end
-	return nil
+	return best
 end
 
 -- Chute dans le vide : retour sur la dalle d'entrée du dernier monde visité, sinon au spawn du hub.

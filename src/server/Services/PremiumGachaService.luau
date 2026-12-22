@@ -17,6 +17,7 @@ local PremiumConfig = require(ReplicatedStorage.Shared.Config.PremiumConfig)
 local PurchaseService = require(script.Parent.PurchaseService)
 local RateLimiter = require(ReplicatedStorage.Shared.Modules.RateLimiter)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local ShopLogic = require(ReplicatedStorage.Shared.Modules.ShopLogic)
 local Types = require(ReplicatedStorage.Shared.Types)
 
 type Policy = {
@@ -159,23 +160,30 @@ local function onPull(player: Player, bannerId: unknown, count: unknown)
 	premiumResult:FireClient(player, results)
 end
 
-local function onBuy(player: Player, styleId: unknown)
+-- `shownPrice` : prix affiché au joueur. Il ne sert qu'à refuser un achat plus cher que prévu (offre de la semaine
+-- terminée entre-temps) ; le prix débité est toujours celui calculé ici.
+local function onBuy(player: Player, styleId: unknown, shownPrice: unknown)
 	if not limiter:allow(player) or typeof(styleId) ~= "string" or #styleId > 32 then
 		return
 	end
-	local style = PremiumConfig.STYLES[styleId]
+	local price = ShopLogic.priceOf(styleId, os.time())
 	local data = DataService.get(player)
-	if style == nil or data == nil or data.styles[styleId] then
+	if price == nil or data == nil or data.styles[styleId] or typeof(shownPrice) ~= "number" then
+		return
+	end
+	if not (shownPrice >= price) then -- refuse aussi NaN
+		progressEvent:FireClient(player, "Notice", "L'offre est terminée : le prix a changé.")
+		publish(player, data)
 		return
 	end
 	if purchasePending(player) then
 		return
 	end
-	if data.stars < style.directPrice then
+	if data.stars < price then
 		progressEvent:FireClient(player, "Notice", `Pas assez de {PremiumConfig.CURRENCY_NAME}.`)
 		return
 	end
-	data.stars -= style.directPrice
+	data.stars -= price
 	data.styles[styleId] = true
 	DataService.markDirty(player)
 	publish(player, data)

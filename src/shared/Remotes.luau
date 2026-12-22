@@ -22,11 +22,16 @@ export type EventName =
 	| "ProgressEvent" -- serveur -> joueur : (kind: string, ...) notifications (Discovered, Upgraded, ZoneUnlocked…)
 	| "RequestEquipGrapple" -- client -> serveur : (grappleId: string)
 	| "RequestUpgradeGrapple" -- client -> serveur : (grappleId: string)
+	| "RequestGrappleBuy" -- client -> serveur : (grappleId: string) achat en pièces, sans hasard
 	| "RequestGachaPull" -- client -> serveur : (bannerId: string, count: 1 | 10, free: boolean)
-	| "RequestFragmentExchange" -- client -> serveur : (grappleId: string)
+	| "RequestFragmentExchange" -- client -> serveur : (grappleId: string) grappin contre des fragments
+	| "RequestSummonExchange" -- client -> serveur : (id: string) familier ou monture contre des fragments
+	| "RequestEquipPet" -- client -> serveur : (petId: string) "" = ranger le familier
+	| "RequestEquipMount" -- client -> serveur : (mountId: string) "" = aucune monture
+	| "RequestRide" -- client -> serveur : (wants: boolean) monter / descendre
 	| "GachaResult" -- serveur -> joueur : (results: { { id: string, isNew: boolean, fragments: number } })
 	| "RequestPremiumPull" -- client -> serveur : (bannerId: string, count: 1 | 10) payé en Étoiles
-	| "RequestStyleBuy" -- client -> serveur : (styleId: string) achat direct, sans hasard
+	| "RequestStyleBuy" -- client -> serveur : (styleId: string, price: number affiché) achat direct, sans hasard
 	| "RequestEquipStyle" -- client -> serveur : (styleId: string) "" = aucun style
 	| "PremiumResult" -- serveur -> joueur : (results: { { id: string, isNew: boolean, refund: number } })
 	| "RequestSaveSetting" -- client -> serveur : (key: string, value: number | string | boolean)
@@ -65,7 +70,8 @@ export type CaptureEventKind =
 	| "QteResult" -- (promptId: number, success: boolean)
 	| "QtePerfect" -- () QTE de résistance sans erreur : bonus combo
 	| "FinalFailed" -- () QTE final raté : la jauge retombe
-	| "Ended" -- (result: "Captured" | "Escaped" | "Cancelled", displayName: string, rarity: string, streak: number)
+	| "Ended" -- (result: "Captured" | "Escaped" | "Cancelled", displayName: string, rarity: string, streak: number,
+-- perfectStreak: number) perfectStreak = captures parfaites d'affilée, 0 = pas parfaite
 
 export type CaptureStartInfo = {
 	displayName: string,
@@ -169,8 +175,13 @@ local EVENT_NAMES: { EventName } = {
 	"ProgressEvent",
 	"RequestEquipGrapple",
 	"RequestUpgradeGrapple",
+	"RequestGrappleBuy",
 	"RequestGachaPull",
 	"RequestFragmentExchange",
+	"RequestSummonExchange",
+	"RequestEquipPet",
+	"RequestEquipMount",
+	"RequestRide",
 	"GachaResult",
 	"RequestPremiumPull",
 	"RequestStyleBuy",

@@ -24,6 +24,7 @@ local SHAPES: { [MonsterConfig.PartShape]: Enum.PartType } = {
 }
 local STONE = Color3.fromRGB(112, 112, 150)
 local FIELD_OF_VIEW = 30
+local SILHOUETTE = Color3.fromRGB(8, 10, 24) -- monstre pas encore découvert
 
 local cache: { [string]: ViewportFrame } = {}
 
@@ -159,13 +160,26 @@ local function attach(key: string, parent: Instance, viewport: ViewportFrame): V
 	return viewport
 end
 
--- Monstre en blocs (MonsterConfig), sur un socle si `glow` est donné. hidden : silhouette noire (pas encore découvert).
+local function blacken(model: Model)
+	for _, instance in model:GetDescendants() do
+		if instance:IsA("MeshPart") then
+			instance.TextureID = ""
+			instance.Color = SILHOUETTE
+			instance.Material = Enum.Material.SmoothPlastic
+		end
+	end
+end
+
+-- Monstre : maillages texturés publiés par le serveur (ReplicatedStorage.MonsterPreviews), sinon blocs de MonsterConfig
+-- (monstre sans maillages, ou pas encore chargés). Sur un socle si `glow` est donné. hidden : silhouette noire (pas encore découvert).
 function ModelPreview.monster(parent: Instance, monsterId: string, hidden: boolean, glow: Color3?): ViewportFrame?
 	local def = MonsterConfig.get(monsterId)
 	if def == nil then
 		return nil
 	end
-	local key = `monster:{monsterId}:{glow ~= nil}:{hidden}`
+	local folder = ReplicatedStorage:FindFirstChild(Constants.MONSTER_PREVIEWS)
+	local source = folder and folder:FindFirstChild(monsterId)
+	local key = `monster:{monsterId}:{glow ~= nil}:{hidden}:{source ~= nil}`
 	local viewport = cache[key]
 	if viewport then
 		viewport.Parent = parent
@@ -173,13 +187,19 @@ function ModelPreview.monster(parent: Instance, monsterId: string, hidden: boole
 		local world = Instance.new("WorldModel")
 		local model = Instance.new("Model")
 		model.Parent = world
-		for _, block in def.parts do
+		if source then
+			copyParts(source, model)
+			if hidden then
+				blacken(model)
+			end
+		end
+		for _, block in if source then {} else def.parts do
 			local p = part(
 				model,
 				SHAPES[block.shape],
 				block.size,
 				block.offset,
-				if hidden then Color3.fromRGB(8, 10, 24) else block.color,
+				if hidden then SILHOUETTE else block.color,
 				if hidden then Enum.Material.SmoothPlastic else block.material
 			)
 			p.Transparency = block.transparency

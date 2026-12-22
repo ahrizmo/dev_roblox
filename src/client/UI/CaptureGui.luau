@@ -7,6 +7,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
+local EconomyConfig = require(ReplicatedStorage.Shared.Config.EconomyConfig)
 local RarityConfig = require(ReplicatedStorage.Shared.Config.RarityConfig)
 local Theme = require(script.Parent.Theme)
 
@@ -504,7 +505,7 @@ function CaptureGui.showTutorial(text: string, duration: number)
 	end)
 end
 
-function CaptureGui.hide(result: string, displayName: string, rarityId: string, streak: number)
+function CaptureGui.hide(result: string, displayName: string, rarityId: string, streak: number, perfectStreak: number)
 	local e = elements
 	if e == nil then
 		return
@@ -520,11 +521,18 @@ function CaptureGui.hide(result: string, displayName: string, rarityId: string, 
 	local rarity = RarityConfig.get(rarityId)
 	local captured = result == "Captured"
 	local text = if captured then `Capturé : {displayName} !` else `{displayName} s'est échappé…`
+	local lines = 1
+	if captured and perfectStreak >= 1 then
+		local percent = math.round(EconomyConfig.getPerfectBonus(perfectStreak) * 100)
+		text ..= `\nCapture parfaite ! +{percent} %`
+		lines += 1
+	end
 	if captured and streak >= 2 then
 		text ..= `\nSérie x{streak} !`
+		lines += 1
 	end
 	e.banner.Text = text
-	e.banner.Size = UDim2.new(0.6, 0, 0, if captured and streak >= 2 then 110 else 70)
+	e.banner.Size = UDim2.new(0.6, 0, 0, 30 + 40 * lines)
 	e.banner.TextColor3 = if captured then Theme.readable(rarity.color) else COLOR_FAIL
 	e.banner.TextTransparency = 0
 	e.bannerStroke.Transparency = 0

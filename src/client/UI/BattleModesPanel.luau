@@ -1,5 +1,5 @@
 --!strict
--- BattleModesPanel : fenêtre du bouton « Combat », choix du mode du champ de bataille (Campagne / Infini) :
+-- BattleModesPanel : fenêtre du bouton « Combat » (aussi ouverte en arrivant à sa base), choix du mode du champ de bataille (Campagne / Infini) :
 -- deux grandes cartes illustrées.
 -- Les boutons ne font que demander : le serveur vérifie la base du joueur et décide.
 
@@ -119,7 +119,7 @@ local function modeCard(row: Instance, index: number, mode: Mode, state: Remotes
 	button.TextSize = 25
 end
 
-function BattleModesPanel.render(container: Instance, state: Remotes.BattleState, actions: Actions)
+function BattleModesPanel.render(container: Instance, state: Remotes.BattleState, hasBase: boolean, actions: Actions)
 	local heading = Window.label(container, "Choisis ton mode de jeu", 20, nil, true)
 	heading.TextXAlignment = Enum.TextXAlignment.Center
 
@@ -159,7 +159,7 @@ function BattleModesPanel.render(container: Instance, state: Remotes.BattleState
 			color = Theme.COLORS.RED,
 			onClick = actions.leave,
 		})
-	else
+	elseif not hasBase then
 		Window.info(container, "Il te faut une base : prends-en une libre sous son arche, au nord du hub.")
 	end
 end

@@ -88,7 +88,7 @@ end
 local function renderIslands(container: Instance)
 	for _, zone in ZoneConfig.getOrdered() do
 		local world = zone.world
-		if world == nil then
+		if world == nil or #world.areas == 0 then
 			continue
 		end
 		local monsters = MonsterConfig.getZoneMonsters(zone.id)

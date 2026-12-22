@@ -144,7 +144,7 @@ Un objet qui sort franchement de ces fourchettes : le justifier dans le plan pro
      module). Pour partir d'un point précis : `SpawnLocation` temporaire invisible et sans collision au départ,
      `Player.RespawnLocation` dessus, `LoadCharacter`, puis la supprimer à la fin ;
    - `get_console_output` : aucune erreur ; tester les invites (`ProximityPrompt`) concernées.
-4. Arrêter Play, revenir en Edit. Une capture d'écran peut être noire : le rendu visuel reste **à valider par le
+4. Arrêter Play, revenir en Edit. Fenêtre de Studio réduite = capture noire : le rendu visuel reste **à valider par le
    porteur du projet**.
 
 ## 5. Terminer
