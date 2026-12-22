@@ -14,16 +14,20 @@ function MonsterLevelLogic.clampLevel(level: unknown): number
 	return math.clamp(math.floor(level), 1, MonsterLevelConfig.LEVEL_MAX)
 end
 
-local function capturesTable(rarity: string): { number }
-	return MonsterLevelConfig.CAPTURES[rarity] or MonsterLevelConfig.CAPTURES.Common
+-- EXP gagnée par une capture (entier). multiplier : palier de l'île ; valeur absente ou invalide -> 1.
+function MonsterLevelLogic.captureXp(rarity: string, multiplier: unknown): number
+	local base = MonsterLevelConfig.CAPTURE_XP[rarity] or MonsterLevelConfig.CAPTURE_XP.Common
+	local factor = if typeof(multiplier) == "number" and multiplier > 0 then multiplier else 1
+	return math.floor(base * factor + 0.5)
 end
 
--- Captures cumulées nécessaires pour le niveau suivant (nil au niveau maximal)
-function MonsterLevelLogic.nextCaptures(rarity: string, level: number): number?
+-- EXP du niveau suivant (nil au niveau maximal)
+function MonsterLevelLogic.nextXp(rarity: string, level: number): number?
 	if level >= MonsterLevelConfig.LEVEL_MAX then
 		return nil
 	end
-	return capturesTable(rarity)[level + 1]
+	local base = MonsterLevelConfig.BASE_XP[rarity] or MonsterLevelConfig.BASE_XP.Common
+	return math.floor(base * MonsterLevelConfig.XP_GROWTH ^ (level - 1) + 0.5)
 end
 
 -- Prix en pièces du niveau suivant (nil au niveau maximal)
@@ -35,17 +39,17 @@ function MonsterLevelLogic.nextCost(rarity: string, level: number): number?
 	return math.floor(base * MonsterLevelConfig.COST_GROWTH ^ (level - 1) + 0.5)
 end
 
-export type UpgradeCheck = "ok" | "max" | "captures" | "coins"
+export type UpgradeCheck = "ok" | "max" | "xp" | "coins"
 
--- Peut-on passer au niveau suivant ? (captures = compteur du bestiaire de l'espèce)
-function MonsterLevelLogic.canUpgrade(rarity: string, level: number, captures: number, coins: number): UpgradeCheck
-	local needed = MonsterLevelLogic.nextCaptures(rarity, level)
+-- Peut-on passer au niveau suivant ? (xp = réserve d'EXP de monstre du joueur)
+function MonsterLevelLogic.canUpgrade(rarity: string, level: number, xp: number, coins: number): UpgradeCheck
+	local needed = MonsterLevelLogic.nextXp(rarity, level)
 	local cost = MonsterLevelLogic.nextCost(rarity, level)
 	if needed == nil or cost == nil then
 		return "max"
 	end
-	if captures < needed then
-		return "captures"
+	if xp < needed then
+		return "xp"
 	end
 	if coins < cost then
 		return "coins"

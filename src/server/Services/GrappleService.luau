@@ -439,7 +439,10 @@ end
 function GrappleService.start()
 	Remotes.getEvent("RequestGrappleFire").OnServerEvent:Connect(onRequestFire)
 	GrappleModelBuilder.validate()
-	task.spawn(GrappleModelBuilder.preload)
+	task.spawn(function()
+		GrappleModelBuilder.preload()
+		GrappleModelBuilder.publishPreviews()
+	end)
 
 	Players.PlayerAdded:Connect(onPlayerAdded)
 	Players.PlayerRemoving:Connect(onPlayerRemoving)

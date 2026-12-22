@@ -143,7 +143,25 @@ local ACTIONS: { [string]: (Player) -> () } = {
 		if data then
 			data.totalCaptures += 10
 			DataService.markDirty(player)
-			ZoneService.updateCaptures(player)
+		end
+	end,
+	-- Record de Campagne +5 vagues : tester l'ouverture des îles et des zones
+	Waves = function(player)
+		local data = DataService.get(player)
+		if data then
+			data.bestWave += 5
+			DataService.markDirty(player)
+			ZoneService.updateBestWave(player)
+			BattleService.refresh(player)
+		end
+	end,
+	-- Vague de Campagne à jouer : la suivante (appliquée au prochain lancement ; après la 16, retour à la 1)
+	NextWave = function(player)
+		local data = DataService.get(player)
+		if data then
+			data.campaign.wave = if data.campaign.wave >= 16 then 1 else data.campaign.wave + 1
+			DataService.markDirty(player)
+			BattleService.refresh(player)
 		end
 	end,
 	UnlockZones = function(player)
@@ -151,6 +169,7 @@ local ACTIONS: { [string]: (Player) -> () } = {
 		if data then
 			for id in ZoneConfig.ZONES do
 				data.unlockedZones[id] = true
+				data.parkoursDone[id] = data.parkoursDone[id] or os.time() -- portail ouvert sans faire le parcours
 			end
 			DataService.markDirty(player)
 			ZoneService.refresh(player)
@@ -169,7 +188,7 @@ local ACTIONS: { [string]: (Player) -> () } = {
 			BattleService.refresh(player)
 		end
 	end,
-	-- +10 captures de chaque espèce (découvertes au besoin) : tester les niveaux élevés des monstres (mécanicien)
+	-- +10 captures de chaque espèce (découvertes au besoin)
 	SpeciesCaptures = function(player)
 		local data = DataService.get(player)
 		if data then
@@ -183,6 +202,15 @@ local ACTIONS: { [string]: (Player) -> () } = {
 			end
 			DataService.markDirty(player)
 			BattleService.refresh(player)
+			BaseService.refresh(player)
+		end
+	end,
+	-- EXP de monstre : tester les niveaux élevés (mécanicien)
+	MonsterXp = function(player)
+		local data = DataService.get(player)
+		if data then
+			data.monsterXp += 5000
+			DataService.markDirty(player)
 			BaseService.refresh(player)
 		end
 	end,

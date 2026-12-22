@@ -1,18 +1,19 @@
 --!strict
--- ZoneService : déblocage des zones (pièces + nombre de captures requis, sauvegardé) et accès.
+-- ZoneService : déblocage des zones (pièces + vague de Campagne validée, sauvegardé) et accès.
 -- - Zone verrouillée : barrière magique autour (taguée ZoneBarrier ; le client la rend traversable chez lui
 --   une fois la zone débloquée) + panneau de déblocage (ProximityPrompt, déclenché côté serveur).
 -- - Sécurité : le serveur vérifie régulièrement la position des joueurs et renvoie hors d'une zone
 --   verrouillée quiconque y entre (barrière franchie par un exploit, téléportation…).
 -- - GrappleService refuse d'accrocher un monstre d'une zone que le joueur n'a pas débloquée.
--- - Îles d'un monde (nouvelle map) : ouvertes selon les captures totales (WorldAreaDef.unlock), sans rien sauvegarder
---   de plus. On peut s'y promener, mais ses monstres (attribut RequiredCaptures) ne s'accrochent pas avant.
+-- - Îles d'un monde (nouvelle map) : ouvertes selon la meilleure vague de Campagne (WorldAreaDef.unlock, bestWave),
+--   sans rien sauvegarder de plus. On peut s'y promener, mais ses monstres (attribut RequiredWave) ne s'accrochent pas avant.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
+local BattleNet = require(script.Parent.Parent.Battle.BattleNet)
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local CurrencyService = require(script.Parent.CurrencyService)
 local DataService = require(script.Parent.DataService)
@@ -37,8 +38,8 @@ local progressEvent: RemoteEvent
 local lastNotice: { [Player]: number } = {}
 
 local function publish(player: Player, data: Types.PlayerData)
-	player:SetAttribute(Constants.ATTRIBUTES.TOTAL_CAPTURES, data.totalCaptures)
-	progressUpdated:FireClient(player, "Zones", { unlocked = data.unlockedZones })
+	player:SetAttribute(Constants.ATTRIBUTES.BEST_WAVE, data.bestWave)
+	progressUpdated:FireClient(player, "Zones", { unlocked = data.unlockedZones, parkours = data.parkoursDone })
 end
 
 local function notice(player: Player, text: string)
@@ -67,39 +68,39 @@ function ZoneService.isUnlocked(player: Player, zoneId: string): boolean
 	return data ~= nil and data.unlockedZones[zoneId] == true
 end
 
--- Met à jour le nombre de captures vu par le client et annonce les îles qui viennent de s'ouvrir.
-function ZoneService.updateCaptures(player: Player)
+-- Met à jour le record de vague vu par le client et annonce les îles qui viennent de s'ouvrir.
+function ZoneService.updateBestWave(player: Player)
 	local data = DataService.get(player)
 	if data == nil then
 		return
 	end
-	local known = player:GetAttribute(Constants.ATTRIBUTES.TOTAL_CAPTURES)
-	local previous = if typeof(known) == "number" then known else data.totalCaptures
-	player:SetAttribute(Constants.ATTRIBUTES.TOTAL_CAPTURES, data.totalCaptures)
+	local known = player:GetAttribute(Constants.ATTRIBUTES.BEST_WAVE)
+	local previous = if typeof(known) == "number" then known else data.bestWave
+	player:SetAttribute(Constants.ATTRIBUTES.BEST_WAVE, data.bestWave)
 	for _, zone in ZoneConfig.getOrdered() do
 		if zone.world and ZoneService.isUnlocked(player, zone.id) then
 			for _, area in zone.world.areas do
 				local unlock = area.unlock
-				if unlock and previous < unlock.requiredCaptures and data.totalCaptures >= unlock.requiredCaptures then
-					progressEvent:FireClient(player, "Notice", `🔓 {unlock.displayName} : ses monstres sont à toi !`)
+				if unlock and previous < unlock.requiredWave and data.bestWave >= unlock.requiredWave then
+					progressEvent:FireClient(player, "Notice", `🔓 {area.displayName} : ses monstres sont à toi !`)
 				end
 			end
 		end
 	end
 end
 
--- Vrai si le joueur a assez de captures pour accrocher ce monstre (île à débloquer) ; sinon, le lui explique.
+-- Vrai si le joueur a validé la vague nécessaire pour accrocher ce monstre (île à débloquer) ; sinon, le lui explique.
 function ZoneService.canHook(player: Player, target: Model): boolean
-	local required = target:GetAttribute(Constants.TARGET_ATTRIBUTES.REQUIRED_CAPTURES)
+	local required = target:GetAttribute(Constants.TARGET_ATTRIBUTES.REQUIRED_WAVE)
 	if typeof(required) ~= "number" then
 		return true
 	end
 	local data = DataService.get(player)
-	local captures = if data then data.totalCaptures else 0
-	if captures >= required then
+	local best = if data then data.bestWave else 0
+	if best >= required then
 		return true
 	end
-	notice(player, `🔒 Il te faut {required} captures pour ce monstre ({captures}/{required}).`)
+	notice(player, `🔒 Valide la vague {required} en Campagne pour ce monstre (record : {best}).`)
 	return false
 end
 
@@ -113,10 +114,10 @@ function ZoneService.tryUnlock(player: Player, zone: ZoneDef): boolean
 	if unlock == nil or data.unlockedZones[zone.id] then
 		return true
 	end
-	if data.totalCaptures < unlock.requiredCaptures then
+	if data.bestWave < unlock.requiredWave then
 		notice(
 			player,
-			`Il te faut {unlock.requiredCaptures} captures pour {zone.displayName} ({data.totalCaptures}/{unlock.requiredCaptures}).`
+			`Valide la vague {unlock.requiredWave} en Campagne pour {zone.displayName} (record : {data.bestWave}).`
 		)
 		return false
 	end
@@ -202,7 +203,7 @@ local function buildGate(zone: ZoneDef, parent: Instance)
 	label.TextColor3 = Color3.new(1, 1, 1)
 	label.TextStrokeTransparency = 0.3
 	label.Text =
-		`🔒 {zone.displayName}\n{unlock.cost} {EconomyConfig.CURRENCY_ICON} · {unlock.requiredCaptures} captures`
+		`🔒 {zone.displayName}\n{unlock.cost} {EconomyConfig.CURRENCY_ICON} · vague {unlock.requiredWave} en Campagne`
 	label.Parent = sign
 
 	local prompt = Instance.new("ProximityPrompt")
@@ -269,6 +270,8 @@ end
 
 function ZoneService.start()
 	DataService.onLoaded(publish)
+	-- CampaignMode met à jour bestWave avant de déclencher ce signal
+	BattleNet.WaveCleared:Connect(ZoneService.updateBestWave)
 	Players.PlayerRemoving:Connect(function(player)
 		lastNotice[player] = nil
 	end)

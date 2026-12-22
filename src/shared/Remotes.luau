@@ -119,14 +119,14 @@ export type BaseState = {
 	open: boolean?, -- ouvrir la fenêtre du mécanicien
 	upgraded: boolean?, -- amélioration réussie (annonce)
 	monsters: { MonsterLevelState }?, -- espèces capturées et leur niveau (fenêtre du mécanicien)
+	monsterXp: number?, -- réserve d'EXP de monstre
 	monsterUpgraded: string?, -- espèce qui vient de monter de niveau (annonce)
 }
 
--- Niveau d'une espèce capturée (fenêtre du mécanicien) ; captures = compteur du bestiaire
+-- Niveau d'une espèce capturée (fenêtre du mécanicien)
 export type MonsterLevelState = {
 	id: string,
 	level: number,
-	captures: number,
 }
 
 export type BattleState = {

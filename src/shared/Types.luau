@@ -57,12 +57,15 @@ export type PlayerData = {
 	processedReceipts: { [string]: number }, -- PurchaseId -> os.time() : reçus déjà accordés (idempotence)
 	-- Chantier « Map » : zones secrètes des mondes découvertes (ZoneConfig.world.secrets ; id -> os.time())
 	secretsFound: { [string]: number },
+	-- Parcours terminés (ParkourService ; id de zone -> os.time()) : prime versée, portail du hub ouvert
+	parkoursDone: { [string]: number },
 	-- Champ de bataille : meilleure vague de campagne validée (BattleService)
 	bestWave: number,
 	-- Base individuelle : niveau (1 à BaseConfig.MAX_LEVEL) et monstres posés (numéro du socle en texte -> espèce)
 	baseLevel: number,
 	basePlacements: { [string]: string },
 	monsterLevels: { [string]: number }, -- espèce -> niveau sur le champ de bataille (absent = 1)
+	monsterXp: number, -- réserve d'EXP de monstre, gagnée par les captures, dépensée au mécanicien
 	-- Mutations capturées (espèce -> mutation -> nombre) et mutation active choisie (espèce -> mutation)
 	mutations: { [string]: { [string]: number } },
 	activeMutations: { [string]: string },

@@ -1,20 +1,21 @@
 --!strict
 -- Zones du monde (ReplicatedStorage.Shared.Config.ZoneConfig).
 -- La zone par défaut est toujours ouverte. Les autres se débloquent une fois pour toutes (sauvegardé) en payant
--- `unlock.cost` pièces, à condition d'avoir fait `unlock.requiredCaptures` captures. Tant qu'elle est verrouillée,
+-- `unlock.cost` pièces, à condition d'avoir validé la vague `unlock.requiredWave` en Campagne. Tant qu'elle est verrouillée,
 -- une zone est entourée d'une barrière et le serveur renvoie dehors tout joueur qui y entrerait.
 
 -- Nouvelle map : une île d'un monde (modèle Isle_<id> dans Workspace.Map.Worlds.<folder>.Island).
 -- Position et taille sont lues dans la map (server/World/WorldAreas), seuls les monstres sont réglés ici.
 export type WorldAreaDef = {
 	id: string,
-	monsters: { string }, -- ids de MonsterConfig (de la même zone) ; poids = spawnWeight de chaque monstre
-	maxMonsters: number, -- monstres présents en même temps sur l'île (0 = aucun pour l'instant)
+	displayName: string,
+	-- Palier de SpawnConfig.TIERS : nombre de monstres, chances par rareté, EXP. Tous les monstres de la zone y vivent.
+	tier: string,
 	-- Secondes entre deux apparitions sur cette île (nil = spawnInterval de la zone). Avec plusieurs joueurs sur
 	-- l'île, le temps est divisé par leur nombre : chacun garde à peu près la même quantité de monstres.
 	spawnInterval: number?,
-	-- Captures totales nécessaires pour accrocher les monstres de l'île (nil = ouverte). On peut s'y promener avant.
-	unlock: { displayName: string, requiredCaptures: number }?,
+	-- Vague de Campagne à avoir validée (record bestWave) pour accrocher les monstres de l'île (nil = ouverte). On peut s'y promener avant.
+	unlock: { requiredWave: number }?,
 }
 
 -- Zone secrète d'un monde : volume invisible posé dans la map (tag SecretZone, attributs WorldId et SecretId).
@@ -25,10 +26,17 @@ export type SecretDef = {
 	reward: number,
 }
 
+-- Parcours d'obstacles entre le hub et ce monde (à la place du pont). Le terminer une fois rapporte `reward` pièces
+-- et débloque le portail du hub vers ce monde. Tracé dans la map : tag ParkourCheckpoint, attribut WorldId.
+export type ParkourDef = {
+	reward: number,
+}
+
 export type WorldDef = {
 	folder: string, -- nom du dossier dans Workspace.Map.Worlds
 	areas: { WorldAreaDef }, -- dans l'ordre d'affichage (menu Test)
 	secrets: { SecretDef },
+	parkour: ParkourDef?, -- nil = pas de parcours : portail ouvert dès que la zone l'est
 }
 
 export type ZoneDef = {
@@ -40,7 +48,7 @@ export type ZoneDef = {
 	spawnInterval: number, -- secondes entre deux apparitions tant que la zone n'est pas pleine
 	minSpawnDistance: number, -- un monstre n'apparaît pas plus près d'un joueur que ça
 	order: number, -- ordre d'affichage (bestiaire)
-	unlock: { cost: number, requiredCaptures: number }?, -- nil = ouverte d'office
+	unlock: { cost: number, requiredWave: number }?, -- nil = ouverte d'office
 	coinMultiplier: number, -- multiplie les pièces de chaque capture faite dans la zone
 	collectionReward: number, -- pièces quand tous les monstres de la zone sont dans le bestiaire (une fois)
 	world: WorldDef?, -- nouvelle map : îles du monde (nil = zone pas encore présente dans la nouvelle map)
@@ -69,31 +77,31 @@ local ZONES: { [string]: ZoneDef } = {
 		unlock = nil,
 		coinMultiplier = 1,
 		collectionReward = 1500,
-		-- Nouvelle map : biome de 4 îles. Clairière : commun ; Ruines : peu commun / rare ; Bois sombre : épique /
-		-- légendaire ; Arbre-mère : mythique et secret (sur cette île, le Wyrm a 1 chance sur 11).
+		-- Nouvelle map : biome de 4 îles. Toutes les raretés partout ; plus l'île est avancée, plus les monstres rares
+		-- sont fréquents et plus une capture rapporte d'EXP de monstre (SpawnConfig).
 		world = {
 			folder = "EnchantedForest",
 			areas = {
-				{ id = "Clearing", monsters = { "Falotin" }, maxMonsters = 6 },
-				{ id = "Ruins", monsters = { "Glandouille", "RuneOwl" }, maxMonsters = 5 },
+				{ id = "Clearing", displayName = "Clairière des lucioles", tier = "Beginner" },
+				{ id = "Ruins", displayName = "Ruines moussues", tier = "Intermediate" },
 				{
 					id = "DarkWood",
-					monsters = { "BrierBoar", "ElderwoodStag" },
-					maxMonsters = 4,
-					unlock = { displayName = "Bois sombre", requiredCaptures = 60 },
+					displayName = "Bois sombre",
+					tier = "Advanced",
+					unlock = { requiredWave = 5 },
 				},
 				{
 					id = "MotherTree",
-					monsters = { "Grimopaille", "PrimordialWyrm" },
-					maxMonsters = 2,
-					spawnInterval = 90, -- que des monstres très rares : sans ce délai, l'île rapporte trop
-					unlock = { displayName = "Arbre-mère", requiredCaptures = 200 },
+					displayName = "Île de l'Arbre-mère",
+					tier = "Landmark",
+					unlock = { requiredWave = 20 },
 				},
 			},
 			secrets = {
 				-- Salle creuse dans le tronc de l'Arbre-mère (entrée par la porte du tronc)
 				{ id = "MotherTreeHollow", displayName = "Cœur de l'Arbre-mère", reward = 500 },
 			},
+			parkour = { reward = 150 }, -- champignons rebondissants, difficulté ★
 		},
 		decor = {
 			style = "Island", -- île flottante voxel (World/IslandBuilder)
@@ -113,7 +121,7 @@ local ZONES: { [string]: ZoneDef } = {
 		spawnInterval = 3,
 		minSpawnDistance = 18,
 		order = 2,
-		unlock = { cost = 1500, requiredCaptures = 40 },
+		unlock = { cost = 1500, requiredWave = 10 },
 		coinMultiplier = 2.5,
 		collectionReward = 3000,
 		decor = {

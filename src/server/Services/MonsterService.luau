@@ -18,6 +18,8 @@ local MonsterBuilder = require(script.Parent.Parent.World.MonsterBuilder)
 local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
 local MonsterMeshBuilder = require(script.Parent.Parent.World.MonsterMeshBuilder)
 local MutationLogic = require(ReplicatedStorage.Shared.Modules.MutationLogic)
+local SpawnConfig = require(ReplicatedStorage.Shared.Config.SpawnConfig)
+local SpawnLogic = require(ReplicatedStorage.Shared.Modules.SpawnLogic)
 local WeightedRandom = require(ReplicatedStorage.Shared.Modules.WeightedRandom)
 local WorldAreas = require(script.Parent.Parent.World.WorldAreas)
 local ZoneBuilder = require(script.Parent.Parent.World.ZoneBuilder)
@@ -39,8 +41,10 @@ type Area = {
 	maxMonsters: number,
 	spawnInterval: number, -- secondes entre deux apparitions (pour un joueur, si perPlayer)
 	perPlayer: boolean, -- le délai est divisé par le nombre de joueurs présents dans l'aire
-	requiredCaptures: number?, -- île verrouillée jusqu'à ce nombre de captures (vérifié par GrappleService)
+	requiredWave: number?, -- île verrouillée jusqu'à cette vague de Campagne (vérifié par GrappleService)
 	candidates: { MonsterDef },
+	weights: { [string]: number }, -- id du monstre -> poids d'apparition dans cette aire
+	xpMultiplier: number, -- EXP de monstre rapportée par chaque capture (attribut XP_MULTIPLIER du monstre)
 	decor: OverlapParams?, -- nouvelle map : décor solide du monde, testé avec le volume du monstre
 	ground: RaycastParams?, -- nouvelle map : même décor, pour vérifier qu'il y a bien un sol à l'arrivée
 }
@@ -64,6 +68,7 @@ local ZONE_MARGIN = 4 -- les monstres restent à cette distance du bord de la zo
 local GROUND_CLEARANCE = 0.8 -- le décor plus bas que ça (dalle, petite marche) ne gêne pas un monstre
 local ARRIVAL_MARGIN = 1.25 -- monsterRadius vaut 80 % de la hitbox : à l'arrivée, on exige la place entière
 local SPAWN_ATTEMPTS = 60 -- élevé : un échec ferait retirer un autre monstre et fausserait les chances affichées
+local ACTIVE_RADIUS = 220 -- personne à cette distance : le monstre ne bouge pas (rien à voir, calculs évités)
 local BLINK_ATTEMPTS = 24
 local BLINK_RETRY_DELAY = 0.5 -- aucun point libre autour : nouvel essai après ce délai
 
@@ -73,8 +78,11 @@ local rng = Random.new()
 local monstersFolder: Folder
 local areas: { Area } = {}
 
-local function weightOf(def: MonsterDef): number
-	return def.spawnWeight
+-- Fonction de poids d'une aire : la même pour le tirage et pour les chances écrites dans l'Output.
+local function weightIn(area: Area): (MonsterDef) -> number
+	return function(def: MonsterDef): number
+		return area.weights[def.id] or 0
+	end
 end
 
 local function clampToArea(area: Area, position: Vector3): Vector3
@@ -268,7 +276,8 @@ local function createMonster(def: MonsterDef, area: Area, spot: Vector3, mutatio
 	}
 	local model = MonsterBuilder.build(def, pivotOf(monster), mutation)
 	monster.model = model
-	model:SetAttribute(Constants.TARGET_ATTRIBUTES.REQUIRED_CAPTURES, area.requiredCaptures)
+	model:SetAttribute(Constants.TARGET_ATTRIBUTES.REQUIRED_WAVE, area.requiredWave)
+	model:SetAttribute(Constants.TARGET_ATTRIBUTES.XP_MULTIPLIER, area.xpMultiplier)
 
 	-- S'il s'échappe du mini-jeu (relâché sans capture), il panique et fuit.
 	model:GetAttributeChangedSignal(Constants.TARGET_ATTRIBUTES.IS_HOOKED):Connect(function()
@@ -286,7 +295,7 @@ end
 
 local function spawnMonster(area: Area): Monster?
 	local zone = area.zone
-	local def = WeightedRandom.pick(area.candidates, weightOf, rng)
+	local def = WeightedRandom.pick(area.candidates, weightIn(area), rng)
 	if def == nil then
 		return nil
 	end
@@ -381,6 +390,9 @@ local function stepMonster(monster: Monster, positions: { Vector3 }, now: number
 	end
 	local def = monster.def
 	local player, distance = nearestPlayer(monster.position, positions)
+	if distance > ACTIVE_RADIUS then
+		return false
+	end
 	local direction: Vector3? = nil
 	local speed = def.walkSpeed
 
@@ -466,13 +478,17 @@ local function onCaptured(_player: Player, target: Model, _streak: number)
 	end)
 end
 
-local function logOdds(label: string, candidates: { MonsterDef })
-	local odds = WeightedRandom.odds(candidates, weightOf)
+local function logOdds(area: Area)
+	local odds = WeightedRandom.odds(area.candidates, weightIn(area))
 	local lines = {}
-	for index, def in candidates do
-		table.insert(lines, `{def.displayName} {string.format("%.1f", odds[index] * 100)} %`)
+	for index, def in area.candidates do
+		table.insert(lines, `{def.displayName} {string.format("%.2f", odds[index] * 100)} %`)
 	end
-	print(`[MonsterService] {label} : {if #lines > 0 then table.concat(lines, ", ") else "aucun monstre"}`)
+	print(
+		`[MonsterService] {area.label} ({area.maxMonsters} max) : {if #lines > 0
+			then table.concat(lines, ", ")
+			else "aucun monstre"}`
+	)
 end
 
 local function playersInArea(area: Area): number
@@ -486,7 +502,7 @@ local function playersInArea(area: Area): number
 end
 
 local function runArea(area: Area)
-	logOdds(area.label, area.candidates)
+	logOdds(area)
 	if area.maxMonsters <= 0 or #area.candidates == 0 then
 		return
 	end
@@ -513,6 +529,11 @@ end
 -- Ancienne map : la zone entière (rectangle) est une seule aire, décor construit par ZoneBuilder.
 local function legacyArea(zone: ZoneDef): Area
 	collectObstacles(zone, ZoneBuilder.build(zone))
+	local candidates = MonsterConfig.getZoneMonsters(zone.id)
+	local weights: { [string]: number } = {}
+	for _, def in candidates do
+		weights[def.id] = def.spawnWeight
+	end
 	return {
 		zone = zone,
 		id = zone.id,
@@ -525,25 +546,24 @@ local function legacyArea(zone: ZoneDef): Area
 		maxMonsters = zone.maxMonsters,
 		spawnInterval = zone.spawnInterval,
 		perPlayer = false,
-		requiredCaptures = nil,
-		candidates = MonsterConfig.getZoneMonsters(zone.id),
+		requiredWave = nil,
+		candidates = candidates,
+		weights = weights,
+		xpMultiplier = 1,
 	}
 end
 
--- Nouvelle map : une aire par île du monde. Les monstres listés doivent exister et appartenir à la zone
--- (le bestiaire et la récompense de collection se calculent par zone).
+-- Nouvelle map : une aire par île du monde. Tous les monstres de la zone vivent sur chaque île ; le palier de
+-- l'île (SpawnConfig) fixe leur nombre, leurs chances et l'EXP.
 local function worldAreas(zone: ZoneDef): { Area }
 	local result: { Area } = {}
 	for _, island in WorldAreas.get(zone) do
-		local candidates: { MonsterDef } = {}
-		for _, monsterId in island.def.monsters do
-			local def = MonsterConfig.get(monsterId)
-			if def == nil or def.zone ~= zone.id then
-				warn(`[MonsterService] {zone.id}/{island.id} : monstre « {monsterId} » inconnu ou d'une autre zone`)
-			else
-				table.insert(candidates, def)
-			end
+		local tier = SpawnConfig.TIERS[island.def.tier]
+		if tier == nil then
+			warn(`[MonsterService] {zone.id}/{island.id} : palier « {island.def.tier} » inconnu`)
+			continue
 		end
+		local candidates = MonsterConfig.getZoneMonsters(zone.id)
 		local area: Area = {
 			zone = zone,
 			id = island.id,
@@ -553,11 +573,13 @@ local function worldAreas(zone: ZoneDef): { Area }
 			halfX = 0,
 			halfZ = 0,
 			radius = island.radius,
-			maxMonsters = island.def.maxMonsters,
+			maxMonsters = tier.maxMonsters,
 			spawnInterval = island.def.spawnInterval or zone.spawnInterval,
 			perPlayer = island.def.spawnInterval ~= nil,
-			requiredCaptures = if island.def.unlock then island.def.unlock.requiredCaptures else nil,
+			requiredWave = if island.def.unlock then island.def.unlock.requiredWave else nil,
 			candidates = candidates,
+			weights = SpawnLogic.weights(candidates :: any, tier),
+			xpMultiplier = tier.xpMultiplier,
 		}
 		table.insert(result, area)
 	end
@@ -585,23 +607,12 @@ local function worldAreas(zone: ZoneDef): { Area }
 	return result
 end
 
--- Probabilités d'apparition exactes d'une zone (pour le bestiaire, étape 6).
-function MonsterService.getZoneOdds(zoneId: string): { { id: string, chance: number } }
-	local candidates = MonsterConfig.getZoneMonsters(zoneId)
-	local odds = WeightedRandom.odds(candidates, weightOf)
-	local result = {}
-	for index, def in candidates do
-		table.insert(result, { id = def.id, chance = odds[index] })
-	end
-	return result
-end
-
--- Aire où vit ce monstre : la première qui le compte parmi ses candidats, sinon la première de sa zone.
-local function areaOf(def: MonsterDef): Area?
+-- Aire de la zone de ce monstre où se trouve `position`, sinon la première de sa zone.
+local function areaOf(def: MonsterDef, position: Vector3): Area?
 	local fallback: Area? = nil
 	for _, area in areas do
 		if area.zone.id == def.zone then
-			if table.find(area.candidates, def) then
+			if areaContains(area, position) then
 				return area
 			end
 			fallback = fallback or area
@@ -627,16 +638,16 @@ end
 -- Menu Test (Studio) : fait apparaître ce monstre près du joueur, dans son aire (au bord de l'aire si le joueur
 -- est ailleurs). Renvoie un message pour l'Output.
 function MonsterService.debugSpawn(player: Player, def: MonsterDef, mutation: string?): string
-	local area = areaOf(def)
 	local character = player.Character
 	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
-	if area == nil then
-		return `{def.id} : sa zone n'a aucune île ou aire de monstres dans cette map`
-	end
 	if root == nil or not root:IsA("BasePart") then
 		return `{def.id} : personnage introuvable`
 	end
 	local here = root.Position
+	local area = areaOf(def, here)
+	if area == nil then
+		return `{def.id} : sa zone n'a aucune île ou aire de monstres dans cette map`
+	end
 	local inside = areaContains(area, here)
 	local wanted = if inside then here + flat(root.CFrame.LookVector) * 12 else here
 	local finalMutation = mutation or MutationLogic.roll(rng)

@@ -11,7 +11,7 @@
 --   (propriétaire, proximité du mécanicien, solde vérifiés ici ; pièces débitées par CurrencyService).
 -- - Monstres posés sauvegardés (basePlacements), rétablis par BattleService quand le joueur rejoint un mode.
 -- - Niveau des espèces (monsterLevels, 1 à 10) : RequestMonsterUpgrade(monsterId) au mécanicien ; le serveur vérifie
---   propriétaire, proximité, espèce capturée, captures du bestiaire et solde (MonsterLevelLogic), puis débite.
+--   propriétaire, proximité, espèce capturée, EXP de monstre et pièces (MonsterLevelLogic), puis débite les deux.
 -- Attributs répliqués sur le Model de la base : OwnerUserId (0 = libre), BaseLevel. Le client s'en sert seulement
 -- pour masquer les invites qui ne sont pas à lui (confort) : toutes les règles sont appliquées ici.
 
@@ -116,19 +116,18 @@ local function applyVisuals(base: Base)
 	end
 end
 
--- Espèces capturées (encore présentes dans MonsterConfig) avec leur niveau et leur compteur de captures
+-- Espèces capturées (encore présentes dans MonsterConfig) avec leur niveau
 local function monsterLevels(player: Player): { Remotes.MonsterLevelState }
 	local data = DataService.get(player)
 	local list: { Remotes.MonsterLevelState } = {}
 	if data == nil then
 		return list
 	end
-	for monsterId, entry in data.bestiary do
+	for monsterId in data.bestiary do
 		if MonsterConfig.get(monsterId) then
 			table.insert(list, {
 				id = monsterId,
 				level = MonsterLevelLogic.clampLevel(data.monsterLevels[monsterId]),
-				captures = entry.count,
 			})
 		end
 	end
@@ -138,6 +137,7 @@ end
 local function sendState(player: Player, flags: { open: boolean?, upgraded: boolean?, monsterUpgraded: string? }?)
 	local base = baseOf[player]
 	local level = levelOf(player)
+	local data = DataService.get(player)
 	local state: Remotes.BaseState = {
 		lane = if base then base.lane else 0,
 		level = level,
@@ -146,6 +146,7 @@ local function sendState(player: Player, flags: { open: boolean?, upgraded: bool
 		open = if flags then flags.open else nil,
 		upgraded = if flags then flags.upgraded else nil,
 		monsters = monsterLevels(player),
+		monsterXp = if data then data.monsterXp else 0,
 		monsterUpgraded = if flags then flags.monsterUpgraded else nil,
 	}
 	baseUpdated:FireClient(player, state)
@@ -249,14 +250,14 @@ local function onMonsterUpgrade(player: Player, monsterId: unknown)
 		notice(player, "Parle au mécanicien de ta base pour entraîner tes monstres.")
 		return
 	end
-	local entry = data.bestiary[monsterId]
-	if entry == nil then
+	if data.bestiary[monsterId] == nil then
 		return -- espèce jamais capturée
 	end
 	local level = MonsterLevelLogic.clampLevel(data.monsterLevels[monsterId])
 	local cost = MonsterLevelLogic.nextCost(def.rarity, level)
-	local check = MonsterLevelLogic.canUpgrade(def.rarity, level, entry.count, CurrencyService.getCoins(player))
-	if check ~= "ok" or cost == nil then
+	local xp = MonsterLevelLogic.nextXp(def.rarity, level)
+	local check = MonsterLevelLogic.canUpgrade(def.rarity, level, data.monsterXp, CurrencyService.getCoins(player))
+	if check ~= "ok" or cost == nil or xp == nil then
 		sendState(player)
 		return
 	end
@@ -264,6 +265,7 @@ local function onMonsterUpgrade(player: Player, monsterId: unknown)
 		sendState(player)
 		return
 	end
+	data.monsterXp -= xp
 	data.monsterLevels[monsterId] = level + 1
 	DataService.markDirty(player)
 	BaseService.MonsterUpgraded:Fire(player, monsterId, level + 1)
@@ -402,7 +404,7 @@ function BaseService.laneOf(player: Player): number?
 	return if base then base.lane else nil
 end
 
--- Renvoie l'état de sa base au joueur (après un changement fait ailleurs, ex. captures du menu Test)
+-- Renvoie l'état de sa base au joueur (après un changement fait ailleurs, ex. EXP du menu Test)
 function BaseService.refresh(player: Player)
 	if DataService.get(player) then
 		sendState(player)

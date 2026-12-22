@@ -4,6 +4,8 @@
 
 local Constants = {
 	GAME_NAME = "Hook Hunters",
+	-- Dossier de ReplicatedStorage : un modèle immobile par grappin, pour les aperçus 3D des fenêtres
+	GRAPPLE_PREVIEWS = "GrapplePreviews",
 
 	-- Tags CollectionService
 	TAGS = table.freeze({
@@ -38,11 +40,16 @@ local Constants = {
 		WORLD_ENTRY = "WorldEntry", -- dalle d'arrivée d'un monde
 		WORLD_RETURN_PORTAL = "WorldReturnPortal", -- portail de retour au hub, sur le monde
 		SECRET_ZONE = "SecretZone", -- volume invisible d'une zone secrète (attribut SecretId, voir ZoneConfig)
+		-- Parcours entre le hub et un monde (tools/studio/build_parkour.luau) :
+		PARKOUR_CHECKPOINT = "ParkourCheckpoint", -- volume invisible (attributs WorldId, Index : 0 = départ, dernier = arrivée)
+		PARKOUR_BOUNCE = "ParkourBounce", -- champignon rebondissant (attribut Power), géré par ParkourController
 		-- Champ de bataille (Workspace.Map.BattleArena.LaneN, attribut Lane sur le Model de la voie ; Slot sur LaneSlot)
 		LANE_BASE = "LaneBase",
 		LANE_DEFENSE_LINE = "LaneDefenseLine",
 		LANE_SLOT = "LaneSlot",
 		LANE_ENEMY_SPAWN = "LaneEnemySpawn",
+		BATTLE_ENEMY = "BattleEnemy", -- ennemi ou boss (attributs ENEMY_ATTRIBUTES) : fiche au survol, slimes animés
+		BATTLE_DEFENDER = "BattleDefender", -- monstre posé (attributs du monstre + DEFENDER_LEVEL) : fiche au survol
 	}),
 
 	-- Attribut des ProximityPrompt du camp : ce que fait le prompt ("Portal", "Return", "Soon", "Gacha", "Bestiary")
@@ -58,13 +65,30 @@ local Constants = {
 		IS_EXHAUSTED = "IsExhausted",
 		IS_CAPTURING = "IsCapturing", -- vrai pendant un mini-jeu de capture (le joueur est immobilisé)
 		COINS = "Coins", -- number : solde de pièces
-		TOTAL_CAPTURES = "TotalCaptures", -- number : captures totales (îles à débloquer, voir REQUIRED_CAPTURES)
+		BEST_WAVE = "BestWave", -- number : meilleure vague de Campagne validée (îles à débloquer, voir REQUIRED_WAVE)
 		TUTORIAL_DONE = "TutorialDone", -- boolean : tutoriel de capture déjà vu (sauvegardé)
 		DATA_LOADED = "DataLoaded", -- boolean : données du joueur chargées
 		EQUIPPED_GRAPPLE = "EquippedGrapple", -- string : identifiant du grappin équipé (GrappleConfig)
 		GRAPPLE_LEVEL = "GrappleLevel", -- number : niveau d'amélioration du grappin équipé
 		IN_LOBBY = "InLobby", -- boolean : le joueur est dans le camp (zone sûre, grappin rangé)
 		EQUIPPED_STYLE = "EquippedStyle", -- string : style de corde cosmétique ("" = aucun), visible par tous
+	}),
+
+	-- Attribut d'un monstre posé (Model tagué BattleDefender) : niveau de l'espèce
+	DEFENDER_LEVEL = "DefenderLevel",
+
+	-- Attributs des ennemis du champ de bataille (Model tagué BattleEnemy), écrits par le serveur
+	ENEMY_ATTRIBUTES = table.freeze({
+		KIND = "EnemyKind", -- string : type (BattleConfig.ENEMY_KINDS) ou famille du boss (BossConfig)
+		SIZE = "EnemySize", -- number : largeur en studs
+		ABILITY_ACTIVE = "AbilityActive", -- boolean : capacité à durée en cours (ruée, armure, cour royale)
+		PULSE = "Pulse", -- number : compteur de capacités instantanées (onde de vie, sbires, absorption)
+		HP = "Hp", -- number : PV actuels (arrondis au-dessus)
+		MAX_HP = "MaxHp",
+		SPEED = "Speed", -- number : studs/s, hors capacité
+		ARMOR = "Armor", -- number : part des dégâts ignorée (0..1), hors capacité
+		DAMAGE = "Damage", -- number : PV retirés à la base s'il l'atteint
+		POISONED = "Poisoned", -- boolean, sur la base (LaneBase) : poison en cours
 	}),
 
 	-- Attributs des cibles attrapables (Model tagué Grabbable)
@@ -75,7 +99,8 @@ local Constants = {
 		MONSTER_ID = "MonsterId", -- string : identifiant de MonsterConfig
 		MUTATION = "Mutation", -- string : mutation du monstre (MutationConfig), absent = monstre normal
 		ZONE_ID = "ZoneId", -- string : zone du monstre (ZoneConfig)
-		REQUIRED_CAPTURES = "RequiredCaptures", -- number? : captures totales nécessaires pour accrocher ce monstre
+		REQUIRED_WAVE = "RequiredWave", -- number? : vague de Campagne à avoir validée pour accrocher ce monstre
+		XP_MULTIPLIER = "XpMultiplier", -- number : multiplie l'EXP de monstre de la capture (palier de l'île)
 		BLINK_FROM = "BlinkFrom", -- Vector3 : point de départ de la dernière téléportation (effet visuel)
 	}),
 }

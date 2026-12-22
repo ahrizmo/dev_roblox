@@ -1,5 +1,5 @@
 --!strict
--- RewardService : récompense d'une capture réussie (pièces selon la rareté, la zone et la mutation + bonus de série) et statistiques
+-- RewardService : récompense d'une capture réussie (pièces selon la rareté, la zone et la mutation + bonus de série), EXP de monstre (rareté et palier de l'île) et statistiques
 -- du joueur (captures totales, meilleure série, tutoriel terminé). Le bestiaire est géré par BestiaryService.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -9,10 +9,10 @@ local Constants = require(ReplicatedStorage.Shared.Constants)
 local CurrencyService = require(script.Parent.CurrencyService)
 local DataService = require(script.Parent.DataService)
 local EconomyConfig = require(ReplicatedStorage.Shared.Config.EconomyConfig)
+local MonsterLevelLogic = require(ReplicatedStorage.Shared.Modules.MonsterLevelLogic)
 local MutationLogic = require(ReplicatedStorage.Shared.Modules.MutationLogic)
 
 local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
-local ZoneService = require(script.Parent.ZoneService)
 
 local RewardService = {}
 
@@ -24,26 +24,30 @@ local function onCaptured(player: Player, target: Model, streak: number)
 	local rarity = target:GetAttribute(Constants.TARGET_ATTRIBUTES.RARITY)
 	local name = target:GetAttribute(Constants.TARGET_ATTRIBUTES.DISPLAY_NAME)
 	local zoneId = target:GetAttribute(Constants.TARGET_ATTRIBUTES.ZONE_ID)
+	local rarityId = if typeof(rarity) == "string" then rarity else "Common"
 	local reward = EconomyConfig.getCaptureReward(
-		if typeof(rarity) == "string" then rarity else "Common",
+		rarityId,
 		streak,
 		ZoneConfig.getCoinMultiplier(zoneId)
 			* MutationLogic.coinMultiplier(target:GetAttribute(Constants.TARGET_ATTRIBUTES.MUTATION))
 	)
 
+	local xp = MonsterLevelLogic.captureXp(rarityId, target:GetAttribute(Constants.TARGET_ATTRIBUTES.XP_MULTIPLIER))
+
 	data.totalCaptures += 1
+	data.monsterXp += xp
 	data.bestStreak = math.max(data.bestStreak, streak)
 	if not data.tutorialDone then
 		data.tutorialDone = true
 		player:SetAttribute(Constants.ATTRIBUTES.TUTORIAL_DONE, true)
 	end
 	DataService.markDirty(player)
-	ZoneService.updateCaptures(player)
 
 	local label = if typeof(name) == "string" then `Capture : {name}` else "Capture"
 	if streak >= 2 then
 		label ..= ` (série x{streak})`
 	end
+	label ..= ` · +{xp} EXP`
 	CurrencyService.add(player, reward, label)
 end
 
