@@ -29,6 +29,7 @@ local MENU_ACTIONS: { [string]: string } = {
 	Bestiary = "bestiary",
 }
 local unlockedZones: { [string]: boolean } = {}
+local parkoursDone: { [string]: number } = {}
 local lastSafeToast = -math.huge
 
 local function updatePortal(surface: Instance)
@@ -44,12 +45,14 @@ local function updatePortal(surface: Instance)
 	if label then
 		label.Text = if open or unlock == nil
 			then `🌀 {zone.displayName}`
-			else `🔒 {zone.displayName}\n{unlock.cost} {EconomyConfig.CURRENCY_ICON} · {unlock.requiredCaptures} captures`
+			else `🔒 {zone.displayName}\n{unlock.cost} {EconomyConfig.CURRENCY_ICON} · vague {unlock.requiredWave} en Campagne`
 	end
 	-- Prompt sur la surface (camp) ou sur un Attachment de la surface (arches de la nouvelle map)
 	local prompt = surface:FindFirstChildWhichIsA("ProximityPrompt", true)
 	if prompt then
-		prompt.ActionText = if open then "Voyager" else "Débloquer"
+		-- Monde relié par un parcours : portail fermé tant qu'il n'a pas été terminé (revérifié par LobbyService)
+		local needsParkour = zone.world ~= nil and zone.world.parkour ~= nil and parkoursDone[zone.id] == nil
+		prompt.ActionText = if needsParkour then "🔒 Termine le parcours" elseif open then "Voyager" else "Débloquer"
 	end
 end
 
@@ -79,6 +82,8 @@ function LobbyController.start()
 		if section == "Zones" and typeof(state) == "table" then
 			local unlocked = (state :: any).unlocked
 			unlockedZones = if typeof(unlocked) == "table" then unlocked else {}
+			local done = (state :: any).parkours
+			parkoursDone = if typeof(done) == "table" then done else {}
 			updateAllPortals()
 		end
 	end)

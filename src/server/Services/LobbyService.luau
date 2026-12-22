@@ -9,7 +9,8 @@
 -- - Nouvelle map : l'arche d'un monde décrit par ZoneConfig.world reçoit un prompt « Voyager » (arrivée sur la dalle
 --   WorldEntry du monde) et son portail WorldReturnPortal un prompt « Retour au hub » (arrivée au spawn du hub).
 --   Les arches des mondes pas encore jouables reçoivent un prompt « Bientôt » (simple notification, aucun voyage).
--- - Nouvelle map : chute dans le vide (sous VOID_RESCUE_Y) -> retour sur la dalle d'entrée du dernier monde visité,
+--   Un monde relié par un parcours (ZoneConfig.world.parkour) n'ouvre son portail qu'une fois ce parcours terminé.
+-- - Nouvelle map : chute dans le vide (sous VOID_RESCUE_Y) -> dernier checkpoint du parcours en cours, sinon retour sur la dalle d'entrée du dernier monde visité,
 --   ou au spawn du hub, avant que Roblox ne détruise le personnage (FallenPartsDestroyHeight = -300, default.project.json).
 
 local CollectionService = game:GetService("CollectionService")
@@ -25,6 +26,7 @@ local GrappleConfig = require(ReplicatedStorage.Shared.Config.GrappleConfig)
 local LobbyBuilder = require(script.Parent.Parent.World.LobbyBuilder)
 local LobbyConfig = require(ReplicatedStorage.Shared.Config.LobbyConfig)
 local MapMode = require(script.Parent.Parent.World.MapMode)
+local ParkourService = require(script.Parent.ParkourService)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local SecurityService = require(script.Parent.SecurityService)
 local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
@@ -163,6 +165,14 @@ local function travelToZone(player: Player, zoneId: unknown, portal: Instance?)
 	end
 	local arrival, lookAt = zoneArrival(zone)
 	if arrival == nil or not canTravel(player) then
+		return
+	end
+	if not ParkourService.isPortalOpen(player, zone.id) then
+		progressEvent:FireClient(
+			player,
+			"Notice",
+			`🔒 Termine le parcours vers {zone.displayName} pour débloquer ce portail.`
+		)
 		return
 	end
 	-- Zone verrouillée : le portail tente le déblocage (mêmes conditions que le panneau de la zone)
@@ -359,6 +369,11 @@ end
 -- Aucune limite de voyage ici (c'est un sauvetage), mais jamais pendant une capture (le joueur est immobilisé).
 local function rescueFromVoid(player: Player)
 	if player:GetAttribute(Constants.ATTRIBUTES.IS_CAPTURING) == true then
+		return
+	end
+	local checkpoint, ahead = ParkourService.getRespawn(player)
+	if checkpoint then
+		teleport(player, checkpoint, ahead)
 		return
 	end
 	local zone = lastWorld[player]

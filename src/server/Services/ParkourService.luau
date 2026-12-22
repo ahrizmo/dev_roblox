@@ -1,0 +1,197 @@
+--!strict
+-- ParkourService : parcours d'obstacles entre le hub et les mondes (nouvelle map, remplacent les ponts).
+-- - Un parcours = des volumes invisibles posés dans la map (tag ParkourCheckpoint ; attributs WorldId et Index, de 0 =
+--   départ au plus grand = arrivée), construits par tools/studio/build_parkour.luau.
+-- - La position du joueur est vérifiée ici, sans aucun remote : checkpoints validés dans l'ordre (ParkourLogic).
+-- - Première arrivée : enregistrée (parkoursDone), prime unique en pièces, portail du monde débloqué dans le hub.
+-- - Une chute dans le vide ramène au dernier checkpoint (LobbyService demande le point de retour).
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Constants = require(ReplicatedStorage.Shared.Constants)
+local CurrencyService = require(script.Parent.CurrencyService)
+local DataService = require(script.Parent.DataService)
+local MapMode = require(script.Parent.Parent.World.MapMode)
+local ParkourLogic = require(ReplicatedStorage.Shared.Modules.ParkourLogic)
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
+local ZoneService = require(script.Parent.ZoneService)
+
+local CHECK_INTERVAL = 0.1 -- un sprinteur traverse un checkpoint de 10 studs en 0,4 s
+local CORRIDOR_HALF_WIDTH = 40 -- au-delà, le joueur a quitté le parcours : son avancée est oubliée
+local CORRIDOR_MARGIN = 12 -- avant le départ et après l'arrivée
+
+type Course = {
+	zone: ZoneConfig.ZoneDef,
+	def: ZoneConfig.ParkourDef,
+	volumes: { [number]: BasePart }, -- par Index
+	finish: number,
+	frame: CFrame, -- au départ, tourné vers l'arrivée
+	length: number,
+}
+type Run = { course: Course, checkpoint: number }
+
+local ParkourService = {}
+
+local courses: { [string]: Course } = {} -- par id de zone
+local runs: { [Player]: Run } = {}
+local progressEvent: RemoteEvent
+
+local function collectCourses()
+	for _, zone in ZoneConfig.getOrdered() do
+		local world = zone.world
+		local def = world and world.parkour
+		if world == nil or def == nil then
+			continue
+		end
+		local volumes: { [number]: BasePart } = {}
+		local finish = 0
+		for _, part in CollectionService:GetTagged(Constants.TAGS.PARKOUR_CHECKPOINT) do
+			local index = part:GetAttribute("Index")
+			if part:IsA("BasePart") and part:GetAttribute("WorldId") == world.folder and typeof(index) == "number" then
+				volumes[index] = part
+				finish = math.max(finish, index)
+			end
+		end
+		local complete = finish >= 1
+		for index = 0, finish do
+			complete = complete and volumes[index] ~= nil
+		end
+		if not complete then
+			-- Le portail reste alors ouvert (isPortalOpen) : un parcours absent ne doit enfermer personne
+			warn(`[ParkourService] {zone.id} : parcours absent ou incomplet dans la map, portail laissé ouvert`)
+			continue
+		end
+		local from, to = volumes[0].Position, volumes[finish].Position
+		local flat = Vector3.new(to.X - from.X, 0, to.Z - from.Z)
+		courses[zone.id] = {
+			zone = zone,
+			def = def,
+			volumes = volumes,
+			finish = finish,
+			frame = CFrame.lookAt(from, from + flat),
+			length = flat.Magnitude,
+		}
+		print(`[ParkourService] {zone.displayName} : parcours prêt ({finish - 1} checkpoints)`)
+	end
+end
+
+local function isInside(part: BasePart, position: Vector3): boolean
+	local offset = part.CFrame:PointToObjectSpace(position)
+	local half = part.Size / 2
+	return math.abs(offset.X) <= half.X and math.abs(offset.Y) <= half.Y and math.abs(offset.Z) <= half.Z
+end
+
+-- Dans le couloir du parcours, à n'importe quelle hauteur (une chute en fait partie).
+local function isInCorridor(course: Course, position: Vector3): boolean
+	local offset = course.frame:PointToObjectSpace(position)
+	return math.abs(offset.X) <= CORRIDOR_HALF_WIDTH
+		and offset.Z <= CORRIDOR_MARGIN
+		and offset.Z >= -course.length - CORRIDOR_MARGIN
+end
+
+local function complete(player: Player, course: Course)
+	local data = DataService.get(player)
+	if data == nil or data.parkoursDone[course.zone.id] ~= nil then
+		return
+	end
+	data.parkoursDone[course.zone.id] = os.time()
+	DataService.markDirty(player)
+	CurrencyService.add(player, course.def.reward, `Parcours : {course.zone.displayName}`)
+	ZoneService.refresh(player) -- portail affiché ouvert côté client
+	progressEvent:FireClient(
+		player,
+		"Notice",
+		`🏁 Parcours terminé ! +{course.def.reward} pièces · Portail « {course.zone.displayName} » débloqué dans le hub`
+	)
+	print(`[ParkourService] {player.Name} a terminé le parcours {course.zone.id}`)
+end
+
+local function updateRun(player: Player, course: Course, position: Vector3)
+	local run = runs[player]
+	for index, volume in course.volumes do
+		if not isInside(volume, position) then
+			continue
+		end
+		local current = if run then run.checkpoint else nil
+		local reached, step = ParkourLogic.advance(current, index, course.finish)
+		if step == "Finish" then
+			runs[player] = nil
+			complete(player, course)
+		elseif reached ~= nil and step ~= "Skipped" then
+			runs[player] = { course = course, checkpoint = reached }
+			if step == "Checkpoint" then
+				progressEvent:FireClient(player, "Notice", `🚩 Checkpoint {reached}/{course.finish - 1}`)
+			end
+		end
+		return
+	end
+end
+
+local function checkPlayer(player: Player)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	-- Profil pas encore chargé : rien n'est validé, sinon une arrivée pourrait être perdue
+	if root == nil or not root:IsA("BasePart") or DataService.get(player) == nil then
+		return
+	end
+	local position = root.Position
+	local run = runs[player]
+	if run and not isInCorridor(run.course, position) then
+		runs[player] = nil
+	end
+	for _, course in courses do
+		if isInCorridor(course, position) then
+			updateRun(player, course, position)
+			return
+		end
+	end
+end
+
+-- Point de retour après une chute : sol du dernier checkpoint et direction à suivre ; nil hors d'un parcours.
+function ParkourService.getRespawn(player: Player): (Vector3?, Vector3)
+	local run = runs[player]
+	if run == nil then
+		return nil, Vector3.zero
+	end
+	local volume = run.course.volumes[run.checkpoint]
+	local ground = volume.Position - Vector3.new(0, volume.Size.Y / 2, 0)
+	return ground, ground + run.course.frame.LookVector * 10
+end
+
+-- Le portail du hub vers ce monde est-il ouvert à ce joueur ? (parcours terminé une fois, ou monde sans parcours)
+function ParkourService.isPortalOpen(player: Player, zoneId: string): boolean
+	if courses[zoneId] == nil then
+		return true
+	end
+	local data = DataService.get(player)
+	return data ~= nil and data.parkoursDone[zoneId] ~= nil
+end
+
+function ParkourService.init()
+	progressEvent = Remotes.getEvent("ProgressEvent")
+	if MapMode.isNewMap() then
+		collectCourses()
+	end
+end
+
+function ParkourService.start()
+	Players.PlayerRemoving:Connect(function(player)
+		runs[player] = nil
+	end)
+	if next(courses) == nil then
+		return
+	end
+	task.spawn(function()
+		while true do
+			task.wait(CHECK_INTERVAL)
+			for _, player in Players:GetPlayers() do
+				checkPlayer(player)
+			end
+		end
+	end)
+end
+
+return ParkourService

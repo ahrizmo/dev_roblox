@@ -1,0 +1,412 @@
+--!strict
+-- Générateur des parcours entre le hub et les mondes (à la place des ponts). Outil de construction, PAS mappé par Rojo.
+-- Lancement dans Studio (mode Edit) via le MCP `execute_luau`, en collant ce fichier dans une fonction :
+--   local Parkour = (function() <contenu de ce fichier> end)()
+--   return Parkour.build("EnchantedForest")   -- remplace Worlds/<Id>/Bridge (ou l'ancien Parkour) par le parcours
+--   return Parkour.audit("EnchantedForest")   -- sauts possibles en marchant, faces superposées
+-- Le portique (Gate) et le belvédère à mi-chemin de l'ancien pont sont gardés. L'ancien pont doit avoir une copie dans
+-- assets/map-backups/ AVANT le premier lancement (Forêt : EnchantedForest_HubBridge.rbxm).
+--
+-- Repère d'un parcours : d = distance depuis HubEnd vers l'île, x = décalage à droite, y = hauteur au-dessus du sol du
+-- hub (dessus des pièces). Difficulté = longueur des sauts à plat et taille des appuis (voir COURSES).
+-- Lu par le jeu : tag ParkourCheckpoint (ParkourService), tag ParkourBounce (ParkourController).
+
+local CollectionService = game:GetService("CollectionService")
+local Workspace = game:GetService("Workspace")
+
+type Step = {
+	kind: "Stone" | "Stump" | "Log" | "Bounce" | "Deck",
+	d: number,
+	x: number,
+	y: number,
+	w: number, -- largeur (x)
+	l: number, -- longueur (d)
+}
+type Checkpoint = { d: number, x: number, y: number, w: number, l: number, label: string? }
+type Course = { sign: string, steps: { Step }, checkpoints: { Checkpoint } }
+
+local BOUNCE_POWER = 90 -- monte d'environ 20 studs
+
+local COURSES: { [string]: Course } = {
+	-- ★ : sauts de 3 à 4 studs, appuis de 7 ; champignons rebondissants pour monter
+	EnchantedForest = {
+		sign = "PARCOURS ★\nTermine-le pour ouvrir le portail",
+		steps = {
+			{ kind = "Deck", d = 7, x = 0, y = 0.1, w = 14, l = 14 },
+			{ kind = "Stump", d = 21, x = 0, y = 0.1, w = 7, l = 7 },
+			{ kind = "Stone", d = 31, x = 4, y = 1.6, w = 7, l = 7 },
+			{ kind = "Stump", d = 41.5, x = -1, y = 3.1, w = 7, l = 7 },
+			{ kind = "Log", d = 56, x = -1, y = 3.1, w = 4, l = 14 },
+			{ kind = "Stone", d = 74, x = 0, y = 3.1, w = 14, l = 14 }, -- checkpoint 1
+			{ kind = "Bounce", d = 89, x = 0, y = 3.1, w = 9, l = 9 },
+			{ kind = "Stone", d = 104, x = 0, y = 14, w = 12, l = 14 },
+			{ kind = "Stump", d = 118.5, x = 4, y = 10.5, w = 7, l = 7 },
+			{ kind = "Stone", d = 128.5, x = -2, y = 6.5, w = 7, l = 7 },
+			-- d 138 à 162 : belvédère (checkpoint 2)
+			{ kind = "Bounce", d = 170, x = 0, y = 0.1, w = 9, l = 9 },
+			{ kind = "Bounce", d = 184, x = 2, y = 8.1, w = 9, l = 9 },
+			{ kind = "Stone", d = 201, x = 0, y = 18, w = 12, l = 14 }, -- checkpoint 3
+			{ kind = "Stump", d = 215, x = -4, y = 15.5, w = 7, l = 7 },
+			{ kind = "Log", d = 229, x = -2, y = 13, w = 4, l = 14 },
+			{ kind = "Stump", d = 242.5, x = 2, y = 10.5, w = 7, l = 7 },
+			{ kind = "Bounce", d = 254, x = 0, y = 8.1, w = 9, l = 9 },
+			{ kind = "Stone", d = 269, x = 0, y = 18, w = 12, l = 13 },
+			{ kind = "Stone", d = 282.5, x = 2, y = 9.5, w = 7, l = 7 },
+			{ kind = "Deck", d = 294, x = 0, y = 0.1, w = 14, l = 8 },
+		},
+		checkpoints = {
+			{ d = 8, x = 0, y = 0.1, w = 14, l = 10 },
+			{ d = 74, x = 0, y = 3.1, w = 26, l = 13, label = "1" },
+			{ d = 143.5, x = 0, y = 0.1, w = 30, l = 9, label = "2" },
+			{ d = 201, x = 0, y = 18, w = 26, l = 13, label = "3" },
+			{ d = 296, x = 0, y = 0.1, w = 30, l = 9 },
+		},
+	},
+}
+
+local C = {
+	grass = Color3.fromHex("5f8f3a"),
+	moss = Color3.fromHex("4a7a34"),
+	dirt = Color3.fromHex("6b4a2e"),
+	rock = Color3.fromHex("6e5f50"),
+	bark = Color3.fromHex("5a3d24"),
+	wood = Color3.fromHex("a07850"),
+	ring = Color3.fromHex("c79a68"),
+	cap = Color3.fromHex("2fb8ad"),
+	rim = Color3.fromHex("7dffb0"),
+	stem = Color3.fromHex("e8dcc0"),
+	dot = Color3.fromHex("f4fff0"),
+	flag = Color3.fromHex("ffd34d"),
+	sign = Color3.fromHex("2f5d34"),
+}
+
+local Parkour = {}
+
+local function getWorld(id: string): any
+	return (Workspace :: any).Map.Worlds[id]
+end
+
+local function part(
+	parent: Instance,
+	name: string,
+	size: Vector3,
+	cf: CFrame,
+	color: Color3,
+	material: Enum.Material?
+): Part
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Size = size
+	p.CFrame = cf
+	p.Color = color
+	p.Material = material or Enum.Material.SmoothPlastic
+	p.Anchored = true
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Parent = parent
+	return p
+end
+
+local function decor(p: Part): Part
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	return p
+end
+
+-- `at(x, y, d)` : position monde dans le repère du parcours
+type At = (number, number, number) -> CFrame
+
+local builders: { [string]: (Instance, Step, At, Random) -> () } = {}
+
+-- Rocher flottant couvert d'herbe
+function builders.Stone(m: Instance, s: Step, at: At, rng: Random)
+	part(m, "Top", Vector3.new(s.w, 1, s.l), at(s.x, s.y - 0.5, s.d), C.grass, Enum.Material.Grass)
+	part(m, "Dirt", Vector3.new(s.w - 0.8, 1.6, s.l - 0.8), at(s.x, s.y - 1.8, s.d), C.dirt, Enum.Material.Ground)
+	part(m, "Rock", Vector3.new(s.w * 0.7, 2.4, s.l * 0.7), at(s.x, s.y - 3.8, s.d), C.rock, Enum.Material.Slate)
+	part(m, "RockTip", Vector3.new(s.w * 0.35, 2.6, s.l * 0.35), at(s.x, s.y - 6.3, s.d), C.rock, Enum.Material.Slate)
+	for _, side in { -1, 1 } do
+		local drop = rng:NextNumber(1.5, 3)
+		decor(
+			part(
+				m,
+				"Moss",
+				Vector3.new(0.5, drop, rng:NextNumber(1.2, 2.4)),
+				at(s.x + side * (s.w / 2 + 0.1), s.y - 0.2 - drop / 2, s.d + rng:NextNumber(-s.l / 4, s.l / 4)),
+				C.moss,
+				Enum.Material.Grass
+			)
+		)
+	end
+end
+
+-- Souche géante : cernes sur le dessus, racines dessous
+function builders.Stump(m: Instance, s: Step, at: At, _rng: Random)
+	part(m, "Bark", Vector3.new(s.w, 4, s.l), at(s.x, s.y - 2.1, s.d), C.bark, Enum.Material.Wood)
+	part(m, "Wood", Vector3.new(s.w - 1, 0.6, s.l - 1), at(s.x, s.y - 0.3, s.d), C.wood, Enum.Material.Wood)
+	decor(part(m, "Ring", Vector3.new(s.w * 0.4, 0.2, s.l * 0.4), at(s.x, s.y - 0.04, s.d), C.ring, Enum.Material.Wood))
+	for _, corner in { { -1, -1 }, { 1, 1 }, { -1, 1 }, { 1, -1 } } do
+		local x, d = s.x + corner[1] * (s.w / 2 - 1), s.d + corner[2] * (s.l / 2 - 1)
+		decor(part(m, "Root", Vector3.new(1.2, 3, 1.2), at(x, s.y - 5.3, d), C.bark, Enum.Material.Wood))
+	end
+end
+
+-- Tronc couché, dans le sens de la marche
+function builders.Log(m: Instance, s: Step, at: At, _rng: Random)
+	part(m, "Trunk", Vector3.new(s.w, 3, s.l), at(s.x, s.y - 1.5, s.d), C.bark, Enum.Material.Wood)
+	for _, side in { -1, 1 } do
+		decor(
+			part(
+				m,
+				"Cut",
+				Vector3.new(s.w - 1, 2, 0.3),
+				at(s.x, s.y - 1.5, s.d + side * (s.l / 2)),
+				C.ring,
+				Enum.Material.Wood
+			)
+		)
+	end
+	decor(
+		part(
+			m,
+			"MossStrip",
+			Vector3.new(1.6, 0.2, s.l * 0.5),
+			at(s.x + 0.8, s.y - 0.04, s.d),
+			C.moss,
+			Enum.Material.Grass
+		)
+	)
+end
+
+-- Champignon rebondissant : pied fixe + modèle « BounceCap » (animé localement par ParkourController)
+function builders.Bounce(m: Instance, s: Step, at: At, _rng: Random)
+	part(m, "Stem", Vector3.new(3, 9, 3), at(s.x, s.y - 7, s.d), C.stem)
+	decor(part(m, "StemFoot", Vector3.new(4.4, 1.6, 4.4), at(s.x, s.y - 12.2, s.d), C.stem))
+	local model = Instance.new("Model")
+	model.Name = "BounceCap"
+	local cap = part(model, "Cap", Vector3.new(s.w, 1.6, s.l), at(s.x, s.y - 0.8, s.d), C.cap)
+	part(model, "Rim", Vector3.new(s.w - 1.6, 0.7, s.l - 1.6), at(s.x, s.y - 1.95, s.d), C.rim, Enum.Material.Neon)
+	for _, dot in { { -2.6, -2.2, 1.6 }, { 2.4, -2.6, 1.2 }, { 0.2, 0.3, 2 }, { -2.4, 2.6, 1.2 }, { 2.7, 2.2, 1.6 } } do
+		decor(part(model, "Dot", Vector3.new(dot[3], 0.3, dot[3]), at(s.x + dot[1], s.y - 0.06, s.d + dot[2]), C.dot))
+	end
+	local spores = Instance.new("ParticleEmitter")
+	spores.Name = "Spores"
+	spores.Enabled = false -- émis par ParkourController au rebond
+	spores.Color = ColorSequence.new(C.rim)
+	spores.LightEmission = 0.6
+	spores.Size = NumberSequence.new(0.5, 0)
+	spores.Lifetime = NumberRange.new(0.5, 0.9)
+	spores.Speed = NumberRange.new(8, 14)
+	spores.SpreadAngle = Vector2.new(60, 60)
+	spores.Acceleration = Vector3.new(0, -20, 0)
+	spores.EmissionDirection = Enum.NormalId.Top
+	spores.Parent = cap
+	local light = Instance.new("PointLight")
+	light.Color = C.rim
+	light.Range = 14
+	light.Brightness = 1
+	light.Parent = cap
+	model.PrimaryPart = cap
+	model.WorldPivot = cap.CFrame
+	model:SetAttribute("Power", BOUNCE_POWER)
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	model.Parent = m
+	CollectionService:AddTag(model, "ParkourBounce")
+end
+
+-- Bout de l'ancien pont : départ et arrivée
+function builders.Deck(m: Instance, s: Step, at: At, _rng: Random)
+	part(m, "Deck", Vector3.new(s.w, 1, s.l), at(s.x, s.y - 0.5, s.d), C.wood, Enum.Material.WoodPlanks)
+	for _, side in { -1, 1 } do
+		part(
+			m,
+			"Stringer",
+			Vector3.new(1.2, 1.4, s.l - 0.6),
+			at(s.x + side * 6, s.y - 1.7, s.d),
+			C.rock,
+			Enum.Material.Slate
+		)
+	end
+end
+
+local function label(face: Part, text: string)
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Back -- côté joueur (il arrive du hub)
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 40
+	gui.LightInfluence = 0.3
+	local l = Instance.new("TextLabel")
+	l.Size = UDim2.fromScale(1, 1)
+	l.BackgroundTransparency = 1
+	l.Text = text
+	l.TextScaled = true
+	l.TextColor3 = Color3.fromRGB(255, 244, 214)
+	l.FontFace = Font.fromName("BuilderSans", Enum.FontWeight.Bold)
+	l.Parent = gui
+	gui.Parent = face
+end
+
+local function buildSign(m: Instance, x: number, y: number, d: number, at: At, text: string)
+	local sign = Instance.new("Model")
+	sign.Name = "ParkourSign"
+	part(sign, "Post", Vector3.new(0.6, 3.2, 0.6), at(x, y + 1.6, d), C.bark, Enum.Material.Wood)
+	label(part(sign, "Board", Vector3.new(5, 2.6, 0.4), at(x, y + 4.4, d), C.sign), text)
+	sign.Parent = m
+end
+
+local function buildFlag(m: Instance, x: number, y: number, d: number, at: At, text: string)
+	local flag = Instance.new("Model")
+	flag.Name = "CheckpointFlag"
+	decor(part(flag, "Pole", Vector3.new(0.4, 8, 0.4), at(x, y + 4, d), C.bark, Enum.Material.Wood))
+	local cloth = decor(part(flag, "Cloth", Vector3.new(3, 2, 0.2), at(x + 1.7, y + 6.8, d), C.flag))
+	label(cloth, text)
+	local lamp = decor(part(flag, "Lamp", Vector3.new(0.9, 0.9, 0.9), at(x, y + 8.4, d), C.rim, Enum.Material.Neon))
+	local light = Instance.new("PointLight")
+	light.Color = C.rim
+	light.Range = 18
+	light.Parent = lamp
+	flag.Parent = m
+end
+
+function Parkour.build(id: string): string
+	local course = COURSES[id]
+	assert(course, `aucun parcours décrit pour {id}`)
+	local world = getWorld(id)
+	local old = world:FindFirstChild("Parkour") or world:FindFirstChild("Bridge")
+	assert(old, `{id} : ni Bridge ni Parkour`)
+	local hubEnd: Vector3, islandEnd: Vector3 = old:GetAttribute("HubEnd"), old:GetAttribute("IslandEnd")
+	local frame = CFrame.lookAt(hubEnd, Vector3.new(islandEnd.X, hubEnd.Y, islandEnd.Z))
+	local function at(x: number, y: number, d: number): CFrame
+		return frame * CFrame.new(x, y, -d)
+	end
+
+	local root = Instance.new("Model")
+	root.Name = "Parkour"
+	root:SetAttribute("HubEnd", hubEnd)
+	root:SetAttribute("IslandEnd", islandEnd)
+	for _, name in { "Gate", "Belvedere" } do
+		local kept = old:FindFirstChild(name)
+		assert(kept, `{id} : {name} introuvable`)
+		kept:Clone().Parent = root
+	end
+
+	local rng = Random.new(77)
+	for i, s in course.steps do
+		local m = Instance.new("Model")
+		m.Name = string.format("Step%02d_%s", i, s.kind)
+		builders[s.kind](m, s, at, rng)
+		m.Parent = root
+	end
+
+	buildSign(root, 5, 0.1, 11.5, at, course.sign)
+	for i, c in course.checkpoints do
+		local v = part(root, `Checkpoint{i - 1}`, Vector3.new(c.w, 24, c.l), at(c.x, c.y + 12, c.d), C.flag)
+		decor(v)
+		v.Transparency = 1
+		v.CastShadow = false
+		v:SetAttribute("WorldId", id)
+		v:SetAttribute("Index", i - 1)
+		CollectionService:AddTag(v, "ParkourCheckpoint")
+		if c.label then
+			buildFlag(root, c.x - 5.5, c.y, c.d + c.l / 2 - 1, at, c.label)
+		end
+	end
+
+	root.Parent = world
+	old:Destroy()
+	local parts, lights = 0, 0
+	for _, d in root:GetDescendants() do
+		parts += if d:IsA("BasePart") then 1 else 0
+		lights += if d:IsA("Light") then 1 else 0
+	end
+	return `{root:GetFullName()} : {parts} pièces, {lights} lumières`
+end
+
+-- Contrôle : chaque saut est faisable en MARCHANT (16 studs/s), et relevé des faces horizontales confondues.
+function Parkour.audit(id: string): string
+	local out = {}
+	local g, walk, jump = 196.2, 16, math.sqrt(2 * 196.2 * 7.2)
+	local steps: { any } = table.clone(COURSES[id].steps)
+	table.insert(steps, { kind = "Belvedere", d = 150, x = 0, y = 0.1, w = 17, l = 24 })
+	table.sort(steps, function(a, b)
+		return a.d < b.d
+	end)
+	for i = 2, #steps do
+		local a, b = steps[i - 1], steps[i]
+		local bounce = a.kind == "Bounce"
+		local v = if bounce then BOUNCE_POWER else jump
+		local under = v * v - 2 * g * (b.y - a.y)
+		local reach = if under < 0 then -1 else walk * (v + math.sqrt(under)) / g
+		-- rebond : depuis le centre du chapeau ; saut : depuis le bord
+		local gd = (b.d - b.l / 2) - (if bounce then a.d else a.d + a.l / 2)
+		local gx = math.max(0, math.abs(b.x - a.x) - b.w / 2 - (if bounce then 0 else a.w / 2))
+		local gap = math.sqrt(math.max(0, gd) ^ 2 + gx * gx)
+		table.insert(
+			out,
+			string.format(
+				"%s->%s écart %.1f portée %.1f %s",
+				a.kind,
+				b.kind,
+				gap,
+				reach,
+				if gap <= reach * 0.9 then "ok" else "TROP LOIN"
+			)
+		)
+	end
+	local parts = {}
+	for _, p in getWorld(id).Parkour:GetDescendants() do
+		if p:IsA("BasePart") and p.Transparency < 1 then
+			table.insert(parts, p)
+		end
+	end
+	local cases = 0
+	local params = OverlapParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { getWorld(id) }
+	for i, a in parts do
+		for j = i + 1, #parts do
+			local b = parts[j]
+			if
+				(a.Color == b.Color and a.Material == b.Material)
+				or (a.Position - b.Position).Magnitude > (a.Size.Magnitude + b.Size.Magnitude) / 2
+			then
+				continue
+			end
+			local o = a.CFrame:PointToObjectSpace(b.Position)
+			local sa, sb = a.Size / 2, b.Size / 2
+			local axes = { "X", "Y", "Z" }
+			for _, axis in axes do
+				local overlap = true
+				for _, other in axes do
+					if
+						other ~= axis
+						and math.abs((o :: any)[other]) >= (sa :: any)[other] + (sb :: any)[other] - 0.02
+					then
+						overlap = false
+					end
+				end
+				if overlap then
+					for _, sign in { -1, 1 } do
+						local gap = math.abs((o :: any)[axis] + sign * (sb :: any)[axis] - sign * (sa :: any)[axis])
+						if gap < 0.045 then
+							cases += 1
+							if cases <= 15 then
+								table.insert(
+									out,
+									`faces {axis} : {a.Parent.Name}/{a.Name} - {b.Parent.Name}/{b.Name} ({string.format(
+										"%.3f",
+										gap
+									)})`
+								)
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+	table.insert(out, `{cases} cas de faces confondues`)
+	return table.concat(out, "\n")
+end
+
+return Parkour
