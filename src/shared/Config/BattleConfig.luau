@@ -144,7 +144,6 @@ local BattleConfig = {
 	LEAVE_DISTANCE = 220, -- au-delà de cette distance à sa base (studs), le joueur quitte sa voie…
 	LEAVE_GRACE = 5, -- … après ce délai (secondes)
 	PROMPT_DISTANCE = 12,
-	ENTRANCE_DISTANCE = 14, -- portée de l'invite d'une entrée du hub
 }
 
 return table.freeze(BattleConfig)

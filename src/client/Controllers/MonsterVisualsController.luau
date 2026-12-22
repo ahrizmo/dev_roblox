@@ -14,6 +14,8 @@ local Workspace = game:GetService("Workspace")
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local MonsterAttackFx = require(script.Parent.Parent.Effects.MonsterAttackFx)
 local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
+local MutationFx = require(script.Parent.Parent.Effects.MutationFx)
+local MutationLogic = require(ReplicatedStorage.Shared.Modules.MutationLogic)
 local QualityManager = require(script.Parent.Parent.Effects.QualityManager)
 local RarityConfig = require(ReplicatedStorage.Shared.Config.RarityConfig)
 local Theme = require(script.Parent.Parent.UI.Theme)
@@ -89,13 +91,13 @@ local function emitBurst(position: Vector3, color: Color3)
 	Debris:AddItem(anchor, 1.5)
 end
 
-local function createNameTag(root: BasePart, def: MonsterConfig.MonsterDef)
+local function createNameTag(root: BasePart, def: MonsterConfig.MonsterDef, mutation: string)
 	local rarity = RarityConfig.get(def.rarity)
 	local billboard = Instance.new("BillboardGui")
 	billboard.Name = "NameTag"
 	billboard.Adornee = root
 	billboard.Size = UDim2.fromOffset(160, 36)
-	billboard.StudsOffset = Vector3.new(0, def.hitbox.Y / 2 + 1.2, 0)
+	billboard.StudsOffset = Vector3.new(0, root.Size.Y / 2 + 1.2, 0) -- taille réelle (mutation « géant »)
 	billboard.MaxDistance = MonsterConfig.NAME_DISTANCE
 	billboard.LightInfluence = 0
 	billboard.Enabled = QualityManager.getShowNames()
@@ -105,7 +107,11 @@ local function createNameTag(root: BasePart, def: MonsterConfig.MonsterDef)
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
 	label.RichText = true
-	label.Text = `{def.displayName}\n<font color="#{rarity.color:ToHex()}">{rarity.displayName}</font>`
+	local info = MutationLogic.get(mutation)
+	local name = if info
+		then `<font color="#{MutationFx.color(mutation):ToHex()}">{info.icon} {def.displayName} {info.displayName}</font>`
+		else def.displayName
+	label.Text = `{name}\n<font color="#{rarity.color:ToHex()}">{rarity.displayName}</font>`
 	label.TextColor3 = Color3.new(1, 1, 1)
 	Theme.textOutline(label, 0.1)
 	label.Font = Theme.FONT_BOLD
@@ -189,7 +195,10 @@ local function track(instance: Instance)
 		end
 	end
 
-	createNameTag(root, def)
+	local mutationValue = model:GetAttribute(Constants.TARGET_ATTRIBUTES.MUTATION)
+	local mutation = if typeof(mutationValue) == "string" then mutationValue else ""
+	createNameTag(root, def, mutation)
+	MutationFx.attach(root, mutation)
 	local rarityColor = RarityConfig.get(def.rarity).color
 	local entry: Animated = {
 		model = model,

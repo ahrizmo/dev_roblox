@@ -19,6 +19,7 @@ local Constants = require(ReplicatedStorage.Shared.Constants)
 local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
 local MonsterMeshBuilder = require(script.Parent.MonsterMeshBuilder)
 local MonsterModelStyle = require(script.Parent.MonsterModelStyle)
+local MutationLogic = require(ReplicatedStorage.Shared.Modules.MutationLogic)
 
 local MARKER_SPACING = 2 -- distance (studs) entre MarkerOrigin et MarkerFront / MarkerUp dans le script Blender
 
@@ -141,8 +142,41 @@ local function buildFromTemplate(
 	return count
 end
 
+-- Apparence d'une mutation : teinte, transparence et taille. Les particules et lumières sont ajoutées par chaque
+-- client (Effects/MutationFx) à partir de l'attribut Mutation.
+local function applyMutation(def: MonsterConfig.MonsterDef, model: Model, root: BasePart, mutation: string)
+	local info = MutationLogic.get(mutation)
+	if info == nil then
+		return
+	end
+	model:SetAttribute(Constants.TARGET_ATTRIBUTES.MUTATION, mutation)
+	model:SetAttribute(Constants.TARGET_ATTRIBUTES.DISPLAY_NAME, `{def.displayName} {info.displayName}`)
+	local color = Color3.fromRGB(info.color[1], info.color[2], info.color[3])
+	local index = 0
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") and part ~= root then
+			-- Prismatique : une teinte d'arc-en-ciel par pièce (pas de couleur animée : rien à calculer en jeu)
+			local target = if mutation == "Prismatic" then Color3.fromHSV(index * 0.13 % 1, 0.75, 1) else color
+			part.Color = part.Color:Lerp(target, info.tint)
+			part.Transparency = 1 - (1 - part.Transparency) * (1 - info.transparency)
+			index += 1
+		end
+	end
+	local scale = MutationLogic.scaleFor(mutation, def.hitbox.Y)
+	if scale ~= 1 then
+		model:ScaleTo(scale) -- agrandit aussi les Motor6D ; les articulations sont des attributs, à suivre à la main
+		for _, motor in root:GetChildren() do
+			local jointPivot = motor:GetAttribute("Pivot")
+			if typeof(jointPivot) == "Vector3" then
+				motor:SetAttribute("Pivot", jointPivot * scale)
+			end
+		end
+	end
+end
+
 -- Construit le monstre au point `pivot` (CFrame du Root). Le modèle n'est pas encore parenté.
-function MonsterBuilder.build(def: MonsterConfig.MonsterDef, pivot: CFrame): Model
+-- `mutation` ("" ou nil = monstre normal) : l'appelant tient compte de MutationLogic.scaleFor pour la hauteur du Root.
+function MonsterBuilder.build(def: MonsterConfig.MonsterDef, pivot: CFrame, mutation: string?): Model
 	local model = Instance.new("Model")
 	model.Name = def.displayName
 	model:SetAttribute(Constants.TARGET_ATTRIBUTES.MONSTER_ID, def.id)
@@ -176,6 +210,7 @@ function MonsterBuilder.build(def: MonsterConfig.MonsterDef, pivot: CFrame): Mod
 		end
 	end
 	root:SetAttribute("JointCount", jointCount)
+	applyMutation(def, model, root, mutation or "")
 
 	CollectionService:AddTag(model, Constants.TAGS.GRABBABLE)
 	CollectionService:AddTag(model, Constants.TAGS.MONSTER)

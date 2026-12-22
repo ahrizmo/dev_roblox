@@ -1,6 +1,7 @@
 --!strict
 -- BattleController : côté client du champ de bataille (défense de voie, modes Campagne et Infini).
 -- - Affiche l'état de sa voie envoyé par le serveur (BattleUpdated) dans BattleHud.
+-- - Bouton « Combat » du menu : fenêtre de choix du mode (Campagne / Infini), UI/BattleModesPanel.
 -- - Annonces (BattleEvent) : boss en approche, vague validée, défaite, fin de partie infinie ; destruction et
 --   reconstruction des bases (vues par tous les joueurs, BattleFx).
 -- - Prompts des emplacements : visibles seulement sur sa propre voie (réglage local) ; ouvrir un emplacement
@@ -15,16 +16,20 @@ local Workspace = game:GetService("Workspace")
 
 local BattleFx = require(script.Parent.Parent.Effects.BattleFx)
 local BattleHud = require(script.Parent.Parent.UI.BattleHud)
+local BattleModesPanel = require(script.Parent.Parent.UI.BattleModesPanel)
 local BattleRewards = require(ReplicatedStorage.Shared.Modules.BattleRewards)
 local Constants = require(ReplicatedStorage.Shared.Constants)
+local MenuController = require(script.Parent.MenuController)
 local MonsterAttackFx = require(script.Parent.Parent.Effects.MonsterAttackFx)
 local RarityConfig = require(ReplicatedStorage.Shared.Config.RarityConfig)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local SoundPlayer = require(script.Parent.Parent.Effects.SoundPlayer)
 local Theme = require(script.Parent.Parent.UI.Theme)
 local Window = require(script.Parent.Parent.UI.Window)
 
 local SHOT_DISTANCE = 300 -- au-delà, pas de trait (économie mobile)
 local SHOT_DURATION = 0.15
+local MODES_WINDOW = "battle"
 
 local BattleController = {}
 
@@ -45,6 +50,7 @@ local state: Remotes.BattleState = {
 	unlockedSlots = 0,
 	owned = {},
 	levels = {},
+	mutations = {},
 	bestWave = 0,
 	campaignBosses = 0,
 	infiniteBest = { time = 0, kills = 0, bosses = 0 },
@@ -97,8 +103,21 @@ local function onState(newState: unknown)
 	if typeof(newState) ~= "table" then
 		return
 	end
+	local previous = state
 	state = newState :: any
 	BattleHud.update(state)
+	if previous.lane == 0 and state.lane ~= 0 then
+		if Window.isOpen(MODES_WINDOW) then
+			Window.close() -- mode rejoint : on voit sa voie
+		end
+	elseif
+		previous.lane ~= state.lane
+		or previous.bestWave ~= state.bestWave
+		or previous.infiniteBest.time ~= state.infiniteBest.time
+	then
+		-- Pas à chaque état (plusieurs par seconde en partie) : les boutons seraient recréés sous le doigt
+		MenuController.refresh(MODES_WINDOW)
+	end
 	for prompt in slotPrompts do
 		updatePrompt(prompt)
 	end
@@ -213,6 +232,25 @@ function BattleController.start()
 	Remotes.getEvent("BattleUpdated").OnClientEvent:Connect(onState)
 	Remotes.getUnreliableEvent("BattleShot").OnClientEvent:Connect(drawShot)
 	Remotes.getEvent("BattleEvent").OnClientEvent:Connect(onEvent)
+
+	MenuController.addEntry({
+		id = MODES_WINDOW,
+		label = "⚔ Combat",
+		title = "Champ de bataille",
+		order = 0,
+		render = function(container)
+			BattleModesPanel.render(container, state, {
+				join = function(mode)
+					SoundPlayer.play("UiClick")
+					requestEvent:FireServer("Join", mode)
+				end,
+				leave = function()
+					SoundPlayer.play("UiClick")
+					callbacks.leave()
+				end,
+			})
+		end,
+	})
 
 	-- Prompts posés par le serveur (et rechargés par le streaming quand on revient près du champ de bataille)
 	Workspace.DescendantAdded:Connect(trackPrompt)

@@ -16,6 +16,8 @@ local DataService = require(script.Parent.DataService)
 local GachaService = require(script.Parent.GachaService)
 local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
 local MonsterService = require(script.Parent.MonsterService)
+local MutationLogic = require(ReplicatedStorage.Shared.Modules.MutationLogic)
+local MutationService = require(script.Parent.MutationService)
 local PremiumGachaService = require(script.Parent.PremiumGachaService)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local SecurityService = require(script.Parent.SecurityService)
@@ -184,13 +186,8 @@ local ACTIONS: { [string]: (Player) -> () } = {
 			BaseService.refresh(player)
 		end
 	end,
-	-- Rejoindre un mode du champ de bataille sans passer par une entrée du hub
-	BattleCampaign = function(player)
-		BattleService.debugJoin(player, "Campaign")
-	end,
-	BattleInfinite = function(player)
-		BattleService.debugJoin(player, "Infinite")
-	end,
+	-- Toutes les mutations des espèces déjà capturées
+	Mutations = MutationService.debugGrantAll,
 	FreeSpin = function(player)
 		local data = DataService.get(player)
 		if data then
@@ -206,9 +203,15 @@ local function onGrant(player: Player, action: unknown, argument: unknown)
 		return
 	end
 	if action == "SpawnMonster" then
-		local def = if typeof(argument) == "string" and #argument <= 32 then MonsterConfig.get(argument) else nil
-		if def then
-			print(`[DebugCheats] {player.Name} : {MonsterService.debugSpawn(player, def)}`)
+		if typeof(argument) ~= "string" or #argument > 64 then
+			return
+		end
+		-- « Espèce » (mutation tirée au sort) ou « Espèce/Mutation » (« Espèce/ » = monstre normal)
+		local parts = string.split(argument, "/")
+		local def = MonsterConfig.get(parts[1])
+		local mutation = parts[2]
+		if def and (mutation == nil or mutation == "" or MutationLogic.get(mutation) ~= nil) then
+			print(`[DebugCheats] {player.Name} : {MonsterService.debugSpawn(player, def, mutation)}`)
 		end
 		return
 	end

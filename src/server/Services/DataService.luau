@@ -89,6 +89,8 @@ local function defaultData(): PlayerData
 		baseLevel = 1,
 		basePlacements = {},
 		monsterLevels = {},
+		mutations = {},
+		activeMutations = {},
 		campaign = { wave = 1, bossesDefeated = 0, coinsEarned = 0, fragmentsEarned = 0, milestonesPaid = 0 },
 		infinite = {
 			bestTime = 0,

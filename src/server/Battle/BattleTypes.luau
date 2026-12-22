@@ -2,6 +2,7 @@
 -- Types serveur du champ de bataille (voie, ennemi, partie infinie), partagés par BattleService et Battle/*.
 
 local BattleDifficulty = require(game:GetService("ReplicatedStorage").Shared.Modules.BattleDifficulty)
+local MutationLogic = require(game:GetService("ReplicatedStorage").Shared.Modules.MutationLogic)
 
 export type Slot = {
 	part: BasePart,
@@ -9,6 +10,7 @@ export type Slot = {
 	model: Model?,
 	rarity: string,
 	level: number, -- niveau de l'espèce (MonsterLevelConfig), mis à jour quand le joueur l'améliore
+	mutation: string, -- mutation active de l'espèce ("" = aucune), mise à jour quand le joueur en change
 	cooldown: number, -- secondes avant le prochain coup
 }
 
@@ -24,6 +26,7 @@ export type Enemy = {
 	minionWave: number, -- vague effective des sbires d'un boss (capacité Summon)
 	abilityTimer: number, -- secondes avant la prochaine capacité
 	abilityLeft: number, -- secondes restantes de la capacité active (0 = inactive)
+	status: MutationLogic.Status, -- ralentissement et brûlure en cours
 }
 
 export type InfiniteRun = {
@@ -67,7 +70,7 @@ export type Lane = {
 	farSince: number?,
 	lastActivity: number, -- os.clock() de la dernière action ou du dernier déplacement du joueur
 	lastPosition: Vector3?,
-	entrance: BasePart?, -- entrée du hub par laquelle le joueur est venu (retour quand il quitte)
+	returnTo: CFrame?, -- position du joueur quand il a rejoint (retour quand il quitte)
 }
 
 -- Un mode de jeu (Battle/CampaignMode, Battle/InfiniteMode)

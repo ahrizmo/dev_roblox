@@ -15,6 +15,7 @@ local BattleLogic = require(ReplicatedStorage.Shared.Modules.BattleLogic)
 local BattleRewards = require(ReplicatedStorage.Shared.Modules.BattleRewards)
 local InfiniteConfig = require(ReplicatedStorage.Shared.Config.InfiniteConfig)
 local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
+local MutationLogic = require(ReplicatedStorage.Shared.Modules.MutationLogic)
 local RarityConfig = require(ReplicatedStorage.Shared.Config.RarityConfig)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Theme = require(script.Parent.Theme)
@@ -428,7 +429,7 @@ function BattleHud.openSlotPicker(state: Remotes.BattleState, slot: number, call
 	end
 	Window.label(
 		container,
-		"Une même espèce une seule fois par voie. Tes monstres sont invulnérables. Force selon la rareté et le niveau (entraînement chez le mécanicien) :",
+		"Une même espèce une seule fois par voie. Tes monstres sont invulnérables. Force selon la rareté, le niveau (mécanicien) et la mutation active (Bestiaire) :",
 		15,
 		Window.COLOR_MUTED
 	)
@@ -443,10 +444,13 @@ function BattleHud.openSlotPicker(state: Remotes.BattleState, slot: number, call
 		if def then
 			local rarity = RarityConfig.get(def.rarity)
 			local level = (state.levels and state.levels[id]) or 1
-			local stats = BattleLogic.defenderStats(def.rarity, level)
+			local mutation = (state.mutations and state.mutations[id]) or ""
+			local info = MutationLogic.get(mutation)
+			local name = if info then `{info.icon} {def.displayName} {info.displayName}` else def.displayName
+			local stats = BattleLogic.defenderStats(def.rarity, level, mutation)
 			local busy = placedElsewhere[id] == true or id == current
 			Window.button(container, {
-				text = `{def.displayName} niv. {level} ({rarity.displayName}) · {math.floor(stats.damage + 0.5)} dégâts / {string.format(
+				text = `{name} niv. {level} ({rarity.displayName}) · {math.floor(stats.damage + 0.5)} dégâts / {string.format(
 					"%.2f",
 					stats.cooldown
 				)} s · portée {stats.range}` .. (if busy then " · déjà posé" else ""),

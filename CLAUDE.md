@@ -246,7 +246,7 @@ Nom de l'expérience / place Roblox actuelle : **Hook Hunters** (placeId 1247727
   (`UIScale`, entre 70 % et 100 %) ; colonne de menus à hauteur automatique, hors du bas de l'écran (barre d'objets, joystick).
 - **Écran de chargement** (`UI/LoadingScreen`) jusqu'à l'attribut `DataLoaded` (20 s maximum).
 - **Menu « 🧪 Test » (Studio uniquement)** : `DebugCheatsService` + `DebugController` : +1 000 pièces, +1 000 Étoiles,
-  +10 captures, débloquer les zones, tirage gratuit disponible, **faire apparaître le monstre de son choix** (devant
+  +10 captures, +10 captures de chaque espèce (niveaux des monstres), débloquer les zones, tirage gratuit disponible, **faire apparaître le monstre de son choix** (devant
   le joueur s'il est dans la zone du monstre, sinon au bord de cette zone ; `MonsterService.debugSpawn`). Ignoré hors de Studio. Attention : avec l'accès aux API,
   Studio utilise le vrai DataStore de l'expérience (les bonus sont sauvegardés).
 - **Monstres et décor** : `MonsterService` relève les obstacles du décor (troncs, rochers, cactus, dunes) en cercles au sol ;
@@ -378,12 +378,12 @@ Nom de l'expérience / place Roblox actuelle : **Hook Hunters** (placeId 1247727
 ### Champ de bataille : modes Campagne et Infini (21/12/2026, architecture validée par le porteur) — code fait, **à tester**
 Remplace la version fonctionnelle à vagues manuelles (branche `feature/battlefield`). Choix du porteur : ressources =
 pièces + fragments seulement ; ennemis normaux qui passent = PV de la base en moins, base détruite à 0 PV **ou** dès qu'un
-boss passe ; campagne reprise à la vague sauvegardée ; plus d'invite « Défendre cette voie » (accès par les entrées du hub).
-- **Rejoindre** : entrée du hub taguée `BattleModeEntrance` (BasePart ou Model avec PrimaryPart, attribut `Mode` =
-  `Campaign` | `Infinite`) -> invite « Rejoindre » -> première voie libre, téléportation devant sa base ; « Quitter » ramène
-  à l'entrée. Une voie par joueur, un joueur par voie, autant de voies que de `LaneBase` (8 prévues). Entrées
-  construites le 21/12/2026 (`Hub.BattleEntrances`, deux portiques dans le vallon de l'allée nord, Z −100 ; détail dans
-  `docs/map-log.md`) ; aussi dans le menu « 🧪 Test » : « Rejoindre : Campagne / Mode infini ».
+boss passe ; campagne reprise à la vague sauvegardée ; plus d'invite « Défendre cette voie » (accès par le bouton « Combat »).
+- **Rejoindre** (22/12/2026, demande du porteur : un bouton à la place des portiques) : menu « ⚔ Combat »
+  (`UI/BattleModesPanel`, ouvert par `BattleController`) -> `RequestBattleAction("Join", mode)` -> voie de SA base,
+  téléportation devant ; refusé sans base ou pendant une capture. « Quitter » ramène là où était le joueur
+  (`Lane.returnTo`). Portiques `Hub.BattleEntrances`, tag `BattleModeEntrance` et boutons « Rejoindre » du menu Test
+  supprimés (copie : `assets/map-backups/BattleEntrances_removed.rbxm`).
 - **Règle commune** : les monstres posés ne meurent jamais, n'ont pas de PV, ne sont jamais ciblés ; ennemis et boss ne
   font qu'avancer vers la base. Pose inchangée (espèces capturées, une fois par voie, force selon la rareté).
 - **Campagne** : Setup -> Commencer -> vague (ennemis un par un, types débloqués au fil des vagues) -> tous éliminés ou
@@ -411,11 +411,11 @@ boss passe ; campagne reprise à la vague sauvegardée ; plus d'invite « Défen
   pose, coups, base) + `Battle/` (`EnemyRuntime` ennemis et capacités, `CampaignMode`, `InfiniteMode`, `BattleNet`
   messages et versements, `BattleTypes`) ; client `BattleController`, `UI/BattleHud` (bandeau par mode, barre du boss,
   annonces, résultats), `Effects/BattleFx` (destruction / reconstruction de la base, vue par tous). Remotes :
-  `RequestBattleAction` (Place, Remove, Start, Next, Restart, Leave), `BattleUpdated`, `BattleEvent` (nouveau), `BattleShot`.
+  `RequestBattleAction` (Join, Place, Remove, Start, Next, Restart, Leave), `BattleUpdated`, `BattleEvent` (nouveau), `BattleShot`.
   `BattleService.WaveCleared` (missions) est déclenché à chaque vague de campagne validée.
 - **Lien avec « Bases individuelles »** (section suivante, autre chantier) : les voies sont lues par les mêmes tags, donc
   les bases générées remplaceront les voies sans changer ce code. À trancher avec le porteur : `SLOTS_PER_LANE` (6) passe
-  à 8 et les socles débloqués par niveau ; « attribution automatique de la base à l'arrivée » contre entrées du hub.
+  à 8 et les socles débloqués par niveau ; « attribution automatique de la base à l'arrivée » contre entrées du hub (tranché le 22/12/2026 : prise par le joueur, bouton « Combat »).
 - Vérifié : preflight complet (StyLua, Selene, 48 tests Lune, sourcemap, luau-lsp strict). **Testé en Play via le MCP
   (21/12/2026, à valider par le porteur)** : rejoindre par les deux portiques, pose, vague 1 (5 ennemis) -> boss Roc-Titan
   -> vague validée (+60 pièces) -> pause -> vague 2 ; défaite (ennemis qui passent = PV en moins, boss qui passe = base
@@ -427,8 +427,9 @@ boss passe ; campagne reprise à la vague sauvegardée ; plus d'invite « Défen
   **testé en Play via le MCP (à valider par le porteur)** : prise de la base 1, entraînement refusé loin du mécanicien,
   sans assez de pièces, sans assez de captures, avec un nombre, un id inconnu ou trop long (aucune pièce débitée) ; Wyrm
   niv. 2 accordé (2 500 pièces) ; niveaux envoyés au champ de bataille, monstre déjà posé mis à jour après entraînement ;
-  fenêtre « Entraînement » affichée (11 espèces) ; vague de campagne lancée ; aucune erreur. Non testé : niveaux élevés
-  (le menu Test donne 1 capture par espèce), sauvegarde réelle :
+  fenêtre « Entraînement » affichée (11 espèces) ; vague de campagne lancée ; Falotin monté du niveau 1 au niveau 10
+  (2 996 pièces, 10e demande refusée) grâce au bouton du menu Test « +10 captures de chaque espèce » (`SpeciesCaptures`) ;
+  aucune erreur. Non testé : sauvegarde réelle :
   - **Simulateur** `Modules/BattleSim` (pur, reproduit `EnemyRuntime`, les tirs et les deux modes sur la géométrie des
     bases) ; `lune run tools/sim/battle_sim` (tableau des compositions), `lune run tools/sim/calibrate` (recherche de
     réglages en grille sur des objectifs).
@@ -455,9 +456,29 @@ boss passe ; campagne reprise à la vague sauvegardée ; plus d'invite « Défen
 - **Défaite en campagne** : reprise juste après le dernier palier de 10 vagues (`BattleRewards.checkpointWave`), plus à la vague 1.
 - **Corrigé** : les Ruines et l'Arbre-mère n'avaient aucun monstre (la roche sous ces îles, à la hauteur du sol d'une île
   plus basse, était prise pour un obstacle). `MonsterService.standsOnGround` compare chaque pièce au sol de son île.
+- **Monstres hors des murs** (22/12/2026, **pas encore testé en Play**) : sur la nouvelle map, apparition, téléportation et
+  marche testent le volume du monstre contre le décor solide du monde (`isSpotBlocked`, `GetPartBoundsInBox`), plus seulement
+  les noms de pièces (`OBSTACLE_NAMES`). Arrivée d'un coup : place entière + sol de l'île dessous (`canArriveAt`) ; aucun
+  point libre = pas de téléportation. Un décor à traverser doit donc être en `CanCollide = false`.
 - Vérifié en Play (MCP, 1 joueur, à valider par le porteur) : refus et ouverture à 60 / 200 captures, gains exacts,
   4 îles peuplées, réapparition en 90 s, défaite à la vague 3 -> vague 1. Non testé en jeu : défaite au-delà de la
   vague 10 (test Lune seulement), plusieurs joueurs, affichage du cadenas de visée, Désert (absent de la map).
+
+### Mutations des monstres (22/12/2026, étape 3 du plan de progression) — testé en Play (1 joueur), **à valider par le porteur**
+- **Tirage serveur à l'apparition** (`MonsterService.createMonster`, attribut `Mutation`) ; chances sur 1 000 dans
+  `MutationConfig`, affichées dans le Bestiaire par `MutationLogic.odds` (même code). Jamais liées aux Robux.
+  Doré 4 % (pièces × 2, +15 % dégâts), Géant 3 % (× 1,5, +25 %, taille × 1,4 sans dépasser 24 studs), Givré 2,5 % (× 1,5,
+  ralentit de 20 %, boss 10 %, 1,5 s), Ardent 2,5 % (× 1,5, brûle 60 % du coup en 3 s), Spectral 1 % (× 3, ignore la
+  résistance), Prismatique 0,3 % (× 5, +75 %). Les effets ne se cumulent pas, un nouveau coup les prolonge.
+- **Collection** : champs `mutations` et `activeMutations` du profil (sans migration). La première mutation d'une espèce
+  s'active seule ; ensuite le joueur choisit dans le Bestiaire (`RequestSetMutation`, `MutationService` : possession
+  vérifiée, débit limité). Un monstre déjà posé change tout de suite (`ActiveChanged` -> `BattleService`).
+- **Visuel** : teinte / transparence / taille par `MonsterBuilder` (serveur) ; particules et lumière locales par
+  `Effects/MutationFx` (coupées en effets réduits). Aucun nouveau modèle 3D.
+- Équilibrage (simulateur, forêt niv. 5, équipe entière de même mutation) : vague 34 sans mutation, 36 à 39 avec une
+  mutation courante, 43 en Prismatique. Un test Lune borne l'écart à 20 vagues.
+- Menu Test : mutation au choix pour l'apparition, « Toutes les mutations ». Non testé : plusieurs joueurs, sauvegarde
+  réelle, effets réduits, écran mobile. La fenêtre du mécanicien affiche les dégâts sans la mutation.
 
 ### Bases individuelles + mécanicien (demande du 21/12/2026) — plan global et base **validés**, **chantier terminé et validé** (étapes 1 à 7, 21/12/2026)
 Méthode imposée par le porteur : analyse → plan global → base détaillée → 1 base construite → améliorations →
@@ -615,7 +636,7 @@ quartier, ce qui est en réserve) et le compléter à chaque étape (skill `map-
   `HubDecorController` (décor animé local : `DecorSpin`, `SummonCircle`, `GrappleDisplay`, `EquippedGrappleShowcase`,
   `DecorPiston`, `UpgradeSparkPoint`, `MarqueeLights`, `StylePreview`, `DecorPulseLight`, `ConfettiZone`, `WavingNpc`,
   `FireworkLauncher`, `PortalGlowTile`). Repères pour les systèmes futurs : `LaneBase`, `LaneDefenseLine`, `LaneSlot`,
-  `LaneEnemySpawn`, `BattleModeEntrance` (+ `Mode`), `PortalPad`, `ShopCounter` (+ `ShopId`, `Wing`), `BossSpawnPoint`, `SecretMonsterSpawn`.
+  `LaneEnemySpawn`, `PortalPad`, `ShopCounter` (+ `ShopId`, `Wing`), `BossSpawnPoint`, `SecretMonsterSpawn`.
 - **Règles de construction** (détail dans la skill `map-building`) :
   - repères : nord = −Z (regard à l'apparition) ;
   - **avatar de référence = R15 standard à l'échelle max** (3.82 × 6.34, HipHeight 2.77), jamais celui du porteur ;
@@ -763,11 +784,12 @@ dev_roblox/
     │       ├── PurchaseService.luau    # ProcessReceipt idempotent (achats Robux)
     │       ├── PremiumGachaService.luau # Étoiles, styles cosmétiques, bannière Premium, PolicyService
     │       ├── SettingsService.luau    # Options du joueur (validées, sauvegardées)
+    │       ├── MutationService.luau    # Mutations capturées et mutation active par espèce
     │       ├── SecretService.luau      # Zones secrètes des mondes (découverte, récompense)
     │       ├── MissionService.luau     # Missions quotidiennes (Bureau des missions)
     │       ├── EventService.luau       # Événement hebdomadaire (Pavillon des événements)
     │       ├── BaseService.luau        # Bases individuelles : attribution, propriétaire, mécanicien, niveaux
-    │       ├── BattleService.luau      # Champ de bataille : voies, entrées du hub, pose, coups, base (modes dans Battle/)
+    │       ├── BattleService.luau      # Champ de bataille : voies, pose, coups, base (modes dans Battle/)
     │       ├── CaptureService.luau     # Simulation serveur du mini-jeu de capture (clics + QTE)
     │       ├── DebugTuningService.luau # Réglage de la difficulté en direct (Studio uniquement)
     │       ├── DebugCheatsService.luau # Menu Test : pièces, Étoiles, captures, zones (Studio uniquement)
@@ -796,6 +818,7 @@ dev_roblox/
     │   │   ├── GrappleToolAnimator.luau # Animation locale des grappins en main (griffes, lueur)
     │   │   ├── BattleFx.luau           # Destruction / reconstruction d'une base du champ de bataille
     │   │   ├── MonsterAttackFx.luau    # Effets d'attaque par monstre (événements datés, bourrasque, projectile)
+    │   │   ├── MutationFx.luau         # Particules et lumière des monstres mutés
     │   │   ├── CameraShake.luau        # Secousse brève de la caméra (impacts proches, désactivable)
     │   │   ├── SoundPlayer.luau        # Lecture des effets sonores de SoundConfig (volumes du joueur)
     │   │   └── QualityManager.luau     # Effets réduits (mobile), noms des monstres
@@ -811,6 +834,7 @@ dev_roblox/
     │       ├── GrappleStorePanel.luau  # Fenêtre Magasin de grappins (catalogue, échange de fragments)
     │       ├── UpgradesPanel.luau      # Fenêtre Atelier (niveau actuel -> suivant)
     │       ├── MissionsPanel.luau      # Fenêtres Missions quotidiennes et Événement de la semaine
+    │       ├── BattleModesPanel.luau  # Fenêtre « Combat » : choix Campagne / Infini
     │       ├── BattleHud.luau          # Bandeau Campagne / Infini, barre du boss, annonces, résultats, choix du monstre
     │       ├── LoadingScreen.luau      # Écran de chargement (jusqu'au chargement du profil)
     │       ├── StaminaBar.luau         # Barre d'endurance (construite en code)
@@ -840,6 +864,7 @@ dev_roblox/
         │   ├── CaptureConfig.luau      # Difficulté par rareté, touches du QTE, réseau du mini-jeu
         │   ├── MonsterConfig.luau      # Monstres : rareté, poids, comportement, modèle en Parts / voxel
         │   ├── VoxelModels/            # GÉNÉRÉS par export_voxel_model.py (ex. Lycanforge.luau)
+        │   ├── MutationConfig.luau     # Mutations : chances, bonus, effets, apparence (pur, testé)
         │   ├── ZoneConfig.luau         # Zones : emplacement, taille, monstres max, décor
         │   ├── RarityConfig.luau       # Raretés : noms, couleurs, ordre
         │   └── SoundConfig.luau        # Ids des effets sonores (à remplir après import)
@@ -856,6 +881,7 @@ dev_roblox/
             ├── BattleDifficulty.luau   # Difficulté des deux modes (pur, testé)
             ├── BattleRewards.luau      # Récompenses des deux modes (pur, testé)
             ├── BattleSim.luau          # Simulation du champ de bataille pour l'équilibrage (pur, objectifs testés)
+            ├── MutationLogic.luau      # Règles des mutations : tirage, collection, effets des coups (pur, testé)
             ├── MonsterLevelLogic.luau  # Règles des niveaux des espèces : coût, captures, réclamation (pur, testé)
             └── WeightedRandom.luau     # Tirage pondéré + probabilités exactes (spawn, gachas)
 ```

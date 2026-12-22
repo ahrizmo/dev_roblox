@@ -18,7 +18,7 @@ export type EventName =
 	| "CaptureEvent" -- serveur -> joueur : (kind: CaptureEventKind, ...)
 	| "DebugTune" -- client -> serveur, STUDIO UNIQUEMENT : (rarity: string, field: string, value: number)
 	| "CurrencyEvent" -- serveur -> joueur : ("Gained" | "Spent", amount: number, reason: string, total: number)
-	| "ProgressUpdated" -- serveur -> joueur : (section: "Inventory" | "Bestiary" | "Zones", state: table) état complet
+	| "ProgressUpdated" -- serveur -> joueur : (section: "Inventory" | "Bestiary" | "Mutations" | "Zones"…, state) état complet
 	| "ProgressEvent" -- serveur -> joueur : (kind: string, ...) notifications (Discovered, Upgraded, ZoneUnlocked…)
 	| "RequestEquipGrapple" -- client -> serveur : (grappleId: string)
 	| "RequestUpgradeGrapple" -- client -> serveur : (grappleId: string)
@@ -32,7 +32,7 @@ export type EventName =
 	| "RequestSaveSetting" -- client -> serveur : (key: string, value: number | string | boolean)
 	| "DebugGrant" -- client -> serveur, STUDIO UNIQUEMENT : (action: string, argument: string?) outils de test
 	| "RequestBattleAction" -- client -> serveur : ("Place", slot, monsterId) | ("Remove", slot) | ("Start") | ("Next")
-	-- | ("Restart") | ("Leave")
+	-- | ("Restart") | ("Leave") | ("Join", "Campaign" | "Infinite")
 	| "BattleUpdated" -- serveur -> joueur : (state: BattleState) état complet de sa voie
 	| "BattleEvent" -- serveur -> joueur(s) : (kind: string, ...) annonces (BossIncoming, BossSpawned, WaveCleared,
 	-- BossDefeated, Defeat, RunOver) ; "BaseDestroyed" / "BaseRebuilt" (laneIndex) à tous les clients
@@ -41,6 +41,7 @@ export type EventName =
 	| "RequestBaseUpgrade" -- client -> serveur : () niveau suivant de SA base (le serveur sait laquelle)
 	| "RequestBaseRelease" -- client -> serveur : () libère SA base (le serveur sait laquelle)
 	| "BaseUpdated" -- serveur -> joueur : (state: BaseState) sa base ; open = ouvrir la fenêtre du mécanicien
+	| "RequestSetMutation" -- client -> serveur : (monsterId: string, mutationId: string) mutation active, "" = aucune
 	| "RequestMonsterUpgrade" -- client -> serveur : (monsterId: string) niveau suivant d'une espèce (au mécanicien)
 
 -- UnreliableRemoteEvents (messages fréquents, perte acceptable : seul le dernier compte)
@@ -144,6 +145,7 @@ export type BattleState = {
 	unlockedSlots: number, -- socles utilisables (niveau de la base ; 0 = aucune base)
 	owned: { string }, -- espèces capturées, posables
 	levels: { [string]: number }, -- niveau de chaque espèce capturée (absent = 1)
+	mutations: { [string]: string }, -- mutation active de chaque espèce (absent = aucune)
 	bestWave: number,
 	campaignBosses: number,
 	infiniteBest: { time: number, kills: number, bosses: number },
@@ -185,6 +187,7 @@ local EVENT_NAMES: { EventName } = {
 	"RequestBaseRelease",
 	"BaseUpdated",
 	"RequestMonsterUpgrade",
+	"RequestSetMutation",
 }
 
 local UNRELIABLE_EVENT_NAMES: { UnreliableEventName } = {

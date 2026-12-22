@@ -1,5 +1,5 @@
 --!strict
--- RewardService : récompense d'une capture réussie (pièces selon la rareté + bonus de série) et statistiques
+-- RewardService : récompense d'une capture réussie (pièces selon la rareté, la zone et la mutation + bonus de série) et statistiques
 -- du joueur (captures totales, meilleure série, tutoriel terminé). Le bestiaire est géré par BestiaryService.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -9,6 +9,7 @@ local Constants = require(ReplicatedStorage.Shared.Constants)
 local CurrencyService = require(script.Parent.CurrencyService)
 local DataService = require(script.Parent.DataService)
 local EconomyConfig = require(ReplicatedStorage.Shared.Config.EconomyConfig)
+local MutationLogic = require(ReplicatedStorage.Shared.Modules.MutationLogic)
 
 local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 local ZoneService = require(script.Parent.ZoneService)
@@ -27,6 +28,7 @@ local function onCaptured(player: Player, target: Model, streak: number)
 		if typeof(rarity) == "string" then rarity else "Common",
 		streak,
 		ZoneConfig.getCoinMultiplier(zoneId)
+			* MutationLogic.coinMultiplier(target:GetAttribute(Constants.TARGET_ATTRIBUTES.MUTATION))
 	)
 
 	data.totalCaptures += 1

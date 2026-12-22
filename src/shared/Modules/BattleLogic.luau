@@ -5,6 +5,7 @@
 -- Vagues et niveaux : BattleDifficulty ; récompenses : BattleRewards.
 
 local BattleConfig = require(script.Parent.Parent.Config.BattleConfig)
+local MutationLogic = require(script.Parent.MutationLogic)
 
 -- Ennemi vu par le ciblage : position au sol et distance déjà parcourue sur la route
 export type TargetCandidate = {
@@ -23,16 +24,20 @@ function BattleLogic.isMode(mode: unknown): boolean
 end
 
 -- Force d'un monstre posé selon sa rareté (Commun si la rareté est inconnue)
--- Stats d'un monstre posé de rareté `rarity` au niveau `level` (1 par défaut, borné à 1..LEVEL_MAX)
-function BattleLogic.defenderStats(rarity: string, level: number?): BattleConfig.DefenderStats
+-- Stats d'un monstre posé de rareté `rarity` au niveau `level` (1 par défaut, borné à 1..LEVEL_MAX), avec sa mutation
+-- active (dégâts seulement ; les effets des coups sont dans MutationLogic)
+function BattleLogic.defenderStats(rarity: string, level: number?, mutation: string?): BattleConfig.DefenderStats
 	local base = BattleConfig.DEFENDERS[rarity] or BattleConfig.DEFENDERS.Common
 	local rules = BattleConfig.DEFENDER_LEVEL
 	local steps = math.clamp(math.floor(level or 1), 1, rules.LEVEL_MAX) - 1
-	if steps == 0 then
+	local multiplier = MutationLogic.damageMultiplier(mutation)
+	if steps == 0 and multiplier == 1 then
 		return base
 	end
 	return {
-		damage = base.damage * (1 + rules.DAMAGE_PER_LEVEL * steps + rules.DAMAGE_PER_LEVEL_SQ * steps * steps),
+		damage = base.damage
+			* (1 + rules.DAMAGE_PER_LEVEL * steps + rules.DAMAGE_PER_LEVEL_SQ * steps * steps)
+			* multiplier,
 		range = base.range + rules.RANGE_PER_LEVEL * steps,
 		cooldown = base.cooldown * (1 - rules.COOLDOWN_PER_LEVEL * steps),
 	}

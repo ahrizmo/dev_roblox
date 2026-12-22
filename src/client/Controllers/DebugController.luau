@@ -12,6 +12,7 @@ local Workspace = game:GetService("Workspace")
 local CaptureConfig = require(ReplicatedStorage.Shared.Config.CaptureConfig)
 local MenuController = require(script.Parent.MenuController)
 local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
+local MutationConfig = require(ReplicatedStorage.Shared.Config.MutationConfig)
 local RarityConfig = require(ReplicatedStorage.Shared.Config.RarityConfig)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Window = require(script.Parent.Parent.UI.Window)
@@ -22,6 +23,8 @@ local DebugController = {}
 -- Valeurs affichées par rareté (copie locale des réglages envoyés au serveur)
 local values: { [string]: { [string]: number } } = {}
 local rarityIndex = 1
+-- Mutation des monstres du menu Test : 0 = tirée au sort, 1 = aucune, puis MutationConfig.MUTATIONS
+local mutationIndex = 0
 
 local function currentRarity(): string
 	return RarityConfig.MONSTER_RARITIES[rarityIndex]
@@ -149,8 +152,7 @@ function DebugController.start()
 		{ "FreeSpin", "Tirage gratuit disponible" },
 		{ "Bestiary", "Bestiaire complet (champ de bataille)" },
 		{ "SpeciesCaptures", "+10 captures de chaque espèce (niveaux)" },
-		{ "BattleCampaign", "Rejoindre : Campagne" },
-		{ "BattleInfinite", "Rejoindre : Mode infini" },
+		{ "Mutations", "Toutes les mutations (espèces capturées)" },
 		{ "ToggleAreas", "Afficher / masquer les aires des monstres" },
 	}
 	MenuController.addEntry({
@@ -211,6 +213,20 @@ function DebugController.start()
 				"Faire apparaître un monstre : devant toi si tu es dans sa zone, sinon au bord de sa zone (zone à débloquer pour le capturer).",
 				14
 			)
+			local forced = MutationConfig.MUTATIONS[mutationIndex - 1]
+			Window.button(container, {
+				text = `Mutation : {if forced
+					then forced.displayName
+					elseif mutationIndex == 1 then "aucune"
+					else "au hasard"} ▶`,
+				enabled = true,
+				color = Color3.fromRGB(150, 90, 190),
+				onClick = function()
+					mutationIndex = (mutationIndex + 1) % (#MutationConfig.MUTATIONS + 2)
+					MenuController.refresh("debug")
+				end,
+			})
+			local suffix = if mutationIndex == 0 then "" else `/{if forced then forced.id else ""}`
 			for _, zone in ZoneConfig.getOrdered() do
 				Window.label(container, zone.displayName, 16, nil, true)
 				local monsterGrid = Window.grid(container, 40)
@@ -221,7 +237,7 @@ function DebugController.start()
 						enabled = true,
 						color = rarity.color,
 						onClick = function()
-							debugGrant:FireServer("SpawnMonster", def.id)
+							debugGrant:FireServer("SpawnMonster", def.id .. suffix)
 							Window.toast(`Apparition : {def.displayName}`, rarity.color)
 						end,
 					})

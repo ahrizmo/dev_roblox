@@ -25,4 +25,4 @@ choisit laquelle activer.
 1. Équilibrage : pièces par zone, prix, verrous d'îles, réapparition, reprise au palier : **codé et testé en Play, à valider**.
    PV des boss au début : réglés dans le chantier « niveaux de monstres » (simulateur `tools/sim`).
 2. Niveaux de monstres (captures de l'espèce + pièces) : en cours (`BattleConfig.DEFENDER_LEVEL`).
-3. Mutations. 4. Dégâts des monstres posés selon la zone. 5. Monstres : Forêt (10), Désert, puis une zone à la fois.
+3. Mutations (codées et testées en Play le 22/12/2026, à valider). 4. Dégâts des monstres posés selon la zone. 5. Monstres : Forêt (10), Désert, puis une zone à la fois.

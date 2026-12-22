@@ -63,6 +63,9 @@ export type PlayerData = {
 	baseLevel: number,
 	basePlacements: { [string]: string },
 	monsterLevels: { [string]: number }, -- espèce -> niveau sur le champ de bataille (absent = 1)
+	-- Mutations capturées (espèce -> mutation -> nombre) et mutation active choisie (espèce -> mutation)
+	mutations: { [string]: { [string]: number } },
+	activeMutations: { [string]: string },
 	-- Champ de bataille, mode Campagne (vague en cours = reprise après une déconnexion ; repart à 1 après une défaite)
 	campaign: CampaignStats,
 	-- Champ de bataille, mode Infini (records et statistiques de farming)

@@ -1,7 +1,8 @@
 --!strict
 -- BattleService : champ de bataille (défense de voie), deux modes indépendants. Nouvelle map seulement.
--- - Rejoindre : invite d'une entrée du hub (tag BattleModeEntrance, attribut Mode = "Campaign" | "Infinite") ->
+-- - Rejoindre : bouton « Combat » de l'interface, RequestBattleAction("Join", "Campaign" | "Infinite") ->
 --   voie de SA base individuelle (prise par le joueur, vérifiée par BaseService), téléportation devant.
+--   « Quitter » ramène le joueur là où il était en rejoignant.
 --   Socles utilisables = niveau de la base (BaseService.slotsFor) ; monstres posés sauvegardés et rétablis.
 -- - Poser / retirer un monstre : RequestBattleAction("Place", slot, monsterId) / ("Remove", slot). Seules les espèces
 --   capturées (bestiaire) sont posables, chacune une fois par voie ; force selon la rareté (BattleConfig).
@@ -14,7 +15,6 @@
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
-local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -33,6 +33,8 @@ local InfiniteMode = require(script.Parent.Parent.Battle.InfiniteMode)
 local MapMode = require(script.Parent.Parent.World.MapMode)
 local MonsterBuilder = require(script.Parent.Parent.World.MonsterBuilder)
 local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
+local MutationLogic = require(ReplicatedStorage.Shared.Modules.MutationLogic)
+local MutationService = require(script.Parent.MutationService)
 local RarityConfig = require(ReplicatedStorage.Shared.Config.RarityConfig)
 local RateLimiter = require(ReplicatedStorage.Shared.Modules.RateLimiter)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
@@ -128,6 +130,7 @@ local function sendState(player: Player, lane: Lane?)
 		unlockedSlots = BaseService.slotsFor(player),
 		owned = ownedList(player),
 		levels = if data then table.clone(data.monsterLevels) else {},
+		mutations = MutationService.activeAll(player),
 		bestWave = if data then data.bestWave else 0,
 		campaignBosses = if data then data.campaign.bossesDefeated else 0,
 		infiniteBest = {
@@ -171,6 +174,7 @@ local function clearSlot(slot: Slot)
 	end
 	slot.model = nil
 	slot.monsterId = ""
+	slot.mutation = ""
 	slot.cooldown = 0
 end
 
@@ -189,7 +193,7 @@ local function resetLane(lane: Lane)
 	lane.run = nil
 	lane.farSince = nil
 	lane.lastPosition = nil
-	lane.entrance = nil
+	lane.returnTo = nil
 end
 
 -- Point d'arrivée devant la base, tourné vers l'arrivée des ennemis
@@ -218,17 +222,34 @@ local function release(player: Player, reason: string?, sendBack: boolean?)
 	if mode then
 		mode.finish(lane, player)
 	end
-	local entrance = lane.entrance
+	local returnTo = lane.returnTo
 	resetLane(lane)
 	if player.Parent == Players then
-		if sendBack and entrance and entrance.Parent then
-			teleport(player, entrance.CFrame + Vector3.new(0, entrance.Size.Y / 2 + 4, 0))
+		if sendBack and returnTo then
+			teleport(player, returnTo)
 		end
 		if reason then
 			BattleNet.notice(player, reason)
 		end
 		sendState(player, nil)
 	end
+end
+
+-- (Re)construit le modèle du monstre posé sur un socle, avec la mutation active de l'espèce
+local function buildDefender(lane: Lane, slotIndex: number, def: MonsterConfig.MonsterDef, mutation: string)
+	local slot = lane.slots[slotIndex]
+	if slot.model then
+		slot.model:Destroy()
+	end
+	local height = def.rootHeight * MutationLogic.scaleFor(mutation, def.hitbox.Y)
+	local top = slot.part.Position + Vector3.new(0, slot.part.Size.Y / 2 + height, 0)
+	-- Regard tourné vers l'arrivée des ennemis (avant d'un modèle = -Z)
+	local model = MonsterBuilder.build(def, CFrame.lookAt(top, top - lane.direction), mutation)
+	CollectionService:RemoveTag(model, Constants.TAGS.GRABBABLE) -- un défenseur ne s'accroche pas au grappin
+	model.Name = `Defender_{lane.index}_{slotIndex}`
+	model.Parent = Workspace:FindFirstChild("BattleRuntime") or Workspace
+	slot.model = model
+	slot.mutation = mutation
 end
 
 local function place(player: Player, lane: Lane, slotIndex: number, monsterId: string)
@@ -253,13 +274,7 @@ local function place(player: Player, lane: Lane, slotIndex: number, monsterId: s
 		return
 	end
 	clearSlot(slot)
-	local top = slot.part.Position + Vector3.new(0, slot.part.Size.Y / 2 + def.rootHeight, 0)
-	-- Regard tourné vers l'arrivée des ennemis (avant d'un modèle = -Z)
-	local model = MonsterBuilder.build(def, CFrame.lookAt(top, top - lane.direction))
-	CollectionService:RemoveTag(model, Constants.TAGS.GRABBABLE) -- un défenseur ne s'accroche pas au grappin
-	model.Name = `Defender_{lane.index}_{slotIndex}`
-	model.Parent = Workspace:FindFirstChild("BattleRuntime") or Workspace
-	slot.model = model
+	buildDefender(lane, slotIndex, def, MutationService.active(player, monsterId))
 	slot.monsterId = monsterId
 	slot.rarity = def.rarity
 	slot.level = BaseService.monsterLevel(player, monsterId)
@@ -268,8 +283,8 @@ local function place(player: Player, lane: Lane, slotIndex: number, monsterId: s
 	sendState(player, lane)
 end
 
--- Rejoint le mode `mode` sur la voie de la base du joueur. entrance : entrée du hub utilisée (nil = outil de test).
-local function join(player: Player, mode: string, entrance: BasePart?)
+-- Rejoint le mode `mode` sur la voie de la base du joueur.
+local function join(player: Player, mode: string)
 	if not BattleLogic.isMode(mode) or DataService.get(player) == nil then
 		return
 	end
@@ -280,11 +295,13 @@ local function join(player: Player, mode: string, entrance: BasePart?)
 		end
 		return
 	end
-	if entrance then
-		local root = getRoot(player)
-		if root == nil or (root.Position - entrance.Position).Magnitude > BattleConfig.ENTRANCE_DISTANCE + 15 then
-			return -- trop loin de l'entrée (invite déclenchée à distance)
-		end
+	local root = getRoot(player)
+	if root == nil then
+		return
+	end
+	if player:GetAttribute(Constants.ATTRIBUTES.IS_CAPTURING) == true then
+		BattleNet.notice(player, "Termine d'abord ta capture.")
+		return
 	end
 	-- Voie = base attribuée par le serveur au joueur (BaseService), jamais un numéro venu du client
 	local laneIndex = BaseService.laneOf(player)
@@ -300,7 +317,7 @@ local function join(player: Player, mode: string, entrance: BasePart?)
 	lane.mode = mode
 	lane.phase = "Setup"
 	lane.baseHp = BattleConfig.BASE_HP
-	lane.entrance = entrance
+	lane.returnTo = root.CFrame
 	lane.lastActivity = os.clock()
 	laneOf[player] = lane
 	teleport(player, laneStandFrame(lane))
@@ -343,6 +360,12 @@ end
 
 local function onAction(player: Player, action: unknown, a: unknown, b: unknown)
 	if not limiter:allow(player) or typeof(action) ~= "string" then
+		return
+	end
+	if action == "Join" then
+		if typeof(a) == "string" and #a <= MAX_ID_LENGTH then
+			join(player, a)
+		end
 		return
 	end
 	local lane = laneOf[player]
@@ -406,7 +429,7 @@ local function fireDefenders(lane: Lane, dt: number): { Enemy }
 		if slot.monsterId ~= "" then
 			slot.cooldown -= dt
 			if slot.cooldown <= 0 then
-				local stats = BattleLogic.defenderStats(slot.rarity, slot.level)
+				local stats = BattleLogic.defenderStats(slot.rarity, slot.level, slot.mutation)
 				local from = slot.part.Position
 				local target = BattleLogic.pickTarget(from.X, from.Z, stats.range, candidates)
 				if target then
@@ -414,7 +437,7 @@ local function fireDefenders(lane: Lane, dt: number): { Enemy }
 					slot.cooldown = stats.cooldown
 					local to = enemy.root.Position
 					battleShot:FireAllClients(from + Vector3.new(0, SHOT_HEIGHT, 0), to, slot.rarity, slot.monsterId)
-					if EnemyRuntime.hit(enemy, stats.damage) then
+					if EnemyRuntime.hit(enemy, stats.damage, slot.mutation) then
 						candidates[target].alive = false
 						table.insert(killed, enemy)
 					end
@@ -468,7 +491,10 @@ local function stepLane(lane: Lane, player: Player, dt: number)
 	if boss and boss.alive then
 		lane.dirty = true -- barre de vie du boss (régénération, capacité) ; envoi limité par STATE_THROTTLE
 	end
-	local killed = fireDefenders(lane, dt)
+	local killed = EnemyRuntime.stepStatus(lane, dt)
+	for _, enemy in fireDefenders(lane, dt) do
+		table.insert(killed, enemy)
+	end
 	EnemyRuntime.sweep(lane)
 	for _, enemy in killed do
 		mode.onKill(lane, player, enemy)
@@ -562,10 +588,15 @@ local function buildLanes()
 			if slotPart == nil then
 				break -- emplacements numérotés de 1 à N sans trou
 			end
-			table.insert(
-				slots,
-				{ part = slotPart, monsterId = "", model = nil, rarity = "Common", level = 1, cooldown = 0 }
-			)
+			table.insert(slots, {
+				part = slotPart,
+				monsterId = "",
+				model = nil,
+				rarity = "Common",
+				level = 1,
+				mutation = "",
+				cooldown = 0,
+			})
 			local prompt = addPrompt(slotPart, "Slot", "Poser un monstre", `Emplacement {slotIndex}`)
 			prompt:SetAttribute("Lane", index)
 			prompt:SetAttribute("Slot", slotIndex)
@@ -594,49 +625,14 @@ local function buildLanes()
 			farSince = nil,
 			lastActivity = 0,
 			lastPosition = nil,
-			entrance = nil,
+			returnTo = nil,
 		}
 	end
-end
-
--- Zone d'accès d'une entrée du hub : la BasePart taguée, ou la PrimaryPart du Model tagué
-local function entrancePart(instance: Instance): BasePart?
-	if instance:IsA("BasePart") then
-		return instance
-	elseif instance:IsA("Model") then
-		return instance.PrimaryPart
-	end
-	return nil
-end
-
-local function setupEntrance(instance: Instance)
-	local mode = instance:GetAttribute("Mode")
-	local part = entrancePart(instance)
-	if part == nil or not BattleLogic.isMode(mode) then
-		warn(`[BattleService] entrée {instance:GetFullName()} ignorée (attribut Mode ou partie manquants)`)
-		return
-	end
-	if part:FindFirstChild("BattleJoinPrompt") then
-		return
-	end
-	local name = BattleConfig.MODE_NAMES[mode :: string]
-	local prompt = addPrompt(part, "Join", `Rejoindre : {name}`, "Champ de bataille")
-	prompt.Name = "BattleJoinPrompt"
-	prompt.MaxActivationDistance = BattleConfig.ENTRANCE_DISTANCE
-	prompt.HoldDuration = 0.3
-	prompt:SetAttribute("Mode", mode)
 end
 
 -- Renvoie l'état du joueur (après un changement de son bestiaire, par exemple)
 function BattleService.refresh(player: Player)
 	sendState(player, laneOf[player])
-end
-
--- Studio (menu Test) : rejoint un mode sans passer par une entrée du hub
-function BattleService.debugJoin(player: Player, mode: string)
-	if RunService:IsStudio() then
-		join(player, mode, nil)
-	end
 end
 
 function BattleService.init()
@@ -657,21 +653,6 @@ function BattleService.start()
 	EnemyRuntime.setFolder(folder)
 	buildLanes()
 
-	for _, instance in CollectionService:GetTagged(Constants.TAGS.BATTLE_ENTRANCE) do
-		setupEntrance(instance)
-	end
-	CollectionService:GetInstanceAddedSignal(Constants.TAGS.BATTLE_ENTRANCE):Connect(setupEntrance)
-
-	ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt, player: Player)
-		if prompt:GetAttribute(Constants.BATTLE_ACTION) ~= "Join" then
-			return -- "Slot" : le client ouvre seulement le choix du monstre
-		end
-		local mode = prompt:GetAttribute("Mode")
-		local parent = prompt.Parent
-		if typeof(mode) == "string" and parent and parent:IsA("BasePart") and limiter:allow(player) then
-			join(player, mode, parent)
-		end
-	end)
 	RunService.Heartbeat:Connect(onHeartbeat)
 	task.spawn(function()
 		while true do
@@ -699,7 +680,20 @@ function BattleService.start()
 		end
 		sendState(player, lane)
 	end)
-	-- Base libérée (« Libérer ma base ») : la partie sur sa voie s'arrête, retour à l'entrée du mode
+	-- Mutation active changée : le monstre déjà posé change d'apparence et de force tout de suite
+	MutationService.ActiveChanged:Connect(function(player, monsterId)
+		local lane = laneOf[player]
+		local def = MonsterConfig.get(monsterId)
+		if lane and def then
+			for slotIndex, slot in lane.slots do
+				if slot.monsterId == monsterId then
+					buildDefender(lane, slotIndex, def, MutationService.active(player, monsterId))
+				end
+			end
+		end
+		sendState(player, lane)
+	end)
+	-- Base libérée (« Libérer ma base ») : la partie sur sa voie s'arrête, retour là où il était
 	BaseService.Released:Connect(function(player)
 		if player.Parent == Players then
 			release(player, "⚔ Base libérée : partie arrêtée.", true)
@@ -710,8 +704,7 @@ function BattleService.start()
 	for _ in lanes do
 		count += 1
 	end
-	local entrances = #CollectionService:GetTagged(Constants.TAGS.BATTLE_ENTRANCE)
-	print(`[BattleService] {count} voie(s) prête(s), {entrances} entrée(s) de mode dans le hub`)
+	print(`[BattleService] {count} voie(s) prête(s)`)
 end
 
 return BattleService

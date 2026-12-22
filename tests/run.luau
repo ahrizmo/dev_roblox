@@ -43,6 +43,8 @@ local GachaConfig = loadModule("src/shared/Config/GachaConfig.luau")
 local GachaLogic = loadModule("src/shared/Modules/GachaLogic.luau")
 local PremiumConfig = loadModule("src/shared/Config/PremiumConfig.luau")
 local WeightedRandom = loadModule("src/shared/Modules/WeightedRandom.luau")
+local MutationConfig = loadModule("src/shared/Config/MutationConfig.luau")
+local MutationLogic = loadModule("src/shared/Modules/MutationLogic.luau")
 local SaveLogic = loadModule("src/shared/Modules/SaveLogic.luau")
 local SettingsConfig = loadModule("src/shared/Config/SettingsConfig.luau")
 local ReceiptLedger = loadModule("src/shared/Modules/ReceiptLedger.luau")
@@ -900,6 +902,84 @@ test("équilibrage : simulation déterministe, niveaux utiles", function()
 	assert(a.maxWave == b.maxWave and a.failedBy == b.failedBy, "même graine, résultat différent")
 	local low = BattleSim.campaign(BattleSim.defendersFor(FOREST, 1), simRng(7), 80)
 	assert(low.maxWave < a.maxWave, "monter de niveau ne fait pas tenir plus longtemps")
+end)
+
+-- Mutations
+local mutationState = 2024
+local mutationRng = {
+	NextNumber = function()
+		mutationState = (mutationState * 16807) % 2147483647
+		return mutationState / 2147483647
+	end,
+}
+test("mutations : poids sur 1 000, chances affichées = poids", function()
+	local total = MutationConfig.NONE_WEIGHT
+	local seen = {}
+	for _, def in MutationConfig.MUTATIONS do
+		assert(def.weight > 0 and not seen[def.id] and def.id ~= "" and #def.id <= 32, def.id)
+		seen[def.id] = true
+		total += def.weight
+		assert(math.abs(MutationLogic.odds()[def.id] - def.weight / 1000) < 1e-9, `chance {def.id}`)
+	end
+	assert(total == 1000, `total {total}`)
+end)
+test("mutations : fréquences réelles = chances affichées", function()
+	local draws = 200000
+	local counts = {}
+	for _ = 1, draws do
+		local id = MutationLogic.roll(mutationRng)
+		counts[id] = (counts[id] or 0) + 1
+	end
+	for id, chance in MutationLogic.odds() do
+		local sigma = math.sqrt(chance * (1 - chance) / draws)
+		local real = (counts[id] or 0) / draws
+		assert(math.abs(real - chance) <= 5 * sigma, `"{id}" : {real} au lieu de {chance}`)
+	end
+end)
+test("mutations : collection et mutation active", function()
+	local collection = {}
+	local isNew, first = MutationLogic.record(collection, "Falotin", "Golden")
+	assert(isNew and first, "première mutation")
+	isNew, first = MutationLogic.record(collection, "Falotin", "Golden")
+	assert(not isNew and not first and collection.Falotin.Golden == 2, "doublon")
+	isNew, first = MutationLogic.record(collection, "Falotin", "Giant")
+	assert(isNew and not first and MutationLogic.countOwned(collection, "Falotin") == 2, "deuxième mutation")
+	assert(not MutationLogic.record(collection, "Falotin", "Inconnue"), "identifiant inconnu enregistré")
+	assert(not MutationLogic.record(collection, "Falotin", ""), "monstre normal enregistré")
+	assert(MutationLogic.active(collection, { Falotin = "Golden" }, "Falotin") == "Golden", "active")
+	assert(MutationLogic.active(collection, { Falotin = "Prismatic" }, "Falotin") == "", "non possédée")
+	assert(MutationLogic.active(collection, { Falotin = 3 }, "Falotin") == "", "valeur corrompue")
+	assert(MutationLogic.active(collection, {}, "Autre") == "", "sans choix")
+end)
+test("mutations : stats, taille et effets des coups", function()
+	local base = BattleLogic.defenderStats("Common", 1)
+	assert(BattleLogic.defenderStats("Common", 1, "") == base, "sans mutation")
+	assert(math.abs(BattleLogic.defenderStats("Common", 1, "Prismatic").damage - base.damage * 1.75) < 1e-9, "prisme")
+	assert(MutationLogic.scaleFor("Giant", 4) == 1.4 and MutationLogic.scaleFor("Golden", 4) == 1, "taille")
+	assert(MutationLogic.scaleFor("Giant", 20) == 1.2 and MutationLogic.scaleFor("Giant", 40) == 1, "taille bornée")
+	assert(MutationLogic.ignoresArmor("Spectral") and not MutationLogic.ignoresArmor(""), "résistance")
+
+	local status = MutationLogic.newStatus()
+	MutationLogic.applyHit(status, "Frozen", 10)
+	assert(MutationLogic.speedFactor(status, false) == 0.8 and MutationLogic.speedFactor(status, true) == 0.9, "gel")
+	MutationLogic.stepStatus(status, 2)
+	assert(MutationLogic.speedFactor(status, false) == 1, "le ralentissement se termine")
+
+	MutationLogic.applyHit(status, "Burning", 10)
+	MutationLogic.applyHit(status, "Burning", 5) -- plus faible : prolonge sans affaiblir ni cumuler
+	local burned = 0
+	for _ = 1, 50 do
+		burned += MutationLogic.stepStatus(status, 0.1)
+	end
+	assert(math.abs(burned - 10 * MutationConfig.BURN_SHARE) < 1e-6, `brûlure {burned}`)
+end)
+test("mutations : utiles au combat sans casser la progression", function()
+	local normal = BattleSim.campaign(BattleSim.defendersFor(FOREST, 5), simRng(12345), 80).maxWave
+	for _, def in MutationConfig.MUTATIONS do
+		local mutated = BattleSim.campaign(BattleSim.defendersFor(FOREST, 5, def.id), simRng(12345), 80).maxWave
+		print(`   équipe entière {def.id} : vague {mutated} (normale {normal})`)
+		assert(mutated >= normal and mutated <= normal + 20, `{def.id} : vague {mutated} (normale {normal})`)
+	end
 end)
 
 print(`\n{passed} réussis, {failures} échoués`)

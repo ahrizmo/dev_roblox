@@ -601,6 +601,10 @@ Remplace à terme le camp, l'île flottante et les zones actuelles. Hors des 11 
         « Quitter » ramène au portique d'origine. Pas de copie `.rbxm` (ajout seul, rien de déplacé ni supprimé).
         Premier essai à l'arrivée du pont (Z −138) abandonné : le vallon n'y fait que X ±16 de large, les portiques
         étaient enfouis dans les collines.
+      - **Retirées le 22/12/2026 (version de place 210), à la demande du porteur** : modes accessibles par le bouton
+        « ⚔ Combat » de l'interface. `Hub.BattleEntrances` supprimé (copie :
+        `assets/map-backups/BattleEntrances_removed.rbxm`, tags dans `_BackupTags`), tag `BattleModeEntrance` disparu du
+        code. Alcôves laissées telles quelles : l'herbe en dessous fait le bord de l'allée, aucun trou visible.
   - **Monde Forêt enchantée : biome de 4 îles** (commencé le 20/12/2026, d'après l'image « arbre géant sur île flottante »
     du porteur du projet). Décisions : la grande île unique est remplacée par **4 îles moyennes reliées en boucle par des
     ponts** (forêt mystique, ruines) ; ambiance **crépuscule** sur les îles (violet, brume verte, local au client, coupé en

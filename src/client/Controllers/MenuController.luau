@@ -14,6 +14,8 @@ local GrappleConfig = require(ReplicatedStorage.Shared.Config.GrappleConfig)
 local GrappleStorePanel = require(script.Parent.Parent.UI.GrappleStorePanel)
 local GrapplesPanel = require(script.Parent.Parent.UI.GrapplesPanel)
 local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
+local MutationFx = require(script.Parent.Parent.Effects.MutationFx)
+local MutationLogic = require(ReplicatedStorage.Shared.Modules.MutationLogic)
 local RarityConfig = require(ReplicatedStorage.Shared.Config.RarityConfig)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local SoundPlayer = require(script.Parent.Parent.Effects.SoundPlayer)
@@ -43,6 +45,7 @@ local inventory: GrapplesPanel.InventoryState = {
 	fragments = 0,
 }
 local bestiary: BestiaryPanel.BestiaryState = { entries = {}, claimed = {} }
+local mutations: BestiaryPanel.MutationState = { owned = {}, active = {} }
 local unlockedZones: { [string]: boolean } = {}
 
 local function coins(): number
@@ -148,6 +151,9 @@ local function onProgressUpdated(section: unknown, state: unknown)
 	elseif section == "Bestiary" then
 		bestiary = state :: any
 		MenuController.refresh("bestiary")
+	elseif section == "Mutations" then
+		mutations = state :: any
+		MenuController.refresh("bestiary")
 	elseif section == "Zones" then
 		unlockedZones = (state :: any).unlocked or {}
 		for _, barrier in CollectionService:GetTagged(Constants.TAGS.ZONE_BARRIER) do
@@ -162,6 +168,16 @@ local function onProgressEvent(kind: unknown, a: unknown, b: unknown)
 		local def = MonsterConfig.get(a)
 		if def then
 			Window.toast(`📖 Nouveau au bestiaire : {def.displayName} !`, RarityConfig.get(def.rarity).color)
+		end
+	elseif kind == "MutationFound" and typeof(a) == "string" and typeof(b) == "string" then
+		local def, info = MonsterConfig.get(a), MutationLogic.get(b)
+		if def and info then
+			Window.toast(
+				`{info.icon} Nouvelle mutation : {def.displayName} {info.displayName} ! À choisir dans le Bestiaire.`,
+				MutationFx.color(b),
+				4
+			)
+			SoundPlayer.play("GachaReveal")
 		end
 	elseif kind == "CollectionComplete" and typeof(a) == "string" then
 		local zone = ZoneConfig.get(a)
@@ -249,7 +265,9 @@ function MenuController.start()
 		title = "Bestiaire",
 		order = 2,
 		render = function(container)
-			BestiaryPanel.render(container, bestiary, unlockedZones)
+			BestiaryPanel.render(container, bestiary, unlockedZones, mutations, function(monsterId, mutation)
+				Remotes.getEvent("RequestSetMutation"):FireServer(monsterId, mutation)
+			end)
 		end,
 	})
 

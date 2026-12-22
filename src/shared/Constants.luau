@@ -43,14 +43,11 @@ local Constants = {
 		LANE_DEFENSE_LINE = "LaneDefenseLine",
 		LANE_SLOT = "LaneSlot",
 		LANE_ENEMY_SPAWN = "LaneEnemySpawn",
-		-- Entrée d'un mode du champ de bataille dans le hub (attribut Mode = "Campaign" | "Infinite") : le serveur y
-		-- pose l'invite « Rejoindre » ; une BasePart (zone d'accès) ou un Model (sa PrimaryPart)
-		BATTLE_ENTRANCE = "BattleModeEntrance",
 	}),
 
 	-- Attribut des ProximityPrompt du camp : ce que fait le prompt ("Portal", "Return", "Soon", "Gacha", "Bestiary")
 	LOBBY_ACTION = "LobbyAction",
-	-- Attribut des ProximityPrompt du champ de bataille : "Join" (entrée d'un mode dans le hub) ou "Slot" (emplacement) ;
+	-- Attribut des ProximityPrompt du champ de bataille : "Slot" (emplacement) ;
 	-- le prompt porte aussi Lane et Slot
 	BATTLE_ACTION = "BattleAction",
 
@@ -76,6 +73,7 @@ local Constants = {
 		RARITY = "Rarity", -- string : identifiant de RarityConfig (Common, Rare…)
 		IS_HOOKED = "IsHooked", -- boolean (écrit par le serveur) : la cible doit s'immobiliser
 		MONSTER_ID = "MonsterId", -- string : identifiant de MonsterConfig
+		MUTATION = "Mutation", -- string : mutation du monstre (MutationConfig), absent = monstre normal
 		ZONE_ID = "ZoneId", -- string : zone du monstre (ZoneConfig)
 		REQUIRED_CAPTURES = "RequiredCaptures", -- number? : captures totales nécessaires pour accrocher ce monstre
 		BLINK_FROM = "BlinkFrom", -- Vector3 : point de départ de la dernière téléportation (effet visuel)

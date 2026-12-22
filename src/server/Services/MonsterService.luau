@@ -17,6 +17,7 @@ local MapMode = require(script.Parent.Parent.World.MapMode)
 local MonsterBuilder = require(script.Parent.Parent.World.MonsterBuilder)
 local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
 local MonsterMeshBuilder = require(script.Parent.Parent.World.MonsterMeshBuilder)
+local MutationLogic = require(ReplicatedStorage.Shared.Modules.MutationLogic)
 local WeightedRandom = require(ReplicatedStorage.Shared.Modules.WeightedRandom)
 local WorldAreas = require(script.Parent.Parent.World.WorldAreas)
 local ZoneBuilder = require(script.Parent.Parent.World.ZoneBuilder)
@@ -40,11 +41,14 @@ type Area = {
 	perPlayer: boolean, -- le délai est divisé par le nombre de joueurs présents dans l'aire
 	requiredCaptures: number?, -- île verrouillée jusqu'à ce nombre de captures (vérifié par GrappleService)
 	candidates: { MonsterDef },
+	decor: OverlapParams?, -- nouvelle map : décor solide du monde, testé avec le volume du monstre
+	ground: RaycastParams?, -- nouvelle map : même décor, pour vérifier qu'il y a bien un sol à l'arrivée
 }
 
 type Monster = {
 	def: MonsterDef,
 	area: Area,
+	scale: number, -- taille (mutation « géant »), 1 = normale
 	model: Model,
 	position: Vector3, -- position au sol (y = sol de l'aire)
 	yaw: number,
@@ -57,6 +61,11 @@ type Monster = {
 local MonsterService = {}
 
 local ZONE_MARGIN = 4 -- les monstres restent à cette distance du bord de la zone
+local GROUND_CLEARANCE = 0.8 -- le décor plus bas que ça (dalle, petite marche) ne gêne pas un monstre
+local ARRIVAL_MARGIN = 1.25 -- monsterRadius vaut 80 % de la hitbox : à l'arrivée, on exige la place entière
+local SPAWN_ATTEMPTS = 60 -- élevé : un échec ferait retirer un autre monstre et fausserait les chances affichées
+local BLINK_ATTEMPTS = 24
+local BLINK_RETRY_DELAY = 0.5 -- aucun point libre autour : nouvel essai après ce délai
 
 local monsters: { Monster } = {}
 local byModel: { [Model]: Monster } = {}
@@ -173,22 +182,32 @@ local function isBlocked(zone: ZoneDef, position: Vector3, radius: number): bool
 	return false
 end
 
--- Repousse une position hors des obstacles (après une téléportation ou une apparition).
-local function pushOutOfObstacles(zone: ZoneDef, position: Vector3, radius: number): Vector3
-	local list = obstacles[zone.id]
-	if list == nil then
-		return position
+-- Le volume du monstre (carré de demi-côté `radius`, indépendant de son orientation) touche-t-il le décor ?
+-- Nouvelle map : test physique, car murs, butte et bâtiments n'ont pas de noms connus d'avance.
+local function isSpotBlocked(area: Area, position: Vector3, radius: number, height: number): boolean
+	if isBlocked(area.zone, position, radius) then
+		return true
 	end
-	local result = position
-	for _, obstacle in list do
-		local offset = flat(result) - obstacle.center
-		local minDistance = obstacle.radius + radius
-		if offset.Magnitude < minDistance then
-			local away = if offset.Magnitude > 0.01 then offset.Unit else Vector3.new(1, 0, 0)
-			result = Vector3.new(obstacle.center.X, result.Y, obstacle.center.Z) + away * (minDistance + 0.5)
-		end
+	if area.decor == nil then
+		return false
 	end
-	return result
+	local boxHeight = math.max(1, height - GROUND_CLEARANCE)
+	local center = Vector3.new(position.X, area.center.Y + GROUND_CLEARANCE + boxHeight / 2, position.Z)
+	local size = Vector3.new(radius * 2, boxHeight, radius * 2)
+	return #Workspace:GetPartBoundsInBox(CFrame.new(center), size, area.decor) > 0
+end
+
+-- Point où un monstre peut arriver d'un coup (apparition, téléportation) : volume entier libre et sol de l'île dessous.
+-- Sans le test du sol, l'intérieur vide d'une salle creusée sous une butte passerait pour un point libre.
+local function canArriveAt(area: Area, position: Vector3, radius: number, height: number): boolean
+	if isSpotBlocked(area, position, radius * ARRIVAL_MARGIN, height) then
+		return false
+	end
+	if area.ground == nil then
+		return true
+	end
+	local origin = Vector3.new(position.X, area.center.Y + 1, position.Z)
+	return Workspace:Raycast(origin, Vector3.new(0, -2, 0), area.ground) ~= nil
 end
 
 local function playerPositions(): { Vector3 }
@@ -218,7 +237,8 @@ local function nearestPlayer(position: Vector3, positions: { Vector3 }): (Vector
 end
 
 local function pivotOf(monster: Monster): CFrame
-	return CFrame.new(monster.position + Vector3.new(0, monster.def.rootHeight, 0)) * CFrame.Angles(0, monster.yaw, 0)
+	return CFrame.new(monster.position + Vector3.new(0, monster.def.rootHeight * monster.scale, 0))
+		* CFrame.Angles(0, monster.yaw, 0)
 end
 
 local function countInArea(area: Area): number
@@ -232,10 +252,12 @@ local function countInArea(area: Area): number
 end
 
 -- Crée un monstre à un point donné de son aire (apparition normale ou menu Test).
-local function createMonster(def: MonsterDef, area: Area, spot: Vector3): Monster
+-- La mutation est tirée par l'appelant (serveur), avant de choisir le point : un géant demande plus de place.
+local function createMonster(def: MonsterDef, area: Area, spot: Vector3, mutation: string?): Monster
 	local monster: Monster = {
 		def = def,
 		area = area,
+		scale = MutationLogic.scaleFor(mutation, def.hitbox.Y),
 		model = nil :: any,
 		position = spot,
 		yaw = rng:NextNumber(0, 2 * math.pi),
@@ -244,7 +266,7 @@ local function createMonster(def: MonsterDef, area: Area, spot: Vector3): Monste
 		panicUntil = 0,
 		nextBlinkAt = 0,
 	}
-	local model = MonsterBuilder.build(def, pivotOf(monster))
+	local model = MonsterBuilder.build(def, pivotOf(monster), mutation)
 	monster.model = model
 	model:SetAttribute(Constants.TARGET_ATTRIBUTES.REQUIRED_CAPTURES, area.requiredCaptures)
 
@@ -270,11 +292,16 @@ local function spawnMonster(area: Area): Monster?
 	end
 	-- Point libre, pas trop près d'un joueur (il ne doit pas voir le monstre « apparaître » sous son nez).
 	local positions = playerPositions()
+	local mutation = MutationLogic.roll(rng)
+	local scale = MutationLogic.scaleFor(mutation, def.hitbox.Y)
 	local spot: Vector3? = nil
-	for _ = 1, 12 do
+	for _ = 1, SPAWN_ATTEMPTS do
 		local candidate = randomPointIn(area)
 		local _, distance = nearestPlayer(candidate, positions)
-		if distance >= zone.minSpawnDistance and not isBlocked(zone, candidate, monsterRadius(def)) then
+		if
+			distance >= zone.minSpawnDistance
+			and canArriveAt(area, candidate, monsterRadius(def) * scale, def.hitbox.Y * scale)
+		then
 			spot = candidate
 			break
 		end
@@ -282,7 +309,7 @@ local function spawnMonster(area: Area): Monster?
 	if spot == nil then
 		return nil
 	end
-	return createMonster(def, area, spot)
+	return createMonster(def, area, spot, mutation)
 end
 
 local function removeMonster(monster: Monster)
@@ -294,43 +321,51 @@ local function removeMonster(monster: Monster)
 end
 
 local function pickWanderTarget(monster: Monster): Vector3
-	local radius = monsterRadius(monster.def)
+	local radius = monsterRadius(monster.def) * monster.scale
+	local height = monster.def.hitbox.Y * monster.scale
 	local target = monster.position
 	for _ = 1, 6 do
 		local angle = rng:NextNumber(0, 2 * math.pi)
 		local distance = rng:NextNumber(MonsterConfig.WANDER_DISTANCE.Min, MonsterConfig.WANDER_DISTANCE.Max)
 		target =
 			clampToArea(monster.area, monster.position + Vector3.new(math.cos(angle), 0, math.sin(angle)) * distance)
-		if not isBlocked(monster.area.zone, target, radius) then
+		if not isSpotBlocked(monster.area, target, radius, height) then
 			break
 		end
 	end
 	return target
 end
 
--- Téléportation à l'opposé du joueur (± 60°), à une distance tirée dans blinkDistance.
-local function blink(monster: Monster, from: Vector3, now: number)
+-- Téléportation à l'opposé du joueur (± 60°, puis de plus en plus large si le décor gêne), à une distance tirée dans
+-- blinkDistance. Seul un point libre est accepté ; sinon le monstre reste sur place. Renvoie vrai s'il s'est téléporté.
+local function blink(monster: Monster, from: Vector3, now: number): boolean
+	local def = monster.def
+	local area = monster.area
+	local radius = monsterRadius(def) * monster.scale
+	local height = def.hitbox.Y * monster.scale
 	local away = flat(monster.position - from)
 	local baseAngle = if away.Magnitude > 0.01 then math.atan2(away.Z, away.X) else rng:NextNumber(0, 2 * math.pi)
-	local angle = baseAngle + rng:NextNumber(-math.pi / 3, math.pi / 3)
-	local distance = rng:NextNumber(monster.def.blinkDistance.Min, monster.def.blinkDistance.Max)
-	local root = monster.model.PrimaryPart
-	if root then
-		monster.model:SetAttribute(Constants.TARGET_ATTRIBUTES.BLINK_FROM, root.Position)
+	for attempt = 1, BLINK_ATTEMPTS do
+		local spread = math.pi / 3 * (1 + 2 * (attempt - 1) / (BLINK_ATTEMPTS - 1))
+		local angle = baseAngle + rng:NextNumber(-spread, spread)
+		local distance = rng:NextNumber(def.blinkDistance.Min, def.blinkDistance.Max)
+		local spot = clampToArea(area, monster.position + Vector3.new(math.cos(angle), 0, math.sin(angle)) * distance)
+		-- jamais plus près du joueur qu'avant (angle élargi, ou point ramené au bord de l'île)
+		if flat(spot - from).Magnitude >= away.Magnitude and canArriveAt(area, spot, radius, height) then
+			local root = monster.model.PrimaryPart
+			if root then
+				monster.model:SetAttribute(Constants.TARGET_ATTRIBUTES.BLINK_FROM, root.Position)
+			end
+			monster.position = spot
+			monster.yaw = math.atan2(-math.cos(angle), -math.sin(angle)) -- regarde dans la direction de la fuite
+			monster.target = nil
+			monster.idleUntil = now + rng:NextNumber(0.5, 1.5)
+			monster.nextBlinkAt = now + def.blinkCooldown
+			return true
+		end
 	end
-	local area = monster.area
-	monster.position = clampToArea(
-		area,
-		pushOutOfObstacles(
-			area.zone,
-			clampToArea(area, monster.position + Vector3.new(math.cos(angle), 0, math.sin(angle)) * distance),
-			monsterRadius(monster.def)
-		)
-	)
-	monster.yaw = math.atan2(-math.cos(angle), -math.sin(angle)) -- regarde dans la direction de la fuite
-	monster.target = nil
-	monster.idleUntil = now + rng:NextNumber(0.5, 1.5)
-	monster.nextBlinkAt = now + monster.def.blinkCooldown
+	monster.nextBlinkAt = now + BLINK_RETRY_DELAY
+	return false
 end
 
 local function turnToward(monster: Monster, direction: Vector3, dt: number)
@@ -354,8 +389,7 @@ local function stepMonster(monster: Monster, positions: { Vector3 }, now: number
 		direction = if player then flat(monster.position - player) else nil
 		speed = def.fleeSpeed
 	elseif def.behavior == "Blink" and threatened and now >= monster.nextBlinkAt and player then
-		blink(monster, player, now)
-		return true
+		return blink(monster, player, now)
 	else
 		local target = monster.target
 		if target == nil and now >= monster.idleUntil then
@@ -377,17 +411,20 @@ local function stepMonster(monster: Monster, positions: { Vector3 }, now: number
 		return false
 	end
 	local unit = direction.Unit
-	local radius = monsterRadius(def)
+	local radius = monsterRadius(def) * monster.scale
+	local height = def.hitbox.Y * monster.scale
 	local area = monster.area
 	local nextPosition = clampToArea(area, monster.position + unit * speed * dt)
 	-- (déjà dans un obstacle, ex. décor modifié : on le laisse en sortir librement)
-	if isBlocked(area.zone, nextPosition, radius) and not isBlocked(area.zone, monster.position, radius) then
+	if
+		isSpotBlocked(area, nextPosition, radius, height) and not isSpotBlocked(area, monster.position, radius, height)
+	then
 		-- Obstacle devant : essayer de le contourner en déviant de plus en plus
 		local found = false
 		for _, angle in STEER_ANGLES do
 			local steered = CFrame.Angles(0, angle, 0):VectorToWorldSpace(unit)
 			local candidate = clampToArea(area, monster.position + steered * speed * dt)
-			if not isBlocked(area.zone, candidate, radius) then
+			if not isSpotBlocked(area, candidate, radius, height) then
 				unit = steered
 				nextPosition = candidate
 				found = true
@@ -526,6 +563,19 @@ local function worldAreas(zone: ZoneDef): { Area }
 	end
 	local isleFolder = WorldAreas.getIslandFolder(zone)
 	if isleFolder then
+		local decor = OverlapParams.new()
+		decor.FilterType = Enum.RaycastFilterType.Include
+		decor.FilterDescendantsInstances = { isleFolder }
+		decor.RespectCanCollide = true
+		decor.MaxParts = 1 -- on veut seulement savoir s'il y a quelque chose
+		local ground = RaycastParams.new()
+		ground.FilterType = Enum.RaycastFilterType.Include
+		ground.FilterDescendantsInstances = { isleFolder }
+		ground.RespectCanCollide = true
+		for _, area in result do
+			area.decor = decor
+			area.ground = ground
+		end
 		local islandCenters = {}
 		for _, area in result do
 			table.insert(islandCenters, area.center)
@@ -560,9 +610,23 @@ local function areaOf(def: MonsterDef): Area?
 	return fallback
 end
 
+-- Point libre le plus proche de `wanted` (cercles de plus en plus larges), ou nil.
+local function nearestFreeSpot(area: Area, wanted: Vector3, radius: number, height: number): Vector3?
+	for ring = 0, 60, 3 do
+		for step = 0, if ring == 0 then 0 else 11 do
+			local angle = step / 12 * 2 * math.pi
+			local spot = clampToArea(area, wanted + Vector3.new(math.cos(angle), 0, math.sin(angle)) * ring)
+			if canArriveAt(area, spot, radius, height) then
+				return spot
+			end
+		end
+	end
+	return nil
+end
+
 -- Menu Test (Studio) : fait apparaître ce monstre près du joueur, dans son aire (au bord de l'aire si le joueur
 -- est ailleurs). Renvoie un message pour l'Output.
-function MonsterService.debugSpawn(player: Player, def: MonsterDef): string
+function MonsterService.debugSpawn(player: Player, def: MonsterDef, mutation: string?): string
 	local area = areaOf(def)
 	local character = player.Character
 	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
@@ -575,8 +639,14 @@ function MonsterService.debugSpawn(player: Player, def: MonsterDef): string
 	local here = root.Position
 	local inside = areaContains(area, here)
 	local wanted = if inside then here + flat(root.CFrame.LookVector) * 12 else here
-	local spot = clampToArea(area, pushOutOfObstacles(area.zone, clampToArea(area, wanted), monsterRadius(def)))
-	local monster = createMonster(def, area, spot)
+	local finalMutation = mutation or MutationLogic.roll(rng)
+	local scale = MutationLogic.scaleFor(finalMutation, def.hitbox.Y)
+	local radius = monsterRadius(def) * scale
+	local spot = nearestFreeSpot(area, wanted, radius, def.hitbox.Y * scale)
+	if spot == nil then
+		return `{def.id} : aucun endroit libre assez grand par ici`
+	end
+	local monster = createMonster(def, area, spot, finalMutation)
 	monster.idleUntil = os.clock() + 3 -- laisse le temps de le viser
 	return if inside then `{def.id} apparu devant le joueur` else `{def.id} apparu au bord de « {area.label} »`
 end

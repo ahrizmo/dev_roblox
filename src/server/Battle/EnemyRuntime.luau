@@ -12,6 +12,7 @@ local BattleDifficulty = require(ReplicatedStorage.Shared.Modules.BattleDifficul
 local BattleLogic = require(ReplicatedStorage.Shared.Modules.BattleLogic)
 local BattleTypes = require(script.Parent.BattleTypes)
 local BossConfig = require(ReplicatedStorage.Shared.Config.BossConfig)
+local MutationLogic = require(ReplicatedStorage.Shared.Modules.MutationLogic)
 
 type Lane = BattleTypes.Lane
 type Enemy = BattleTypes.Enemy
@@ -64,11 +65,13 @@ end
 
 local function labelText(enemy: Enemy): string
 	local hp = math.max(0, math.ceil(enemy.hp))
+	local marks = (if enemy.status.slowLeft > 0 then " ❄" else "")
+		.. (if enemy.status.burnLeft > 0 then " 🔥" else "")
 	if enemy.spec.boss then
 		local family = BossConfig.get(enemy.spec.family)
-		return `{if family then family.displayName else "Boss"}\n❤ {hp}`
+		return `{if family then family.displayName else "Boss"}\n❤ {hp}{marks}`
 	end
-	return `❤ {hp}`
+	return `❤ {hp}{marks}`
 end
 
 function EnemyRuntime.setFolder(parent: Instance)
@@ -122,6 +125,7 @@ function EnemyRuntime.spawn(lane: Lane, spec: BattleDifficulty.EnemySpec, progre
 		minionWave = minionWave or 1,
 		abilityTimer = 0,
 		abilityLeft = 0,
+		status = MutationLogic.newStatus(),
 	}
 	if spec.boss then
 		local family = BossConfig.get(spec.family) :: BossConfig.BossFamily
@@ -239,7 +243,7 @@ function EnemyRuntime.move(lane: Lane, dt: number): { Enemy }
 	end
 	for i = #lane.enemies, 1, -1 do
 		local enemy = lane.enemies[i]
-		enemy.progress += currentSpeed(enemy) * dt
+		enemy.progress += currentSpeed(enemy) * MutationLogic.speedFactor(enemy.status, enemy.spec.boss) * dt
 		if enemy.progress >= lane.length then
 			enemy.alive = false
 			enemy.model:Destroy()
@@ -272,12 +276,34 @@ function EnemyRuntime.candidates(lane: Lane): { BattleLogic.TargetCandidate }
 	return list
 end
 
--- Inflige des dégâts (résistance appliquée). Renvoie vrai si l'ennemi meurt.
-function EnemyRuntime.hit(enemy: Enemy, damage: number): boolean
+-- Fait avancer les effets des mutations (ralentissement, brûlure). Renvoie les ennemis tués par la brûlure.
+function EnemyRuntime.stepStatus(lane: Lane, dt: number): { Enemy }
+	local killed = {}
+	for _, enemy in lane.enemies do
+		local status = enemy.status
+		if enemy.alive and (status.slowLeft > 0 or status.burnLeft > 0) then
+			enemy.hp -= MutationLogic.stepStatus(status, dt)
+			if enemy.hp <= 0 then
+				enemy.alive = false
+				table.insert(killed, enemy)
+			else
+				enemy.label.Text = labelText(enemy)
+			end
+		end
+	end
+	return killed
+end
+
+-- Inflige des dégâts (résistance appliquée, sauf mutation qui l'ignore) et l'effet de la mutation du monstre posé.
+-- Renvoie vrai si l'ennemi meurt.
+function EnemyRuntime.hit(enemy: Enemy, damage: number, mutation: string): boolean
 	if not enemy.alive then
 		return false
 	end
-	enemy.hp -= BattleLogic.applyArmor(damage, currentArmor(enemy))
+	local armor = if MutationLogic.ignoresArmor(mutation) then 0 else currentArmor(enemy)
+	local dealt = BattleLogic.applyArmor(damage, armor)
+	enemy.hp -= dealt
+	MutationLogic.applyHit(enemy.status, mutation, dealt)
 	if enemy.hp <= 0 then
 		enemy.alive = false
 		return true

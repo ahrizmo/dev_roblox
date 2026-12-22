@@ -14,6 +14,7 @@ local DataService = require(script.Parent.DataService)
 local EconomyConfig = require(ReplicatedStorage.Shared.Config.EconomyConfig)
 local EventLogic = require(ReplicatedStorage.Shared.Modules.EventLogic)
 local InventoryService = require(script.Parent.InventoryService)
+local MutationLogic = require(ReplicatedStorage.Shared.Modules.MutationLogic)
 local RateLimiter = require(ReplicatedStorage.Shared.Modules.RateLimiter)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -69,6 +70,7 @@ local function onCaptured(player: Player, target: Model, streak: number)
 		end
 	end
 	local multiplier = ZoneConfig.getCoinMultiplier(target:GetAttribute(Constants.TARGET_ATTRIBUTES.ZONE_ID))
+		* MutationLogic.coinMultiplier(target:GetAttribute(Constants.TARGET_ATTRIBUTES.MUTATION))
 	local bonus = EventLogic.bonusCoins(event, EconomyConfig.getCaptureReward(rarity, streak, multiplier))
 	if bonus > 0 then
 		CurrencyService.add(player, bonus, `Bonus : {event.displayName}`)

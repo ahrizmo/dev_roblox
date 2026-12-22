@@ -10,8 +10,9 @@ local BattleLogic = require(script.Parent.BattleLogic)
 local BossConfig = require(script.Parent.Parent.Config.BossConfig)
 local CampaignConfig = require(script.Parent.Parent.Config.CampaignConfig)
 local InfiniteConfig = require(script.Parent.Parent.Config.InfiniteConfig)
+local MutationLogic = require(script.Parent.MutationLogic)
 
-export type Defender = { damage: number, range: number, cooldown: number }
+export type Defender = { damage: number, range: number, cooldown: number, mutation: string? }
 
 -- Géométrie d'une voie (mesures des bases générées par tools/studio/build_base.luau) : route droite de LENGTH studs
 -- de l'apparition à la ligne de défense ; socle n à SLOTS[n].progress studs de l'apparition, décalé de `lateral`.
@@ -42,6 +43,7 @@ type SimEnemy = {
 	minionWave: number,
 	abilityTimer: number,
 	abilityLeft: number,
+	status: MutationLogic.Status,
 }
 
 type SimSlot = { stats: Defender, progress: number, lateral: number, cooldown: number }
@@ -85,6 +87,7 @@ local function spawn(sim: Sim, spec: BattleDifficulty.EnemySpec, progress: numbe
 		minionWave = minionWave or 1,
 		abilityTimer = 0,
 		abilityLeft = 0,
+		status = MutationLogic.newStatus(),
 	}
 	if spec.boss then
 		local family = BossConfig.get(spec.family) :: BossConfig.BossFamily
@@ -162,7 +165,7 @@ local function step(sim: Sim, dt: number): { SimEnemy }
 	end
 	for i = #sim.enemies, 1, -1 do
 		local enemy = sim.enemies[i]
-		enemy.progress += currentSpeed(enemy) * dt
+		enemy.progress += currentSpeed(enemy) * MutationLogic.speedFactor(enemy.status, enemy.spec.boss) * dt
 		if enemy.progress >= sim.geometry.length then
 			table.remove(sim.enemies, i)
 			if enemy.spec.boss then
@@ -184,6 +187,13 @@ local function step(sim: Sim, dt: number): { SimEnemy }
 		end
 		return killed
 	end
+	for _, enemy in sim.enemies do
+		enemy.hp -= MutationLogic.stepStatus(enemy.status, dt)
+		if enemy.alive and enemy.hp <= 0 then
+			enemy.alive = false
+			table.insert(killed, enemy)
+		end
+	end
 	-- Candidats sur un repère où la route est l'axe x et le socle à (progress, lateral)
 	local candidates: { BattleLogic.TargetCandidate } = {}
 	for index, enemy in sim.enemies do
@@ -202,7 +212,11 @@ local function step(sim: Sim, dt: number): { SimEnemy }
 				local enemy = sim.enemies[target]
 				slot.cooldown = slot.stats.cooldown
 				if enemy.alive then
-					enemy.hp -= BattleLogic.applyArmor(slot.stats.damage, currentArmor(enemy))
+					local mutation = slot.stats.mutation or ""
+					local armor = if MutationLogic.ignoresArmor(mutation) then 0 else currentArmor(enemy)
+					local dealt = BattleLogic.applyArmor(slot.stats.damage, armor)
+					enemy.hp -= dealt
+					MutationLogic.applyHit(enemy.status, mutation, dealt)
 					if enemy.hp <= 0 then
 						enemy.alive = false
 						candidates[target].alive = false
@@ -342,12 +356,17 @@ function BattleSim.infinite(
 	return { time = elapsed, kills = sim.kills, bosses = bosses, level = level }
 end
 
--- Défenseurs d'une liste de raretés, tous au niveau `level` (1 par défaut) : mêmes stats que le serveur
-function BattleSim.defendersFor(rarities: { string }, level: number?): { Defender }
+-- Défenseurs d'une liste de raretés, tous au niveau `level` (1 par défaut) et de même mutation : mêmes stats que le serveur
+function BattleSim.defendersFor(rarities: { string }, level: number?, mutation: string?): { Defender }
 	local list = {}
 	for _, rarity in rarities do
-		local stats = BattleLogic.defenderStats(rarity, level)
-		table.insert(list, { damage = stats.damage, range = stats.range, cooldown = stats.cooldown })
+		local stats = BattleLogic.defenderStats(rarity, level, mutation)
+		table.insert(list, {
+			damage = stats.damage,
+			range = stats.range,
+			cooldown = stats.cooldown,
+			mutation = mutation,
+		})
 	end
 	return list
 end
