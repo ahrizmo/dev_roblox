@@ -49,6 +49,8 @@ local Constants = {
 		PARKOUR_CHECKPOINT = "ParkourCheckpoint", -- volume invisible (attributs WorldId, Index : 0 = départ, dernier = arrivée)
 		PARKOUR_BOUNCE = "ParkourBounce", -- champignon rebondissant (attribut Power), géré par ParkourController
 		PARKOUR_CRUMBLE = "ParkourCrumble", -- dalle qui tombe (attributs Delay, Respawn), gérée par ParkourController
+		PARKOUR_GEYSER = "ParkourGeyser", -- dalle qui lance le joueur par intermittence (attributs Power, Period, Active, Offset)
+		PARKOUR_LAVA = "ParkourLava", -- lave brûlante : mare, ou rideau intermittent si Period (client Effects/ParkourHazards)
 		-- Champ de bataille (Workspace.Map.BattleArena.LaneN, attribut Lane sur le Model de la voie ; Slot sur LaneSlot)
 		LANE_BASE = "LaneBase",
 		LANE_DEFENSE_LINE = "LaneDefenseLine",

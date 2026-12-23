@@ -2,25 +2,39 @@
 -- Générateur des parcours entre le hub et les mondes (à la place des ponts). Outil de construction, PAS mappé par Rojo.
 -- Lancement dans Studio (mode Edit) via le MCP `execute_luau`, en collant ce fichier dans une fonction :
 --   local Parkour = (function() <contenu de ce fichier> end)()
---   return Parkour.build("EnchantedForest")   -- ou "AncientDesert" ; remplace Worlds/<Id>/Bridge (ou l'ancien Parkour) par le parcours
+--   return Parkour.build("EnchantedForest")   -- "AncientDesert" ou "CursedVolcano" ; remplace Worlds/<Id>/Bridge (ou l'ancien Parkour) par le parcours
 --   return Parkour.audit("EnchantedForest")   -- sauts possibles en marchant, faces superposées
 -- Le portique (Gate) et le belvédère à mi-chemin de l'ancien pont sont gardés. L'ancien pont doit avoir une copie dans
 -- assets/map-backups/ AVANT le premier lancement (<Id>_HubBridge.rbxm).
 --
 -- Repère d'un parcours : d = distance depuis HubEnd vers l'île, x = décalage à droite, y = hauteur au-dessus du sol du
 -- hub (dessus des pièces). Difficulté = longueur des sauts à plat et taille des appuis (voir COURSES).
--- Lu par le jeu : tag ParkourCheckpoint (ParkourService), tags ParkourBounce et ParkourCrumble (ParkourController).
+-- Lu par le jeu : tag ParkourCheckpoint (ParkourService), tags ParkourBounce, ParkourCrumble, ParkourGeyser et ParkourLava (ParkourController).
 
 local CollectionService = game:GetService("CollectionService")
 local Workspace = game:GetService("Workspace")
 
 type Step = {
-	kind: "Stone" | "Stump" | "Log" | "Bounce" | "Deck" | "Crumble" | "Safe" | "SandDeck",
+	kind: "Stone"
+		| "Stump"
+		| "Log"
+		| "Bounce"
+		| "Deck"
+		| "Crumble"
+		| "Safe"
+		| "SandDeck"
+		| "Basalt"
+		| "Obsidian"
+		| "Geyser"
+		| "Curtain"
+		| "LavaFloor",
 	d: number,
 	x: number,
 	y: number,
 	w: number, -- largeur (x)
 	l: number, -- longueur (d)
+	power: number?, -- Geyser : vitesse de lancement (studs/s)
+	offset: number?, -- Geyser, Curtain : décalage du cycle (s)
 }
 type Checkpoint = { d: number, x: number, y: number, w: number, l: number, label: string? }
 type Course = {
@@ -36,6 +50,10 @@ type Course = {
 local BOUNCE_POWER = 90 -- monte d'environ 20 studs
 local CRUMBLE_DELAY = 0.9 -- s entre le premier pas et la chute d'une dalle
 local CRUMBLE_RESPAWN = 2.5 -- s avant son retour
+
+-- Volcan : cycles en secondes (client Effects/ParkourHazards), geyser actif 0,8 s sur 3,2 ; rideau 1,3 s sur 3
+local GEYSER = { period = 3.2, active = 0.8 }
+local CURTAIN = { period = 3, active = 1.3 }
 
 local COURSES: { [string]: Course } = {
 	-- ★ : sauts de 3 à 4 studs, appuis de 7 ; champignons rebondissants pour monter
@@ -113,6 +131,65 @@ local COURSES: { [string]: Course } = {
 			{ d = 216, x = 0, y = 0.1, w = 30, l = 8 },
 		},
 	},
+	-- ★★★★★ : geysers à prendre au bon moment, rideaux et mares de lave, sauts de 5,5 à 9 studs, 700 studs
+	CursedVolcano = {
+		sign = "PARCOURS ★★★★★\nMonte sur les geysers, évite la lave !",
+		signD = 11.5,
+		signColor = Color3.fromHex("7a2e1c"),
+		lampColor = Color3.fromHex("ff8a3c"),
+		belvedere = { d = 350, w = 17, l = 24 },
+		steps = {
+			{ kind = "Obsidian", d = 7, x = 0, y = 0.1, w = 14, l = 14 },
+			{ kind = "Basalt", d = 23.5, x = -3, y = 1.1, w = 6, l = 6 },
+			{ kind = "Basalt", d = 36, x = 3, y = 2.1, w = 6, l = 6 },
+			{ kind = "Basalt", d = 48.5, x = -2, y = 3.1, w = 6, l = 6 },
+			{ kind = "Basalt", d = 61, x = 2, y = 4.1, w = 6, l = 6 },
+			{ kind = "Obsidian", d = 75, x = 0, y = 4.1, w = 14, l = 10 },
+			{ kind = "Geyser", d = 90, x = 0, y = 4.1, w = 9, l = 9, power = 100, offset = 0 },
+			{ kind = "Basalt", d = 106, x = 0, y = 18, w = 12, l = 10 },
+			{ kind = "Basalt", d = 120.5, x = -3, y = 16.1, w = 6, l = 6 },
+			{ kind = "Geyser", d = 134, x = 0, y = 14.1, w = 9, l = 9, power = 100, offset = 0 },
+			{ kind = "Geyser", d = 151, x = 3, y = 24, w = 9, l = 9, power = 100, offset = 2 },
+			{ kind = "Obsidian", d = 169, x = 0, y = 36, w = 14, l = 12 },
+			{ kind = "Curtain", d = 188, x = 0, y = 34, w = 7, l = 14, offset = 0 },
+			{ kind = "Basalt", d = 205, x = 3, y = 32, w = 6, l = 6 },
+			{ kind = "Curtain", d = 222, x = 0, y = 30, w = 7, l = 14, offset = 1 },
+			{ kind = "Curtain", d = 243, x = -2, y = 28, w = 7, l = 14, offset = 2 },
+			{ kind = "Obsidian", d = 262, x = 0, y = 26, w = 14, l = 10 },
+			{ kind = "LavaFloor", d = 285, x = 0, y = 22, w = 9, l = 24 },
+			{ kind = "Basalt", d = 307, x = 4, y = 18, w = 6, l = 6 },
+			{ kind = "Basalt", d = 319.5, x = -1, y = 12, w = 6, l = 6 },
+			{ kind = "Basalt", d = 329.5, x = 1, y = 6, w = 6, l = 6 },
+			{ kind = "Geyser", d = 373, x = 0, y = 0.1, w = 9, l = 9, power = 100, offset = 0 },
+			{ kind = "Basalt", d = 389.5, x = 0, y = 14.1, w = 10, l = 10 },
+			{ kind = "Curtain", d = 408, x = 0, y = 13.1, w = 7, l = 14, offset = 0 },
+			{ kind = "LavaFloor", d = 434, x = 2, y = 12.1, w = 9, l = 24 },
+			{ kind = "Obsidian", d = 459, x = 0, y = 12.1, w = 14, l = 12 },
+			{ kind = "Geyser", d = 475.5, x = 0, y = 12.1, w = 9, l = 9, power = 100, offset = 0 },
+			{ kind = "Geyser", d = 492.5, x = 4, y = 22, w = 9, l = 9, power = 100, offset = 2 },
+			{ kind = "Geyser", d = 509.5, x = -3, y = 32, w = 9, l = 9, power = 100, offset = 0.8 },
+			{ kind = "Basalt", d = 526.5, x = 0, y = 44, w = 12, l = 12 },
+			{ kind = "Curtain", d = 546.5, x = 0, y = 42, w = 7, l = 14, offset = 1 },
+			{ kind = "Obsidian", d = 565.5, x = 0, y = 40, w = 14, l = 10 },
+			{ kind = "Basalt", d = 580, x = 3, y = 35, w = 6, l = 6 },
+			{ kind = "Basalt", d = 592.5, x = -2, y = 30, w = 6, l = 6 },
+			{ kind = "LavaFloor", d = 614.5, x = 0, y = 25, w = 9, l = 24 },
+			{ kind = "Curtain", d = 640, x = 0, y = 20, w = 7, l = 14, offset = 0 },
+			{ kind = "Basalt", d = 657.5, x = 3, y = 14, w = 6, l = 6 },
+			{ kind = "Basalt", d = 670, x = -1, y = 7, w = 6, l = 6 },
+			{ kind = "Obsidian", d = 690, x = 0, y = 0.1, w = 14, l = 20 },
+		},
+		checkpoints = {
+			{ d = 7, x = 0, y = 0.1, w = 14, l = 12 },
+			{ d = 75, x = 0, y = 4.1, w = 26, l = 9, label = "1" },
+			{ d = 169, x = 0, y = 36, w = 26, l = 11, label = "2" },
+			{ d = 262, x = 0, y = 26, w = 26, l = 9, label = "3" },
+			{ d = 343.5, x = 0, y = 0.1, w = 30, l = 9, label = "4" },
+			{ d = 459, x = 0, y = 12.1, w = 26, l = 11, label = "5" },
+			{ d = 565.5, x = 0, y = 40, w = 26, l = 9, label = "6" },
+			{ d = 692, x = 0, y = 0.1, w = 30, l = 14 },
+		},
+	},
 }
 
 local C = {
@@ -134,6 +211,13 @@ local C = {
 	stem = Color3.fromHex("e8dcc0"),
 	dot = Color3.fromHex("f4fff0"),
 	flag = Color3.fromHex("ffd34d"),
+	basalt = Color3.fromHex("5c5458"),
+	basaltTop = Color3.fromHex("8a8382"),
+	basaltDark = Color3.fromHex("332a30"),
+	obsidian = Color3.fromHex("3a2f4a"),
+	-- Neon : bien plus sombre que voulu, le Bloom l'éclaircit
+	lava = Color3.fromHex("e0640c"),
+	lavaDark = Color3.fromHex("cc4408"),
 }
 
 local Parkour = {}
@@ -356,6 +440,170 @@ function builders.Deck(m: Instance, s: Step, at: At, _rng: Random)
 	end
 end
 
+-- Colonne de basalte : dessus clair, bien lisible au-dessus de la lave
+function builders.Basalt(m: Instance, s: Step, at: At, rng: Random)
+	part(m, "Top", Vector3.new(s.w, 1, s.l), at(s.x, s.y - 0.5, s.d), C.basaltTop, Enum.Material.Slate)
+	part(m, "Column", Vector3.new(s.w - 0.8, 4, s.l - 0.8), at(s.x, s.y - 3, s.d), C.basalt, Enum.Material.Slate)
+	local drop = rng:NextNumber(3, 6)
+	part(
+		m,
+		"Tip",
+		Vector3.new(s.w * 0.5, drop, s.l * 0.5),
+		at(s.x + 0.4, s.y - 5 - drop / 2, s.d - 0.3),
+		C.basaltDark,
+		Enum.Material.Slate
+	)
+	decor(
+		part(
+			m,
+			"Vein",
+			Vector3.new(0.5, 2.6, s.l - 0.6),
+			at(s.x + s.w * 0.2, s.y - 3, s.d),
+			C.lavaDark,
+			Enum.Material.Neon
+		)
+	)
+end
+
+-- Appui sûr (checkpoints, départ, arrivée) : obsidienne sertie de braise
+function builders.Obsidian(m: Instance, s: Step, at: At, _rng: Random)
+	part(m, "Top", Vector3.new(s.w, 1, s.l), at(s.x, s.y - 0.5, s.d), C.obsidian, Enum.Material.Slate)
+	part(m, "Trim", Vector3.new(s.w + 0.6, 0.4, s.l + 0.6), at(s.x, s.y - 0.7, s.d), C.lavaDark, Enum.Material.Neon)
+	part(m, "Rock", Vector3.new(s.w - 1, 3, s.l - 1), at(s.x, s.y - 2.5, s.d), C.basaltDark, Enum.Material.Slate)
+	part(m, "Tip", Vector3.new(s.w * 0.5, 4, s.l * 0.5), at(s.x, s.y - 6, s.d), C.basaltDark, Enum.Material.Slate)
+	for _, side in { -1, 1 } do
+		local x, d = s.x + side * (s.w / 2 - 0.9), s.d - s.l / 2 + 0.9
+		part(m, "Shard", Vector3.new(1.3, 3.4, 1.3), at(x, s.y + 1.6, d), C.obsidian, Enum.Material.Slate)
+		decor(part(m, "Ember", Vector3.new(0.8, 0.9, 0.8), at(x, s.y + 3.7, d), C.lava, Enum.Material.Neon))
+	end
+end
+
+local function embers(parent: Instance, spread: number, speed: number)
+	local e = Instance.new("ParticleEmitter")
+	e.Name = "Embers"
+	e.Enabled = false -- émis par ParkourHazards
+	e.Color = ColorSequence.new(Color3.fromHex("ffb04a"), Color3.fromHex("d8360c"))
+	e.LightEmission = 0.6
+	e.Size = NumberSequence.new(0.7, 0)
+	e.Lifetime = NumberRange.new(0.5, 1)
+	e.Speed = NumberRange.new(speed * 0.6, speed)
+	e.SpreadAngle = Vector2.new(spread, spread)
+	e.Acceleration = Vector3.new(0, -30, 0)
+	e.EmissionDirection = Enum.NormalId.Top
+	e.Parent = parent
+end
+
+local function hazard(model: Model, primary: Part, tag: string, parent: Instance, attributes: { [string]: number })
+	model.PrimaryPart = primary
+	model.WorldPivot = primary.CFrame
+	for name, value in attributes do
+		model:SetAttribute(name, value)
+	end
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	model.Parent = parent
+	CollectionService:AddTag(model, tag)
+end
+
+-- Geyser : cratère bas au ras de la dalle (rien ne dépasse, on s'y tient debout), colonne de lave pendant l'éruption
+function builders.Geyser(m: Instance, s: Step, at: At, _rng: Random)
+	part(m, "Rock", Vector3.new(s.w - 1.4, 4, s.l - 1.4), at(s.x, s.y - 3.4, s.d), C.basaltDark, Enum.Material.Slate)
+	part(m, "Tip", Vector3.new(s.w * 0.45, 4, s.l * 0.45), at(s.x, s.y - 7.4, s.d), C.basaltDark, Enum.Material.Slate)
+	local model = Instance.new("Model")
+	model.Name = "Geyser"
+	local slab = part(model, "Slab", Vector3.new(s.w, 1.4, s.l), at(s.x, s.y - 0.7, s.d), C.basalt, Enum.Material.Slate)
+	local vent =
+		decor(part(model, "Vent", Vector3.new(4, 0.3, 4), at(s.x, s.y - 0.05, s.d), C.lavaDark, Enum.Material.Neon))
+	for _, side in { -1, 1 } do
+		decor(
+			part(
+				model,
+				"Crack",
+				Vector3.new(2.2, 0.2, 0.6),
+				at(s.x + side * 3.1, s.y - 0.03, s.d),
+				C.lava,
+				Enum.Material.Neon
+			)
+		)
+		decor(
+			part(
+				model,
+				"Crack",
+				Vector3.new(0.6, 0.2, 2.2),
+				at(s.x, s.y - 0.03, s.d + side * 3.1),
+				C.lava,
+				Enum.Material.Neon
+			)
+		)
+	end
+	for _, jet in { { 3, 12, C.lavaDark }, { 1.6, 17, C.lava } } do
+		local column = decor(
+			part(
+				model,
+				"Jet",
+				Vector3.new(jet[1], jet[2], jet[1]),
+				at(s.x, s.y + jet[2] / 2 + 0.5 - jet[1] / 10, s.d),
+				jet[3],
+				Enum.Material.Neon
+			)
+		)
+		column.Transparency = 0.35 -- le joueur reste visible dans la colonne
+		column.CastShadow = false
+	end
+	embers(vent, 22, 34)
+	hazard(model, slab, "ParkourGeyser", m, {
+		Power = s.power or 100,
+		Period = GEYSER.period,
+		Active = GEYSER.active,
+		Offset = s.offset or 0,
+	})
+end
+
+-- Passerelle barrée par un rideau de lave intermittent, versé par un rocher suspendu
+function builders.Curtain(m: Instance, s: Step, at: At, _rng: Random)
+	part(m, "Deck", Vector3.new(s.w, 1, s.l), at(s.x, s.y - 0.5, s.d), C.basaltTop, Enum.Material.Slate)
+	part(m, "Under", Vector3.new(s.w - 1, 2, s.l - 2), at(s.x, s.y - 2, s.d), C.basaltDark, Enum.Material.Slate)
+	part(m, "Spout", Vector3.new(s.w + 3, 3, 5), at(s.x, s.y + 14.5, s.d), C.basalt, Enum.Material.Slate)
+	part(m, "SpoutTop", Vector3.new(s.w - 1, 2, 3.4), at(s.x, s.y + 17, s.d), C.basaltDark, Enum.Material.Slate)
+	decor(part(m, "Lip", Vector3.new(s.w + 1.4, 0.5, 2.6), at(s.x, s.y + 12.9, s.d), C.lava, Enum.Material.Neon))
+	-- Trace au sol : montre où le rideau va tomber
+	decor(part(m, "Scorch", Vector3.new(s.w - 0.4, 0.2, 2.6), at(s.x, s.y - 0.04, s.d), C.lavaDark, Enum.Material.Neon))
+	local model = Instance.new("Model")
+	model.Name = "LavaCurtain"
+	local stream = decor(
+		part(model, "Jet", Vector3.new(s.w + 0.8, 12.6, 1.8), at(s.x, s.y + 6.4, s.d), C.lava, Enum.Material.Neon)
+	)
+	stream.Transparency = 0.1
+	stream.CastShadow = false
+	embers(stream, 60, 14)
+	hazard(model, stream, "ParkourLava", m, {
+		Period = CURTAIN.period,
+		Active = CURTAIN.active,
+		Offset = s.offset or 0,
+	})
+end
+
+-- Passerelle coupée par deux mares de lave à sauter (4 studs) ; 7 studs entre elles : un saut normal (8,7) retombe au sec
+function builders.LavaFloor(m: Instance, s: Step, at: At, _rng: Random)
+	part(m, "Deck", Vector3.new(s.w, 1, s.l), at(s.x, s.y - 0.5, s.d), C.basaltTop, Enum.Material.Slate)
+	part(m, "Under", Vector3.new(s.w - 1, 2.4, s.l - 2), at(s.x, s.y - 2.2, s.d), C.basaltDark, Enum.Material.Slate)
+	for i, d in { -7, 4 } do
+		local model = Instance.new("Model")
+		model.Name = `LavaPool{i}`
+		local pool = decor(
+			part(
+				model,
+				"Pool",
+				Vector3.new(s.w + 0.3, 0.6, 4),
+				at(s.x, s.y - 0.18, s.d + d),
+				C.lavaDark,
+				Enum.Material.Neon
+			)
+		)
+		pool.CastShadow = false
+		hazard(model, pool, "ParkourLava", m, {})
+	end
+end
+
 local function label(face: Part, text: string)
 	local gui = Instance.new("SurfaceGui")
 	gui.Face = Enum.NormalId.Back -- côté joueur (il arrive du hub)
@@ -461,8 +709,8 @@ function Parkour.audit(id: string): string
 	end)
 	for i = 2, #steps do
 		local a, b = steps[i - 1], steps[i]
-		local bounce = a.kind == "Bounce"
-		local v = if bounce then BOUNCE_POWER else jump
+		local bounce = a.kind == "Bounce" or a.kind == "Geyser"
+		local v = if a.kind == "Geyser" then a.power else if bounce then BOUNCE_POWER else jump
 		local under = v * v - 2 * g * (b.y - a.y)
 		local reach = if under < 0 then -1 else walk * (v + math.sqrt(under)) / g
 		-- rebond : depuis le centre du chapeau ; saut : depuis le bord

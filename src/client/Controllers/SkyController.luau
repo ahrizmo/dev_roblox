@@ -1,7 +1,7 @@
 --!strict
 -- SkyController : image du ciel propre au hub et à chaque monde (SkyConfig), dans ce client seulement.
 -- Change l'objet Sky, la lumière et la brume (fondu) et la hauteur de l'herbe si le monde a les siennes ;
--- jamais l'heure. Le monde est reconnu à la distance horizontale aux îles (modèles Isle_*, attributs CenterWorld et Radius) : aucune position n'est recopiée dans la config.
+-- jamais l'heure. Le monde est reconnu à la distance horizontale aux îles (modèles Isle_* et, au volcan, Lava = tout le cratère ; attributs CenterWorld et Radius) : aucune position n'est recopiée dans la config.
 
 local ContentProvider = game:GetService("ContentProvider")
 local Lighting = game:GetService("Lighting")
@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
+local AshFall = require(script.Parent.Parent.Effects.AshFall)
 local SandWind = require(script.Parent.Parent.Effects.SandWind)
 local SkyConfig = require(ReplicatedStorage.Shared.Config.SkyConfig)
 
@@ -82,23 +83,30 @@ function SkyController.start()
 	local placeSky = Lighting:FindFirstChildOfClass("Sky")
 	local defaultSky = buildSky("Default", SkyConfig.DEFAULT) or placeSky
 	local skies: { [string]: Sky } = {}
-	local preload: { Instance } = {}
+	-- Un ciel n'est affiché qu'une fois ses 6 images chargées : sinon Roblox montre un dégradé bleu en attendant
+	local ready: { [Sky]: boolean } = {}
+	local function preload(sky: Sky)
+		task.spawn(function()
+			ContentProvider:PreloadAsync({ sky })
+			ready[sky] = true -- même si une image a échoué : ne pas garder le mauvais ciel pour toujours
+		end)
+	end
 	if defaultSky then
-		table.insert(preload, defaultSky)
+		preload(defaultSky)
 	end
 	for name, def in SkyConfig.WORLDS do
 		local sky = buildSky(name, def)
 		if sky then
 			skies[name] = sky
-			table.insert(preload, sky)
+			preload(sky)
 		end
 	end
 
 	-- Un seul Sky à la fois dans Lighting : les autres sont gardés sans parent
 	local shown = placeSky
 	local function show(sky: Sky?)
-		if sky == shown then
-			return
+		if sky == shown or (sky and not ready[sky]) then
+			return -- pas encore prêt : le ciel précédent reste, la boucle repasse bientôt
 		end
 		if shown then
 			shown.Parent = nil
@@ -108,7 +116,6 @@ function SkyController.start()
 		end
 		shown = sky
 	end
-	show(defaultSky)
 	local placeLight: SkyConfig.LightDef = {
 		brightness = Lighting.Brightness,
 		outdoorAmbient = Lighting.OutdoorAmbient,
@@ -178,11 +185,6 @@ function SkyController.start()
 		}):Play()
 	end
 
-	-- Images chargées d'avance : pas de ciel vide en arrivant dans un monde
-	task.spawn(function()
-		ContentProvider:PreloadAsync(preload)
-	end)
-
 	while true do
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -195,6 +197,7 @@ function SkyController.start()
 			fadeHaze(def.haze or placeHaze)
 			fadeGrade(def.grade or neutral)
 			SandWind.setActive(def.sandWind == true)
+			AshFall.setActive(def.ashFall == true)
 		end
 		task.wait(SkyConfig.CHECK_INTERVAL)
 	end

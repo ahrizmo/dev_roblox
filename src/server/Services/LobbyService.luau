@@ -36,7 +36,8 @@ local SAFE_CHECK_INTERVAL = 0.3
 -- Sous cette hauteur, le joueur est tombé dans le vide : plus bas que tout sol où l'on marche (champ de bataille
 -- à 0.2) et que le dessous des îles (~ -45), bien plus haut que FallenPartsDestroyHeight (-300) : le client, qui
 -- simule son personnage, a le temps de recevoir le sauvetage malgré la latence.
-local VOID_RESCUE_Y = -45
+-- Fond solide de la mer de lave du volcan à -47 : debout dessus, le centre du corps est vers -43. Rester au-dessus de ça.
+local VOID_RESCUE_Y = -42
 local WORLD_BOUNDS_MARGIN = 10
 
 local LobbyService = {}

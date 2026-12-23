@@ -32,6 +32,10 @@ export type ParkourDef = {
 	reward: number,
 }
 
+-- Parcours d'un monde qui n'est pas encore une zone du jeu : jouable par tous, checkpoints compris, mais sans prime ni
+-- sauvegarde. À retirer d'ici quand le monde reçoit sa ZoneDef (avec son propre `parkour`).
+export type PreviewParkourDef = { folder: string, displayName: string }
+
 export type WorldDef = {
 	folder: string, -- nom du dossier dans Workspace.Map.Worlds
 	areas: { WorldAreaDef }, -- dans l'ordre d'affichage (menu Test)
@@ -158,10 +162,57 @@ local ZONES: { [string]: ZoneDef } = {
 			rocks = 12,
 		},
 	},
+	-- Monstres pas encore créés : MonsterConfig avec zone = "Volcano" suffit, les 4 lieux se peuplent alors seuls.
+	Volcano = {
+		id = "Volcano",
+		displayName = "Volcan maudit",
+		center = Vector3.new(-175, 0.2, -100),
+		size = Vector2.new(130, 120),
+		maxMonsters = 7,
+		spawnInterval = 3,
+		minSpawnDistance = 18,
+		order = 4, -- 3 = Montagnes glacées, à venir
+		unlock = { cost = 12000, requiredWave = 25 },
+		coinMultiplier = 6,
+		collectionReward = 9000,
+		world = {
+			folder = "CursedVolcano",
+			areas = {
+				{ id = "Shore", displayName = "Rivage des braises", tier = "Beginner" },
+				{ id = "Arches", displayName = "Plateau des arches", tier = "Intermediate" },
+				{
+					id = "Forge",
+					displayName = "Fosse d'obsidienne",
+					tier = "Advanced",
+					unlock = { requiredWave = 28 },
+				},
+				{
+					id = "Crater",
+					displayName = "Trône du volcan",
+					tier = "Landmark",
+					unlock = { requiredWave = 35 },
+				},
+			},
+			secrets = {
+				-- Salle creusée derrière la grande coulée, au bout des colonnes à l'ouest du Trône
+				{ id = "ForgottenForge", displayName = "Forge oubliée", reward = 3000 },
+			},
+			parkour = { reward = 900 }, -- geysers et lave, difficulté ★★★★★
+		},
+		decor = {
+			style = "Industrial", -- ancienne map seulement
+			seed = 66,
+			groundColor = Color3.fromRGB(90, 80, 80),
+			trees = 8,
+			mushrooms = 8,
+			rocks = 12,
+		},
+	},
 }
 
 local ZoneConfig = {
 	ZONES = table.freeze(ZONES),
+	PREVIEW_PARKOURS = table.freeze({} :: { PreviewParkourDef }),
 	DEFAULT_ZONE = "EnchantedForest",
 	-- Vide sous l'île de la forêt : le sol de base (default.project.json) n'existe pas pour |x| < halfWidth et
 	-- z < southZ. À garder identique aux dalles Baseplate / BaseplateWest / BaseplateEast du projet Rojo.

@@ -88,10 +88,10 @@ end
 local function renderIslands(container: Instance)
 	for _, zone in ZoneConfig.getOrdered() do
 		local world = zone.world
-		if world == nil or #world.areas == 0 then
+		local monsters = MonsterConfig.getZoneMonsters(zone.id)
+		if world == nil or #world.areas == 0 or #monsters == 0 then
 			continue
 		end
-		local monsters = MonsterConfig.getZoneMonsters(zone.id)
 		Window.section(container, `Chances par île : {zone.displayName}`)
 		for _, area in world.areas do
 			local tier = SpawnConfig.TIERS[area.tier]
@@ -341,7 +341,9 @@ function BestiaryPanel.render(
 			else `Collection complète : +{Theme.number(zone.collectionReward)} {EconomyConfig.CURRENCY_ICON}`
 		table.insert(zones, {
 			title = `{zone.displayName}{if isOpen then "" else " 🔒"}`,
-			detail = `{found}/{#monsters} découverts · {mutationsFound}/{#monsters * #MutationConfig.MUTATIONS} mutations · {reward}`,
+			detail = if #monsters == 0
+				then "monstres à venir"
+				else `{found}/{#monsters} découverts · {mutationsFound}/{#monsters * #MutationConfig.MUTATIONS} mutations · {reward}`,
 		})
 	end
 

@@ -51,7 +51,7 @@ des zones plus difficiles avec des monstres plus rares.
 | 7 | Gacha gratuit : tirages, doublons, fragments, pity **+ tests automatiques des probabilités dans la CI** | **Validée** (testée dans Studio, 19/12/2026 ; tests Lune OK) |
 | 8 | Gacha Premium : Developer Products, ProcessReceipt, probabilités, PolicyService **+ tests des probabilités affichées = réelles** | **Validée** (testée dans Studio, 19/12/2026 ; ids de produits à créer avant publication) |
 | 9 | Sauvegarde complète (verrou de session, migration, reçus) et sécurité | **Validée** (testée dans Studio, 19/12/2026 ; tests Lune OK) |
-| 10 | Interface, finitions, sons, optimisation mobile | **En cours** : options, effets réduits, interface mobile, écran de chargement, menu Test, contournement des obstacles, traînées validés (19/12/2026) ; sons à importer |
+| 10 | Interface, finitions, sons, optimisation mobile | **En cours** : options, effets réduits, interface mobile, écran de chargement, menu Test, contournement des obstacles, traînées validés (19/12/2026) ; sons publiés, à écouter par le porteur ; musique à choisir |
 | 11 | Tests et publication | À faire |
 
 > **19/12/2026 : à la demande explicite du porteur du projet (« continue les autres étapes »), les étapes 5 à 7 ont été
@@ -113,7 +113,8 @@ Nom de l'expérience / place Roblox actuelle : **Hook Hunters** (placeId 1247727
 - **Réglage en direct (Studio uniquement)** : bouton « ⚙ Réglages » à droite du bouton Test ; `DebugTuningService` ignore
   tout hors de Studio (`RunService:IsStudio()`). Rien n'est sauvegardé : reporter les valeurs dans `CaptureConfig`.
 - **Sons** : `tools/generate_sounds.py` (Python, bibliothèque standard) génère `assets/sounds/*.wav` ;
-  le porteur du projet les importe (Asset Manager) et colle les ids dans `SoundConfig`. Id vide = muet.
+  les 19 sont publiés sur le compte du porteur (23/12/2026, Open Cloud), ids dans `SoundConfig`. Id vide = muet.
+  Retoucher un son = le régénérer, le republier et changer son id.
   Musique d'ambiance : `SoundConfig.MUSIC.id`, à choisir dans le Creator Store (vide = pas de musique).
 - **Après une capture réussie seulement**, le monstre est attiré : une copie locale rétrécit et file le long de la
   corde jusqu'au grappin (`Reeled`), puis la cible disparaît. Les mannequins réapparaissent après 4 s.
@@ -286,7 +287,7 @@ Nom de l'expérience / place Roblox actuelle : **Hook Hunters** (placeId 1247727
     affichée tout de suite. Cadre commun : `Theme.metal` (ScreenGui en `ZIndexBehavior.Sibling`).
   - Vérifié : les 7 fenêtres, Test (liste ouverte et fermée), gain et dépense réels, PC, téléphone 800 × 360, portrait,
     iPad. Non testé : manette, pendant un combat ou une capture, liste des joueurs de Roblox (vide dans Studio).
-- Reste à faire (étape 10) : importer les sons et renseigner leurs ids (`SoundConfig`), musique, animations du joueur,
+- Reste à faire (étape 10) : musique (`SoundConfig.MUSIC`), animations du joueur,
   retours visuels après tests dans Studio.
 
 ### Modèles 3D des grappins (19/12/2026, d'après la planche « grappins par zone » du porteur du projet) — à tester
@@ -383,7 +384,7 @@ Nom de l'expérience / place Roblox actuelle : **Hook Hunters** (placeId 1247727
   **Secousse de caméra** (`Effects/CameraShake`, appliquée après la caméra de Roblox puis retirée, jamais de dérive) aux
   impacts au sol, atténuée avec la distance (Wyrm 45 studs, Cerf 28, Sanglier 22) ; option « Tremblement de caméra »
   (`settings.cameraShake`, activée par défaut, complétée dans les anciens profils par `reconcile`).
-  **Sons** `MonsterRoar`, `MonsterSlam`, `MonsterCast` (générés : `monster_*.wav`, ids à renseigner dans `SoundConfig`), joués
+  **Sons** `MonsterRoar`, `MonsterSlam`, `MonsterCast` (générés : `monster_*.wav`), joués
   en 3D sur la tête ou le Root.
 - Vérifié dans Studio (21/12/2026, MCP, en Play) : chances par île affichées, aucun monstre manquant, aucune erreur ;
   Grimopaille et Wyrm 100 % des Motor6D animés ; Brier-Boar et Elderwood-Stag visibles et animés, pose d'accroche simulée
@@ -622,8 +623,8 @@ boss passe ; campagne reprise à la vague sauvegardée ; plus d'invite « Défen
   4 monstres du Désert (absent de la map), plusieurs joueurs, mobile, équilibrage de la difficulté à viser.
 
 ### Parcours à la place des ponts (22/12/2026, demande du porteur) — Forêt et Désert construits, **à tester par le porteur**
-- Les ponts hub -> monde deviennent des **parcours**, un monde à la fois, quand on travaille sur sa zone (Forêt faite ; les
-  4 autres ponts restent). Une mécanique par monde : Forêt ★ champignons rebondissants, Désert ★★ dalles qui s'effondrent,
+- Les ponts hub -> monde deviennent des **parcours**, un monde à la fois, quand on travaille sur sa zone (Forêt, Désert et Volcan faits ; les
+  3 autres ponts restent). Une mécanique par monde : Forêt ★ champignons rebondissants, Désert ★★ dalles qui s'effondrent,
   Glace ★★★ glace qui glisse, Îles célestes ★★★★ nuages mobiles et vent, Volcan ★★★★★ lave et geysers, Dimension
   ★★★★★★ plateformes qui apparaissent / disparaissent. Les 4 ponts-racines de la Forêt restent des ponts.
 - **Terminer le parcours débloque le portail du hub** (en plus du déblocage de zone) et verse une prime unique
@@ -634,6 +635,10 @@ boss passe ; campagne reprise à la vague sauvegardée ; plus d'invite « Défen
 - `ParkourController` : rebond (tag `ParkourBounce`, attribut `Power`) appliqué par le client, vertical uniquement ; dalles
   qui s'effondrent (tag `ParkourCrumble`, attributs `Delay` et `Respawn`) : chaque joueur a les siennes, rien n'est envoyé.
 - Zone verrouillée : le parcours ne compte pas (message au départ). Ordre : débloquer au portail, finir le parcours, voyager.
+- **Volcan** (23/12/2026, **parcours validé par le porteur**) : geysers et lave (tags `ParkourGeyser`, `ParkourLava`, client `Effects/ParkourHazards`),
+  700 studs, 6 checkpoints, prime 900 pièces. `ZoneConfig.PREVIEW_PARKOURS` (vide) : parcours d'un monde sans zone, sans prime.
+- **Zone `Volcano`** (23/12/2026, à valider) : 12 000 pièces + vague 25, × 6, îles et secret branchés, **sans monstres** : il suffit
+  d'ajouter les 10 espèces dans `MonsterConfig` avec `zone = "Volcano"`. Grondement des geysers : `GeyserRumble` (publié).
 - Désert : prime 375 pièces ; `ZoneConfig.world` y a encore `areas` et `secrets` vides (pas de monstres ni de secret).
 - Générateur : `tools/studio/build_parkour.luau` (`build(id)`, `audit(id)` : portée des sauts en marchant, faces
   superposées). Sens unique (hub -> île) ; retour par le portail de l'île. Menu Test « Débloquer les zones » ouvre aussi
@@ -642,8 +647,8 @@ boss passe ; campagne reprise à la vague sauvegardée ; plus d'invite « Défen
 ### Un grappin par zone, acheté en pièces (22/12/2026, choix du porteur) — testé en Play (1 joueur, MCP), **à valider par le porteur**
 - `GrappleStoreConfig` (pur, testé) : Forêt = Crochet de liane (500 pièces), Désert = Harpon d'ambre (1 500), Glace = Grappin de
   givre (5 000), Volcan = Croc de braise (12 000), Îles célestes = Ancre astrale (25 000), Dimension = Fil du destin (40 000).
-  Ordre des zones du plan de progression. Zone absente de `ZoneConfig` = « 🔒 Zone à débloquer » (seuls les deux premiers
-  peuvent être vendus aujourd'hui). Les ids des zones futures (`FrozenMountains`, `Volcano`, `SkyIslands`,
+  Ordre des zones du plan de progression. Zone absente de `ZoneConfig` = « 🔒 Zone à débloquer » (seuls ceux de la Forêt, du Désert
+  et du Volcan peuvent être vendus aujourd'hui). Les ids des zones futures (`FrozenMountains`, `SkyIslands`,
   `MysteryDimension`) sont à reprendre tels quels dans `ZoneConfig`.
 - `GrappleStoreService` : `RequestGrappleBuy(grappleId)`, vérifie zone débloquée, possession, solde, débit. L'échange de
   fragments demande aussi la zone débloquée. Grappins déjà possédés : gardés.
@@ -695,7 +700,7 @@ boss passe ; campagne reprise à la vague sauvegardée ; plus d'invite « Défen
   (local, change l'objet `Sky` ; brume et heure inchangées). Images originales voxel générées par
   `tools/blender/generate_skies.py` -> `assets/skies/<Ciel>/` (les ciels du Creator Store viennent souvent d'autres jeux).
   **Désert** (22/12/2026) : lumière dorée, brume, étalonnage et rafales de sable (`light`, `haze`, `grade`, `sandWind`, facultatifs
-  par monde) ; ses 6 images sont publiées. Les autres mondes ont le ciel du hub pour l'instant. 12 images publiées sur le compte du
+  par monde) ; ses 6 images sont publiées. Volcan : publié le 23/12/2026. Les autres mondes ont le ciel du hub pour l'instant. 12 images publiées sur le compte du
   porteur le 22/12/2026 (`assets/skies/image_ids.json`). Pièges d'orientation : `SkyboxLf` est à l'EST (+X), `SkyboxRt` à l'ouest, Up et Dn sont
   tournées d'un quart de tour (relevé avec une mire, écrit dans le générateur). Vérifié en Play
   (MCP, 1 joueur) : hub -> Forêt -> hub, images et raccords à l'écran. Non testé : passage à pied par le
@@ -889,11 +894,12 @@ quartier, ce qui est en réserve) et le compléter à chaque étape (skill `map-
   `assets/map-backups/Hub_v1_quarters.rbxm`. Arène des boss, collines du hub et points d'accroche retirés. 6 îles des mondes
   (~750 × 750) reliées au hub par des ponts ; **Forêt enchantée** (refaite le 22/12/2026) = grande île à 3 niveaux
   (Clairière, Ruines, Arbre-mère avec salle secrète) + Bois sombre + îlot du Sanctuaire. **Désert** (22/12/2026, étapes 1 à 5 construites, plan : `docs/desert-plan.md`) = une île
-  principale à 3 niveaux + le Canyon + 2 îlots, à 220 studs du hub ; sol complet, décor des 4 lieux, pas de monstres ; secret du tombeau à brancher (étape 7). Le porteur autorise à réduire l'île du hub si un quartier reste vide.
+  principale à 3 niveaux + le Canyon + 2 îlots, à 220 studs du hub ; sol complet, décor des 4 lieux, pas de monstres ; secret du tombeau à brancher (étape 7). **Volcan** (23/12/2026, version 339, zone ouverte sans monstres, grotte secrète,
+  à valider par le porteur) = cratère flottant rempli de lave, 4 plateaux et un belvédère ; ciel de cendre publié. Le porteur autorise à réduire l'île du hub si un quartier reste vide.
 - **Code lié à la nouvelle map** : `ZoneConfig.world` + `World/WorldAreas` (îles d'un monde, rayon marchable mesuré ;
   monstres par île) ; `LobbyService` : invites « Voyager » / « Retour au hub » (tags `PortalMembrane`,
   `WorldReturnPortal`, `WorldEntry`), invites `LobbyAction` = `Soon` (« bientôt ») et `Bestiary`, panneaux
-  `LeaderboardPanel` (attribut `Stat`), **sauvetage dans le vide** (sous Y −45 : entrée du dernier monde ou spawn ;
+  `LeaderboardPanel` (attribut `Stat`), **sauvetage dans le vide** (sous Y −42 : entrée du dernier monde ou spawn ;
   `FallenPartsDestroyHeight` = −300) ; `SecretService` (volumes tagués `SecretZone`, `ZoneConfig.world.secrets`) ;
   `HubDecorController` (décor animé local : `DecorSpin`, `DecorSway` (palmes, toiles), `TitanEye` (yeux de la tortue), `EnergyLine` (câbles), `SummonCircle`, `GrappleDisplay`, `EquippedGrappleShowcase`,
   `DecorPiston`, `UpgradeSparkPoint`, `MarqueeLights`, `StylePreview`, `DecorPulseLight`, `ConfettiZone`, `WavingNpc`,
@@ -1012,6 +1018,7 @@ dev_roblox/
 │   ├── studio/build_forest_grass.luau # Forêt : herbe animée sur le sol des îles (hors Rojo)
 │   ├── studio/build_desert.luau # Désert : sol, falaises, escaliers, ponts de corde (hors Rojo)
 │   ├── studio/build_desert_decor.luau # Désert : décor lieu par lieu (Oasis, éoliennes, Canyon, Temple), à relancer après build_desert
+│   ├── studio/build_volcano.luau # Volcan : cratère, lave, plateaux et décor en une fois (hors Rojo)
 │   ├── studio/build_base_hills.luau # Collines en Smooth Terrain + végétation autour des bases (skill terrain-hills)
 │   └── blender/
 │       ├── generate_monsters.py   # Modèles lisses des monstres (ancien style, Blender en ligne de commande)
@@ -1109,6 +1116,8 @@ dev_roblox/
     │   │   ├── MonsterAttackFx.luau    # Effets d'attaque par monstre (événements datés, bourrasque, projectile)
     │   │   ├── EscapeFx.luau           # Effets des fuites spéciales (traînées, butte, leurres)
     │   │   ├── MutationFx.luau         # Particules et lumière des monstres mutés
+    │   │   ├── AshFall.luau            # Pluie de cendres autour de la caméra (Volcan)
+    │   │   ├── ParkourHazards.luau     # Geysers et lave des parcours
     │   │   ├── SandWind.luau           # Sable et rafales autour de la caméra (Désert)
     │   │   ├── TitanEye.luau           # Regard de la tortue géante du hub (suit le joueur, cligne)
     │   │   ├── CameraShake.luau        # Secousse brève de la caméra (impacts proches, désactivable)
@@ -1176,7 +1185,7 @@ dev_roblox/
         │   ├── ZoneConfig.luau         # Zones : emplacement, taille, monstres max, décor
         │   ├── SkyConfig.luau          # Ciel, lumière, brume, étalonnage, vent : hub et mondes
         │   ├── RarityConfig.luau       # Raretés : noms, couleurs, ordre
-        │   └── SoundConfig.luau        # Ids des effets sonores (à remplir après import)
+        │   └── SoundConfig.luau        # Ids et volumes des effets sonores
         └── Modules/
             ├── RateLimiter.luau        # Anti-spam par joueur (seau à jetons)
             ├── Signal.luau             # Événements entre modules d'un même côté
@@ -1189,6 +1198,7 @@ dev_roblox/
             ├── SaveLogic.luau          # Règles de sauvegarde : format, verrou, migrations (pur, testé)
             ├── ReceiptLedger.luau      # Reçus Robux en cours de traitement (pur, testé)
             ├── BaseLogic.luau          # Règles des bases : socles débloqués, coût, poses sauvegardées (pur, testé)
+            ├── ParkourTiming.luau      # Cycle des geysers et rideaux de lave (pur, testé)
             ├── ParkourLogic.luau       # Règles des parcours : checkpoints dans l'ordre (pur, testé)
             ├── BattleLogic.luau        # Règles du champ de bataille : ciblage, résistance, pose (pur, testé)
             ├── GuideLogic.luau         # Règles du tutoriel guidé (pur, testé)

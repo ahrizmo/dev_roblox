@@ -76,6 +76,20 @@ SKIES = {
         "moon": ((-0.558, 0.728, -0.399), 0.13, "fffbe6", "fff6d2"),
         "rays": (16, "fff0b0"),  # nombre de rayons du soleil, couleur
     },
+    # Volcan maudit : nuages de cendre brune éclairés par la lave, braise à l'horizon, presque noir au zénith
+    "CursedVolcano": {
+        "seed": 83,
+        "gradient": [(0.0, "d9873f"), (0.10, "b0622f"), (0.28, "70402a"), (0.55, "3a2521"), (1.0, "1c1417")],
+        "below": [(0.0, "d9873f"), (0.35, "a04a22"), (1.0, "4a1f18")],
+        "cloud_light": "8a5a3a",
+        "cloud_shade": "4a2f27",
+        "sea_light": "c2703a",
+        "sea_shade": "5a2a20",
+        "coverage": 0.54,
+        "stars": 0,
+        "aurora": None,
+        "moon": None,
+    },
 }
 
 

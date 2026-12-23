@@ -37,6 +37,7 @@ export type SkyDef = {
 	haze: HazeDef?,
 	grade: GradeDef?,
 	sandWind: boolean?, -- sable porté par le vent autour de la caméra (Effects/SandWind)
+	ashFall: boolean?, -- pluie de cendres et braises autour de la caméra (Effects/AshFall)
 }
 
 local WORLDS: { [string]: SkyDef } = {
@@ -88,6 +89,32 @@ local WORLDS: { [string]: SkyDef } = {
 		},
 		grade = { saturation = 0.22, contrast = 0.1, brightness = 0, tint = Color3.fromRGB(255, 246, 230) },
 		sandWind = true,
+	},
+	-- Volcan maudit : nuages de cendre, braise à l'horizon, presque noir au zénith
+	CursedVolcano = {
+		front = "rbxassetid://120058025740759",
+		back = "rbxassetid://137145351569526",
+		left = "rbxassetid://104954982033733",
+		right = "rbxassetid://79561570291882",
+		up = "rbxassetid://112923771610990",
+		down = "rbxassetid://105815901634253",
+		celestialBodies = false,
+		light = {
+			brightness = 1.8,
+			outdoorAmbient = Color3.fromRGB(134, 92, 80),
+			environmentDiffuse = 0.35,
+			sunTint = Color3.fromRGB(70, 34, 10),
+		},
+		haze = {
+			density = 0.24,
+			offset = 0,
+			haze = 1.8, -- plus bas, l'Atmosphere bleuit les rochers lointains
+			glare = 0.3,
+			color = Color3.fromRGB(150, 84, 48),
+			decay = Color3.fromRGB(96, 44, 30),
+		},
+		grade = { saturation = 0.08, contrast = 0.12, brightness = 0, tint = Color3.fromRGB(255, 240, 228) },
+		ashFall = true,
 	},
 }
 

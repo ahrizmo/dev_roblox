@@ -1021,6 +1021,48 @@ Remplace à terme le camp, l'île flottante et les zones actuelles. Hors des 11 
     Non testé : plusieurs joueurs, mobile, vraie défaite (seul le masquage de l'estrade a été regardé), mode Infini.
     **Astuce** : pour lancer un générateur sans toucher à `default.project.json`, le copier un moment dans
     `assets/monsters/models/` (synchronisé dans `ServerStorage.MonsterModels`), `require(module:Clone())`, puis le supprimer.
+  - **Volcan maudit : île construite (23/12/2026, version de place 331 ; avant : 328)**, demande du porteur (« je te fais
+    confiance ») d'après son image. `tools/studio/build_volcano.luau` (`build()`, `audit()`, graine fixe) remplace `Island`,
+    `LandmarkBlock` et ajoute `Backdrop`. Ancienne île provisoire (236 éléments) : pas de copie `.rbxm`, elle est dans la version 328.
+    Le pont du hub (700 studs), `EntryPad` et `ReturnPortalSpot` sont gardés (ces deux derniers seulement recolorés).
+    **Plan** (repère local, attribut `Island.Frame`) : cratère flottant, anneau de basalte de rayon ~420 autour de (15, 335), rempli
+    d'une mer de lave (Y −41, sans collision : on s'y enfonce, puis le sauvetage de `LobbyService` à Y −42 ramène). `Isle_Shore` « Rivage
+    des braises » (0, 125) R 88 Y 12.2 ; `Isle_Arches` « Plateau des arches » (−150, 325) R 80 Y 24.2 ; `Isle_Crater` « Trône du
+    volcan » (130, 500) R 105 Y 48.2 ; `Isle_Forge` « Fosse d'obsidienne » (280, 235) R 78 Y 4.2, à part ; `Islet_Lookout`
+    (−250, 560) Y 48.2, flottant. 2 escaliers (20 et 40 marches), 2 ponts naturels (`Bridges`). Noms provisoires.
+    **Décor** : 2 pics jumeaux et leur `GreatLavaFall`, aiguille à fissures de lave, 4 coulées `LavaFall`, arches, arbres corail,
+    orgues, éclats d'obsidienne, `EmberClaw` (serre géante, clin d'œil au Croc de braise), radeaux de croûte (`DecorSpin`).
+    6 427 pièces avec le pont, 60 lumières, 24 émetteurs (budget 7 000 : ~570 libres, + ~290 quand le parcours remplacera le pont).
+    **Ciel** : `SkyConfig.WORLDS.CursedVolcano` (lumière, brume, étalonnage) ; 6 images de `assets/skies/CursedVolcano` publiées sur le
+    compte du porteur (`image_ids.json`), vues en Play, à valider. `haze` 1,8 : à 1,2, l'Atmosphere bleuit les rochers lointains.
+    **Contrôles** : aucune face confondue gênante (cas restants : dessous et pièces cachées, 4 petits détails) ; hauteur libre ≥ 7,5
+    sur le sol hors décor. **Testé à pied en Play** (avatar max, 1 joueur), à valider : fin du pont du hub, les 4 plateaux, le Belvédère,
+    escaliers et ponts, aller et retour (Fosse et Belvédère compris) ; chute dans la lave -> spawn du hub (tant que `ZoneConfig.world` n'existe pas). ~46 images/s dans
+    Studio. Non testé : mobile, effets réduits, plusieurs joueurs, pont du hub en entier, place libre pour les monstres.
+    **Reste** : monstres d'après les planches du porteur.
+    **Règle** : une grande surface en `Neon` doit être bien plus sombre que voulu, le `Bloom` l'éclaircit.
+  - **Parcours hub → Volcan ★★★★★ (23/12/2026, version de place 336 ; avant : 331)** : `Worlds/CursedVolcano/Bridge` remplacé par `Parkour` (copie
+    `assets/map-backups/CursedVolcano_HubBridge.rbxm`, 269 pièces, relue avec Lune). Même axe, 700 studs : rapprocher l'île la
+    mettrait dans le Désert. `Gate` et `Belvedere` gardés. 39 appuis : colonnes de basalte 6 × 6, 7 geysers
+    (tag `ParkourGeyser`, 0,8 s sur 3,2), 6 rideaux de lave (tag `ParkourLava`, 1,3 s sur 3), 3 passerelles à deux mares de lave,
+    8 volumes `Checkpoint0…7` (6 drapeaux). 323 pièces, 7 lumières. Cycles sur l'horloge du serveur (`Modules/ParkourTiming`).
+    Toucher la lave rejette en arrière, sans dégât. `audit` : tous les sauts faisables en marchant ; trajectoires dégagées.
+    D'abord en aperçu (`ZoneConfig.PREVIEW_PARKOURS`), compté depuis la zone `Volcano` (voir plus bas) : prime 900 pièces.
+    Joué en Play par un robot (avatar max, en marchant) : appuis 1 à 35 sans raté en 86 s, geysers, rideaux et mares compris ;
+    chute -> dernier checkpoint. **Le robot a raté chaque fois le saut 35 -> 36** (rien ne gêne la trajectoire, cause non trouvée) :
+    appuis 36 à 39 et arrivée non testés par le robot. **Parcours testé et validé par le porteur le 23/12/2026.**
+    **Corrigé** : on pouvait rester debout au fond de la mer de lave (-47) sans être ramené ; `VOID_RESCUE_Y` passe de -45 à -42.
+    **Ciel** : affiché seulement quand ses 6 images sont chargées (plus de dégradé bleu). `Effects/AshFall` : pluie de cendres.
+  - **Zone Volcan et grotte secrète (23/12/2026, version de place 339)** — à valider par le porteur. Zone `Volcano` : 12 000 pièces +
+    vague 25, pièces × 6, collection 9 000 ; Fosse d'obsidienne à la vague 28, Trône à la vague 35 ; **aucun monstre pour l'instant**.
+    **Forge oubliée** (`Island/SecretForge`, 175 instances, `Volcano.buildSecret()`, secret `ForgottenForge`, 3 000 pièces) : salle
+    de 44 × 32, sol 47, plafond 61, creusée dans le pic derrière la grande coulée. Accès : 7 colonnes de basalte depuis le bord ouest
+    du Trône, trois braises pour guider, couloir derrière le rideau de lave. Repère `SecretMonsterSpawn` posé. Hauteur libre mini 8,5.
+    Le chemin est continu : avec des vides, une chute finissait dans un creux sombre du pic.
+    **Ciel** : `Island/Lava` porte `CenterWorld` / `Radius` (tout le cratère) ; avant, l'arrivée et la grotte gardaient le ciel bleu.
+    Vérifié en Play (MCP, 1 joueur, avatar max) : trajet à pied jusqu'à la salle, +3 000 ; portail refusé sans la vague puis sans les
+    pièces, accordé (-12 000) ; checkpoints 0 à 7 dans l'ordre (réapparition sur chacun) = +900. Non testé : voyage par le portail.
+    **Son** : `GeyserRumble` publié sur le compte du porteur (asset 115668344967750), joué à moins de 70 studs.
 - Explorer : `Workspace.Map` → `Hub`, `BattleArena`, `Bases`, `Portals`, `Shops`, `Worlds`.
   Repères utiles aux systèmes futurs (emplacements, apparitions, lignes de défense) à taguer (`CollectionService`).
 - **La map construite à la main vit dans le fichier de place** (pas dans Rojo) : sauvegarder la place souvent et exporter

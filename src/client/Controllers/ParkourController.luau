@@ -5,6 +5,7 @@
 -- - ParkourCrumble : dalle qui tremble dès qu'on marche dessus, tombe, puis revient (Model dont le PrimaryPart est la
 --   dalle solide ; attributs Delay et Respawn, en secondes). Chacun a ses propres dalles : celles qu'un autre joueur
 --   fait tomber restent là, et la latence ne vole jamais un saut.
+-- - ParkourGeyser, ParkourLava : geysers et lave du volcan, voir Effects/ParkourHazards.
 -- Rien n'est envoyé au serveur : il valide lui-même les checkpoints à partir de la position (ParkourService), et un
 -- rebond est purement vertical, donc SecurityService (vitesse horizontale) ne le gêne pas.
 
@@ -14,6 +15,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Constants = require(ReplicatedStorage.Shared.Constants)
+local ParkourHazards = require(script.Parent.Parent.Effects.ParkourHazards)
 local QualityManager = require(script.Parent.Parent.Effects.QualityManager)
 
 local ParkourController = {}
@@ -173,6 +175,7 @@ end
 local function step()
 	local now = os.clock()
 	animate(now)
+	ParkourHazards.animate()
 	local body = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	animateTiles(now, if body and body:IsA("BasePart") then body else nil)
 	if player:GetAttribute(Constants.ATTRIBUTES.IS_CAPTURING) == true then
@@ -184,12 +187,13 @@ local function step()
 	if root == nil or not root:IsA("BasePart") or humanoid == nil or humanoid.Health <= 0 then
 		return
 	end
-	if root.AssemblyLinearVelocity.Y > 5 then
-		return -- en train de monter (saut ou rebond)
-	end
 	-- R6 : HipHeight vaut 0, les jambes (2 studs) portent le corps
 	local legs = if humanoid.RigType == Enum.HumanoidRigType.R6 then 2 else humanoid.HipHeight
 	local feet = root.Position - Vector3.new(0, root.Size.Y / 2 + legs, 0)
+	ParkourHazards.touch(root, humanoid, feet) -- la lave brûle aussi en plein saut
+	if root.AssemblyLinearVelocity.Y > 5 then
+		return -- en train de monter (saut ou rebond)
+	end
 	for _, tile in tiles do
 		local slab = tile.model.PrimaryPart
 		if slab and tile.base == nil and isStandingOn(slab, feet) then
@@ -227,6 +231,7 @@ end
 function ParkourController.start()
 	watch(Constants.TAGS.PARKOUR_BOUNCE, addPad, removePad)
 	watch(Constants.TAGS.PARKOUR_CRUMBLE, addTile, removeTile)
+	ParkourHazards.start()
 	RunService.Heartbeat:Connect(step)
 end
 

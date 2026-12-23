@@ -248,6 +248,17 @@ def monster_cast():
     return mix(chord, hiss)
 
 
+def geyser_rumble():
+    # Pression qui monte sous la roche (0,9 s = GEYSER_WARNING) : grondement grave de plus en plus fort, puis souffle bref
+    count = int(0.9 * RATE)
+    swell = [0.15 + 0.85 * (i / count) ** 1.6 for i in range(count)]
+    rumble = tremolo(lowpass(noise(0.9), 0.975), 17, 0.5)
+    body = scale(tone(42, 74, 0.9, "triangle"), 0.16)
+    rising = [(r * 3 + b) * g for r, b, g in zip(rumble, body, swell)]
+    whoosh = envelope(scale(noise(0.55, smoothing=0.7), 0.55), attack=0.03, decay_rate=6, release=0.15)
+    return concat(rising, whoosh)
+
+
 SOUNDS = {
     "grapple_launch.wav": grapple_launch,
     "grapple_hit.wav": grapple_hit,
@@ -267,6 +278,7 @@ SOUNDS = {
     "monster_roar.wav": monster_roar,
     "monster_slam.wav": monster_slam,
     "monster_cast.wav": monster_cast,
+    "geyser_rumble.wav": geyser_rumble,
 }
 
 

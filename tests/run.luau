@@ -1242,6 +1242,46 @@ test("parcours : checkpoints dans l'ordre, arrivée une seule fois", function()
 	check(nil, 1, nil, "Skipped")
 end)
 
+test("parcours : geysers et lave, un cycle régulier avec avertissement", function()
+	local Timing = loadModule("src/shared/Modules/ParkourTiming.luau")
+	local counts = { Idle = 0, Warning = 0, Active = 0 }
+	local previous = nil
+	for i = 0, 3199 do -- un cycle de 3,2 s, par millième
+		local phase = Timing.phase(i / 1000, 3.2, 0.8, 0.9, 0)
+		counts[phase] += 1
+		if phase == "Active" and previous ~= "Active" then
+			assert(previous == "Warning", "éruption sans avertissement")
+		end
+		previous = phase
+	end
+	assert(math.abs(counts.Active - 800) <= 1 and math.abs(counts.Warning - 900) <= 1, "durées")
+	assert(Timing.phase(1e9 + 3, 3.2, 0.8, 0.9, 0) == Timing.phase(1e9 + 3 + 3.2, 3.2, 0.8, 0.9, 0), "périodique")
+	assert(Timing.phase(0, 3.2, 0.8, 0.9, 3) == "Active" and Timing.phase(0, 3.2, 0.8, 0.9, 0) == "Idle", "décalage")
+	assert(Timing.phase(12.3, 0, 0, 0.6, 0) == "Active", "une mare brûle toujours")
+end)
+
+test("parcours en aperçu : jamais pour un monde qui a déjà sa zone", function()
+	-- ZoneConfig utilise Vector3 (API Roblox) : lu comme du texte
+	local text = fs.readFile("src/shared/Config/ZoneConfig.luau")
+	local list = text:match("PREVIEW_PARKOURS = table.freeze%((.-)%} ::")
+	assert(list, "liste introuvable")
+	for folder in list:gmatch('folder = "(%w+)"') do
+		local _, count = text:gsub(`folder = "{folder}"`, "")
+		assert(count == 1, `{folder} : déjà le monde d'une zone, à retirer des aperçus`)
+	end
+end)
+
+test("Volcan : ouverture et gains du plan de progression, zone vendue par le magasin", function()
+	-- ZoneConfig utilise Vector3 (API Roblox) : lu comme du texte
+	local text = fs.readFile("src/shared/Config/ZoneConfig.luau")
+	local volcano = text:match("\n\tVolcano = {(.-)\n\t},\n")
+	assert(volcano, "zone Volcano introuvable")
+	assert(volcano:find("cost = 12000, requiredWave = 25", 1, true), "ouverture")
+	assert(volcano:find("coinMultiplier = 6,", 1, true), "multiplicateur")
+	local offer = loadModule("src/shared/Config/GrappleStoreConfig.luau").getOffer("Ember")
+	assert(offer.zone == "Volcano" and offer.price == 12000, "grappin de la zone")
+end)
+
 test("magasin de grappins : un par zone, prix croissants", function()
 	local Store = loadModule("src/shared/Config/GrappleStoreConfig.luau")
 	local ids, zones, lastPrice = {}, {}, 0
