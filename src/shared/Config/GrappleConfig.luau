@@ -16,6 +16,7 @@ export type GrappleStats = {
 	-- Apparence
 	ropeColor: Color3,
 	projectileColor: Color3,
+	trail: boolean?, -- traînée lumineuse derrière le projectile (styles de corde rares, purement visuel)
 }
 
 local function grapple(

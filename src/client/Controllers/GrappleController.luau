@@ -48,6 +48,7 @@ local function getStats(of: Player?): GrappleConfig.GrappleStats
 	if style then
 		stats.ropeColor = Color3.fromRGB(style.rope[1], style.rope[2], style.rope[3])
 		stats.projectileColor = Color3.fromRGB(style.projectile[1], style.projectile[2], style.projectile[3])
+		stats.trail = style.trail
 	end
 	return stats
 end

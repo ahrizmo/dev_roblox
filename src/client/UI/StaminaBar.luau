@@ -42,7 +42,7 @@ function StaminaBar.mount(playerGui: PlayerGui)
 	local group = Instance.new("CanvasGroup")
 	group.Name = "Container"
 	group.AnchorPoint = Vector2.new(0.5, 1)
-	group.Position = UDim2.new(0.5, 0, 1, -28)
+	group.Position = UDim2.new(0.5, 0, 1, -84) -- au-dessus de la barre d'objets de Roblox
 	group.Size = UDim2.new(0.28, 0, 0, 14)
 	group.BackgroundColor3 = Color3.fromRGB(20, 22, 30)
 	group.BackgroundTransparency = 0.35

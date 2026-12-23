@@ -32,6 +32,14 @@ local function publish(player: Player, data: Types.PlayerData)
 	})
 end
 
+-- Renvoie l'état du gacha au joueur (après une modification par un autre service).
+function GachaService.refresh(player: Player)
+	local data = DataService.get(player)
+	if data then
+		publish(player, data)
+	end
+end
+
 local function onPull(player: Player, bannerId: unknown, count: unknown, free: unknown)
 	if not limiter:allow(player) then
 		return
@@ -68,11 +76,12 @@ local function onPull(player: Player, bannerId: unknown, count: unknown, free: u
 		local item
 		item, pity = GachaLogic.draw(banner, pity, rng)
 		local duplicate = GachaConfig.DUPLICATE_FRAGMENTS[item.rarity] or 0
-		local isNew = InventoryService.addGrapple(player, item.id, duplicate)
+		local isNew = InventoryService.addGrapple(player, item.id, duplicate, true)
 		table.insert(results, { id = item.id, isNew = isNew, fragments = if isNew then 0 else duplicate })
 	end
 	data.gachaPity[banner.id] = pity
 	DataService.markDirty(player)
+	InventoryService.refresh(player) -- un seul envoi de l'inventaire pour tout le tirage
 	publish(player, data)
 	gachaResult:FireClient(player, results)
 end

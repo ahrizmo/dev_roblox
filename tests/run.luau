@@ -43,6 +43,7 @@ local PremiumConfig = loadModule("src/shared/Config/PremiumConfig.luau")
 local WeightedRandom = loadModule("src/shared/Modules/WeightedRandom.luau")
 local SaveLogic = loadModule("src/shared/Modules/SaveLogic.luau")
 local SettingsConfig = loadModule("src/shared/Config/SettingsConfig.luau")
+local ReceiptLedger = loadModule("src/shared/Modules/ReceiptLedger.luau")
 
 local failures = 0
 local passed = 0
@@ -392,6 +393,52 @@ end)
 test("volumes arrondis au pas de 10 % et bornés", function()
 	assert(SettingsConfig.roundVolume(0.30000000004) == 0.3, "arrondi")
 	assert(SettingsConfig.roundVolume(1.2) == 1 and SettingsConfig.roundVolume(-1) == 0, "bornes")
+end)
+
+print("Reçus Robux (ReceiptLedger)")
+-- Reproduit l'ordre de PurchaseService : vérification, octroi en mémoire, sauvegarde (qui peut échouer), fin.
+local function simulateGrant(ledger, profile, userId, key, saveSucceeds, duringSave)
+	local decision = ReceiptLedger.check(ledger, profile.processed, userId, key)
+	if decision ~= "new" then
+		return if decision == "granted" then "PurchaseGranted" else "NotProcessedYet"
+	end
+	profile.stars += 100
+	profile.processed[key] = true
+	local nested = if duringSave then duringSave() else nil -- Roblox représente le reçu pendant la sauvegarde
+	ReceiptLedger.finish(ledger, key)
+	if not saveSucceeds then
+		profile.stars -= 100
+		profile.processed[key] = nil
+		return "NotProcessedYet", nested
+	end
+	return "PurchaseGranted", nested
+end
+test("reçu représenté pendant une sauvegarde qui échoue : jamais « accordé »", function()
+	local ledger = ReceiptLedger.new()
+	local profile = { stars = 0, processed = {} }
+	local first, second = simulateGrant(ledger, profile, 1, "R1", false, function()
+		local answer = simulateGrant(ledger, profile, 1, "R1", true)
+		return answer
+	end)
+	assert(first == "NotProcessedYet" and second == "NotProcessedYet", `réponses : {first}, {second}`)
+	assert(profile.stars == 0 and profile.processed.R1 == nil, "annulation incomplète")
+	-- Roblox représente le reçu plus tard : accordé une seule fois
+	assert(simulateGrant(ledger, profile, 1, "R1", true) == "PurchaseGranted", "nouvel essai")
+	assert(simulateGrant(ledger, profile, 1, "R1", true) == "PurchaseGranted", "reçu déjà accordé")
+	assert(profile.stars == 100, `Étoiles : {profile.stars}`)
+end)
+test("reçu accordé une seule fois, plus aucun achat en cours ensuite", function()
+	local ledger = ReceiptLedger.new()
+	local profile = { stars = 0, processed = {} }
+	local pendingDuringSave = false
+	local answer = simulateGrant(ledger, profile, 7, "R2", true, function()
+		pendingDuringSave = ReceiptLedger.hasPending(ledger, 7) and not ReceiptLedger.hasPending(ledger, 8)
+		return nil
+	end)
+	assert(answer == "PurchaseGranted" and profile.stars == 100, "octroi")
+	assert(pendingDuringSave, "achat en cours non signalé pendant la sauvegarde")
+	assert(not ReceiptLedger.hasPending(ledger, 7), "achat encore marqué en cours")
+	assert(simulateGrant(ledger, profile, 7, "R2", true) == "PurchaseGranted" and profile.stars == 100, "doublon")
 end)
 
 print(`\n{passed} réussis, {failures} échoués`)

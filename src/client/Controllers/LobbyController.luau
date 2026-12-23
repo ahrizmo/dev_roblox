@@ -34,7 +34,7 @@ local function updatePortal(surface: Instance)
 	local label = sign and sign:FindFirstChildOfClass("TextLabel")
 	if label then
 		label.Text = if open or unlock == nil
-			then `➜ {zone.displayName}`
+			then `🌀 {zone.displayName}`
 			else `🔒 {zone.displayName}\n{unlock.cost} {EconomyConfig.CURRENCY_ICON} · {unlock.requiredCaptures} captures`
 	end
 	local prompt = surface:FindFirstChildOfClass("ProximityPrompt")
