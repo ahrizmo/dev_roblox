@@ -9,10 +9,11 @@
 
 local BattleRewardConfig = {
 	CAMPAIGN = table.freeze({
-		-- Boss de la vague w : COINS_BASE + COINS_PER_WAVE × w pièces, plafonné
-		COINS_BASE = 40,
-		COINS_PER_WAVE = 20,
-		COINS_MAX = 5_000,
+		-- Boss de la vague w : COINS_BASE + COINS_PER_WAVE_SQ × w² pièces, plafonné (en w² : les captures restent la
+		-- première source de pièces au début, et la Campagne compte encore dans les derniers mondes)
+		COINS_BASE = 20,
+		COINS_PER_WAVE_SQ = 0.6,
+		COINS_MAX = 10_000,
 		-- Fragments toutes les FRAGMENTS_EVERY vagues : FRAGMENTS_BASE + 1 par tranche de 10 vagues
 		FRAGMENTS_EVERY = 5,
 		FRAGMENTS_BASE = 1,
@@ -23,17 +24,18 @@ local BattleRewardConfig = {
 		RARE_FRAGMENTS = 10,
 		-- Prime de palier (une seule fois par palier, sauvegardée) : vague multiple de MILESTONE_EVERY jamais validée
 		MILESTONE_EVERY = 10,
-		MILESTONE_COINS = 500, -- × numéro du palier
-		MILESTONE_COINS_MAX = 20_000,
+		MILESTONE_COINS = 500, -- × numéro du palier au carré
+		MILESTONE_COINS_MAX = 50_000,
 		MILESTONE_FRAGMENTS = 5, -- × numéro du palier
 		MILESTONE_FRAGMENTS_MAX = 50,
 	}),
 
 	INFINITE = table.freeze({
-		-- Pièces par élimination : KILL_COINS + 1 tous les KILL_COINS_LEVELS niveaux, plafonné, × multiplicateur du type
-		KILL_COINS = 2,
-		KILL_COINS_LEVELS = 8,
-		KILL_COINS_MAX = 15,
+		-- Pièces par élimination au niveau L : KILL_COINS + KILL_COINS_PER_LEVEL_SQ × L², plafonné, × multiplicateur du type
+		-- (en L² : une équipe débutante gagne moins qu'en capturant, une équipe avancée garde un revenu utile)
+		KILL_COINS = 1,
+		KILL_COINS_PER_LEVEL_SQ = 0.01,
+		KILL_COINS_MAX = 60,
 		KIND_MULT = table.freeze({
 			Normal = 1,
 			Fast = 1,
@@ -46,11 +48,11 @@ local BattleRewardConfig = {
 		KILL_FRAGMENT_CHANCE = 0.003,
 		ELITE_FRAGMENT_CHANCE = 0.03,
 		TREASURE_FRAGMENTS = 3, -- toujours, sur un Chapardeur doré
-		-- Boss n° r au niveau L : BOSS_COINS + BOSS_COINS_PER_RANK × r + BOSS_COINS_PER_LEVEL × L, plafonné
-		BOSS_COINS = 100,
-		BOSS_COINS_PER_RANK = 50,
-		BOSS_COINS_PER_LEVEL = 5,
-		BOSS_COINS_MAX = 2_500,
+		-- Boss n° r au niveau L : BOSS_COINS + BOSS_COINS_PER_RANK × r + BOSS_COINS_PER_LEVEL_SQ × L², plafonné
+		BOSS_COINS = 40,
+		BOSS_COINS_PER_RANK = 20,
+		BOSS_COINS_PER_LEVEL_SQ = 0.8,
+		BOSS_COINS_MAX = 10_000,
 		BOSS_FRAGMENTS = 2,
 		BOSS_RARE_CHANCE = 0.15,
 		BOSS_RARE_FRAGMENTS = 10,

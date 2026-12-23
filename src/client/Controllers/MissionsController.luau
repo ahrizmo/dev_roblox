@@ -21,6 +21,9 @@ local missions: MissionsPanel.MissionsState =
 local event: MissionsPanel.EventState =
 	{ eventId = "", progress = 0, claimedTiers = 0, endsAt = 0, clockOffset = 0, loaded = false }
 
+-- Mondes débloqués (ZoneService) : les récompenses affichées en dépendent
+local unlockedZones: { [string]: boolean } = {}
+
 local function number(value: unknown): number
 	return if typeof(value) == "number" and value == value then value else 0
 end
@@ -40,7 +43,7 @@ function MissionsController.start()
 		order = 53,
 		hidden = true,
 		render = function(container)
-			MissionsPanel.renderMissions(container, missions, function(index)
+			MissionsPanel.renderMissions(container, missions, unlockedZones, function(index)
 				SoundPlayer.play("UiClick")
 				requestMission:FireServer(index)
 			end)
@@ -56,7 +59,7 @@ function MissionsController.start()
 		order = 54,
 		hidden = true,
 		render = function(container)
-			MissionsPanel.renderEvent(container, event, function()
+			MissionsPanel.renderEvent(container, event, unlockedZones, function()
 				SoundPlayer.play("UiClick")
 				requestEvent:FireServer()
 			end)
@@ -86,6 +89,10 @@ function MissionsController.start()
 				clockOffset = number(data.serverTime) - os.time(),
 				loaded = true,
 			}
+			MenuController.refresh(EVENTS_ID)
+		elseif section == "Zones" then
+			unlockedZones = if typeof(data.unlocked) == "table" then data.unlocked else {}
+			MenuController.refresh(MISSIONS_ID)
 			MenuController.refresh(EVENTS_ID)
 		end
 	end)

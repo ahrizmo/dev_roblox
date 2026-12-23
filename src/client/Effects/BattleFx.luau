@@ -3,7 +3,7 @@
 -- - Destruction d'une base (BattleEvent "BaseDestroyed", vu par tous les joueurs proches) : éclair, cubes de débris
 --   projetés, base masquée localement (LocalTransparencyModifier) jusqu'à "BaseRebuilt".
 -- - Reconstruction : la base réapparaît avec quelques cubes qui montent.
--- - Effets des slimes (EnemyVisualsController) : gerbe de cubes, onde au sol, bulles de poison sur une base.
+-- - Effets des ennemis (EnemyVisualsController) : gerbe de cubes, onde au sol, boule de feu, bulles de poison.
 -- Effets réduits (QualityManager) : moins de cubes. Rien au-delà de MAX_DISTANCE de la caméra.
 
 local Debris = game:GetService("Debris")
@@ -135,6 +135,24 @@ function BattleFx.wave(ground: Vector3, color: Color3, radius: number)
 		{ Size = Vector3.new(0.12, radius * 2, radius * 2), Transparency = 1 }
 	):Play()
 	Debris:AddItem(disc, 0.7)
+end
+
+-- Boule de feu brève (bombardier), de `radius` studs au plus
+function BattleFx.blast(position: Vector3, radius: number)
+	if not nearCamera(position) then
+		return
+	end
+	local ball = cube(position, 1.5, Color3.fromRGB(255, 140, 40), true)
+	ball.Shape = Enum.PartType.Ball
+	ball.Anchored = true
+	ball.Transparency = 0.25
+	ball.Parent = Workspace
+	TweenService:Create(
+		ball,
+		TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		{ Size = Vector3.one * radius * 1.3, Transparency = 1 }
+	):Play()
+	Debris:AddItem(ball, 0.4)
 end
 
 -- Bulles de poison qui montent d'une base

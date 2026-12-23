@@ -1,10 +1,12 @@
 --!strict
--- EnemyVisualsController : slimes du champ de bataille (Models tagués BattleEnemy), animés localement.
+-- EnemyVisualsController : slimes et gobelins du champ de bataille (Models tagués BattleEnemy), animés localement.
 -- - Mouvement : bonds, glissade ou pas lourds, en écrivant le Transform du joint « BodyJoint » (le serveur ne déplace
---   que le Root).
+--   que le Root). Gobelins : démarche complète (Modules/EnemyGait) sur les joints « Joint_<membre> », au rythme de la
+--   distance réellement parcourue.
 -- - Capacités, d'après les attributs écrits par le serveur (Constants.ENEMY_ATTRIBUTES) : ruée (penché en avant,
 --   éclats), rempart (bande au sol = zone réellement protégée), onde de vie, cour royale et absorption, division et
---   mort (éclats de gelée), venin (bulles vertes sur la base).
+--   mort (éclats de gelée), venin (bulles vertes sur la base) ; bouclier qui se brise, mèche et explosion du
+--   bombardier, transe du chaman (bande violette = zone réelle), rage du coureur, appel aux armes du chef.
 -- Purement visuel : aucun remote. Rien au-delà de la distance d'animation ; moins d'éclats en effets réduits.
 
 local CollectionService = game:GetService("CollectionService")
@@ -16,6 +18,7 @@ local BattleConfig = require(ReplicatedStorage.Shared.Config.BattleConfig)
 local BattleFx = require(script.Parent.Parent.Effects.BattleFx)
 local BossConfig = require(ReplicatedStorage.Shared.Config.BossConfig)
 local Constants = require(ReplicatedStorage.Shared.Constants)
+local EnemyGait = require(ReplicatedStorage.Shared.Modules.EnemyGait)
 local EnemyModelConfig = require(ReplicatedStorage.Shared.Config.EnemyModelConfig)
 local QualityManager = require(script.Parent.Parent.Effects.QualityManager)
 
@@ -23,6 +26,9 @@ local ATTRIBUTES = Constants.ENEMY_ATTRIBUTES
 local HEAL_COLOR = Color3.fromRGB(240, 112, 232)
 local POISON_COLOR = Color3.fromRGB(154, 224, 60)
 local GUARD_COLOR = Color3.fromRGB(70, 140, 255)
+local HASTE_COLOR = Color3.fromRGB(180, 92, 255)
+local SPARK_COLOR = Color3.fromRGB(255, 170, 60)
+local IRON_COLOR = Color3.fromRGB(150, 150, 160)
 local GOLD = Color3.fromRGB(255, 204, 80)
 local ROAD_WIDTH = 10
 local POISON_INTERVAL = 0.3
@@ -33,12 +39,15 @@ type Tracked = {
 	joint: Motor6D?,
 	size: number,
 	style: string,
+	modelId: string,
 	color: Color3,
 	ability: BattleConfig.EnemyAbility?,
 	phase: number, -- décalage de l'animation (les slimes ne bondissent pas tous ensemble)
 	lean: number, -- inclinaison actuelle (lissée)
 	lastPosition: Vector3?,
-	guardZone: BasePart?,
+	guardZone: BasePart?, -- zone de Rempart ou de Transe
+	limbs: { [string]: Motor6D },
+	cycle: number, -- pas doubles déjà faits
 	connections: { RBXScriptConnection },
 }
 
@@ -60,12 +69,35 @@ local function onPulse(entry: Tracked)
 	if ability.kind == "Heal" then
 		BattleFx.wave(groundOf(entry, root.Position), HEAL_COLOR, ability.radius or 8)
 		BattleFx.burst(root.Position, HEAL_COLOR, 8, entry.size * 0.12, 10)
+	elseif ability.kind == "Rally" then
+		BattleFx.wave(groundOf(entry, root.Position), entry.color, ability.radius or 12)
+		BattleFx.burst(root.Position + Vector3.new(0, entry.size * 0.5, 0), entry.color, 12, 0.5, 16)
 	elseif ability.kind == "Court" then
 		BattleFx.wave(groundOf(entry, root.Position), entry.color, entry.size * 1.6)
 		BattleFx.burst(root.Position + Vector3.new(0, entry.size * 0.45, 0), GOLD, 14, 0.5, 16)
 	else
 		BattleFx.burst(root.Position, entry.color, 10, entry.size * 0.12, 14)
 	end
+end
+
+-- Le bouclier (Block) casse : ses pièces disparaissent dans une gerbe de bois et de fer
+local function breakShield(entry: Tracked)
+	for _, part in entry.model:GetChildren() do
+		if part:IsA("BasePart") and part:GetAttribute(Constants.SHIELD_PART) == true then
+			part.LocalTransparencyModifier = 1
+		end
+	end
+	local root = entry.root
+	if root then
+		local front = root.Position + root.CFrame.LookVector * entry.size * 0.4
+		BattleFx.burst(front, Color3.fromRGB(122, 74, 44), 9, entry.size * 0.07, 14)
+		BattleFx.burst(front, IRON_COLOR, 6, entry.size * 0.06, 16)
+	end
+end
+
+local function isShieldBroken(entry: Tracked): boolean
+	local ability = entry.ability
+	return ability ~= nil and ability.kind == "Block" and entry.model:GetAttribute(ATTRIBUTES.ABILITY_ACTIVE) ~= true
 end
 
 local function track(instance: Instance)
@@ -90,12 +122,15 @@ local function track(instance: Instance)
 		joint = nil,
 		size = size,
 		style = def.style,
+		modelId = modelId :: string,
 		color = Color3.fromHex(def.splash),
 		ability = if family then family.ability elseif kind then kind.ability else nil,
 		phase = random:NextNumber(),
 		lean = 0,
 		lastPosition = nil,
 		guardZone = nil,
+		limbs = {},
+		cycle = random:NextNumber(),
 		connections = {},
 	}
 	tracked[instance] = entry
@@ -103,6 +138,14 @@ local function track(instance: Instance)
 		entry.connections,
 		instance:GetAttributeChangedSignal(ATTRIBUTES.PULSE):Connect(function()
 			onPulse(entry)
+		end)
+	)
+	table.insert(
+		entry.connections,
+		instance:GetAttributeChangedSignal(ATTRIBUTES.ABILITY_ACTIVE):Connect(function()
+			if entry.root and isShieldBroken(entry) then
+				breakShield(entry)
+			end
 		end)
 	)
 end
@@ -121,12 +164,18 @@ local function untrack(instance: Instance)
 	end
 	-- Éclaté (ou absorbé, ou passé) : gerbe de gelée à sa dernière position
 	local position = entry.lastPosition
-	if position then
+	local ability = entry.ability
+	if position and ability and ability.kind == "Explode" then
+		-- Bombardier : boule de feu, onde à la portée réelle de l'explosion
+		BattleFx.blast(position, ability.radius or 8)
+		BattleFx.wave(groundOf(entry, position), SPARK_COLOR, ability.radius or 8)
+		BattleFx.burst(position, SPARK_COLOR, 14, entry.size * 0.14, 24)
+	elseif position then
 		BattleFx.burst(position, entry.color, if entry.size > 5 then 24 else 7, entry.size * 0.14, 16)
 	end
 end
 
-local function updateGuardZone(entry: Tracked, root: BasePart, radius: number)
+local function updateGuardZone(entry: Tracked, root: BasePart, radius: number, color: Color3)
 	local zone = entry.guardZone
 	if zone == nil then
 		local part = Instance.new("Part")
@@ -137,7 +186,7 @@ local function updateGuardZone(entry: Tracked, root: BasePart, radius: number)
 		part.CanQuery = false
 		part.CastShadow = false
 		part.Material = Enum.Material.Neon
-		part.Color = GUARD_COLOR
+		part.Color = color
 		part.Transparency = 0.82
 		part.Size = Vector3.new(ROAD_WIDTH, 0.1, radius * 2)
 		part.Parent = Workspace
@@ -163,17 +212,44 @@ local function animate(entry: Tracked, now: number, dt: number)
 		then
 			entry.root = foundRoot
 			entry.joint = foundJoint
+			if isShieldBroken(entry) then
+				breakShield(entry)
+			end
 		end
 		return
 	end
+	local previous = entry.lastPosition
 	entry.lastPosition = root.Position
 	local ability = entry.ability
 	local active = entry.model:GetAttribute(ATTRIBUTES.ABILITY_ACTIVE) == true
-	local rushing = active and ability ~= nil and ability.kind == "Rush"
-	entry.lean += ((if rushing then 1 else 0) - entry.lean) * math.min(1, dt * 10)
+	local rushing = active and ability ~= nil and (ability.kind == "Rush" or ability.kind == "Frenzy")
+	local rallying = active and ability ~= nil and ability.kind == "Rally"
+	entry.lean += ((if rushing or rallying then 1 else 0) - entry.lean) * math.min(1, dt * 10)
 
+	local stride = EnemyGait.STRIDE[entry.style]
 	local lift, pitch, roll = 0, 0, 0
-	if entry.style == "Hop" then
+	if stride then
+		local moved = if previous then (root.Position - previous).Magnitude else 0
+		if moved < entry.size then -- au-delà : téléportation, pas un pas
+			entry.cycle += moved / (entry.size * stride)
+		end
+		local pose = EnemyGait.pose(entry.style, entry.cycle, now + entry.phase * 6, entry.lean)
+		local b = pose.body
+		joint.Transform = CFrame.new(0, pose.lift * entry.size, 0) * CFrame.Angles(b[1], b[2], b[3])
+		for name, angles in pose.limbs do
+			local limb = entry.limbs[name]
+			if limb == nil or limb.Parent == nil then
+				local found = root:FindFirstChild(`Joint_{name}`)
+				if found and found:IsA("Motor6D") then
+					limb = found
+					entry.limbs[name] = found
+				end
+			end
+			if limb then
+				limb.Transform = CFrame.Angles(angles[1], angles[2], angles[3])
+			end
+		end
+	elseif entry.style == "Hop" then
 		-- Un bond : montée et chute, puis un court contact avec le sol
 		local t = (now * (if entry.size > 5 then 1.1 else 1.8) + entry.phase) % 1
 		local air = math.max(0, math.sin(t * math.pi * 1.25))
@@ -187,14 +263,28 @@ local function animate(entry: Tracked, now: number, dt: number)
 		lift = math.abs(s) * entry.size * 0.035
 		roll = s * 0.05
 	end
-	-- Avant = -Z : un angle X négatif penche en avant
-	joint.Transform = CFrame.new(0, lift, 0) * CFrame.Angles(pitch - entry.lean * 0.2, 0, roll)
+	if stride == nil then
+		-- Avant = -Z : un angle X négatif penche en avant
+		joint.Transform = CFrame.new(0, lift, 0) * CFrame.Angles(pitch - entry.lean * 0.2, 0, roll)
+	end
 
 	if rushing and random:NextNumber() < dt * 14 then
 		BattleFx.burst(root.Position + root.CFrame.LookVector * -entry.size * 0.8, entry.color, 1, entry.size * 0.12, 5)
 	end
-	if ability and ability.kind == "Guard" and ability.radius then
-		updateGuardZone(entry, root, ability.radius)
+	if ability and ability.radius then
+		if ability.kind == "Guard" then
+			updateGuardZone(entry, root, ability.radius, GUARD_COLOR)
+		elseif ability.kind == "Haste" or rallying then
+			updateGuardZone(entry, root, ability.radius, if rallying then entry.color else HASTE_COLOR)
+		elseif entry.guardZone then
+			entry.guardZone:Destroy() -- appel aux armes terminé
+			entry.guardZone = nil
+		end
+	end
+	-- Mèche du bombardier : étincelles au-dessus de la bombe
+	if entry.modelId == "GoblinBomber" and random:NextNumber() < dt * 5 then
+		local tip = root.CFrame * CFrame.new(-0.175 * entry.size, 0.45 * entry.size, 0.29 * entry.size)
+		BattleFx.burst(tip.Position, SPARK_COLOR, 1, entry.size * 0.03, 4)
 	end
 end
 

@@ -1429,8 +1429,15 @@ function HubDecorController.start()
 	end)
 	player:GetAttributeChangedSignal(Constants.ATTRIBUTES.GRAPPLE_LEVEL):Connect(refreshAllShowcases)
 
+	local sinceDecor = 0
 	RunService.RenderStepped:Connect(function(dt)
-		TitanEye.update(dt)
+		-- Mode Performance : décor animé moins souvent (chaque PivotTo déplace un modèle entier)
+		sinceDecor += dt
+		if sinceDecor < QualityManager.getDecorInterval() then
+			return
+		end
+		TitanEye.update(sinceDecor)
+		sinceDecor = 0
 		updateSpinners()
 		updateSways()
 		updateEnergyLines()

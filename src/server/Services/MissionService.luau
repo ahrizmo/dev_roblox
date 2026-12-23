@@ -18,6 +18,7 @@ local MissionLogic = require(ReplicatedStorage.Shared.Modules.MissionLogic)
 local RateLimiter = require(ReplicatedStorage.Shared.Modules.RateLimiter)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Types = require(ReplicatedStorage.Shared.Types)
+local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 
 local MissionService = {}
 
@@ -81,7 +82,11 @@ local function onClaim(player: Player, index: unknown)
 		end
 		state.bonusClaimed = true
 		DataService.markDirty(player)
-		CurrencyService.add(player, MissionConfig.BONUS_COINS, "Missions du jour terminées")
+		CurrencyService.add(
+			player,
+			ZoneConfig.scaleReward(MissionConfig.BONUS_COINS, data.unlockedZones),
+			"Missions du jour terminées"
+		)
 		InventoryService.addFragments(player, MissionConfig.BONUS_FRAGMENTS)
 		publish(player, data)
 		return
@@ -93,7 +98,7 @@ local function onClaim(player: Player, index: unknown)
 	local def = MissionConfig.BY_ID[entry.id]
 	entry.claimed = true
 	DataService.markDirty(player)
-	CurrencyService.add(player, def.reward, `Mission : {def.text}`)
+	CurrencyService.add(player, ZoneConfig.scaleReward(def.reward, data.unlockedZones), `Mission : {def.text}`)
 	publish(player, data)
 end
 

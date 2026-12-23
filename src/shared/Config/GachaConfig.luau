@@ -35,8 +35,8 @@ local BANNERS: { [string]: Banner } = {
 		displayName = "Œuf de familier",
 		freeDaily = true,
 		fragmentMultiplier = 1,
-		costCoins = 300,
-		tenCostCoins = 2700,
+		costCoins = 1500,
+		tenCostCoins = 13500,
 		-- Somme des poids = 1000 : poids / 10 = pourcentage
 		items = {
 			{ id = "Sprig", rarity = "Uncommon", weight = 450 },
@@ -54,8 +54,8 @@ local BANNERS: { [string]: Banner } = {
 		displayName = "Œuf de monture",
 		freeDaily = false,
 		fragmentMultiplier = 2,
-		costCoins = 600,
-		tenCostCoins = 5400,
+		costCoins = 3000,
+		tenCostCoins = 27000,
 		-- Mêmes chances que l'œuf de familier (somme = 1000)
 		items = {
 			{ id = "Mossback", rarity = "Uncommon", weight = 450 },

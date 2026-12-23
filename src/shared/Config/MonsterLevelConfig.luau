@@ -43,6 +43,6 @@ MonsterLevelConfig.BASE_COST = table.freeze({
 	Mythic = 1200,
 	Secret = 2500,
 } :: { [string]: number })
-MonsterLevelConfig.COST_GROWTH = 1.5
+MonsterLevelConfig.COST_GROWTH = 2.1
 
 return table.freeze(MonsterLevelConfig)

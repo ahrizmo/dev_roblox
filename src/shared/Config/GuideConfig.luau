@@ -137,7 +137,7 @@ local STEPS: { StepDef } = {
 		kind = "Wave",
 		target = 10,
 		title = "Valide la vague 10",
-		hint = "Pose trois monstres entraînés, puis « Commencer ». Titan, Roi des slimes, t'attend.",
+		hint = "Pose trois monstres entraînés, puis « Commencer ». Le Chef de guerre gobelin t'attend.",
 		reward = 300,
 		place = nil,
 	},

@@ -21,4 +21,12 @@ function ParkourTiming.phase(now: number, period: number, active: number, warnin
 	return "Idle"
 end
 
+-- Va-et-vient d'un nuage : de -1 à 1, sans à-coup, un aller-retour par `period`.
+function ParkourTiming.sway(now: number, period: number, offset: number): number
+	if period <= 0 then
+		return 0
+	end
+	return math.sin(((now + offset) % period) / period * 2 * math.pi)
+end
+
 return table.freeze(ParkourTiming)

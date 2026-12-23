@@ -116,6 +116,81 @@ local WORLDS: { [string]: SkyDef } = {
 		grade = { saturation = 0.08, contrast = 0.12, brightness = 0, tint = Color3.fromRGB(255, 240, 228) },
 		ashFall = true,
 	},
+	-- Montagnes glacées : nuit polaire claire, aurores ; neige bien lisible malgré le ciel sombre
+	FrozenMountains = {
+		front = "rbxassetid://117843888692553",
+		back = "rbxassetid://130770962168166",
+		left = "rbxassetid://80944956342893",
+		right = "rbxassetid://120873283329101",
+		up = "rbxassetid://111425188620878",
+		down = "rbxassetid://106913787166109",
+		celestialBodies = false,
+		light = {
+			brightness = 1.9,
+			outdoorAmbient = Color3.fromRGB(92, 108, 142),
+			environmentDiffuse = 0.45,
+			sunTint = Color3.fromRGB(8, 18, 34),
+		},
+		haze = {
+			density = 0.27,
+			offset = 0.1,
+			haze = 1,
+			glare = 0,
+			color = Color3.fromRGB(160, 206, 232),
+			decay = Color3.fromRGB(70, 96, 160),
+		},
+		grade = { saturation = 0.1, contrast = 0.1, brightness = 0, tint = Color3.fromRGB(240, 248, 255) },
+	},
+	-- Îles célestes : soleil bas et doré, marbre chaud, mer de nuages pêche
+	SkyIslands = {
+		front = "rbxassetid://91771064736443",
+		back = "rbxassetid://75655936597454",
+		left = "rbxassetid://72568311936015",
+		right = "rbxassetid://103191491633548",
+		up = "rbxassetid://89100824654449",
+		down = "rbxassetid://123688727968107",
+		celestialBodies = false, -- soleil peint dans l'image, au même endroit que celui de la place
+		light = {
+			brightness = 3,
+			outdoorAmbient = Color3.fromRGB(148, 118, 112), -- le marbre à l'ombre reste chaud
+			environmentDiffuse = 0.35,
+			sunTint = Color3.fromRGB(56, 36, 8),
+		},
+		haze = {
+			density = 0.24,
+			offset = 0.15,
+			haze = 1,
+			glare = 0.4,
+			color = Color3.fromRGB(255, 214, 160),
+			decay = Color3.fromRGB(224, 150, 150),
+		},
+		grade = { saturation = 0.14, contrast = 0.06, brightness = 0, tint = Color3.fromRGB(255, 248, 236) },
+	},
+	-- Dimension mystérieuse (dossier ForgottenDimension) : néant violet, lueurs magenta
+	ForgottenDimension = {
+		front = "rbxassetid://122470452046514",
+		back = "rbxassetid://89184963720049",
+		left = "rbxassetid://83204066895731",
+		right = "rbxassetid://77089192662686",
+		up = "rbxassetid://86885486067027",
+		down = "rbxassetid://102101762383183",
+		celestialBodies = false,
+		light = {
+			brightness = 2.4,
+			outdoorAmbient = Color3.fromRGB(180, 154, 208),
+			environmentDiffuse = 0.5,
+			sunTint = Color3.fromRGB(28, 10, 40),
+		},
+		haze = {
+			density = 0.29,
+			offset = 0.05,
+			haze = 1.3,
+			glare = 0,
+			color = Color3.fromRGB(122, 66, 148),
+			decay = Color3.fromRGB(48, 28, 84),
+		},
+		grade = { saturation = 0.1, contrast = 0, brightness = 0.03, tint = Color3.fromRGB(248, 240, 255) },
+	},
 }
 
 local SkyConfig = {

@@ -20,6 +20,7 @@ export type GrappleVisual = {
 	hook: (self: GrappleVisual, target: Model) -> (),
 	reel: (self: GrappleVisual, target: Model) -> (),
 	retract: (self: GrappleVisual) -> (),
+	setHidden: (self: GrappleVisual, hidden: boolean) -> (),
 	destroy: (self: GrappleVisual) -> (),
 }
 
@@ -117,6 +118,7 @@ function GrappleVisual.new(
 	local elapsed = 0
 	local hookedTarget: Model? = target
 	local highlight: Highlight? = nil
+	local hidden = false
 	-- Attraction après capture
 	local ghost: Model? = nil
 	local reelStart = Vector3.zero
@@ -227,6 +229,20 @@ function GrappleVisual.new(
 		newHighlight.Adornee = newTarget
 		newHighlight.Parent = projectile
 		highlight = newHighlight
+		newHighlight.Enabled = not hidden
+	end
+
+	-- Masque corde, projectile et surbrillance pendant la scène de capture, qui dessine son propre câble.
+	function visual.setHidden(_self: GrappleVisual, value: boolean)
+		if phase == "Destroyed" then
+			return
+		end
+		hidden = value
+		projectile.LocalTransparencyModifier = if value then 1 else 0
+		beam.Enabled = not value
+		if highlight then
+			highlight.Enabled = not value
+		end
 	end
 
 	-- Capture réussie : une copie de la cible rétrécit et file le long de la corde jusqu'au grappin.
@@ -239,6 +255,7 @@ function GrappleVisual.new(
 			self:retract()
 			return
 		end
+		self:setHidden(false)
 		phase = "Reeling"
 		hookedTarget = nil
 		clearHighlight()
@@ -250,10 +267,11 @@ function GrappleVisual.new(
 		burst:Emit(QualityManager.burstCount(20))
 	end
 
-	function visual.retract(_self: GrappleVisual)
+	function visual.retract(self: GrappleVisual)
 		if phase == "Destroyed" or phase == "Retracting" or phase == "Reeling" then
 			return
 		end
+		self:setHidden(false)
 		phase = "Retracting"
 		hookedTarget = nil
 		light.Brightness = 1.5

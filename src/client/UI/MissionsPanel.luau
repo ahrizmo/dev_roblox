@@ -9,6 +9,7 @@ local EventConfig = require(ReplicatedStorage.Shared.Config.EventConfig)
 local MissionConfig = require(ReplicatedStorage.Shared.Config.MissionConfig)
 local Theme = require(script.Parent.Theme)
 local Window = require(script.Parent.Window)
+local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 
 export type MissionsState = {
 	list: { { id: string, progress: number, claimed: boolean } },
@@ -47,10 +48,11 @@ local function remainingText(seconds: number): string
 	return `{minutes} min`
 end
 
-local function rewardText(coins: number, fragments: number): string
+-- Pièces à l'échelle du monde le plus avancé débloqué, comme le serveur les verse
+local function rewardText(baseCoins: number, fragments: number, unlocked: { [string]: boolean }): string
 	local parts = {}
-	if coins > 0 then
-		table.insert(parts, `{coins} {COIN}`)
+	if baseCoins > 0 then
+		table.insert(parts, `{Theme.number(ZoneConfig.scaleReward(baseCoins, unlocked))} {COIN}`)
 	end
 	if fragments > 0 then
 		table.insert(parts, `{fragments} fragments`)
@@ -58,7 +60,12 @@ local function rewardText(coins: number, fragments: number): string
 	return table.concat(parts, " + ")
 end
 
-function MissionsPanel.renderMissions(container: Instance, state: MissionsState, claim: (index: number) -> ())
+function MissionsPanel.renderMissions(
+	container: Instance,
+	state: MissionsState,
+	unlocked: { [string]: boolean },
+	claim: (index: number) -> ()
+)
 	if not state.loaded then
 		Window.label(container, "Chargement des missions…", 16, Window.COLOR_MUTED)
 		return
@@ -66,7 +73,7 @@ function MissionsPanel.renderMissions(container: Instance, state: MissionsState,
 	local remaining = state.resetAt - (os.time() + state.clockOffset)
 	Window.info(
 		container,
-		`Trois missions par jour, renouvelées à minuit UTC (dans <b>{remainingText(remaining)}</b>). Réclame chaque récompense ici.`
+		`Trois missions par jour, renouvelées à minuit UTC (dans <b>{remainingText(remaining)}</b>). Réclame chaque récompense ici ; elle grandit avec le monde le plus avancé que tu as débloqué.`
 	)
 
 	local grid = Window.grid(container, 190)
@@ -91,7 +98,7 @@ function MissionsPanel.renderMissions(container: Instance, state: MissionsState,
 			if done then Theme.COLORS.GREEN else MISSION_COLOR,
 			`{entry.progress}/{def.target}`
 		)
-		Window.label(card, `Récompense : {rewardText(def.reward, 0)}`, 14, Theme.COLORS.ACCENT)
+		Window.label(card, `Récompense : {rewardText(def.reward, 0, unlocked)}`, 14, Theme.COLORS.ACCENT)
 		Window.button(card, {
 			text = if entry.claimed then "Réclamée ✓" elseif done then "Réclamer" else "En cours",
 			enabled = done and not entry.claimed,
@@ -115,7 +122,11 @@ function MissionsPanel.renderMissions(container: Instance, state: MissionsState,
 	Window.button(container, {
 		text = if state.bonusClaimed
 			then "Coffre ouvert ✓ · reviens demain"
-			else `Ouvrir le coffre · {rewardText(MissionConfig.BONUS_COINS, MissionConfig.BONUS_FRAGMENTS)}`,
+			else `Ouvrir le coffre · {rewardText(
+				MissionConfig.BONUS_COINS,
+				MissionConfig.BONUS_FRAGMENTS,
+				unlocked
+			)}`,
 		enabled = allClaimed and not state.bonusClaimed,
 		color = Theme.COLORS.ORANGE,
 		onClick = function()
@@ -124,7 +135,12 @@ function MissionsPanel.renderMissions(container: Instance, state: MissionsState,
 	})
 end
 
-function MissionsPanel.renderEvent(container: Instance, state: EventState, claim: () -> ())
+function MissionsPanel.renderEvent(
+	container: Instance,
+	state: EventState,
+	unlocked: { [string]: boolean },
+	claim: () -> ()
+)
 	local event = EventConfig.BY_ID[state.eventId]
 	if not state.loaded or event == nil then
 		Window.label(container, "Chargement de l'événement…", 16, Window.COLOR_MUTED)
@@ -158,7 +174,7 @@ function MissionsPanel.renderEvent(container: Instance, state: EventState, claim
 		card.LayoutOrder = index
 		Window.label(card, `Palier {index}`, 17, Window.COLOR_TEXT, true)
 		Window.label(card, `{tier.goal} captures`, 14, EVENT_COLOR, true)
-		Window.label(card, rewardText(tier.coins, tier.fragments), 14, Theme.COLORS.ACCENT)
+		Window.label(card, rewardText(tier.coins, tier.fragments, unlocked), 14, Theme.COLORS.ACCENT)
 		Window.button(card, {
 			text = if claimed
 				then "Réclamé ✓"

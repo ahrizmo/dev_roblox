@@ -9,6 +9,15 @@ local luau = require("@lune/luau")
 local process = require("@lune/process")
 
 local cache = {}
+local anything
+anything = setmetatable({}, {
+	__index = function()
+		return anything
+	end,
+	__call = function()
+		return anything
+	end,
+})
 
 local function loadModule(path: string)
 	if cache[path] then
@@ -32,6 +41,11 @@ local function loadModule(path: string)
 		require = function(target)
 			return loadModule(target.__path)
 		end,
+		-- Types de l'API Roblox : seulement pour charger les configs qui en contiennent (positions, couleurs, touches)
+		Vector2 = anything,
+		Vector3 = anything,
+		Color3 = anything,
+		Enum = anything,
 	}, { __index = _G })
 	local chunk = luau.load(fs.readFile(path), { debugName = path, environment = env })
 	local result = chunk()
@@ -39,9 +53,12 @@ local function loadModule(path: string)
 	return result
 end
 
+local CaptureSceneConfig = loadModule("src/shared/Config/CaptureSceneConfig.luau")
+local CaptureSceneLogic = loadModule("src/shared/Modules/CaptureSceneLogic.luau")
 local GachaConfig = loadModule("src/shared/Config/GachaConfig.luau")
 local PetConfig = loadModule("src/shared/Config/PetConfig.luau")
 local PetLogic = loadModule("src/shared/Modules/PetLogic.luau")
+local PetMotion = loadModule("src/shared/Modules/PetMotion.luau")
 local MountConfig = loadModule("src/shared/Config/MountConfig.luau")
 local MountLogic = loadModule("src/shared/Modules/MountLogic.luau")
 local SummonCatalog = loadModule("src/shared/Modules/SummonCatalog.luau")
@@ -53,6 +70,7 @@ local MutationConfig = loadModule("src/shared/Config/MutationConfig.luau")
 local MutationLogic = loadModule("src/shared/Modules/MutationLogic.luau")
 local SaveLogic = loadModule("src/shared/Modules/SaveLogic.luau")
 local SettingsConfig = loadModule("src/shared/Config/SettingsConfig.luau")
+local QualityConfig = loadModule("src/shared/Config/QualityConfig.luau")
 local ReceiptLedger = loadModule("src/shared/Modules/ReceiptLedger.luau")
 local BattleConfig = loadModule("src/shared/Config/BattleConfig.luau")
 local BattleLogic = loadModule("src/shared/Modules/BattleLogic.luau")
@@ -72,6 +90,7 @@ local BaseConfig = loadModule("src/shared/Config/BaseConfig.luau")
 local BaseLogic = loadModule("src/shared/Modules/BaseLogic.luau")
 local ParkourLogic = loadModule("src/shared/Modules/ParkourLogic.luau")
 local TailMotion = loadModule("src/shared/Modules/TailMotion.luau")
+local MonsterGait = loadModule("src/shared/Modules/MonsterGait.luau")
 local SteerLogic = loadModule("src/shared/Modules/SteerLogic.luau")
 
 local failures = 0
@@ -455,6 +474,41 @@ test("volumes arrondis au pas de 10 % et bornés", function()
 	assert(SettingsConfig.roundVolume(1.2) == 1 and SettingsConfig.roundVolume(-1) == 0, "bornes")
 end)
 
+print("Qualité visuelle (QualityConfig)")
+test("niveau selon le réglage, l'écran et la lenteur", function()
+	for _, effects in SettingsConfig.EFFECTS do
+		assert(SettingsConfig.validate("effects", effects), `réglage refusé par le serveur : {effects}`)
+		assert(QualityConfig.LEVELS[QualityConfig.resolve(effects, true, false)], `niveau inconnu : {effects}`)
+	end
+	assert(QualityConfig.resolve("auto", false, true) == "full", "PC en Auto")
+	assert(QualityConfig.resolve("auto", true, false) == "low", "téléphone en Auto")
+	assert(QualityConfig.resolve("auto", true, true) == "minimal", "téléphone lent en Auto")
+	assert(QualityConfig.resolve("full", true, true) == "full", "choix du joueur remplacé")
+	assert(QualityConfig.resolve("minimal", false, false) == "minimal", "Performance choisi sur PC")
+end)
+test("Performance automatique : lenteur durable seulement", function()
+	-- Vrai si l'appareil est jugé trop lent en `seconds` secondes à `fps` images par seconde
+	local function run(watch: any, fps: number, seconds: number): boolean
+		for _ = 1, math.ceil(fps * seconds) do
+			if QualityConfig.observe(watch, 1 / fps) then
+				return true
+			end
+		end
+		return false
+	end
+	assert(run(QualityConfig.newWatch(), 20, 20), "20 images/s non détecté")
+	assert(not run(QualityConfig.newWatch(), 60, 120), "60 images/s détecté à tort")
+	local watch = QualityConfig.newWatch()
+	for _ = 1, 5 do
+		assert(not run(watch, 20, 8) and not run(watch, 60, 12), "ralentissement bref détecté à tort")
+	end
+	watch = QualityConfig.newWatch()
+	for _ = 1, 5 do
+		assert(not run(watch, 20, 11), "détecté trop tôt")
+		assert(not QualityConfig.observe(watch, 30), "retour d'arrière-plan compté comme lenteur")
+	end
+end)
+
 print("Reçus Robux (ReceiptLedger)")
 -- Reproduit l'ordre de PurchaseService : vérification, octroi en mémoire, sauvegarde (qui peut échouer), fin.
 local function simulateGrant(ledger, profile, userId, key, saveSucceeds, duringSave)
@@ -706,67 +760,155 @@ test("boss : familles valides, capacités connues, identifiants uniques", functi
 		assert(BossConfig.get(family.id) == family, "get")
 	end
 end)
-test("ouverture : slimes seulement jusqu'à la vague 15, un nouveau toutes les deux vagues, Roi dès la 10", function()
+test("époques : slimes jusqu'à la vague 14, gobelins de 15 à 30, puis les types habituels", function()
 	local CampaignConfig = loadModule("src/shared/Config/CampaignConfig.luau")
-	local slimes = {}
-	for _, entry in CampaignConfig.OPENING.KIND_WEIGHTS do
-		slimes[entry.kind] = true
-		assert(BattleConfig.ENEMY_KINDS[entry.kind], `type inconnu {entry.kind}`)
-	end
 	local rng = rngFn(21)
-	for wave = 1, 15 do
-		for _, spec in BattleDifficulty.campaignWave(wave, rng) do
-			assert(slimes[spec.kind], `{spec.kind} à la vague {wave}`)
+	local expected = 1
+	for _, era in CampaignConfig.ERAS do
+		assert(era.first == expected and era.last >= era.first, `{era.id} : trou ou recouvrement`)
+		expected = era.last + 1
+		assert(era.KIND_WEIGHTS[1].from == era.first and era.BOSSES[1].from == era.first, `début de {era.id}`)
+		local kinds, bosses = {}, {}
+		for _, entry in era.KIND_WEIGHTS do
+			assert(BattleConfig.ENEMY_KINDS[entry.kind], `type inconnu {entry.kind}`)
+			assert(BattleDifficulty.campaignNewKind(entry.from) == entry.kind, `annonce de {entry.kind}`)
+			kinds[entry.kind] = true
 		end
-		local family = BattleDifficulty.campaignBoss(wave).family
-		assert((family == "TitanSlimeKing") == (wave >= 10), `boss {family} à la vague {wave}`)
+		for _, entry in era.BOSSES do
+			bosses[entry.family] = true
+		end
+		for wave = era.first, era.last do
+			for _, spec in BattleDifficulty.campaignWave(wave, rng) do
+				assert(kinds[spec.kind], `{spec.kind} à la vague {wave}`)
+			end
+			assert(bosses[BattleDifficulty.campaignBoss(wave).family], `boss de la vague {wave}`)
+		end
 	end
-	for _, spec in BattleDifficulty.campaignWave(16, rng) do
-		assert(not slimes[spec.kind], "slime après la vague 15")
+	assert(expected == 31, "les gobelins vont jusqu'à la vague 30")
+	local function boss(wave: number): string
+		return BattleDifficulty.campaignBoss(wave).family
 	end
-	assert(BattleDifficulty.campaignBoss(16).family == "Ruchemere", "rotation habituelle après la vague 15")
-	assert(BattleDifficulty.campaignNewKind(1) == "RedSlime", "premier slime")
-	assert(
-		BattleDifficulty.campaignNewKind(2) == nil and BattleDifficulty.campaignNewKind(9) == "PurpleSlime",
-		"annonce"
-	)
+	assert(boss(10) == "TitanSlimeKing" and boss(14) == "TitanSlimeKing", "Roi des slimes de 10 à 14")
+	assert(boss(15) == "GoblinWarChief" and boss(16) ~= "GoblinWarChief", "Chef de guerre à la vague 15")
+	assert(boss(25) == "GoblinWarChief" and boss(30) == "GoblinWarChief", "Chef de guerre pour la fin")
+	assert(boss(31) == "Verdhydre", "rotation habituelle après la vague 30")
+	for _, spec in BattleDifficulty.campaignWave(31, rng) do
+		assert(BattleConfig.ENEMY_KINDS[spec.kind].model == nil, "slime ou gobelin après la vague 30")
+	end
+	assert(BattleDifficulty.campaignNewKind(2) == nil and BattleDifficulty.campaignNewKind(31) == nil, "annonce")
 end)
-test("slimes : une capacité différente chacun, sbires existants", function()
+test("slimes et gobelins : une capacité différente chacun, sbires et modèles existants", function()
 	local BossConfig = loadModule("src/shared/Config/BossConfig.luau")
 	local CampaignConfig = loadModule("src/shared/Config/CampaignConfig.luau")
 	local seen = {}
-	for _, entry in CampaignConfig.OPENING.KIND_WEIGHTS do
-		local ability = BattleConfig.ENEMY_KINDS[entry.kind].ability
-		assert(ability and ability.text ~= "" and not seen[ability.kind], `capacité de {entry.kind}`)
-		seen[ability.kind] = true
-	end
-	for _, entry in CampaignConfig.OPENING.BOSSES do
-		local family = BossConfig.get(entry.family)
-		assert(family and family.model, `boss {entry.family}`)
-		local minion = family.ability.minion
-		assert(minion == nil or BattleConfig.ENEMY_KINDS[minion], `sbire {entry.family}`)
+	for _, era in CampaignConfig.ERAS do
+		for _, entry in era.KIND_WEIGHTS do
+			local ability = BattleConfig.ENEMY_KINDS[entry.kind].ability
+			-- L'éclaireur est l'ennemi de base des gobelins : aucune capacité
+			assert(ability or entry.kind == "GoblinScout", `capacité de {entry.kind}`)
+			if ability then
+				assert(ability.text ~= "" and not seen[ability.kind], `capacité de {entry.kind}`)
+				seen[ability.kind] = true
+			end
+		end
+		for _, entry in era.BOSSES do
+			local family = BossConfig.get(entry.family)
+			assert(family and family.model, `boss {entry.family}`)
+			local minion = family.ability.minion
+			assert(minion == nil or BattleConfig.ENEMY_KINDS[minion], `sbire {entry.family}`)
+		end
 	end
 	local EnemyModelConfig = loadModule("src/shared/Config/EnemyModelConfig.luau")
 	for kind, def in BattleConfig.ENEMY_KINDS do
 		assert(def.model == nil or EnemyModelConfig.get(def.model), `modèle de {kind}`)
 	end
-	for _, family in BossConfig.SLIMES do
-		assert(EnemyModelConfig.get(family.model), `modèle de {family.id}`)
+	for _, list in { BossConfig.SLIMES, BossConfig.GOBLINS } do
+		for _, family in list do
+			assert(EnemyModelConfig.get(family.model), `modèle de {family.id}`)
+		end
 	end
 	for id, model in EnemyModelConfig.MODELS do
-		assert(#model.parts >= 5 and #model.parts <= 120, `{id} : {#model.parts} pièces`)
+		assert(#model.parts >= 5 and #model.parts <= 160, `{id} : {#model.parts} pièces`)
 		for index, part in model.parts do
 			assert(#part.color == 6 and tonumber(part.color, 16), `{id} pièce {index} : couleur`)
 			for axis = 1, 3 do
 				assert(part.size[axis] > 0, `{id} pièce {index} : taille`)
 			end
+			assert(part.limb == nil or model.pivots[part.limb], `{id} pièce {index} : articulation`)
 		end
 	end
 end)
 local function unit(kind: string, progress: number)
 	local spec = BattleDifficulty.enemy(kind, 1)
-	return { spec = spec, hp = spec.hp, maxHp = spec.hp, progress = progress, alive = true, abilityLeft = 0 }
+	return {
+		spec = spec,
+		hp = spec.hp,
+		maxHp = spec.hp,
+		progress = progress,
+		alive = true,
+		abilityLeft = 0,
+		blocks = EnemyAbilities.shieldHits(spec),
+	}
 end
+test("gobelins : chaque démarche anime tous les membres du modèle", function()
+	local EnemyModelConfig = loadModule("src/shared/Config/EnemyModelConfig.luau")
+	local EnemyGait = loadModule("src/shared/Modules/EnemyGait.luau")
+	for id, model in EnemyModelConfig.MODELS do
+		if model.pivots then
+			assert(EnemyGait.STRIDE[model.style], `démarche de {id}`)
+			local pose = EnemyGait.pose(model.style, 0.3, 1, 0.5)
+			for limb in model.pivots do
+				assert(pose.limbs[limb], `{id} : {limb} immobile`)
+			end
+		else
+			assert(EnemyGait.STRIDE[model.style] == nil, `{id} : démarche sans membres`)
+		end
+	end
+end)
+test("Sauve-qui-peut : le coureur accélère sous la moitié de ses PV", function()
+	local runner = unit("GoblinRunner", 10)
+	assert(EnemyAbilities.speed(runner) == runner.spec.speed, "vitesse normale")
+	runner.hp = runner.maxHp * 0.4
+	near(EnemyAbilities.speed(runner), runner.spec.speed * 1.5, 1e-9, "rage")
+end)
+test("Bouclier : réduit exactement les premiers coups, puis casse", function()
+	local brute = unit("GoblinBrute", 10)
+	local ability = EnemyAbilities.of(brute.spec)
+	for i = 1, ability.count do
+		near(EnemyAbilities.blockHit(brute), 1 - ability.amount, 1e-9, `coup {i}`)
+	end
+	assert(brute.blocks == 0 and EnemyAbilities.blockHit(brute) == 1, "bouclier brisé")
+	assert(EnemyAbilities.blockHit(unit("GoblinScout", 0)) == 1, "bouclier sans capacité")
+end)
+test("Bombe : explosions en chaîne, jamais les boss ni au-delà du rayon", function()
+	local first, second, scout, far =
+		unit("GoblinBomber", 50), unit("GoblinBomber", 58), unit("GoblinScout", 66), unit("GoblinScout", 90)
+	local bossSpec = BattleDifficulty.campaignBoss(15)
+	local boss =
+		{ spec = bossSpec, hp = 1, maxHp = bossSpec.hp, progress = 50, alive = true, abilityLeft = 0, blocks = 0 }
+	first.alive, second.hp, scout.hp = false, 1, 1
+	local killed = { first }
+	assert(EnemyAbilities.detonate(killed, { first, second, scout, far, boss }), "aucun blessé")
+	assert(#killed == 3 and killed[2] == second and killed[3] == scout and not scout.alive, "chaîne")
+	assert(far.hp == far.maxHp and boss.alive and boss.hp == 1, "hors de portée ou boss touché")
+	assert(not EnemyAbilities.detonate({ far }, { boss }), "explosion sans bombe")
+end)
+test("Transe et appel aux armes : accélèrent les autres à portée, sans cumul, jamais un boss", function()
+	local scout, shaman, other, far =
+		unit("GoblinScout", 50), unit("GoblinShaman", 55), unit("GoblinShaman", 45), unit("GoblinScout", 90)
+	local spec = BattleDifficulty.campaignBoss(15)
+	local chief =
+		{ spec = spec, hp = spec.hp, maxHp = spec.hp, progress = 52, alive = true, abilityLeft = 0, blocks = 0 }
+	local all = { scout, shaman, other, far, chief }
+	local sources = EnemyAbilities.hasteSources(all)
+	assert(#sources == 2, "le chef n'accélère que pendant l'appel")
+	near(EnemyAbilities.speed(scout, sources), scout.spec.speed * 1.3, 1e-9, "transe")
+	near(EnemyAbilities.speed(far, sources), far.spec.speed, 1e-9, "hors de portée")
+	chief.abilityLeft = 1
+	sources = EnemyAbilities.hasteSources(all)
+	near(EnemyAbilities.speed(scout, sources), scout.spec.speed * 1.4, 1e-9, "meilleur bonus seulement")
+	near(EnemyAbilities.speed(chief, sources), spec.speed, 1e-9, "boss accéléré")
+end)
 test("Division : deux mini-slimes, qui ne se divisent plus", function()
 	local red = unit("RedSlime", 50)
 	local pieces = EnemyAbilities.split(red)
@@ -915,7 +1057,7 @@ test("progression : rareté minimale, série, plafond, réclamation", function()
 		list = {
 			{ id = "CaptureRare2", progress = 0, claimed = false },
 			{ id = "Streak3", progress = 0, claimed = false },
-			{ id = "Pull3", progress = 0, claimed = false },
+			{ id = "Pull1", progress = 0, claimed = false },
 		},
 	}
 	MissionLogic.apply(state, { kind = "Capture", rarity = "Uncommon", streak = 1 })
@@ -925,7 +1067,7 @@ test("progression : rareté minimale, série, plafond, réclamation", function()
 	assert(state.list[1].progress == 2 and state.list[2].progress == 3, "progression")
 	assert(#done == 2, "missions accomplies non signalées")
 	MissionLogic.apply(state, { kind = "Pull", amount = 10 })
-	assert(state.list[3].progress == 3, "plafond de la cible")
+	assert(state.list[3].progress == 1, "plafond de la cible")
 	assert(MissionLogic.canClaim(state, 1) == "ok", "réclamation refusée")
 	assert(MissionLogic.canClaimBonus(state) == "notDone", "coffre avant les missions")
 	for i = 1, 3 do
@@ -1260,6 +1402,50 @@ test("parcours : geysers et lave, un cycle régulier avec avertissement", functi
 	assert(Timing.phase(12.3, 0, 0, 0.6, 0) == "Active", "une mare brûle toujours")
 end)
 
+test("parcours : nuages sans à-coup, et toujours une dalle sur deux présente", function()
+	local Timing = loadModule("src/shared/Modules/ParkourTiming.luau")
+	local last = Timing.sway(0, 5, 0)
+	for i = 1, 1200 do -- 20 s à 60 images/s
+		local now = Timing.sway(i / 60, 5, 0)
+		assert(math.abs(now) <= 1 and math.abs(now - last) < 0.03, "à-coup")
+		last = now
+	end
+	assert(math.abs(Timing.sway(1.25, 5, 0) - 1) < 1e-6 and Timing.sway(3, 0, 0) == 0, "amplitude")
+	-- Dimension : deux dalles décalées de 2,5 s sur 5 ne manquent jamais en même temps
+	for i = 0, 4999 do
+		local a = Timing.phase(i / 1000, 5, 1.8, 0.9, 0)
+		local b = Timing.phase(i / 1000, 5, 1.8, 0.9, 2.5)
+		assert(a ~= "Active" or b ~= "Active", "aucune dalle")
+	end
+
+	-- Dalles voisines (décalées de -1,25 s) : il faut une vraie fenêtre où l'on quitte l'une et atteint l'autre (vol 0,9 s)
+	local window = 0
+	for i = 0, 499 do
+		local t = i / 100
+		if Timing.phase(t, 5, 1.8, 0, 0) ~= "Active" and Timing.phase(t + 0.9, 5, 1.8, 0, 3.75) ~= "Active" then
+			window += 0.01
+		end
+	end
+	assert(window > 2, `fenêtre de saut trop courte : {window} s`)
+end)
+
+test("zones hautes : chacune ouverte au prix du plan, avec le grappin vendu au même prix", function()
+	local text = fs.readFile("src/shared/Config/ZoneConfig.luau")
+	local Store = loadModule("src/shared/Config/GrappleStoreConfig.luau")
+	local plan = {
+		FrozenMountains = { "cost = 15000, requiredWave = 20", "coinMultiplier = 5,", "Frost" },
+		SkyIslands = { "cost = 100000, requiredWave = 35", "coinMultiplier = 20,", "Astral" },
+		MysteryDimension = { "cost = 250000, requiredWave = 45", "coinMultiplier = 40,", "Destiny" },
+	}
+	for id, expected in plan do
+		local zone = text:match(`\n\t{id} = \{(.-)\n\t\},\n`)
+		assert(zone, `zone {id} introuvable`)
+		assert(zone:find(expected[1], 1, true) and zone:find(expected[2], 1, true), id)
+		local offer = Store.getOffer(expected[3])
+		assert(offer.zone == id and zone:find(`cost = {offer.price},`, 1, true), `grappin de {id}`)
+	end
+end)
+
 test("parcours en aperçu : jamais pour un monde qui a déjà sa zone", function()
 	-- ZoneConfig utilise Vector3 (API Roblox) : lu comme du texte
 	local text = fs.readFile("src/shared/Config/ZoneConfig.luau")
@@ -1276,10 +1462,10 @@ test("Volcan : ouverture et gains du plan de progression, zone vendue par le mag
 	local text = fs.readFile("src/shared/Config/ZoneConfig.luau")
 	local volcano = text:match("\n\tVolcano = {(.-)\n\t},\n")
 	assert(volcano, "zone Volcano introuvable")
-	assert(volcano:find("cost = 12000, requiredWave = 25", 1, true), "ouverture")
-	assert(volcano:find("coinMultiplier = 6,", 1, true), "multiplicateur")
+	assert(volcano:find("cost = 40000, requiredWave = 25", 1, true), "ouverture")
+	assert(volcano:find("coinMultiplier = 10,", 1, true), "multiplicateur")
 	local offer = loadModule("src/shared/Config/GrappleStoreConfig.luau").getOffer("Ember")
-	assert(offer.zone == "Volcano" and offer.price == 12000, "grappin de la zone")
+	assert(offer.zone == "Volcano" and offer.price == 40000, "grappin de la zone")
 end)
 
 test("magasin de grappins : un par zone, prix croissants", function()
@@ -1330,6 +1516,29 @@ test("familiers : liste cohérente, petits bonus, gain entier", function()
 	assert(PetLogic.bonus({}, "", "Coins") == 0 and PetLogic.active({ Inconnu = true }, "Inconnu") == nil)
 	assert(PetLogic.apply(10, 0.03) == 11 and PetLogic.apply(1000, 0.03) == 1030, "au moins +1")
 	assert(PetLogic.apply(10, 0) == 10 and PetLogic.apply(0, 0.2) == 0)
+end)
+
+test("familiers : mouvements bornés, pattes immobiles à l'arrêt, parents sans boucle", function()
+	local groups = { "Head", "EarL", "EarR", "Moon", "Body", "Curl", "FinL", "FinR", "WingL", "WingR", "Tail", "TailA" }
+	for _, group in { "TailB", "LegFL", "LegFR", "LegBL", "LegBR", "LegL", "LegR", "Torso" } do
+		table.insert(groups, group)
+	end
+	for _, group in groups do
+		for i = 0, 400 do
+			local x, y, z = PetMotion.angles(group, i * 0.13, i * 0.31, i % 2)
+			assert(math.abs(x) <= 0.7 and math.abs(y) <= 0.7 and math.abs(z) <= 0.7, group)
+		end
+		local parent = PetMotion.PARENTS[group]
+		assert(parent == nil or PetMotion.PARENTS[parent] == nil, group)
+	end
+	assert(PetMotion.angles("LegFL", 5, 1, 0) == 0 and PetMotion.hop(1, 0) == 0)
+	assert(PetMotion.angles("LegFL", 0, 1, 1) == -PetMotion.angles("LegFR", 0, 1, 1))
+	local _, _, left = PetMotion.angles("WingL", 1, 0, 0)
+	local _, _, right = PetMotion.angles("WingR", 1, 0, 0)
+	assert(left == -right, "ailes symétriques")
+	for _, pet in PetConfig.PETS do
+		assert(pet.motion == "Walk" or pet.motion == "Fly", pet.id)
+	end
 end)
 
 test("montures : liste cohérente, vitesses croissantes et sans risque, règles de selle", function()
@@ -1392,11 +1601,61 @@ test("fuites : chaque monstre a la sienne, et aucune pour un monstre inconnu", f
 		count += 1
 		assert(EscapeConfig.get(id), `{id} : aucune méthode de fuite`)
 	end
-	assert(count == 20, `{count} monstres lus`)
+	assert(count == 60, `{count} monstres lus`)
 	for id, escape in EscapeConfig.ESCAPES do
 		assert(speeds[id], `{id} : monstre inconnu`)
 		assert(#escape.colors >= 2 and (escape.mode == "Run" or escape.distance.max > escape.distance.min), id)
 	end
+end)
+
+test("démarches : arrêtées = immobiles, en marche = visibles et continues", function()
+	local roles = { "head", "legFL", "legBR", "hoverL", "hoverR", "scytheL", "armR", "wingFoldR" }
+	local function values(gait: string, phase: number, weight: number): { number }
+		local out = {}
+		local offsets = { MonsterGait.body(gait, phase, weight) }
+		for _, role in roles do
+			table.insert(offsets, MonsterGait.role(gait, role, phase, weight) or MonsterGait.body("", 0, 0))
+		end
+		for _, o in offsets do
+			for _, value in { o.x, o.y, o.z, o.pitch, o.yaw, o.roll } do
+				table.insert(out, value)
+			end
+		end
+		for i = 0, 4 do
+			local yaw, pitch = MonsterGait.tail(gait, i, 5, phase, weight)
+			table.insert(out, yaw)
+			table.insert(out, pitch)
+		end
+		return out
+	end
+	for gait in MonsterGait.STRIDE do
+		local previous = values(gait, 0, 1)
+		local range = 0
+		for step = 1, 200 do
+			local phase = step / 200 * 2 * math.pi
+			local now = values(gait, phase, 1)
+			for i, value in now do
+				assert(math.abs(value - previous[i]) < 0.05 and math.abs(value) < 0.8, `{gait} : saut ou excès`)
+				range = math.max(range, math.abs(value - values(gait, 0, 1)[i]))
+			end
+			for _, value in values(gait, phase, 0) do
+				assert(value == 0, `{gait} : bouge à l'arrêt`)
+			end
+			previous = now
+		end
+		for i, value in values(gait, 0, 1) do
+			assert(math.abs(value - previous[i]) < 1e-6, `{gait} : le pas ne boucle pas`)
+		end
+		assert(range > 0.1, `{gait} : invisible`)
+		assert(MonsterGait.advance(gait, 0, 5, 1) == 0 and MonsterGait.advance(gait, 6, 5, 1) > 0, gait)
+	end
+	-- toute démarche citée dans la config existe
+	local count = 0
+	for name in string.gmatch(fs.readFile("src/shared/Config/MonsterConfig.luau"), 'gait = "(%a+)"') do
+		assert(MonsterGait.STRIDE[name], name)
+		count += 1
+	end
+	assert(count >= 6, `{count} démarches`)
 end)
 
 test("fuites : trajets continus, départ et arrivée au sol, vitesses rattrapables", function()
@@ -1592,6 +1851,154 @@ test("direction : contourne un mur, sort d'un coin, renonce si tout est bouché"
 		return 5
 	end)
 	assert(other and math.abs(other) >= math.rad(20))
+end)
+
+test("scène de capture : le clip suit le mini-jeu sans jamais le bloquer", function()
+	local function nextClip(clip, elapsed, phase, gauge, slipped, powerDone)
+		return CaptureSceneLogic.nextClip(
+			{ clip = clip, elapsed = elapsed, length = 2, powerDone = powerDone == true },
+			{ phase = phase, gauge = gauge, slipped = slipped == true }
+		)
+	end
+	-- Le lancer et la fuite se terminent, puis le tirage dépend de la jauge
+	assert(nextClip("Launch", 0.5, "Reel", 0.4) == "Launch")
+	assert(nextClip("Launch", 1.95, "Reel", 0.4) == "Pull_2")
+	assert(nextClip("Flee", 1, "Qte", 0.4) == "Flee")
+	assert(nextClip("Struggle", 1, "Reel", 0.1) == "Pull_3")
+	assert(nextClip("Struggle", 1, "Reel", 0.7) == "Pull_1")
+	assert(nextClip("Pull_1", 1, "Reel", 1) == "Exhausted")
+	-- Pas d'aller-retour autour d'un seuil, ni de changement trop rapide
+	assert(nextClip("Pull_3", 1, "Reel", 0.31) == "Pull_3")
+	assert(nextClip("Pull_3", 1, "Reel", 0.35) == "Pull_2")
+	assert(nextClip("Pull_2", 1, "Reel", 0.28) == "Pull_2")
+	assert(nextClip("Pull_2", 1, "Reel", 0.25) == "Pull_3")
+	assert(nextClip("Pull_3", 0.2, "Reel", 0.5) == "Pull_3")
+	-- Résistance, touche ratée
+	assert(nextClip("Pull_2", 0.1, "Qte", 0.4) == "Struggle")
+	assert(nextClip("Struggle", 0.1, "Qte", 0.4, true) == "Flee")
+	-- QTE final : traction immédiate, même pendant un autre clip, puis épuisement ; un échec fait fuir
+	for _, clip in { "Launch", "Flee", "Struggle", "Exhausted", "Pull_1" } do
+		assert(nextClip(clip, 0.1, "Final", 1) == "Power")
+	end
+	assert(nextClip("Power", 1, "Final", 1, false, true) == "Power")
+	assert(nextClip("Power", 1.95, "Final", 1, false, true) == "Exhausted")
+	assert(nextClip("Exhausted", 0.1, "Final", 1, false, true) == "Exhausted")
+	assert(nextClip("Power", 1, "Final", 0.5, true, true) == "Flee")
+end)
+
+test("scène de capture : animations et monstres déclarés existent", function()
+	local monsters = fs.readFile("src/shared/Config/MonsterConfig.luau")
+	for id in CaptureSceneConfig.MONSTERS do
+		assert(monsters:find(`id = "{id}"`, 1, true), `monstre inconnu : {id}`)
+	end
+	local clips = { Launch = true, Flee = true, Struggle = true, Power = true }
+	for _, pull in CaptureSceneConfig.PULLS do
+		clips[pull.clip] = true
+	end
+	local count = 0
+	for clip in clips do
+		local source = fs.readFile(`src/client/Effects/CaptureMotion/Clips/{clip}.luau`)
+		local name = source:match('player = "([%w_]+)"')
+		assert(name and CaptureSceneConfig.ANIMATIONS[name] ~= nil, `animation non déclarée : {clip}`)
+		count += 1
+	end
+	assert(count == 8)
+	-- Tout monstre du jeu a sa scène
+	for id in monsters:gmatch('\n\t\tid = "(%w+)"') do
+		assert(CaptureSceneConfig.MONSTERS[id], `monstre sans scène de capture : {id}`)
+	end
+	-- Monstres qui ont leurs propres clips : tous présents, avec leur carrure ; durée identique à celle du joueur
+	local motion = fs.readFile("src/client/Effects/CaptureMotion/init.luau")
+	local list = motion:match("local OWN: { Family } = (%b{})")
+	local own: { [string]: boolean } = {}
+	for id in list:gmatch('"(%w+)"') do
+		own[id] = true
+		assert(CaptureSceneConfig.MONSTERS[id], `clips sans scène : {id}`)
+		local folder = `src/client/Effects/CaptureMotion/Clips/{id}`
+		assert(fs.isFile(`{folder}/Rig.luau`), `carrure absente : {id}`)
+		-- La taille du monstre vient de la hauteur d'un os : au ras du sol, on diviserait par zéro
+		local rig = fs.readFile(`{folder}/Rig.luau`)
+		local bone = rig:match('scaleBone = "(%w+)"')
+		local height = tonumber(rig:match(`\n\t\t{bone} = Vector3%.new%([^,]+, ([^,]+),`))
+		assert(height and height > 0.3, `{id} : hauteur de {bone} inutilisable`)
+		for clip in clips do
+			local _, frames = fs.readFile(`{folder}/{clip}.luau`):gsub('\n\t\t"', "")
+			local _, player = fs.readFile(`{folder}/../{clip}.luau`):gsub('\n\t\t"', "")
+			assert(frames > 0 and frames == player, `{id}/{clip} : {frames} images, joueur {player}`)
+		end
+	end
+	for id, look in CaptureSceneConfig.SECRETS do
+		assert(own[id], `Secret sans clips à lui : {id}`)
+		for _, hex in { look.glow, look.edge, table.unpack(look.debris) } do
+			assert(hex:match("^%x%x%x%x%x%x$"), `couleur invalide : {hex}`)
+		end
+	end
+end)
+
+print("\nÉconomie")
+local economy = require("../tools/sim/EconomyModel")(loadModule, fs.readFile)
+local EconomyZones = economy.ZONES
+local EconomyStore = loadModule("src/shared/Config/GrappleStoreConfig.luau")
+
+test("économie : entrer dans un monde rapporte plus que rester sur l'île avancée du précédent", function()
+	-- Valeur moyenne d'une capture sur une île, bonus exclus
+	local rewards = loadModule("src/shared/Config/EconomyConfig.luau").CAPTURE_REWARDS
+	local function value(zone, tierId)
+		local total, weights = 0, 0
+		for rarity, weight in SpawnConfig.TIERS[tierId].rarityWeights do
+			if economy.species[zone.id][rarity] then
+				total += weight * rewards[rarity]
+				weights += weight
+			end
+		end
+		return total / weights * zone.coinMultiplier
+	end
+	for i = 2, #EconomyZones do
+		local new, old = value(EconomyZones[i], "Intermediate"), value(EconomyZones[i - 1], "Advanced")
+		assert(new > old, `{EconomyZones[i].id} : {new} contre {old}`)
+	end
+end)
+test("économie : primes uniques et missions à l'échelle des mondes", function()
+	local ZoneConfig = loadModule("src/shared/Config/ZoneConfig.luau")
+	local first = EconomyZones[1]
+	for _, zone in EconomyZones do
+		local m = zone.coinMultiplier
+		assert(zone.collectionReward == first.collectionReward * m, `{zone.id} : collection`)
+		assert(zone.world.parkour.reward == first.world.parkour.reward * m, `{zone.id} : parcours`)
+		assert(zone.world.secrets[1].reward == first.world.secrets[1].reward * m, `{zone.id} : secret`)
+	end
+	assert(ZoneConfig.scaleReward(100, {}) == 100, "sans monde débloqué")
+	assert(ZoneConfig.scaleReward(100, { DesertMystery = true, Volcano = true }) == 1000, "monde le plus avancé")
+	assert(ZoneConfig.scaleReward(100, { RustFoundry = true, Volcano = false }) == 100, "zone retirée ou fermée")
+end)
+test("économie : les œufs ne sont pas un raccourci vers les grappins (fragments)", function()
+	for _, banner in GachaConfig.BANNERS do
+		local fragments, weights = 0, 0
+		for _, item in banner.items do
+			fragments += item.weight * GachaConfig.getDuplicateFragments(banner, item.rarity)
+			weights += item.weight
+		end
+		local coinsPerFragment = banner.tenCostCoins / 10 / (fragments / weights)
+		for _, offer in EconomyStore.OFFERS do
+			assert(offer.fragments * coinsPerFragment > offer.price, `{banner.id} : {offer.id} moins cher en fragments`)
+		end
+	end
+end)
+test("économie : partie simulée dans les objectifs (joueur moyen, 8 h)", function()
+	local run = economy.play({ player = "average", hours = 8, seed = 11 })
+	-- Heure d'arrivée dans chaque monde (tools/sim/economy_sim ; objectifs du plan : 1 / 2,5 / 4,25 / 6,25 / 8,25 h,
+	-- pour un joueur réel, moins efficace que le joueur simulé)
+	local bounds = { { 0, 0 }, { 0.4, 1.2 }, { 0.9, 2.5 }, { 1.6, 4 }, { 3, 6 }, { 5, 8 } }
+	for i, bound in bounds do
+		local zone = run.zones[i]
+		assert(zone, `monde {i} jamais atteint`)
+		assert(zone.at / 3600 >= bound[1] and zone.at / 3600 <= bound[2], `{zone.id} : {zone.at / 3600} h`)
+		local bag, total = run.zoneSources[i], 0
+		for _, coins in bag do
+			total += coins
+		end
+		assert(bag.captures / total > 0.5, `{zone.id} : les captures ne sont plus la première source de pièces`)
+	end
 end)
 
 print(`\n{passed} réussis, {failures} échoués`)

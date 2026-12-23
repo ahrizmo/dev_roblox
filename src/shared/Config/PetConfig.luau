@@ -3,9 +3,12 @@
 -- Module PUR (aucune API Roblox, couleur en {r, g, b}), testé par la CI.
 -- Obtenus par l'Invocation (GachaConfig) ou contre des fragments. Un seul actif à la fois. Jamais de bonus de capture ni
 -- de combat : les grappins et les monstres restent ce qui compte.
--- Modèle 3D : ReplicatedStorage.PetModels.<id> (Model avec PrimaryPart) s'il existe, sinon un cube de couleur.
+-- Modèle 3D : ReplicatedStorage.PetModels.<id>, publié par World/PetModelBuilder ; sinon un cube de couleur.
 
 export type BonusKind = "Coins" | "MonsterXp"
+
+-- Walk : marche au sol ; Fly : flotte à hauteur d'épaule
+export type Motion = "Walk" | "Fly"
 
 export type PetDef = {
 	id: string,
@@ -14,6 +17,7 @@ export type PetDef = {
 	bonusKind: BonusKind,
 	bonus: number, -- part en plus sur chaque capture (0.03 = +3 %)
 	icon: string,
+	motion: Motion,
 	color: { number },
 }
 
@@ -25,6 +29,7 @@ local PETS: { [string]: PetDef } = {
 		bonusKind = "Coins",
 		bonus = 0.03,
 		icon = "🌱",
+		motion = "Walk",
 		color = { 120, 200, 90 },
 	},
 	Droplet = {
@@ -34,6 +39,7 @@ local PETS: { [string]: PetDef } = {
 		bonusKind = "MonsterXp",
 		bonus = 0.05,
 		icon = "💧",
+		motion = "Fly",
 		color = { 80, 170, 255 },
 	},
 	Ambermoon = {
@@ -43,6 +49,7 @@ local PETS: { [string]: PetDef } = {
 		bonusKind = "Coins",
 		bonus = 0.08,
 		icon = "🌙",
+		motion = "Fly",
 		color = { 190, 120, 255 },
 	},
 	Crystalou = {
@@ -52,6 +59,7 @@ local PETS: { [string]: PetDef } = {
 		bonusKind = "MonsterXp",
 		bonus = 0.11,
 		icon = "💎",
+		motion = "Walk",
 		color = { 255, 190, 70 },
 	},
 	Nightwisp = {
@@ -61,6 +69,7 @@ local PETS: { [string]: PetDef } = {
 		bonusKind = "Coins",
 		bonus = 0.15,
 		icon = "🔮",
+		motion = "Fly",
 		color = { 255, 90, 160 },
 	},
 	Sunling = {
@@ -70,6 +79,7 @@ local PETS: { [string]: PetDef } = {
 		bonusKind = "MonsterXp",
 		bonus = 0.2,
 		icon = "🌞",
+		motion = "Fly",
 		color = { 255, 240, 150 },
 	},
 }

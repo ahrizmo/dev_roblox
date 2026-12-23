@@ -28,6 +28,8 @@ export type Enemy = {
 	minionWave: number, -- vague effective des sbires d'un boss (capacité Summon)
 	abilityTimer: number, -- secondes avant la prochaine capacité
 	abilityLeft: number, -- secondes restantes de la capacité active (0 = inactive)
+	blocks: number, -- coups que le bouclier peut encore encaisser (capacité Block)
+	frenzied: boolean, -- rage déjà montrée au client (capacité Frenzy)
 	status: MutationLogic.Status, -- ralentissement et brûlure en cours
 	court: { Enemy }, -- sujets appelés par un roi (capacité Court)
 	pulses: number, -- nombre de capacités instantanées déclenchées (attribut Pulse, effets côté client)

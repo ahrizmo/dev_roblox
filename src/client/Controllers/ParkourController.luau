@@ -6,6 +6,7 @@
 --   dalle solide ; attributs Delay et Respawn, en secondes). Chacun a ses propres dalles : celles qu'un autre joueur
 --   fait tomber restent là, et la latence ne vole jamais un saut.
 -- - ParkourGeyser, ParkourLava : geysers et lave du volcan, voir Effects/ParkourHazards.
+-- - ParkourIce, ParkourCloud, ParkourWind, ParkourPhase : nuages mobiles, vent et dalles intermittentes, voir Effects/ParkourPlatforms.
 -- Rien n'est envoyé au serveur : il valide lui-même les checkpoints à partir de la position (ParkourService), et un
 -- rebond est purement vertical, donc SecurityService (vitesse horizontale) ne le gêne pas.
 
@@ -16,6 +17,7 @@ local RunService = game:GetService("RunService")
 
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local ParkourHazards = require(script.Parent.Parent.Effects.ParkourHazards)
+local ParkourPlatforms = require(script.Parent.Parent.Effects.ParkourPlatforms)
 local QualityManager = require(script.Parent.Parent.Effects.QualityManager)
 
 local ParkourController = {}
@@ -172,10 +174,11 @@ local function isStandingOn(part: BasePart, feet: Vector3): boolean
 		and math.abs(offset.Y - half.Y) <= FEET_TOLERANCE
 end
 
-local function step()
+local function step(deltaTime: number)
 	local now = os.clock()
 	animate(now)
 	ParkourHazards.animate()
+	ParkourPlatforms.animate()
 	local body = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	animateTiles(now, if body and body:IsA("BasePart") then body else nil)
 	if player:GetAttribute(Constants.ATTRIBUTES.IS_CAPTURING) == true then
@@ -191,6 +194,7 @@ local function step()
 	local legs = if humanoid.RigType == Enum.HumanoidRigType.R6 then 2 else humanoid.HipHeight
 	local feet = root.Position - Vector3.new(0, root.Size.Y / 2 + legs, 0)
 	ParkourHazards.touch(root, humanoid, feet) -- la lave brûle aussi en plein saut
+	ParkourPlatforms.carry(root, humanoid, feet, deltaTime)
 	if root.AssemblyLinearVelocity.Y > 5 then
 		return -- en train de monter (saut ou rebond)
 	end
@@ -232,6 +236,7 @@ function ParkourController.start()
 	watch(Constants.TAGS.PARKOUR_BOUNCE, addPad, removePad)
 	watch(Constants.TAGS.PARKOUR_CRUMBLE, addTile, removeTile)
 	ParkourHazards.start()
+	ParkourPlatforms.start()
 	RunService.Heartbeat:Connect(step)
 end
 

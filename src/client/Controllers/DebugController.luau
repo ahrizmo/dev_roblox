@@ -149,15 +149,17 @@ function DebugController.start()
 	local debugGrant = Remotes.getEvent("DebugGrant")
 	local actions = {
 		{ "Coins", "+1 000 pièces" },
+		{ "ManyCoins", "+100 000 pièces" },
 		{ "Stars", "+1 000 Étoiles" },
 		{ "Captures", "+10 captures" },
 		{ "Waves", "+5 vagues de Campagne (record)" },
-		{ "NextWave", "Vague de Campagne suivante (1 à 16)" },
+		{ "NextWave", "Vague de Campagne suivante (1 à 31)" },
 		{ "UnlockZones", "Débloquer les zones" },
 		{ "FreeSpin", "Tirage gratuit disponible" },
 		{ "Bestiary", "Bestiaire complet (champ de bataille)" },
 		{ "SpeciesCaptures", "+10 captures de chaque espèce" },
 		{ "MonsterXp", "+5 000 EXP de monstre" },
+		{ "NextPet", "Familier suivant (aperçu, non sauvegardé)" },
 		{ "Mutations", "Toutes les mutations (espèces capturées)" },
 		{ "ToggleAreas", "Afficher / masquer les aires des monstres" },
 	}

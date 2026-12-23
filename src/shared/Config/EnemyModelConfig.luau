@@ -1,78 +1,20 @@
 --!strict
 -- Modèles voxel des slimes du champ de bataille (ReplicatedStorage.Shared.Config.EnemyModelConfig), d'après les
--- planches du porteur du projet. Assemblés en Parts par World/EnemyModelBuilder, sans aucun mesh à publier.
+-- planches du porteur du projet (gobelins : GoblinModelConfig, réunis ici). Assemblés en Parts par World/EnemyModelBuilder, sans aucun mesh à publier.
 -- Unités : 1 = largeur de l'ennemi (EnemySpec.size, en studs). Repère : sol à Y = 0, avant = -Z.
 -- La première pièce de chaque modèle est son corps (aspect changé par les capacités).
 -- Module PUR (aucune API Roblox) : chargé par les tests Lune.
 
-export type ModelPart = {
-	size: { number },
-	offset: { number }, -- centre de la pièce
-	color: string, -- hexadécimal
-	neon: boolean?,
-	alpha: number?, -- transparence (gelée)
-	rot: { number }?, -- degrés (X, Y, Z)
-}
+local EnemyModelKit = require(script.Parent.EnemyModelKit)
+local GoblinModelConfig = require(script.Parent.GoblinModelConfig)
 
-export type EnemyModel = {
-	parts: { ModelPart },
-	style: string, -- animation du client : "Hop" (bonds), "Glide" (glisse), "Stomp" (pas lourds)
-	splash: string, -- couleur des éclats (mort, apparition d'un mini-slime)
-}
+export type ModelPart = EnemyModelKit.ModelPart
+export type EnemyModel = EnemyModelKit.EnemyModel
 
-type Options = { neon: boolean?, alpha: number?, rot: { number }? }
+local MODELS: { [string]: EnemyModel } = table.clone(GoblinModelConfig.MODELS)
 
-local MODELS: { [string]: EnemyModel } = {}
-
-local parts: { ModelPart } = {}
-
-local function add(size: { number }, offset: { number }, color: string, options: Options?)
-	local o: Options = options or {}
-	table.insert(parts, {
-		size = size,
-		offset = offset,
-		color = color,
-		neon = o.neon,
-		alpha = o.alpha,
-		rot = o.rot,
-	})
-end
-
--- Pièce et son miroir gauche / droite
-local function pair(size: { number }, offset: { number }, color: string, options: Options?)
-	add(size, offset, color, options)
-	local mirrored: Options = table.clone(options or {} :: Options)
-	local rot = mirrored.rot
-	if rot then
-		mirrored.rot = { rot[1], -rot[2], -rot[3] }
-	end
-	add(size, { -offset[1], offset[2], offset[3] }, color, mirrored)
-end
-
--- Étage aux coins coupés (deux boîtes croisées), de y0 à y1. z = décalage vers l'arrière.
-local function step(
-	w: number,
-	d: number,
-	y0: number,
-	y1: number,
-	z: number,
-	color: string,
-	alpha: number?,
-	cut: number?
-)
-	local c = cut or 0.07
-	local h, y = y1 - y0, (y0 + y1) / 2
-	add({ w, h, d - 2 * c }, { 0, y, z }, color, { alpha = alpha })
-	add({ w - 2 * c, h - 0.012, d }, { 0, y, z }, color, { alpha = alpha })
-end
-
-local function finish(id: string, style: string, splash: string)
-	for _, part in parts do
-		table.freeze(part)
-	end
-	MODELS[id] = table.freeze({ parts = table.freeze(parts), style = style, splash = splash }) :: any
-	parts = {}
-end
+local kit = EnemyModelKit.new(MODELS)
+local add, pair, step, finish = kit.add, kit.pair, kit.step, kit.finish
 
 -- ===== Slime rouge : cube de gelée souriant =====
 step(0.86, 0.84, 0.1, 0.62, 0, "d8333d", 0.22)

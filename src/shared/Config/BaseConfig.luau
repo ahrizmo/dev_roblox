@@ -12,11 +12,11 @@ BaseConfig.START_LEVEL = 1
 BaseConfig.UPGRADE_COST = table.freeze({
 	[2] = 250,
 	[3] = 800,
-	[4] = 2000,
-	[5] = 5000,
-	[6] = 12000,
-	[7] = 28000,
-	[8] = 60000,
+	[4] = 3000,
+	[5] = 12000,
+	[6] = 45000,
+	[7] = 130000,
+	[8] = 350000,
 } :: { [number]: number })
 
 -- Ce que montre chaque niveau (affiché dans la fenêtre du mécanicien) : décors du dossier Tiers/Tier<N> de la base

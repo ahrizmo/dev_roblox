@@ -42,7 +42,8 @@ end
 
 -- Récompense du boss de la vague `wave`. milestonesPaid : plus haut palier déjà payé (sauvegardé).
 function BattleRewards.campaignBoss(wave: number, family: string, milestonesPaid: number, rng: () -> number): Reward
-	local coins = math.min(CAMPAIGN.COINS_MAX, CAMPAIGN.COINS_BASE + CAMPAIGN.COINS_PER_WAVE * wave)
+	local coins =
+		math.min(CAMPAIGN.COINS_MAX, math.floor(CAMPAIGN.COINS_BASE + CAMPAIGN.COINS_PER_WAVE_SQ * wave ^ 2 + 0.5))
 	local fragments = 0
 	if wave % CAMPAIGN.FRAGMENTS_EVERY == 0 then
 		fragments += CAMPAIGN.FRAGMENTS_BASE + wave // 10
@@ -58,7 +59,7 @@ function BattleRewards.campaignBoss(wave: number, family: string, milestonesPaid
 	end
 	local milestone = BattleRewards.campaignMilestone(wave)
 	if milestone > milestonesPaid then
-		coins += math.min(CAMPAIGN.MILESTONE_COINS_MAX, CAMPAIGN.MILESTONE_COINS * milestone)
+		coins += math.min(CAMPAIGN.MILESTONE_COINS_MAX, CAMPAIGN.MILESTONE_COINS * milestone ^ 2)
 		fragments += math.min(CAMPAIGN.MILESTONE_FRAGMENTS_MAX, CAMPAIGN.MILESTONE_FRAGMENTS * milestone)
 	else
 		milestone = 0
@@ -74,7 +75,7 @@ function BattleRewards.idleMultiplier(idleSeconds: number): number
 end
 
 function BattleRewards.infiniteKillCoins(kind: string, level: number): number
-	local per = math.min(INFINITE.KILL_COINS_MAX, INFINITE.KILL_COINS + math.floor(level / INFINITE.KILL_COINS_LEVELS))
+	local per = math.min(INFINITE.KILL_COINS_MAX, INFINITE.KILL_COINS + INFINITE.KILL_COINS_PER_LEVEL_SQ * level ^ 2)
 	return math.floor(per * (INFINITE.KIND_MULT[kind] or 1) + 0.5)
 end
 
@@ -107,7 +108,9 @@ function BattleRewards.infiniteBoss(
 ): Reward
 	local coins = math.min(
 		INFINITE.BOSS_COINS_MAX,
-		INFINITE.BOSS_COINS + INFINITE.BOSS_COINS_PER_RANK * rank + math.floor(INFINITE.BOSS_COINS_PER_LEVEL * level)
+		INFINITE.BOSS_COINS
+			+ INFINITE.BOSS_COINS_PER_RANK * rank
+			+ math.floor(INFINITE.BOSS_COINS_PER_LEVEL_SQ * level ^ 2)
 	)
 	local fragments = INFINITE.BOSS_FRAGMENTS
 	local def = familyOf(family)

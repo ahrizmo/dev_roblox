@@ -32,7 +32,9 @@ export type AnimStyle = "Hop" | "Bob" | "Float" | "Gallop" | "Fly" | "Twitch"
 -- Rôles des monstres voxel (MonsterVisualsController réagit aussi à l'accroche et à la fuite) :
 -- headTurn (tête de hibou qui pivote par saccades), wingFoldL / wingFoldR (ailes posées au repos, battent en vol),
 -- legFL / legFR / legBL / legBR (quatre pattes), armL / armR (bras), tail (queue articulée, voir PartDef.chain),
--- circle (tourne autour de l'axe vertical de son pivot), pageL / pageR (grimoire en orbite qui s'ouvre et se ferme).
+-- circle (tourne autour de l'axe vertical de son pivot), pageL / pageR (grimoire en orbite qui s'ouvre et se ferme),
+-- halo (tourne face au joueur, comme une roue), scytheL / scytheR (faux de mante), hoverL / hoverR (poing, main ou orbe
+-- détaché qui flotte à côté du corps et frappe devant), wheel (roue d'horloge : tourne autour de VoxelRig.axes).
 export type PartRole =
 	"body"
 	| "head"
@@ -55,6 +57,12 @@ export type PartRole =
 	| "armR"
 	| "tail"
 	| "circle"
+	| "halo"
+	| "wheel"
+	| "scytheL"
+	| "scytheR"
+	| "hoverL"
+	| "hoverR"
 	| "pageL"
 	| "pageR"
 export type PartShape = "Block" | "Ball" | "Cylinder" | "Wedge"
@@ -88,7 +96,7 @@ export type MonsterDef = {
 	detectRadius: number,
 	hitbox: Vector3, -- taille du Root (plus grand que le corps : plus facile à viser, surtout au doigt)
 	rootHeight: number,
-	anim: { style: AnimStyle, speed: number, amplitude: number },
+	anim: { style: AnimStyle, speed: number, amplitude: number, gait: string? }, -- gait : démarche propre (Modules/MonsterGait)
 	parts: { PartDef },
 	-- Articulations du modèle voxel (groupes Blender -> rôles) : sert aussi à la version en maillages texturés
 	-- (World/MonsterMeshBuilder), quand elle existe.
@@ -140,6 +148,11 @@ export type VoxelRig = {
 	lights: { [string]: Color3 }?,
 	-- Groupe qui tourne autour de l'articulation d'un autre (ex. les yeux, groupe enfant de la tête).
 	pivotFrom: { [string]: string }?,
+	-- Rôle wheel : axe de rotation de la roue (repère du Root) ; sa longueur donne la vitesse, son sens celui de la roue.
+	axes: { [string]: Vector3 }?,
+	-- Groupe porté par un autre : il suit la rotation de son rôle en plus d'avoir la sienne (la barbe suit la tête).
+	-- Un groupe wheel peut aussi avoir un rang dans `chain` : il suit alors ce segment de queue.
+	follow: { [string]: string }?,
 }
 
 local SURFACES: { [string]: Enum.Material } = {
@@ -412,6 +425,482 @@ local PYRAMID_WYRM_RIG: VoxelRig = {
 		Tip = "tail",
 	},
 	chain = { Seg0 = 0, Seg1 = 1, Seg2 = 2, Tip = 3 },
+}
+
+local VOID_LARVA_RIG: VoxelRig = {
+	roles = {
+		Head = "head",
+		Flame = "head",
+		Motes = "circle",
+		Tail0 = "tail",
+		Tail1 = "tail",
+		Tail2 = "tail",
+		Tail3 = "tail",
+	},
+	chain = { Tail0 = 0, Tail1 = 1, Tail2 = 2, Tail3 = 3 },
+	pivotFrom = { Flame = "Head" },
+}
+local SHARD_CHAMELEON_RIG: VoxelRig = {
+	roles = {
+		LegFL = "legFL",
+		LegFR = "legFR",
+		LegBL = "legBL",
+		LegBR = "legBR",
+		Head = "head",
+		Tail0 = "tail",
+		Tail1 = "tail",
+	},
+	chain = { Tail0 = 0, Tail1 = 1 },
+}
+local VOID_SENTINEL_RIG: VoxelRig = {
+	roles = { Head = "head", FistL = "hoverL", FistR = "hoverR", Rocks = "circle" },
+}
+local RIFT_MANTIS_RIG: VoxelRig = {
+	roles = {
+		LegFL = "legFL",
+		LegFR = "legFR",
+		LegBL = "legBL",
+		LegBR = "legBR",
+		Head = "head",
+		Abdomen = "tail",
+		Ring = "halo",
+		ArmL = "scytheL",
+		ArmR = "scytheR",
+	},
+	chain = { Abdomen = 0 },
+}
+local CIPHER_LEVIATHAN_RIG: VoxelRig = {
+	roles = {
+		Head = "head",
+		WingL = "wingFoldL",
+		WingR = "wingFoldR",
+		Chain = "swing",
+		Tail0 = "tail",
+		Tail1 = "tail",
+		Tail2 = "tail",
+		Tail3 = "tail",
+		Tail4 = "tail",
+	},
+	chain = { Tail0 = 0, Tail1 = 1, Tail2 = 2, Tail3 = 3, Tail4 = 4 },
+}
+local VOID_SOVEREIGN_RIG: VoxelRig = {
+	roles = {
+		Head = "head",
+		Halo = "halo",
+		Swirl = "circle",
+		Motes = "circle",
+		ArmL = "armL",
+		ArmR = "armR",
+		HandL = "hoverL",
+		HandR = "hoverR",
+		OrbAL = "hoverL",
+		OrbAR = "hoverR",
+		OrbBL = "hoverL",
+		OrbBR = "hoverR",
+	},
+}
+
+-- Roues d'horloge : axes affichés par tools/blender/build_paradox_wyrm.py. Tout ce que porte la tête la suit.
+local PARADOX_WYRM_RIG: VoxelRig = {
+	roles = {
+		Neck = "head",
+		Head = "head",
+		Beard = "swing",
+		Halo = "wheel",
+		HaloIn = "wheel",
+		Core = "wheel",
+		GearL = "wheel",
+		GearR = "wheel",
+		DialL = "wheel",
+		DialR = "wheel",
+		Astro = "wheel",
+		WingL = "wingFoldL",
+		WingR = "wingFoldR",
+		ScytheL = "scytheL",
+		ScytheR = "scytheR",
+		Tail0 = "tail",
+		Tail1 = "tail",
+		Tail2 = "tail",
+		Debris = "circle",
+	},
+	chain = { Tail0 = 0, Tail1 = 1, Tail2 = 2, Astro = 2 },
+	pivotFrom = { Head = "Neck" },
+	axes = {
+		Core = Vector3.new(0, 0, -1),
+		Halo = Vector3.new(0, 0.535, -0.272),
+		HaloIn = Vector3.new(0, -0.891, 0.454),
+		GearL = Vector3.new(-0.646, 0.161, -0.444),
+		GearR = Vector3.new(-0.646, -0.161, 0.444),
+		DialL = Vector3.new(1.049, -0.262, 0.721),
+		DialR = Vector3.new(1.049, 0.262, -0.721),
+		Astro = Vector3.new(-0.287, 1.338, -0.829),
+	},
+	follow = { Beard = "Neck", Halo = "Neck", HaloIn = "Neck" },
+}
+
+-- Articulations des monstres du Volcan et des Îles célestes
+local CINDER_PUFF_RIG: VoxelRig = {
+	roles = {
+		Head = "head", -- la flamme,
+		ArmL = "armL",
+		ArmR = "armR",
+		LegL = "legA",
+		LegR = "legB",
+		Tail = "tail",
+		Motes = "circle",
+	},
+	chain = { Tail = 0 },
+}
+-- Les poings suivent les bras.
+local CRATER_GOLEM_RIG: VoxelRig = {
+	roles = {
+		Head = "head",
+		ArmL = "armL",
+		ArmR = "armR",
+		FistL = "armL",
+		FistR = "armR",
+		LegL = "legA",
+		LegR = "legB",
+	},
+	pivotFrom = { FistL = "ArmL", FistR = "ArmR" },
+}
+local EMBER_SALAMANDER_RIG: VoxelRig = {
+	roles = {
+		LegFL = "legFL",
+		LegFR = "legFR",
+		LegBL = "legBL",
+		LegBR = "legBR",
+		Head = "head",
+		Tail0 = "tail",
+		Tail1 = "tail",
+		Tail2 = "tail",
+	},
+	chain = { Tail0 = 0, Tail1 = 1, Tail2 = 2 },
+}
+local MAGMA_TOAD_RIG: VoxelRig = {
+	roles = { LegFL = "legFL", LegFR = "legFR", LegBL = "legBL", LegBR = "legBR", Head = "head", Pouch = "head" },
+	pivotFrom = { Pouch = "Head" },
+}
+local OBSIDIAN_IMP_RIG: VoxelRig = {
+	roles = {
+		Head = "head",
+		ArmL = "armL",
+		ArmR = "armR",
+		LegL = "legA",
+		LegR = "legB",
+		WingL = "wingFoldL",
+		WingR = "wingFoldR",
+		Tail = "tail",
+		Tip = "tail",
+	},
+	chain = { Tail = 0, Tip = 1 },
+}
+local BASALT_CRAB_RIG: VoxelRig = {
+	roles = {
+		LegFL = "legFL",
+		LegFR = "legFR",
+		LegBL = "legBL",
+		LegBR = "legBR",
+		LegML = "legB",
+		LegMR = "legA",
+		Head = "head",
+		ClawL = "armL",
+		ClawR = "armR",
+	},
+}
+local BRIMSTONE_HOUND_RIG: VoxelRig = {
+	roles = {
+		LegFL = "legFL",
+		LegFR = "legFR",
+		LegBL = "legBL",
+		LegBR = "legBR",
+		Head = "head",
+		Tail0 = "tail",
+		Tail1 = "tail",
+	},
+	chain = { Tail0 = 0, Tail1 = 1 },
+}
+local MAGMA_HOUND_RIG: VoxelRig = {
+	roles = {
+		LegFL = "legFL",
+		LegFR = "legFR",
+		LegBL = "legBL",
+		LegBR = "legBR",
+		Head = "head",
+		Tail0 = "tail",
+		Tail1 = "tail",
+	},
+	chain = { Tail0 = 0, Tail1 = 1 },
+}
+local METEOR_HYDRA_RIG: VoxelRig = {
+	roles = {
+		LegFL = "legFL",
+		LegFR = "legFR",
+		LegBL = "legBL",
+		LegBR = "legBR",
+		Head = "head",
+		HeadL = "head",
+		HeadR = "head",
+		Meteors = "circle",
+		Tail0 = "tail",
+		Tail1 = "tail",
+		Tail2 = "tail",
+	},
+	chain = { Tail0 = 0, Tail1 = 1, Tail2 = 2 },
+}
+local FROSTFIRE_LICH_RIG: VoxelRig = {
+	roles = {
+		Head = "head",
+		Cape = "swing",
+		Loin = "swing",
+		ArmL = "armL",
+		ArmR = "armR",
+		LegL = "legA",
+		LegR = "legB",
+		Staff = "armL",
+		Disc = "circle",
+	},
+	pivotFrom = { Staff = "ArmL" },
+}
+local CLOUD_LAMB_RIG: VoxelRig = {
+	roles = {
+		LegFL = "legFL",
+		LegFR = "legFR",
+		LegBL = "legBL",
+		LegBR = "legBR",
+		Head = "head",
+		EarL = "head",
+		EarR = "head",
+		Tail = "tail",
+		Sparks = "circle",
+	},
+	chain = { Tail = 0 },
+	pivotFrom = { EarL = "Head", EarR = "Head" },
+}
+local TEMPEST_PEGASUS_RIG: VoxelRig = {
+	roles = {
+		LegFL = "legFL",
+		LegFR = "legFR",
+		LegBL = "legBL",
+		LegBR = "legBR",
+		Head = "head",
+		WingL = "wingFoldL",
+		WingR = "wingFoldR",
+		Tail0 = "tail",
+		Tail1 = "tail",
+	},
+	chain = { Tail0 = 0, Tail1 = 1 },
+}
+local MARBLE_LION_RIG: VoxelRig = {
+	roles = {
+		LegFL = "legFL",
+		LegFR = "legFR",
+		LegBL = "legBL",
+		LegBR = "legBR",
+		Head = "head",
+		Tail0 = "tail",
+		Tail1 = "tail",
+	},
+	chain = { Tail0 = 0, Tail1 = 1 },
+}
+local SUNBEAM_DOVE_RIG: VoxelRig = {
+	roles = {
+		Head = "head",
+		WingL = "wingFoldL",
+		WingR = "wingFoldR",
+		Legs = "swing",
+		Tail = "tail",
+		Motes = "circle",
+	},
+	chain = { Tail = 0 },
+}
+local CONSTELLATION_SERAPH_RIG: VoxelRig = {
+	roles = {
+		Head = "head",
+		Halo = "halo",
+		Legs = "swing",
+		Tail = "tail",
+		WingL = "wingFoldL",
+		WingR = "wingFoldR",
+		LowL = "wingFoldL",
+		LowR = "wingFoldR",
+		Orbit = "circle",
+	},
+	chain = { Tail = 0 },
+}
+local GALAXY_DRAGON_RIG: VoxelRig = {
+	roles = {
+		LegFL = "legFL",
+		LegFR = "legFR",
+		LegBL = "legBL",
+		LegBR = "legBR",
+		Head = "head",
+		Neck = "head",
+		Galaxy = "circle",
+		Comets = "circle",
+		Tail0 = "tail",
+		Tail1 = "tail",
+		Tail2 = "tail",
+	},
+	chain = { Tail0 = 0, Tail1 = 1, Tail2 = 2 },
+	pivotFrom = { Head = "Neck" },
+}
+
+-- Articulations des monstres des Montagnes glacées
+local SNOW_SEAL_RIG: VoxelRig = {
+	roles = { Head = "head", ArmL = "wingFoldL", ArmR = "wingFoldR", Tail = "tail" },
+	chain = { Tail = 0 },
+}
+local FROST_PANGOLIN_RIG: VoxelRig = {
+	roles = {
+		LegFL = "legFL",
+		LegFR = "legFR",
+		LegBL = "legBL",
+		LegBR = "legBR",
+		Head = "head",
+		Tail0 = "tail",
+		Tail1 = "tail",
+		Tail2 = "tail",
+	},
+	chain = { Tail0 = 0, Tail1 = 1, Tail2 = 2 },
+}
+local GLACIER_RAM_RIG: VoxelRig = {
+	roles = { LegFL = "legFL", LegFR = "legFR", LegBL = "legBL", LegBR = "legBR", Head = "head", Tail = "tail" },
+	chain = { Tail = 0 },
+}
+local FROST_YETI_RIG: VoxelRig = {
+	roles = {
+		Head = "head",
+		ArmL = "armL",
+		ArmR = "armR",
+		LegL = "legA",
+		LegR = "legB",
+		Tail = "tail",
+		Motes = "circle",
+	},
+	chain = { Tail = 0 },
+}
+local STALAGMITE_BEAR_RIG: VoxelRig = {
+	roles = { LegFL = "legFL", LegFR = "legFR", LegBL = "legBL", LegBR = "legBR", Head = "head", Tail = "tail" },
+	chain = { Tail = 0 },
+}
+local NIMBUS_CHIRP_RIG: VoxelRig = {
+	roles = { Head = "head", WingL = "wingFoldL", WingR = "wingFoldR", Legs = "swing", Tail = "tail", Swirl = "circle" },
+	chain = { Tail = 0 },
+}
+local GALE_GRYPH_RIG: VoxelRig = {
+	roles = {
+		LegFL = "legFL",
+		LegFR = "legFR",
+		LegBL = "legBL",
+		LegBR = "legBR",
+		Head = "head",
+		WingL = "wingFoldL",
+		WingR = "wingFoldR",
+		Tail = "tail",
+		Wind = "circle",
+	},
+	chain = { Tail = 0 },
+}
+local AETHER_OWL_RIG: VoxelRig = {
+	roles = {
+		Head = "headTurn",
+		WingL = "wingFoldL",
+		WingR = "wingFoldR",
+		Legs = "swing",
+		Tail = "tail",
+		Lantern = "swing",
+		Motes = "circle",
+	},
+	chain = { Tail = 0 },
+}
+local SKY_WYRM_RIG: VoxelRig = {
+	roles = {
+		LegFL = "legFL",
+		LegFR = "legFR",
+		LegBL = "legBL",
+		LegBR = "legBR",
+		Head = "head",
+		Tail0 = "tail",
+		Tail1 = "tail",
+		Motes = "circle",
+	},
+	chain = { Tail0 = 0, Tail1 = 1 },
+}
+local ECHO_JELLY_RIG: VoxelRig = {
+	roles = { Head = "head", TentFL = "swing", TentFR = "swing", TentBL = "swing", TentBR = "swing" },
+}
+local WARP_AXOLOTL_RIG: VoxelRig = {
+	roles = {
+		LegFL = "legFL",
+		LegFR = "legFR",
+		LegBL = "legBL",
+		LegBR = "legBR",
+		Head = "head",
+		EarL = "head",
+		EarR = "head",
+		Tail0 = "tail",
+		Tail1 = "tail",
+		Motes = "circle",
+	},
+	chain = { Tail0 = 0, Tail1 = 1 },
+	pivotFrom = { EarL = "Head", EarR = "Head" },
+}
+local HOURGLASS_STAG_RIG: VoxelRig = {
+	roles = {
+		LegFL = "legFL",
+		LegFR = "legFR",
+		LegBL = "legBL",
+		LegBR = "legBR",
+		Head = "head",
+		Tail = "tail",
+		Halo = "circle",
+	},
+	chain = { Tail = 0 },
+	follow = { Halo = "Head" },
+}
+local SNOWBALL_PENGUIN_RIG: VoxelRig = {
+	roles = { Head = "head", WingL = "wingFoldL", WingR = "wingFoldR", LegL = "legA", LegR = "legB", Tail = "tail" },
+	chain = { Tail = 0 },
+}
+local FROST_FOX_RIG: VoxelRig = {
+	roles = {
+		LegFL = "legFL",
+		LegFR = "legFR",
+		LegBL = "legBL",
+		LegBR = "legBR",
+		Head = "head",
+		Tail0 = "tail",
+		Tail1 = "tail",
+	},
+	chain = { Tail0 = 0, Tail1 = 1 },
+}
+local GLACIER_MAMMOTH_RIG: VoxelRig = {
+	roles = {
+		LegFL = "legFL",
+		LegFR = "legFR",
+		LegBL = "legBL",
+		LegBR = "legBR",
+		Head = "head",
+		Trunk = "head",
+		Tail = "tail",
+	},
+	chain = { Tail = 0 },
+	pivotFrom = { Trunk = "Head" },
+}
+local FROST_CORSAIR_RIG: VoxelRig =
+	{ roles = { Head = "head", Cape = "swing", ArmL = "armL", ArmR = "armR", LegL = "legA", LegR = "legB" } }
+local AURORA_PHOENIX_RIG: VoxelRig = {
+	roles = {
+		Head = "head",
+		WingL = "wingFoldL",
+		WingR = "wingFoldR",
+		Legs = "swing",
+		Motes = "circle",
+		Tail0 = "tail",
+		Tail1 = "tail",
+	},
+	chain = { Tail0 = 0, Tail1 = 1 },
 }
 
 local MONSTERS: { MonsterDef } = {
@@ -838,6 +1327,872 @@ local MONSTERS: { MonsterDef } = {
 			),
 		}, eyes(3.07, -16.06, 1.43, 1.3)),
 		rig = PYRAMID_WYRM_RIG,
+	},
+	{
+		-- Méduse de nuit, une étoile menthe sur chaque face ; modèle de
+		-- tools/blender/build_echo_jelly.py.
+		id = "EchoJelly",
+		displayName = "Echo-Jelly",
+		rarity = "Common",
+		zone = "MysteryDimension",
+		spawnWeight = 50,
+		behavior = "Wander",
+		walkSpeed = 6,
+		fleeSpeed = 12,
+		detectRadius = 0,
+		hitbox = Vector3.new(4, 4.6, 4),
+		rootHeight = 2.3,
+		anim = { style = "Float", speed = 2, amplitude = 0.4, gait = "Crawl" },
+		parts = concat({
+			part("Body", "Block", Vector3.new(2.00, 0.20, 2.00), CFrame.new(0, -0.49, 0.00), Color3.fromHex("241b42")),
+			part("Head", "Block", Vector3.new(2.60, 1.90, 2.60), CFrame.new(0, 0.97, 0.00), Color3.fromHex("c9bbec")),
+		}, eyes(0.97, -1.30, 0.58, 0.46)),
+		rig = ECHO_JELLY_RIG,
+	},
+	{
+		-- Axolotl du vide aux branchies roses, queue ourlée de lumière ; modèle de
+		-- tools/blender/build_warp_axolotl.py.
+		id = "WarpAxolotl",
+		displayName = "Warp-Axolotl",
+		rarity = "Uncommon",
+		zone = "MysteryDimension",
+		spawnWeight = 28,
+		behavior = "Wander",
+		walkSpeed = 7,
+		fleeSpeed = 13,
+		detectRadius = 0,
+		hitbox = Vector3.new(4.8, 4.2, 7.6),
+		rootHeight = 2.1,
+		anim = { style = "Float", speed = 2.2, amplitude = 0.35, gait = "Slither" },
+		parts = concat({
+			part("Body", "Block", Vector3.new(1.74, 1.74, 2.09), CFrame.new(0, -0.41, -0.24), Color3.fromHex("2b2653")),
+			part("Head", "Block", Vector3.new(2.09, 1.56, 0.99), CFrame.new(0, -0.29, -2.13), Color3.fromHex("332d62")),
+		}, eyes(-0.29, -2.63, 0.46, 0.37)),
+		rig = WARP_AXOLOTL_RIG,
+	},
+	{
+		-- Cerf d'os creux, du sable d'or coule dans son poitrail et sa queue ; modèle de
+		-- tools/blender/build_hourglass_stag.py.
+		id = "HourglassStag",
+		displayName = "Hourglass-Stag",
+		rarity = "Rare",
+		zone = "MysteryDimension",
+		spawnWeight = 13,
+		behavior = "Flee",
+		walkSpeed = 8,
+		fleeSpeed = 18,
+		detectRadius = 24,
+		hitbox = Vector3.new(4.6, 9.1, 9.4),
+		rootHeight = 4.55,
+		anim = { style = "Gallop", speed = 7, amplitude = 0.3 },
+		parts = concat({
+			part("Body", "Block", Vector3.new(1.75, 1.75, 3.85), CFrame.new(0, -0.74, 0.24), Color3.fromHex("cfc3bb")),
+			part("Head", "Block", Vector3.new(4.10, 3.77, 2.98), CFrame.new(0, 1.96, -1.82), Color3.fromHex("e8dfd6")),
+		}, eyes(1.96, -3.31, 0.91, 0.73)),
+		rig = HOURGLASS_STAG_RIG,
+	},
+	{
+		-- Boule du vide aux yeux brûlants, une flamme rose sur la tête ; modèle de
+		-- tools/blender/build_void_larva.py.
+		id = "VoidLarva",
+		displayName = "Void-Larva",
+		rarity = "Common",
+		zone = "MysteryDimension",
+		spawnWeight = 50,
+		behavior = "Wander",
+		walkSpeed = 6,
+		fleeSpeed = 12,
+		detectRadius = 0,
+		hitbox = Vector3.new(4, 4.8, 5),
+		rootHeight = 2.4,
+		anim = { style = "Float", speed = 2.4, amplitude = 0.25, gait = "Crawl" },
+		parts = concat({
+			part("Body", "Block", Vector3.new(2.2, 2.16, 3.0), CFrame.new(0, -1.3, 0.4), Color3.fromHex("3a2c5c")),
+			part("Head", "Block", Vector3.new(1.68, 1.68, 1.5), CFrame.new(0, 0.48, -1.4), Color3.fromHex("4a3a70")),
+		}, eyes(0.72, -2.2, 0.44, 0.4)),
+		rig = VOID_LARVA_RIG,
+	},
+	{
+		-- Caméléon d'éclats de cristal, casque dentelé et queue en spirale ; modèle de
+		-- tools/blender/build_shard_chameleon.py.
+		id = "ShardChameleon",
+		displayName = "Shard-Chameleon",
+		rarity = "Uncommon",
+		zone = "MysteryDimension",
+		spawnWeight = 28,
+		behavior = "Wander",
+		walkSpeed = 6,
+		fleeSpeed = 13,
+		detectRadius = 0,
+		hitbox = Vector3.new(5, 5, 7.5),
+		rootHeight = 2.5,
+		anim = { style = "Gallop", speed = 7, amplitude = 0.12, gait = "Stalk" },
+		parts = concat({
+			part("Body", "Block", Vector3.new(2.75, 2.25, 4.5), CFrame.new(0, -1.35, 0.6), Color3.fromHex("3a3080")),
+			part("Head", "Block", Vector3.new(2.1, 1.75, 2.25), CFrame.new(0, 0.5, -2.1), Color3.fromHex("5548a0")),
+		}, eyes(0.75, -3.3, 0.55, 0.5)),
+		rig = SHARD_CHAMELEON_RIG,
+	},
+	{
+		-- Golem du vide percé d'un anneau de lumière, deux poings détachés ; modèle de
+		-- tools/blender/build_void_sentinel.py.
+		id = "VoidSentinel",
+		displayName = "Void-Sentinel",
+		rarity = "Rare",
+		zone = "MysteryDimension",
+		spawnWeight = 13,
+		behavior = "Flee",
+		walkSpeed = 6,
+		fleeSpeed = 15,
+		detectRadius = 24,
+		hitbox = Vector3.new(8, 7, 5),
+		rootHeight = 3.5,
+		anim = { style = "Float", speed = 1.6, amplitude = 0.3, gait = "March" },
+		parts = concat({
+			part("Body", "Block", Vector3.new(4.4, 3.15, 3.0), CFrame.new(0, -1.89, 0.4), Color3.fromHex("2a2438")),
+			part("Head", "Block", Vector3.new(3.36, 2.45, 1.5), CFrame.new(0, 0.7, -1.4), Color3.fromHex("3a3350")),
+		}, eyes(1.05, -2.2, 0.88, 0.8)),
+		rig = VOID_SENTINEL_RIG,
+	},
+	{
+		-- Mante noire aux longues faux, un anneau de faille au-dessus du dos ; modèle de
+		-- tools/blender/build_rift_mantis.py.
+		id = "RiftMantis",
+		displayName = "Rift-Mantis",
+		rarity = "Epic",
+		zone = "MysteryDimension",
+		spawnWeight = 6,
+		behavior = "Flee",
+		walkSpeed = 7,
+		fleeSpeed = 17,
+		detectRadius = 26,
+		hitbox = Vector3.new(8, 8.4, 9),
+		rootHeight = 4.2,
+		anim = { style = "Gallop", speed = 8, amplitude = 0.15, gait = "Skitter" },
+		parts = concat({
+			part("Body", "Block", Vector3.new(4.4, 3.78, 5.4), CFrame.new(0, -2.27, 0.72), Color3.fromHex("1c1626")),
+			part("Head", "Block", Vector3.new(3.36, 2.94, 2.7), CFrame.new(0, 0.84, -2.52), Color3.fromHex("4a2c8a")),
+		}, eyes(1.26, -3.96, 0.88, 0.8)),
+		rig = RIFT_MANTIS_RIG,
+	},
+	{
+		-- Serpent ailé au visage-monolithe fendu, chaînes de glyphes ; modèle de
+		-- tools/blender/build_cipher_leviathan.py.
+		id = "CipherLeviathan",
+		displayName = "Cipher-Leviathan",
+		rarity = "Legendary",
+		zone = "MysteryDimension",
+		spawnWeight = 2.5,
+		behavior = "Blink",
+		walkSpeed = 6,
+		fleeSpeed = 15,
+		detectRadius = 28,
+		hitbox = Vector3.new(9.5, 9.8, 13),
+		rootHeight = 4.9,
+		anim = { style = "Float", speed = 1.5, amplitude = 0.4, gait = "Slither" },
+		parts = concat({
+			part("Body", "Block", Vector3.new(5.23, 4.41, 7.8), CFrame.new(0, -2.65, 1.04), Color3.fromHex("2f2858")),
+			part("Head", "Block", Vector3.new(3.99, 3.43, 3.9), CFrame.new(0, 0.98, -3.64), Color3.fromHex("57697e")),
+		}, eyes(1.47, -5.72, 1.04, 0.95)),
+		rig = CIPHER_LEVIATHAN_RIG,
+	},
+	{
+		-- Roi du vide couronné, quatre mains, quatre orbes et un halo de supernova ; modèle de
+		-- tools/blender/build_void_sovereign.py.
+		id = "VoidSovereign",
+		displayName = "Void-Sovereign",
+		rarity = "Mythic",
+		zone = "MysteryDimension",
+		spawnWeight = 0.5,
+		behavior = "Blink",
+		walkSpeed = 6,
+		fleeSpeed = 16,
+		detectRadius = 30,
+		hitbox = Vector3.new(9.5, 11.4, 6.5),
+		rootHeight = 5.7,
+		anim = { style = "Float", speed = 1.3, amplitude = 0.35, gait = "Glide" },
+		parts = concat({
+			part("Body", "Block", Vector3.new(5.23, 5.13, 3.9), CFrame.new(0, -3.08, 0.52), Color3.fromHex("151220")),
+			part("Head", "Block", Vector3.new(3.99, 3.99, 1.95), CFrame.new(0, 1.14, -1.82), Color3.fromHex("302c40")),
+		}, eyes(1.71, -2.86, 1.04, 0.95)),
+		rig = VOID_SOVEREIGN_RIG,
+	},
+	{
+		-- Secret : dragon-horloge du vide (~36 studs de haut, 35 d'envergure), sablier dans le torse, faux détachées,
+		-- astrolabe au bout de la queue ; modèle de tools/blender/build_paradox_wyrm.py.
+		id = "ParadoxWyrm",
+		displayName = "Paradox-Wyrm",
+		rarity = "Secret",
+		zone = "MysteryDimension",
+		spawnWeight = 0.05,
+		behavior = "Blink",
+		walkSpeed = 5,
+		fleeSpeed = 13,
+		detectRadius = 36,
+		hitbox = Vector3.new(23.75, 35, 25),
+		rootHeight = 17.5,
+		anim = { style = "Float", speed = 1.1, amplitude = 0.75, gait = "Slither" },
+		parts = concat({
+			part("Body", "Block", Vector3.new(11.25, 15, 8.75), CFrame.new(0, 1.9, 1.25), Color3.fromHex("151220")),
+			part(
+				"Head",
+				"Block",
+				Vector3.new(7.5, 6.25, 8.75),
+				CFrame.new(0, 10, -7.5),
+				Color3.fromHex("302c40"),
+				nil,
+				"head"
+			),
+			part("Tail", "Block", Vector3.new(5, 6.25, 11.25), CFrame.new(1.25, -10, 3.75), Color3.fromHex("c9a04a")),
+		}, eyes(11.25, -12.1, 3.75, 1.5)),
+		rig = PARADOX_WYRM_RIG,
+	},
+	-- Montagnes glacées (d'après les images du porteur du projet)
+	{
+		-- Phoque des neiges tout rond, un flocon de glace sur le front ; modèle de
+		-- tools/blender/build_snow_seal.py.
+		id = "SnowSeal",
+		displayName = "Snow-Seal",
+		rarity = "Common",
+		zone = "FrozenMountains",
+		spawnWeight = 50,
+		behavior = "Wander",
+		walkSpeed = 6,
+		fleeSpeed = 13,
+		detectRadius = 0,
+		hitbox = Vector3.new(4.6, 4.2, 6),
+		rootHeight = 2.1,
+		anim = { style = "Hop", speed = 5, amplitude = 0.35 },
+		parts = concat({
+			part("Body", "Block", Vector3.new(2.60, 1.84, 2.20), CFrame.new(0, -0.81, 1.02), Color3.fromHex("f1f3fa")),
+			part("Head", "Block", Vector3.new(2.63, 2.94, 2.36), CFrame.new(0, -0.04, -1.47), Color3.fromHex("fcfdff")),
+		}, eyes(-0.04, -2.65, 0.58, 0.47)),
+		rig = SNOW_SEAL_RIG,
+	},
+	{
+		-- Pangolin aux écailles de givre, il se roule en boule ; modèle de
+		-- tools/blender/build_frost_pangolin.py.
+		id = "FrostPangolin",
+		displayName = "Frost-Pangolin",
+		rarity = "Uncommon",
+		zone = "FrozenMountains",
+		spawnWeight = 28,
+		behavior = "Wander",
+		walkSpeed = 6,
+		fleeSpeed = 13,
+		detectRadius = 0,
+		hitbox = Vector3.new(4, 4.1, 7.2),
+		rootHeight = 2.05,
+		anim = { style = "Gallop", speed = 7, amplitude = 0.18 },
+		parts = concat({
+			part("Body", "Block", Vector3.new(2.72, 2.34, 3.68), CFrame.new(0, 0.38, 0.45), Color3.fromHex("a8dcf0")),
+			part("Head", "Block", Vector3.new(2.16, 1.86, 1.86), CFrame.new(0, -0.22, -2.39), Color3.fromHex("dff2fa")),
+		}, eyes(-0.22, -3.32, 0.48, 0.38)),
+		rig = FROST_PANGOLIN_RIG,
+	},
+	{
+		-- Bélier à la toison de neige, cornes de glace enroulées ; modèle de
+		-- tools/blender/build_glacier_ram.py.
+		id = "GlacierRam",
+		displayName = "Glacier-Ram",
+		rarity = "Uncommon",
+		zone = "FrozenMountains",
+		spawnWeight = 28,
+		behavior = "Wander",
+		walkSpeed = 7,
+		fleeSpeed = 14,
+		detectRadius = 0,
+		hitbox = Vector3.new(5, 5.7, 6.6),
+		rootHeight = 2.85,
+		anim = { style = "Gallop", speed = 7, amplitude = 0.25 },
+		parts = concat({
+			part("Body", "Block", Vector3.new(2.95, 2.98, 3.73), CFrame.new(0, 0.19, 0.06), Color3.fromHex("eef0f5")),
+			part("Head", "Block", Vector3.new(3.78, 2.30, 2.58), CFrame.new(0, 1.29, -1.30), Color3.fromHex("3f4656")),
+		}, eyes(1.29, -2.58, 0.84, 0.67)),
+		rig = GLACIER_RAM_RIG,
+	},
+	{
+		-- Yéti ébouriffé, cornes et poings de glace ; modèle de
+		-- tools/blender/build_frost_yeti.py.
+		id = "FrostYeti",
+		displayName = "Frost-Yeti",
+		rarity = "Rare",
+		zone = "FrozenMountains",
+		spawnWeight = 13,
+		behavior = "Flee",
+		walkSpeed = 7,
+		fleeSpeed = 16,
+		detectRadius = 24,
+		hitbox = Vector3.new(7.4, 8, 5.4),
+		rootHeight = 4,
+		anim = { style = "Bob", speed = 2.4, amplitude = 0.14 },
+		parts = concat({
+			part("Body", "Block", Vector3.new(3.19, 3.07, 3.33), CFrame.new(0, -1.05, 0.10), Color3.fromHex("e8ecf6")),
+			part("Head", "Block", Vector3.new(4.04, 4.27, 3.22), CFrame.new(0, 1.04, -0.09), Color3.fromHex("f4f6fc")),
+		}, eyes(1.04, -1.70, 0.90, 0.72)),
+		rig = FROST_YETI_RIG,
+	},
+	{
+		-- Ours polaire au dos hérissé de stalagmites ; modèle de
+		-- tools/blender/build_stalagmite_bear.py.
+		id = "StalagmiteBear",
+		displayName = "Stalagmite-Bear",
+		rarity = "Epic",
+		zone = "FrozenMountains",
+		spawnWeight = 6,
+		behavior = "Flee",
+		walkSpeed = 6,
+		fleeSpeed = 17,
+		detectRadius = 26,
+		hitbox = Vector3.new(6.4, 8.6, 12),
+		rootHeight = 4.3,
+		anim = { style = "Gallop", speed = 6, amplitude = 0.28 },
+		parts = concat({
+			part("Body", "Block", Vector3.new(3.65, 4.88, 6.72), CFrame.new(0, 0.92, 0.98), Color3.fromHex("e4e9f0")),
+			part("Head", "Block", Vector3.new(2.61, 2.67, 2.51), CFrame.new(0, 0.47, -4.24), Color3.fromHex("f4f6fa")),
+		}, eyes(0.47, -5.50, 0.58, 0.46)),
+		rig = STALAGMITE_BEAR_RIG,
+	},
+	{
+		-- Manchot boule de neige, un disque de glace bleue sur le ventre ; modèle de
+		-- tools/blender/build_snowball_penguin.py.
+		id = "SnowballPenguin",
+		displayName = "Snowball-Penguin",
+		rarity = "Common",
+		zone = "FrozenMountains",
+		spawnWeight = 50,
+		behavior = "Wander",
+		walkSpeed = 6,
+		fleeSpeed = 13,
+		detectRadius = 0,
+		hitbox = Vector3.new(4.2, 4.6, 4.4),
+		rootHeight = 2.3,
+		anim = { style = "Hop", speed = 5, amplitude = 0.4 },
+		parts = concat({
+			part("Body", "Block", Vector3.new(2.76, 1.70, 2.97), CFrame.new(0, -1.24, -0.13), Color3.fromHex("f1f3fa")),
+			part("Head", "Block", Vector3.new(2.76, 2.04, 3.17), CFrame.new(0, 0.96, -0.26), Color3.fromHex("fcfdff")),
+		}, eyes(1.22, -1.89, 0.76, 0.62)),
+		rig = SNOWBALL_PENGUIN_RIG,
+	},
+	{
+		-- Renard de givre au dos de cristaux, la queue finit en grand éclat de glace ; modèle de
+		-- tools/blender/build_frost_fox.py.
+		id = "FrostFox",
+		displayName = "Frost-Fox",
+		rarity = "Rare",
+		zone = "FrozenMountains",
+		spawnWeight = 13,
+		behavior = "Flee",
+		walkSpeed = 8,
+		fleeSpeed = 19,
+		detectRadius = 24,
+		hitbox = Vector3.new(4, 6.2, 9.2),
+		rootHeight = 3.1,
+		anim = { style = "Gallop", speed = 9, amplitude = 0.3 },
+		parts = concat({
+			part("Body", "Block", Vector3.new(2.26, 2.77, 3.83), CFrame.new(0, -0.37, -0.16), Color3.fromHex("dfe3ee")),
+			part("Head", "Block", Vector3.new(3.10, 2.42, 2.11), CFrame.new(0, 1.56, -2.31), Color3.fromHex("eaedf6")),
+		}, eyes(1.86, -3.42, 0.85, 0.70)),
+		rig = FROST_FOX_RIG,
+	},
+	{
+		-- Mammouth-glacier, un massif enneigé sur le dos, défenses fendues de lumière ; modèle de
+		-- tools/blender/build_glacier_mammoth.py.
+		id = "GlacierMammoth",
+		displayName = "Glacier-Mammoth",
+		rarity = "Legendary",
+		zone = "FrozenMountains",
+		spawnWeight = 2.5,
+		behavior = "Flee",
+		walkSpeed = 5,
+		fleeSpeed = 15,
+		detectRadius = 28,
+		hitbox = Vector3.new(8.4, 10.8, 14.8),
+		rootHeight = 5.4,
+		anim = { style = "Gallop", speed = 5, amplitude = 0.3 },
+		parts = concat({
+			part("Body", "Block", Vector3.new(5.11, 7.39, 7.49), CFrame.new(0, 0.80, 0.89), Color3.fromHex("e8eef5")),
+			part("Head", "Block", Vector3.new(6.60, 5.88, 4.90), CFrame.new(0, 0.11, -5.53), Color3.fromHex("c6d6e4")),
+		}, eyes(0.85, -8.03, 1.82, 1.49)),
+		rig = GLACIER_MAMMOTH_RIG,
+	},
+	{
+		-- Capitaine squelette gelé, tricorne et pistolet de givre ; modèle de
+		-- tools/blender/build_frost_corsair.py.
+		id = "FrostCorsair",
+		displayName = "Frost-Corsair",
+		rarity = "Mythic",
+		zone = "FrozenMountains",
+		spawnWeight = 1,
+		behavior = "Blink",
+		walkSpeed = 6,
+		fleeSpeed = 15,
+		detectRadius = 28,
+		hitbox = Vector3.new(6.6, 8.9, 6.4),
+		rootHeight = 4.45,
+		anim = { style = "Bob", speed = 2.4, amplitude = 0.12 },
+		parts = concat({
+			part("Body", "Block", Vector3.new(3.08, 3.60, 2.26), CFrame.new(0, -1.77, -0.02), Color3.fromHex("343251")),
+			part("Head", "Block", Vector3.new(4.14, 4.24, 3.83), CFrame.new(0, 1.79, 0.36), Color3.fromHex("c9d6da")),
+		}, eyes(2.32, -1.60, 1.14, 0.93)),
+		rig = FROST_CORSAIR_RIG,
+	},
+	{
+		-- Secret : phénix d'aurore boréale (~25 studs de haut, 28 d'envergure), traîne de rubans lumineux ; modèle de
+		-- tools/blender/build_aurora_phoenix.py.
+		id = "AuroraPhoenix",
+		displayName = "Aurora-Phoenix",
+		rarity = "Secret",
+		zone = "FrozenMountains",
+		spawnWeight = 0.05,
+		behavior = "Blink",
+		walkSpeed = 5,
+		fleeSpeed = 13,
+		detectRadius = 36,
+		hitbox = Vector3.new(18, 25, 24),
+		rootHeight = 12.5,
+		anim = { style = "Fly", speed = 1.6, amplitude = 0.9 },
+		parts = concat({
+			part(
+				"Body",
+				"Block",
+				Vector3.new(6.33, 10.99, 10.11),
+				CFrame.new(0, -1.82, 0.55),
+				Color3.fromHex("c3dbe8")
+			),
+			part("Head", "Block", Vector3.new(6.41, 8.19, 8.58), CFrame.new(0, 7.16, -1.32), Color3.fromHex("e6f3fa")),
+		}, eyes(8.19, -5.65, 1.76, 1.44)),
+		rig = AURORA_PHOENIX_RIG,
+	},
+	-- Volcan maudit (d'après les images du porteur du projet)
+	{
+		-- Salamandre de braise aux crêtes de lave, une flamme au bout de la queue ; modèle de
+		-- tools/blender/build_ember_salamander.py.
+		id = "EmberSalamander",
+		displayName = "Ember-Salamander",
+		rarity = "Common",
+		zone = "Volcano",
+		spawnWeight = 50,
+		behavior = "Wander",
+		walkSpeed = 7,
+		fleeSpeed = 14,
+		detectRadius = 0,
+		hitbox = Vector3.new(3.6, 4.6, 6.6),
+		rootHeight = 2.3,
+		anim = { style = "Gallop", speed = 9, amplitude = 0.15 },
+		parts = concat({
+			part("Body", "Block", Vector3.new(1.23, 2.08, 3.07), CFrame.new(0, -0.33, 0.29), Color3.fromHex("c8482a")),
+			part("Head", "Block", Vector3.new(1.78, 1.92, 1.64), CFrame.new(0, 0.53, -1.69), Color3.fromHex("e8783a")),
+		}, eyes(0.77, -2.56, 0.49, 0.40)),
+		rig = EMBER_SALAMANDER_RIG,
+	},
+	{
+		-- Boule de cendre boudeuse, une flamme sur la tête et des braises autour d'elle ; modèle de
+		-- tools/blender/build_cinder_puff.py.
+		id = "CinderPuff",
+		displayName = "Cinder-Puff",
+		rarity = "Common",
+		zone = "Volcano",
+		spawnWeight = 50,
+		behavior = "Wander",
+		walkSpeed = 6,
+		fleeSpeed = 13,
+		detectRadius = 0,
+		hitbox = Vector3.new(4.6, 4.8, 4.8),
+		rootHeight = 2.4,
+		anim = { style = "Hop", speed = 4.5, amplitude = 0.6 },
+		parts = concat({
+			part("Body", "Ball", Vector3.new(3.5, 3.5, 3.5), CFrame.new(0, -0.5, 0), Color3.fromHex("3a2d35")),
+			part("Flame", "Block", Vector3.new(0.9, 0.9, 0.9), CFrame.new(0, 1.55, 0), Color3.fromHex("ff8a26")),
+		}, eyes(-0.7, -1.8, 0.8, 0.6)),
+		rig = CINDER_PUFF_RIG,
+	},
+	{
+		-- Crapaud de roche volcanique, goitre gonflé de magma ; modèle de
+		-- tools/blender/build_magma_toad.py.
+		id = "MagmaToad",
+		displayName = "Magma-Toad",
+		rarity = "Uncommon",
+		zone = "Volcano",
+		spawnWeight = 14,
+		behavior = "Wander",
+		walkSpeed = 5,
+		fleeSpeed = 12,
+		detectRadius = 0,
+		hitbox = Vector3.new(5.2, 5, 6),
+		rootHeight = 2.5,
+		anim = { style = "Hop", speed = 4, amplitude = 0.9 },
+		parts = concat({
+			part("Body", "Block", Vector3.new(3.15, 3.25, 3.74), CFrame.new(0, 0.27, 0.49), Color3.fromHex("4a3634")),
+			part("Head", "Block", Vector3.new(2.56, 1.48, 1.62), CFrame.new(0, 0.89, -1.50), Color3.fromHex("6a4a40")),
+		}, eyes(1.07, -2.36, 0.70, 0.58)),
+		rig = MAGMA_TOAD_RIG,
+	},
+	{
+		-- Diablotin d'obsidienne à petites ailes, une braise au bout de la queue ; modèle de
+		-- tools/blender/build_obsidian_imp.py.
+		id = "ObsidianImp",
+		displayName = "Obsidian-Imp",
+		rarity = "Uncommon",
+		zone = "Volcano",
+		spawnWeight = 14,
+		behavior = "Wander",
+		walkSpeed = 8,
+		fleeSpeed = 15,
+		detectRadius = 0,
+		hitbox = Vector3.new(4.6, 5.4, 5),
+		rootHeight = 2.7,
+		anim = { style = "Hop", speed = 5, amplitude = 0.5 },
+		parts = concat({
+			part("Body", "Block", Vector3.new(1.33, 1.27, 1.75), CFrame.new(0, -1.07, 0.07), Color3.fromHex("2a2430")),
+			part("Head", "Block", Vector3.new(2.96, 2.51, 1.93), CFrame.new(0, 0.95, -0.48), Color3.fromHex("3a3242")),
+		}, eyes(1.26, -1.50, 0.81, 0.67)),
+		rig = OBSIDIAN_IMP_RIG,
+	},
+	{
+		-- Crabe aux colonnes de basalte fendues de lave, deux grosses pinces ; modèle de
+		-- tools/blender/build_basalt_crab.py.
+		id = "BasaltCrab",
+		displayName = "Basalt-Crab",
+		rarity = "Rare",
+		zone = "Volcano",
+		spawnWeight = 6.5,
+		behavior = "Flee",
+		walkSpeed = 5,
+		fleeSpeed = 14,
+		detectRadius = 24,
+		hitbox = Vector3.new(7, 5.6, 8),
+		rootHeight = 2.8,
+		anim = { style = "Gallop", speed = 8, amplitude = 0.12 },
+		parts = concat({
+			part("Body", "Block", Vector3.new(4.32, 3.19, 4.53), CFrame.new(0, 0.61, 0.13), Color3.fromHex("4c4650")),
+			part("Head", "Block", Vector3.new(2.16, 1.53, 1.41), CFrame.new(0, -0.10, -2.16), Color3.fromHex("6a5a5c")),
+		}, eyes(0.09, -2.92, 0.59, 0.49)),
+		rig = BASALT_CRAB_RIG,
+	},
+	{
+		-- Chien de soufre à la crinière ardente ; modèle de
+		-- tools/blender/build_brimstone_hound.py.
+		id = "BrimstoneHound",
+		displayName = "Brimstone-Hound",
+		rarity = "Rare",
+		zone = "Volcano",
+		spawnWeight = 6.5,
+		behavior = "Flee",
+		walkSpeed = 8,
+		fleeSpeed = 18,
+		detectRadius = 24,
+		hitbox = Vector3.new(4.8, 7, 9.6),
+		rootHeight = 3.5,
+		anim = { style = "Gallop", speed = 9, amplitude = 0.3 },
+		parts = concat({
+			part("Body", "Block", Vector3.new(3.68, 4.13, 4.70), CFrame.new(0, 0.78, 0.11), Color3.fromHex("3a2e30")),
+			part("Head", "Block", Vector3.new(1.94, 2.75, 2.09), CFrame.new(0, 1.42, -3.13), Color3.fromHex("5a4038")),
+		}, eyes(1.76, -4.23, 0.53, 0.44)),
+		rig = BRIMSTONE_HOUND_RIG,
+	},
+	{
+		-- Molosse de magma, dos hérissé de roches en fusion ; modèle de
+		-- tools/blender/build_magma_hound.py.
+		id = "MagmaHound",
+		displayName = "Magma-Hound",
+		rarity = "Epic",
+		zone = "Volcano",
+		spawnWeight = 6,
+		behavior = "Flee",
+		walkSpeed = 8,
+		fleeSpeed = 18,
+		detectRadius = 26,
+		hitbox = Vector3.new(6, 8.6, 12),
+		rootHeight = 4.3,
+		anim = { style = "Gallop", speed = 8, amplitude = 0.35 },
+		parts = concat({
+			part("Body", "Block", Vector3.new(4.57, 5.25, 6.37), CFrame.new(0, 0.97, -0.18), Color3.fromHex("33282c")),
+			part("Head", "Block", Vector3.new(2.32, 3.56, 2.98), CFrame.new(0, 0.28, -4.04), Color3.fromHex("4a3632")),
+		}, eyes(0.73, -5.58, 0.64, 0.52)),
+		rig = MAGMA_HOUND_RIG,
+	},
+	{
+		-- Colosse de basalte : un cratère de lave dans le torse, un petit volcan sur chaque épaule ; modèle de
+		-- tools/blender/build_crater_golem.py.
+		id = "CraterGolem",
+		displayName = "Crater-Golem",
+		rarity = "Legendary",
+		zone = "Volcano",
+		spawnWeight = 2.5,
+		behavior = "Flee",
+		walkSpeed = 5,
+		fleeSpeed = 15,
+		detectRadius = 28,
+		hitbox = Vector3.new(10, 11, 6.5),
+		rootHeight = 5.5,
+		anim = { style = "Gallop", speed = 5, amplitude = 0.25 },
+		parts = concat({
+			part("Body", "Block", Vector3.new(7, 5, 4), CFrame.new(0, 0.4, 0.2), Color3.fromHex("2f2a30")),
+			part("Head", "Block", Vector3.new(2.6, 2.4, 2.4), CFrame.new(0, 3.6, -1.3), Color3.fromHex("4a444b")),
+		}, eyes(3.8, -2.6, 0.7, 0.5)),
+		rig = CRATER_GOLEM_RIG,
+	},
+	{
+		-- Hydre à trois têtes née d'une météorite, des rochers en feu tournent autour d'elle ; modèle de
+		-- tools/blender/build_meteor_hydra.py.
+		id = "MeteorHydra",
+		displayName = "Meteor-Hydra",
+		rarity = "Mythic",
+		zone = "Volcano",
+		spawnWeight = 1,
+		behavior = "Blink",
+		walkSpeed = 6,
+		fleeSpeed = 14,
+		detectRadius = 30,
+		hitbox = Vector3.new(11, 11.6, 11),
+		rootHeight = 5.8,
+		anim = { style = "Gallop", speed = 5, amplitude = 0.3 },
+		parts = concat({
+			part("Body", "Block", Vector3.new(7.84, 7.48, 5.88), CFrame.new(0, -0.68, 0.78), Color3.fromHex("3a3038")),
+			part("Head", "Block", Vector3.new(3.30, 3.52, 3.83), CFrame.new(0, 3.57, -2.84), Color3.fromHex("54434a")),
+		}, eyes(4.01, -4.80, 0.91, 0.74)),
+		rig = METEOR_HYDRA_RIG,
+	},
+	{
+		-- Secret : liche géante (~26 studs) moitié givre, moitié flamme, son bâton et son cercle de runes ; modèle de
+		-- tools/blender/build_frostfire_lich.py.
+		id = "FrostfireLich",
+		displayName = "Frostfire-Lich",
+		rarity = "Secret",
+		zone = "Volcano",
+		spawnWeight = 0.05,
+		behavior = "Blink",
+		walkSpeed = 5,
+		fleeSpeed = 13,
+		detectRadius = 36,
+		hitbox = Vector3.new(16, 26.5, 14),
+		rootHeight = 13.25,
+		anim = { style = "Bob", speed = 1.6, amplitude = 0.05 },
+		parts = concat({
+			part(
+				"Body",
+				"Block",
+				Vector3.new(11.57, 11.44, 10.24),
+				CFrame.new(0, 0.15, 0.33),
+				Color3.fromHex("3a4a7a")
+			),
+			part("Head", "Block", Vector3.new(8.00, 10.90, 8.81), CFrame.new(0, 6.47, -1.34), Color3.fromHex("c8d4e8")),
+		}, eyes(7.84, -5.79, 2.20, 1.80)),
+		rig = FROSTFIRE_LICH_RIG,
+	},
+	-- Îles célestes (d'après les images du porteur du projet)
+	{
+		-- Poussin-nuage porté par un petit tourbillon ; modèle de
+		-- tools/blender/build_nimbus_chirp.py.
+		id = "NimbusChirp",
+		displayName = "Nimbus-Chirp",
+		rarity = "Common",
+		zone = "SkyIslands",
+		spawnWeight = 50,
+		behavior = "Wander",
+		walkSpeed = 6,
+		fleeSpeed = 13,
+		detectRadius = 0,
+		hitbox = Vector3.new(4.4, 4.4, 5),
+		rootHeight = 2.2,
+		anim = { style = "Fly", speed = 3.2, amplitude = 0.7 },
+		parts = concat({
+			part("Body", "Block", Vector3.new(2.32, 1.21, 2.45), CFrame.new(0, -0.69, -0.01), Color3.fromHex("cfe4f6")),
+			part("Head", "Block", Vector3.new(2.10, 2.19, 2.46), CFrame.new(0, 0.72, -0.12), Color3.fromHex("f2f2fc")),
+		}, eyes(0.72, -1.35, 0.47, 0.37)),
+		rig = NIMBUS_CHIRP_RIG,
+	},
+	{
+		-- Jeune griffon doré aux plumes bleues, le vent tourne à ses pattes ; modèle de
+		-- tools/blender/build_gale_gryph.py.
+		id = "GaleGryph",
+		displayName = "Gale-Gryph",
+		rarity = "Uncommon",
+		zone = "SkyIslands",
+		spawnWeight = 28,
+		behavior = "Wander",
+		walkSpeed = 7,
+		fleeSpeed = 14,
+		detectRadius = 0,
+		hitbox = Vector3.new(5, 5.6, 7.4),
+		rootHeight = 2.8,
+		anim = { style = "Gallop", speed = 7, amplitude = 0.3 },
+		parts = concat({
+			part("Body", "Block", Vector3.new(1.44, 1.50, 2.82), CFrame.new(0, -0.91, -0.34), Color3.fromHex("e9c572")),
+			part("Head", "Block", Vector3.new(1.77, 2.30, 2.65), CFrame.new(0, 1.09, -1.72), Color3.fromHex("f1eeec")),
+		}, eyes(1.09, -3.05, 0.39, 0.31)),
+		rig = GALE_GRYPH_RIG,
+	},
+	{
+		-- Hibou de nuit étoilé qui porte une lanterne d'éther ; modèle de
+		-- tools/blender/build_aether_owl.py.
+		id = "AetherOwl",
+		displayName = "Aether-Owl",
+		rarity = "Uncommon",
+		zone = "SkyIslands",
+		spawnWeight = 28,
+		behavior = "Wander",
+		walkSpeed = 7,
+		fleeSpeed = 14,
+		detectRadius = 0,
+		hitbox = Vector3.new(4.4, 5.6, 5.4),
+		rootHeight = 2.8,
+		anim = { style = "Fly", speed = 2.8, amplitude = 0.7 },
+		parts = concat({
+			part("Body", "Block", Vector3.new(1.82, 1.73, 2.46), CFrame.new(0, -0.79, 0.45), Color3.fromHex("3a4394")),
+			part("Head", "Block", Vector3.new(2.04, 1.82, 2.12), CFrame.new(0, 1.33, -0.37), Color3.fromHex("cfc9ea")),
+		}, eyes(1.33, -1.43, 0.45, 0.36)),
+		rig = AETHER_OWL_RIG,
+	},
+	{
+		-- Dragon-serpent turquoise à motifs dorés, ses pattes marchent sur des nuages ; modèle de
+		-- tools/blender/build_sky_wyrm.py.
+		id = "SkyWyrm",
+		displayName = "Sky-Wyrm",
+		rarity = "Rare",
+		zone = "SkyIslands",
+		spawnWeight = 13,
+		behavior = "Flee",
+		walkSpeed = 8,
+		fleeSpeed = 18,
+		detectRadius = 24,
+		hitbox = Vector3.new(5, 7.6, 11),
+		rootHeight = 3.8,
+		anim = { style = "Gallop", speed = 6, amplitude = 0.35 },
+		parts = concat({
+			part("Body", "Block", Vector3.new(1.67, 2.40, 4.28), CFrame.new(0, -0.97, 0.50), Color3.fromHex("5fcbd0")),
+			part("Head", "Block", Vector3.new(3.42, 4.54, 3.87), CFrame.new(0, 0.67, -2.54), Color3.fromHex("8adfe0")),
+		}, eyes(0.67, -4.48, 0.76, 0.61)),
+		rig = SKY_WYRM_RIG,
+	},
+	{
+		-- Agneau de nuage, de petites étincelles tournent autour de lui ; modèle de
+		-- tools/blender/build_cloud_lamb.py.
+		id = "CloudLamb",
+		displayName = "Cloud-Lamb",
+		rarity = "Common",
+		zone = "SkyIslands",
+		spawnWeight = 50,
+		behavior = "Wander",
+		walkSpeed = 6,
+		fleeSpeed = 13,
+		detectRadius = 0,
+		hitbox = Vector3.new(4, 4.4, 5.4),
+		rootHeight = 2.2,
+		anim = { style = "Hop", speed = 5, amplitude = 0.5 },
+		parts = concat({
+			part("Body", "Block", Vector3.new(2.65, 2.55, 2.93), CFrame.new(0, -0.25, 0.77), Color3.fromHex("f4f0f4")),
+			part("Head", "Block", Vector3.new(2.08, 1.96, 1.51), CFrame.new(0, 0.56, -0.71), Color3.fromHex("e8d8e0")),
+		}, eyes(0.81, -1.52, 0.57, 0.47)),
+		rig = CLOUD_LAMB_RIG,
+	},
+	{
+		-- Colombe blanche aux longues plumes de soleil, une auréole au-dessus de la tête ; modèle de
+		-- tools/blender/build_sunbeam_dove.py.
+		id = "SunbeamDove",
+		displayName = "Sunbeam-Dove",
+		rarity = "Uncommon",
+		zone = "SkyIslands",
+		spawnWeight = 28,
+		behavior = "Wander",
+		walkSpeed = 7,
+		fleeSpeed = 14,
+		detectRadius = 0,
+		hitbox = Vector3.new(5, 5, 5),
+		rootHeight = 2.5,
+		anim = { style = "Fly", speed = 3.4, amplitude = 0.9 },
+		parts = concat({
+			part("Body", "Block", Vector3.new(1.7, 2.2, 2.6), CFrame.new(0, -0.7, 0), Color3.fromHex("f7f3ef")),
+			part("Head", "Block", Vector3.new(1.3, 1.3, 1.3), CFrame.new(0, 0.8, -1), Color3.fromHex("fffdfa")),
+			part("WingL", "Block", Vector3.new(2, 0.3, 1.6), CFrame.new(-1.7, 0.4, 0.4), Color3.fromHex("f8c866")),
+			part("WingR", "Block", Vector3.new(2, 0.3, 1.6), CFrame.new(1.7, 0.4, 0.4), Color3.fromHex("f8c866")),
+		}, eyes(0.9, -1.7, 0.4, 0.35)),
+		rig = SUNBEAM_DOVE_RIG,
+	},
+	{
+		-- Pégase d'orage, ailes de plumes zébrées d'éclairs d'or ; modèle de
+		-- tools/blender/build_tempest_pegasus.py.
+		id = "TempestPegasus",
+		displayName = "Tempest-Pegasus",
+		rarity = "Epic",
+		zone = "SkyIslands",
+		spawnWeight = 6,
+		behavior = "Flee",
+		walkSpeed = 8,
+		fleeSpeed = 18,
+		detectRadius = 26,
+		hitbox = Vector3.new(6, 9, 11),
+		rootHeight = 4.5,
+		anim = { style = "Gallop", speed = 8, amplitude = 0.45 },
+		parts = concat({
+			part("Body", "Block", Vector3.new(1.67, 3.35, 4.60), CFrame.new(0, 0.21, -0.09), Color3.fromHex("5a6a8c")),
+			part("Head", "Block", Vector3.new(1.12, 2.05, 2.76), CFrame.new(0, 2.01, -2.77), Color3.fromHex("7c8cb0")),
+		}, eyes(2.27, -4.20, 0.31, 0.25)),
+		rig = TEMPEST_PEGASUS_RIG,
+	},
+	{
+		-- Lion de marbre blanc veiné d'or, crinière sculptée ; modèle de
+		-- tools/blender/build_marble_lion.py.
+		id = "MarbleLion",
+		displayName = "Marble-Lion",
+		rarity = "Legendary",
+		zone = "SkyIslands",
+		spawnWeight = 2.5,
+		behavior = "Flee",
+		walkSpeed = 7,
+		fleeSpeed = 16,
+		detectRadius = 28,
+		hitbox = Vector3.new(6, 8.4, 11.6),
+		rootHeight = 4.2,
+		anim = { style = "Gallop", speed = 7, amplitude = 0.35 },
+		parts = concat({
+			part("Body", "Block", Vector3.new(4.31, 2.57, 5.68), CFrame.new(0, -0.24, 0.24), Color3.fromHex("efe8dc")),
+			part("Head", "Block", Vector3.new(4.68, 4.51, 4.81), CFrame.new(0, 1.22, -1.27), Color3.fromHex("d8b050")),
+		}, eyes(1.78, -3.73, 1.29, 1.05)),
+		rig = MARBLE_LION_RIG,
+	},
+	{
+		-- Séraphin à quatre ailes de ciel étoilé, halo et constellation en orbite ; modèle de
+		-- tools/blender/build_constellation_seraph.py.
+		id = "ConstellationSeraph",
+		displayName = "Constellation-Seraph",
+		rarity = "Mythic",
+		zone = "SkyIslands",
+		spawnWeight = 1,
+		behavior = "Blink",
+		walkSpeed = 6,
+		fleeSpeed = 14,
+		detectRadius = 30,
+		hitbox = Vector3.new(8, 11.4, 5),
+		rootHeight = 5.7,
+		anim = { style = "Fly", speed = 2.2, amplitude = 1.2 },
+		parts = concat({
+			part("Body", "Block", Vector3.new(2.62, 3.00, 1.50), CFrame.new(0, -0.55, 0.00), Color3.fromHex("28305c")),
+			part("Head", "Block", Vector3.new(1.50, 1.87, 1.50), CFrame.new(0, 2.26, 0.00), Color3.fromHex("f0e0b0")),
+		}, eyes(2.49, -0.80, 0.41, 0.34)),
+		rig = CONSTELLATION_SERAPH_RIG,
+	},
+	{
+		-- Secret : dragon-galaxie (~23 studs de haut, 31 de long), une galaxie sous la gorge, des comètes en orbite ; modèle de
+		-- tools/blender/build_galaxy_dragon.py.
+		id = "GalaxyDragon",
+		displayName = "Galaxy-Dragon",
+		rarity = "Secret",
+		zone = "SkyIslands",
+		spawnWeight = 0.05,
+		behavior = "Blink",
+		walkSpeed = 5,
+		fleeSpeed = 13,
+		detectRadius = 36,
+		hitbox = Vector3.new(17, 23.5, 31),
+		rootHeight = 11.75,
+		anim = { style = "Gallop", speed = 4, amplitude = 0.4 },
+		parts = concat({
+			part("Body", "Block", Vector3.new(5.28, 9.96, 16.16), CFrame.new(0, -5.52, 1.44), Color3.fromHex("241c50")),
+			part("Head", "Block", Vector3.new(13.33, 8.11, 8.60), CFrame.new(0, 6.59, -6.58), Color3.fromHex("5a3a90")),
+		}, eyes(7.61, -10.93, 3.67, 3.00)),
+		rig = GALAXY_DRAGON_RIG,
 	},
 }
 

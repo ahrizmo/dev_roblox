@@ -32,7 +32,14 @@ local SHAPES: { [MonsterConfig.PartShape]: Enum.PartType } = {
 
 local MonsterBuilder = {}
 
-local function addJoint(root: BasePart, part: BasePart, offset: CFrame, role: string, pivot: Vector3?, chain: number?)
+local function addJoint(
+	root: BasePart,
+	part: BasePart,
+	offset: CFrame,
+	role: string,
+	pivot: Vector3?,
+	chain: number?
+): Motor6D
 	local motor = Instance.new("Motor6D")
 	motor.Name = part.Name
 	motor.Part0 = root
@@ -46,6 +53,7 @@ local function addJoint(root: BasePart, part: BasePart, offset: CFrame, role: st
 		motor:SetAttribute("Chain", chain) -- rang dans une queue articulée : voir PartDef.chain
 	end
 	motor.Parent = root
+	return motor
 end
 
 local function addLight(part: BasePart, color: Color3)
@@ -174,6 +182,10 @@ local function applyScale(model: Model, root: BasePart, scale: number)
 		if typeof(jointPivot) == "Vector3" then
 			motor:SetAttribute("Pivot", jointPivot * scale)
 		end
+		local followPivot = motor:GetAttribute("FollowPivot")
+		if typeof(followPivot) == "Vector3" then
+			motor:SetAttribute("FollowPivot", followPivot * scale)
+		end
 	end
 end
 
@@ -194,6 +206,9 @@ function MonsterBuilder.build(
 ): Model
 	local model = Instance.new("Model")
 	model.Name = def.displayName
+	-- Streaming : le monstre arrive chez le client d'un seul bloc, à son approche. Sinon le Model vide est envoyé dès
+	-- la connexion et ses pièces bien plus tard : l'animation cessait de les attendre et le monstre restait figé.
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	model:SetAttribute(Constants.TARGET_ATTRIBUTES.MONSTER_ID, def.id)
 	model:SetAttribute(Constants.TARGET_ATTRIBUTES.DISPLAY_NAME, def.displayName)
 	model:SetAttribute(Constants.TARGET_ATTRIBUTES.RARITY, def.rarity)

@@ -105,7 +105,7 @@ function MonsterMeshBuilder.build(
 	def: MonsterConfig.MonsterDef,
 	root: BasePart,
 	parent: Instance,
-	addJoint: (BasePart, BasePart, CFrame, string, Vector3?, number?) -> (),
+	addJoint: (BasePart, BasePart, CFrame, string, Vector3?, number?) -> Motor6D,
 	prepareVisual: (BasePart) -> ()
 ): number?
 	local meshes = MonsterMeshData[def.id]
@@ -120,6 +120,8 @@ function MonsterMeshBuilder.build(
 	end
 	local pivotFrom = rig.pivotFrom or {}
 	local chain = rig.chain or {}
+	local axes = rig.axes or {}
+	local follow = rig.follow or {}
 
 	for _, data in meshes do
 		local part = newPart(data)
@@ -139,7 +141,18 @@ function MonsterMeshBuilder.build(
 		part.Parent = parent
 		local from = pivotFrom[data.group]
 		local pivot = (if from then groupPivots[from] or data.pivot else data.pivot) - shift
-		addJoint(root, part, offset, rig.roles[data.group] or "body", pivot, chain[data.group])
+		local motor = addJoint(root, part, offset, rig.roles[data.group] or "body", pivot, chain[data.group])
+		-- Roue et groupe porté par un autre : lus par MonsterVisualsController (voir VoxelRig)
+		local axis = axes[data.group]
+		if axis then
+			motor:SetAttribute("Axis", axis)
+		end
+		local carrier = follow[data.group]
+		local carrierPivot = carrier and groupPivots[carrier]
+		if carrier and carrierPivot then
+			motor:SetAttribute("FollowRole", rig.roles[carrier])
+			motor:SetAttribute("FollowPivot", carrierPivot - shift)
+		end
 	end
 	return #meshes
 end

@@ -515,6 +515,7 @@ local function stepLane(lane: Lane, player: Player, dt: number)
 	for _, enemy in fireDefenders(lane, dt) do
 		table.insert(killed, enemy)
 	end
+	EnemyRuntime.detonate(lane, killed)
 	EnemyRuntime.sweep(lane)
 	for _, enemy in killed do
 		mode.onKill(lane, player, enemy)

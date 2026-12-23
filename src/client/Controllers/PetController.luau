@@ -13,16 +13,26 @@ local GachaPanel = require(script.Parent.Parent.UI.GachaPanel)
 local MenuController = require(script.Parent.MenuController)
 local MountController = require(script.Parent.MountController)
 local MountsPanel = require(script.Parent.Parent.UI.MountsPanel)
+local PetAnimator = require(script.Parent.Parent.Effects.PetAnimator)
 local PetConfig = require(ReplicatedStorage.Shared.Config.PetConfig)
 local PetsPanel = require(script.Parent.Parent.UI.PetsPanel)
+local QualityManager = require(script.Parent.Parent.Effects.QualityManager)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local SoundPlayer = require(script.Parent.Parent.Effects.SoundPlayer)
 local Theme = require(script.Parent.Parent.UI.Theme)
 local Window = require(script.Parent.Parent.UI.Window)
 
 local MENU_ID = "pets"
+local RETRY_DELAY = 1 -- secondes entre deux essais tant que le vrai modèle n'est pas arrivé
+local GROUND_RANGE = 14 -- hauteur sous le joueur où un familier marcheur cherche le sol
 
-type Follower = { petId: string, model: Model, position: Vector3? }
+type Follower = {
+	petId: string,
+	model: Model,
+	position: Vector3?,
+	animator: PetAnimator.Animator?, -- nil : cube provisoire
+	baseHeight: number, -- du pivot du modèle à ses pieds
+}
 
 local PetController = {}
 
@@ -30,12 +40,15 @@ local state: PetsPanel.PetState = { owned = {}, equipped = "" }
 local followers: { [Player]: Follower } = {}
 local folder: Folder
 local showMounts = false -- onglet affiché
+local nextRetry = 0
+local groundParams = RaycastParams.new()
+groundParams.RespectCanCollide = true
 
 function PetController.getOwned(): { [string]: boolean }
 	return state.owned
 end
 
--- Cube de couleur avec deux yeux, en attendant un vrai modèle dans ReplicatedStorage.PetModels
+-- Cube de couleur avec deux yeux, en attendant le vrai modèle (ou s'il n'existe pas encore : Solarion)
 local function placeholder(pet: PetConfig.PetDef): { CompanionModel.Block }
 	local eyes = Color3.fromRGB(30, 30, 45)
 	return {
@@ -66,12 +79,34 @@ local function syncFollower(player: Player)
 	end
 	removeFollower(player)
 	if pet then
+		local model = CompanionModel.build(PetConfig.MODELS_FOLDER, pet.id, placeholder(pet))
+		local animator = PetAnimator.new(model)
+		local base = model:GetAttribute(PetAnimator.BASE_HEIGHT)
 		followers[player] = {
 			petId = pet.id,
-			model = CompanionModel.build(PetConfig.MODELS_FOLDER, pet.id, placeholder(pet)),
+			model = model,
 			position = nil,
+			animator = animator,
+			baseHeight = if typeof(base) == "number" then base else 0.65,
 		}
 	end
+end
+
+-- Le serveur publie les modèles quelques secondes après le démarrage : remplacer alors les cubes provisoires.
+local function upgradePlaceholders()
+	for player, follower in table.clone(followers) do
+		if follower.animator == nil and CompanionModel.isReady(PetConfig.MODELS_FOLDER, follower.petId) then
+			removeFollower(player)
+			syncFollower(player)
+		end
+	end
+end
+
+-- Hauteur du sol sous un point (marcheurs), ou celle des pieds du joueur s'il n'y a rien dessous.
+local function groundY(point: Vector3, character: Model, feetY: number): number
+	groundParams.FilterDescendantsInstances = { character }
+	local hit = Workspace:Raycast(point, Vector3.new(0, -GROUND_RANGE, 0), groundParams)
+	return if hit then hit.Position.Y else feetY
 end
 
 local function step(dt: number)
@@ -81,12 +116,19 @@ local function step(dt: number)
 	end
 	local offset = PetConfig.FOLLOW_OFFSET
 	local alpha = 1 - math.exp(-PetConfig.FOLLOW_SPEED * dt)
-	local bob = math.sin(os.clock() * PetConfig.BOB_SPEED) * PetConfig.BOB_HEIGHT
+	local now = os.clock()
+	if now >= nextRetry then
+		nextRetry = now + RETRY_DELAY
+		upgradePlaceholders()
+	end
+	local flyingBob = math.sin(now * PetConfig.BOB_SPEED) * PetConfig.BOB_HEIGHT
+	local animationDistance = QualityManager.getAnimationDistance()
 	for player, follower in followers do
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		if
-			root == nil
+			character == nil
+			or root == nil
 			or not root:IsA("BasePart")
 			or (root.Position - camera.CFrame.Position).Magnitude > PetConfig.VIEW_DISTANCE
 		then
@@ -95,6 +137,13 @@ local function step(dt: number)
 			continue
 		end
 		local goal = root.CFrame:PointToWorldSpace(Vector3.new(offset[1], offset[2], offset[3]))
+		local walks = PetConfig.PETS[follower.petId].motion == "Walk"
+		if walks then
+			local humanoid = character:FindFirstChildOfClass("Humanoid")
+			local hip = if humanoid and humanoid.RigType == Enum.HumanoidRigType.R15 then humanoid.HipHeight else 2
+			local feetY = root.Position.Y - root.Size.Y / 2 - hip
+			goal = Vector3.new(goal.X, groundY(goal, character, feetY) + follower.baseHeight, goal.Z)
+		end
 		local previous = follower.position
 		local position = if previous and (goal - previous).Magnitude < PetConfig.SNAP_DISTANCE
 			then previous:Lerp(goal, alpha)
@@ -102,8 +151,19 @@ local function step(dt: number)
 		follower.position = position
 		local look = root.CFrame.LookVector
 		local flat = Vector3.new(look.X, 0, look.Z)
+		local animator = follower.animator
+		local moved = if previous then Vector3.new(position.X - previous.X, 0, position.Z - previous.Z).Magnitude else 0
+		if animator then
+			animator:advance(dt, moved)
+		end
+		local bob = if walks then (if animator then animator:hop() else 0) else flyingBob
 		local at = position + Vector3.new(0, bob, 0)
-		follower.model:PivotTo(if flat.Magnitude > 0.01 then CFrame.lookAt(at, at + flat) else CFrame.new(at))
+		local cframe = if flat.Magnitude > 0.01 then CFrame.lookAt(at, at + flat) else CFrame.new(at)
+		if animator and (root.Position - camera.CFrame.Position).Magnitude <= animationDistance then
+			animator:pose(cframe, now)
+		else
+			follower.model:PivotTo(cframe)
+		end
 		if follower.model.Parent ~= folder then
 			follower.model.Parent = folder
 		end

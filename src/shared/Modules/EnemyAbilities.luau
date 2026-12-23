@@ -18,6 +18,7 @@ export type Unit = {
 	progress: number,
 	alive: boolean,
 	abilityLeft: number,
+	blocks: number, -- coups que le bouclier peut encore encaisser (Block)
 }
 
 local EnemyAbilities = {}
@@ -44,11 +45,86 @@ function EnemyAbilities.isTargetable(unit: Unit): boolean
 	return unit.alive and EnemyAbilities.activeKind(unit) ~= "Phase"
 end
 
-function EnemyAbilities.speed(unit: Unit): number
-	if EnemyAbilities.activeKind(unit) == "Rush" then
-		return unit.spec.speed * (EnemyAbilities.of(unit.spec) :: EnemyAbility).amount
+-- Rage en cours (Frenzy) : l'ennemi est passé sous son seuil de PV
+function EnemyAbilities.isFrenzied(unit: Unit): boolean
+	local ability = EnemyAbilities.of(unit.spec)
+	return ability ~= nil and ability.kind == "Frenzy" and unit.hp < unit.maxHp * (ability.threshold or 0)
+end
+
+-- Ennemis qui accélèrent les autres en ce moment (Haste, ou Rally en cours) : à calculer une fois par pas
+function EnemyAbilities.hasteSources(units: { Unit }): { Unit }
+	local list = {}
+	for _, unit in units do
+		if unit.alive then
+			local ability = EnemyAbilities.of(unit.spec)
+			if ability and (ability.kind == "Haste" or (ability.kind == "Rally" and unit.abilityLeft > 0)) then
+				table.insert(list, unit)
+			end
+		end
 	end
-	return unit.spec.speed
+	return list
+end
+
+-- Vitesse : ruée ou rage + meilleure accélération d'un autre ennemi proche (jamais cumulées entre elles, jamais un boss)
+function EnemyAbilities.speed(unit: Unit, sources: { Unit }?): number
+	local speed = unit.spec.speed
+	if EnemyAbilities.activeKind(unit) == "Rush" or EnemyAbilities.isFrenzied(unit) then
+		speed *= (EnemyAbilities.of(unit.spec) :: EnemyAbility).amount
+	end
+	local haste = 0
+	if sources and not unit.spec.boss then
+		for _, source in sources do
+			local ability = EnemyAbilities.of(source.spec) :: EnemyAbility
+			if source ~= unit and math.abs(source.progress - unit.progress) <= (ability.radius or 0) then
+				haste = math.max(haste, ability.haste or 0)
+			end
+		end
+	end
+	return speed * (1 + haste)
+end
+
+-- Coups que le bouclier d'un nouvel ennemi peut encaisser (0 = pas de bouclier)
+function EnemyAbilities.shieldHits(spec: EnemySpec): number
+	local ability = EnemyAbilities.of(spec)
+	return if ability and ability.kind == "Block" then ability.count else 0
+end
+
+-- Un coup touche l'ennemi : part des dégâts qui passe, le bouclier s'use d'un cran
+function EnemyAbilities.blockHit(unit: Unit): number
+	if unit.blocks <= 0 then
+		return 1
+	end
+	unit.blocks -= 1
+	return 1 - (EnemyAbilities.of(unit.spec) :: EnemyAbility).amount
+end
+
+-- Explosions (Explode) des ennemis de `killed` : blessent les ennemis proches, jamais les boss. Ceux qui en meurent sont
+-- ajoutés à `killed` et explosent à leur tour. Renvoie vrai si un ennemi a été blessé.
+function EnemyAbilities.detonate(killed: { Unit }, units: { Unit }): boolean
+	local hurt = false
+	local index = 1
+	while index <= #killed do
+		local bomb = killed[index]
+		index += 1
+		local ability = EnemyAbilities.of(bomb.spec)
+		if ability and ability.kind == "Explode" then
+			for _, unit in units do
+				if
+					unit.alive
+					and not unit.spec.boss
+					and math.abs(unit.progress - bomb.progress) <= (ability.radius or 0)
+				then
+					unit.hp -= bomb.maxHp * ability.amount
+					hurt = true
+					if unit.hp <= 0 then
+						unit.alive = false
+						table.insert(killed, unit)
+					end
+				end
+			end
+		end
+	end
+	return hurt
 end
 
 -- Résistance : armure de base + Armor en cours + meilleur Rempart d'un autre ennemi proche (jamais cumulés entre eux)
@@ -127,7 +203,7 @@ function EnemyAbilities.courtier(king: Unit, ability: EnemyAbility): EnemySpec
 	return offspring(king.spec, ability.minion or "Normal", king.maxHp * ability.amount, 1)
 end
 
--- Sbire d'un Summon à la vague `wave`
+-- Sbire d'un Summon ou d'un Rally à la vague `wave`
 function EnemyAbilities.minion(ability: EnemyAbility, wave: number): EnemySpec
 	local spec = BattleDifficulty.enemy(ability.minion or "Normal", wave)
 	spec.hp = math.max(1, math.floor(spec.hp * ability.amount + 0.5))

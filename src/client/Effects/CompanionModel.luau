@@ -23,12 +23,23 @@ local function fromBlocks(blocks: { Block }): Model
 	return model
 end
 
+-- Vrai si le modèle publié par le serveur est entièrement arrivé (attribut PartCount : nombre de pièces attendu).
+function CompanionModel.isReady(folderName: string, id: string): boolean
+	local models = ReplicatedStorage:FindFirstChild(folderName)
+	local source = models and models:FindFirstChild(id)
+	if source == nil or not source:IsA("Model") or source.PrimaryPart == nil then
+		return false
+	end
+	local expected = source:GetAttribute("PartCount")
+	return typeof(expected) ~= "number" or #source:GetChildren() >= expected
+end
+
 function CompanionModel.build(folderName: string, id: string, placeholder: { Block }): Model
 	local models = ReplicatedStorage:FindFirstChild(folderName)
 	local source = models and models:FindFirstChild(id)
 	local model = if source
 			and source:IsA("Model")
-			and source.PrimaryPart
+			and CompanionModel.isReady(folderName, id)
 		then source:Clone()
 		else fromBlocks(placeholder)
 	model.Name = id

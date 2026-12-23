@@ -1,10 +1,13 @@
 --!nocheck
--- Ouverture de la Campagne (vagues 1 à 15, slimes) : PV restants de la base par composition et par vague.
---   lune run tools/sim/opening_sim
+-- Époques de la Campagne (slimes 1 à 14, gobelins 15 à 30) : PV restants de la base par composition et par vague.
+--   lune run tools/sim/opening_sim [première vague] [dernière vague]   (1 à 18 par défaut)
 -- S'appuie sur src/shared/Modules/BattleSim.luau (mêmes règles que le serveur). Graine fixe : résultats reproductibles.
 
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
+local process = require("@lune/process")
+
+local FIRST, LAST = tonumber(process.args[1]) or 1, tonumber(process.args[2]) or 18
 
 local cache = {}
 local function loadModule(path: string)
@@ -52,13 +55,16 @@ local LINEUPS = {
 	{ "C + PC + R niv. 3", { "Rare", "Uncommon", "Common" }, 3 },
 	{ "C + PC + R + E niv. 3", { "Epic", "Rare", "Uncommon", "Common" }, 3 },
 	{ "C à L niv. 3", { "Legendary", "Epic", "Rare", "Uncommon", "Common" }, 3 },
+	{ "C à L niv. 5", { "Legendary", "Epic", "Rare", "Uncommon", "Common" }, 5 },
+	{ "Forêt complète niv. 3", { "Secret", "Mythic", "Legendary", "Epic", "Rare", "Uncommon", "Common" }, 3 },
+	{ "Forêt complète niv. 5", { "Secret", "Mythic", "Legendary", "Epic", "Rare", "Uncommon", "Common" }, 5 },
 }
 
 print("PV restants de la base (sur 20) après chaque vague ; -- = défaite (médiane de 9 graines)")
 for _, entry in LINEUPS do
 	local defenders = BattleSim.defendersFor(entry[2], entry[3])
 	local cells = {}
-	for wave = 1, 18 do
+	for wave = FIRST, LAST do
 		local results = {}
 		for seed = 1, 9 do
 			local result = BattleSim.campaignWave(defenders, wave, makeRng(1000 * seed + wave))

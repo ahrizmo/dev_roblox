@@ -11,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 
 local BaseService = require(script.Parent.BaseService)
 local BattleService = require(script.Parent.BattleService)
+local Constants = require(ReplicatedStorage.Shared.Constants)
 local CurrencyService = require(script.Parent.CurrencyService)
 local DataService = require(script.Parent.DataService)
 local GachaService = require(script.Parent.GachaService)
@@ -18,6 +19,7 @@ local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
 local MonsterService = require(script.Parent.MonsterService)
 local MutationLogic = require(ReplicatedStorage.Shared.Modules.MutationLogic)
 local MutationService = require(script.Parent.MutationService)
+local PetConfig = require(ReplicatedStorage.Shared.Config.PetConfig)
 local PremiumGachaService = require(script.Parent.PremiumGachaService)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local SecurityService = require(script.Parent.SecurityService)
@@ -130,6 +132,9 @@ local ACTIONS: { [string]: (Player) -> () } = {
 	Coins = function(player)
 		CurrencyService.add(player, 1000, "Test Studio")
 	end,
+	ManyCoins = function(player)
+		CurrencyService.add(player, 100_000, "Test Studio")
+	end,
 	Stars = function(player)
 		local data = DataService.get(player)
 		if data then
@@ -155,11 +160,11 @@ local ACTIONS: { [string]: (Player) -> () } = {
 			BattleService.refresh(player)
 		end
 	end,
-	-- Vague de Campagne à jouer : la suivante (appliquée au prochain lancement ; après la 16, retour à la 1)
+	-- Vague de Campagne à jouer : la suivante (appliquée au prochain lancement ; après la 31, retour à la 1)
 	NextWave = function(player)
 		local data = DataService.get(player)
 		if data then
-			data.campaign.wave = if data.campaign.wave >= 16 then 1 else data.campaign.wave + 1
+			data.campaign.wave = if data.campaign.wave >= 31 then 1 else data.campaign.wave + 1
 			DataService.markDirty(player)
 			BattleService.refresh(player)
 		end
@@ -213,6 +218,12 @@ local ACTIONS: { [string]: (Player) -> () } = {
 			DataService.markDirty(player)
 			BaseService.refresh(player)
 		end
+	end,
+	-- Montre le familier suivant derrière le joueur : simple aperçu, rien n'est donné ni sauvegardé
+	NextPet = function(player)
+		local current = player:GetAttribute(Constants.ATTRIBUTES.EQUIPPED_PET)
+		local index = table.find(PetConfig.PET_ORDER, if typeof(current) == "string" then current else "") or 0
+		player:SetAttribute(Constants.ATTRIBUTES.EQUIPPED_PET, PetConfig.PET_ORDER[index + 1] or "")
 	end,
 	-- Toutes les mutations des espèces déjà capturées
 	Mutations = MutationService.debugGrantAll,

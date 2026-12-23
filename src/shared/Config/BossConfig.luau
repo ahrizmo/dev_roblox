@@ -167,7 +167,7 @@ local FAMILIES: { BossFamily } = {
 	},
 }
 
--- Boss des 15 premières vagues de la Campagne (CampaignConfig.OPENING) : grands slimes, puis le Roi à partir de la
+-- Boss des 14 premières vagues de la Campagne (CampaignConfig.ERAS) : grands slimes, puis le Roi à partir de la
 -- vague 10. Hors de FAMILIES : ils n'entrent pas dans la rotation des autres vagues ni du mode Infini.
 local SLIMES: { BossFamily } = {
 	{
@@ -296,8 +296,139 @@ local SLIMES: { BossFamily } = {
 	},
 }
 
+-- Boss des vagues 15 à 30 de la Campagne (CampaignConfig.ERAS) : champions gobelins et leur Chef de guerre.
+-- Hors de FAMILIES, comme les slimes.
+local GOBLINS: { BossFamily } = {
+	{
+		id = "ChiefScout",
+		displayName = "Grand Éclaireur gobelin",
+		color = { 92, 150, 54 },
+		size = 7.4,
+		hpMult = 1.05,
+		speedMult = 1,
+		coinMult = 1,
+		bonusFragments = 0,
+		model = "GoblinScout",
+		ability = {
+			kind = "Summon",
+			every = 8,
+			duration = 0,
+			amount = 0.6,
+			count = 2,
+			minion = "GoblinScout",
+			text = "Cor d'alerte : appelle des éclaireurs en renfort",
+		},
+		parts = {},
+	},
+	{
+		id = "ChiefRunner",
+		displayName = "Grand Coureur gobelin",
+		color = { 181, 48, 50 },
+		size = 7,
+		hpMult = 1,
+		speedMult = 0.95,
+		coinMult = 1,
+		bonusFragments = 0,
+		model = "GoblinRunner",
+		ability = {
+			kind = "Frenzy",
+			every = 0,
+			duration = 0,
+			amount = 1.35,
+			count = 0,
+			threshold = 0.5,
+			text = "Sauve-qui-peut : à la moitié de sa vie, il se met à foncer",
+		},
+		parts = {},
+	},
+	{
+		id = "ChiefBrute",
+		displayName = "Grande Brute gobeline",
+		color = { 116, 116, 124 },
+		size = 8.4,
+		hpMult = 1.1,
+		speedMult = 0.8,
+		coinMult = 1,
+		bonusFragments = 1,
+		model = "GoblinBrute",
+		ability = {
+			kind = "Block",
+			every = 0,
+			duration = 0,
+			amount = 0.6,
+			count = 40,
+			text = "Pavois : encaisse les 40 premiers coups, puis son bouclier se brise",
+		},
+		parts = {},
+	},
+	{
+		id = "ChiefBomber",
+		displayName = "Grand Bombardier gobelin",
+		color = { 255, 154, 40 },
+		size = 7.6,
+		hpMult = 1.1,
+		speedMult = 0.9,
+		coinMult = 1,
+		bonusFragments = 1,
+		model = "GoblinBomber",
+		ability = {
+			kind = "Summon",
+			every = 9,
+			duration = 0,
+			amount = 0.5,
+			count = 1,
+			minion = "GoblinBomber",
+			text = "Mèche courte : envoie des bombardiers devant lui",
+		},
+		parts = {},
+	},
+	{
+		id = "ChiefShaman",
+		displayName = "Grand Chaman gobelin",
+		color = { 180, 92, 255 },
+		size = 7.6,
+		hpMult = 1,
+		speedMult = 0.9,
+		coinMult = 1.1,
+		bonusFragments = 1,
+		model = "GoblinShaman",
+		ability = {
+			kind = "Phase",
+			every = 7,
+			duration = 2,
+			amount = 0,
+			count = 0,
+			text = "Forme d'esprit : intouchable par moments",
+		},
+		parts = {},
+	},
+	{
+		id = "GoblinWarChief",
+		displayName = "Chef de guerre gobelin",
+		color = { 142, 32, 40 },
+		size = 10,
+		hpMult = 1.35,
+		speedMult = 0.85,
+		coinMult = 1.2,
+		bonusFragments = 2,
+		model = "GoblinWarChief",
+		ability = {
+			kind = "Rally",
+			every = 9,
+			duration = 4,
+			amount = 0.5,
+			count = 2,
+			minion = "GoblinScout",
+			radius = 20,
+			haste = 0.4,
+			text = "Appel aux armes : appelle des éclaireurs et fait charger sa troupe",
+		},
+		parts = {},
+	},
+}
+
 local byId: { [string]: BossFamily } = {}
-for _, list in { FAMILIES, SLIMES } do
+for _, list in { FAMILIES, SLIMES, GOBLINS } do
 	for _, family in list do
 		byId[family.id] = family
 		table.freeze(family.ability)
@@ -309,6 +440,7 @@ end
 local BossConfig = {
 	FAMILIES = table.freeze(FAMILIES),
 	SLIMES = table.freeze(SLIMES),
+	GOBLINS = table.freeze(GOBLINS),
 }
 
 function BossConfig.get(id: string): BossFamily?

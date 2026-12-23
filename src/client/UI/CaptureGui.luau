@@ -24,6 +24,8 @@ local CaptureGui = {}
 type Elements = {
 	gui: ScreenGui,
 	panel: Frame,
+	panelSize: UISizeConstraint,
+	gauge: Frame,
 	panelScale: UIScale,
 	panelStroke: UIStroke,
 	nameLabel: TextLabel,
@@ -44,6 +46,7 @@ type Elements = {
 	bannerScale: UIScale,
 	bannerStroke: UIStroke,
 	tutorial: TextLabel,
+	tutorialSize: UISizeConstraint,
 }
 
 local elements: Elements? = nil
@@ -265,6 +268,8 @@ function CaptureGui.mount(playerGui: PlayerGui)
 	elements = {
 		gui = gui,
 		panel = panel,
+		panelSize = sizeConstraint,
+		gauge = gauge,
 		panelScale = panelScale,
 		panelStroke = panelStroke,
 		nameLabel = nameLabel,
@@ -285,7 +290,32 @@ function CaptureGui.mount(playerGui: PlayerGui)
 		bannerScale = bannerScale,
 		bannerStroke = bannerStroke,
 		tutorial = tutorial,
+		tutorialSize = tutorialConstraint,
 	}
+end
+
+-- Panneau réduit (nom, temps, jauge) au bord de l'écran, pour laisser voir la scène de capture. L'en-tête des QTE et le
+-- tutoriel donnent alors la consigne ; la rareté reste lisible sur le contour.
+function CaptureGui.setCompact(compact: boolean)
+	local e = elements
+	if e == nil then
+		return
+	end
+	local height = if compact then 62 else 124
+	e.panel.Position = UDim2.new(0.5, 0, 1, if compact then -14 else -70)
+	e.panel.Size = UDim2.new(if compact then 0.26 else 0.42, 0, 0, height)
+	e.panelSize.MinSize = Vector2.new(if compact then 230 else 280, height)
+	e.panelSize.MaxSize = Vector2.new(if compact then 340 else 520, height)
+	e.gauge.Position = UDim2.fromOffset(0, if compact then 26 else 48)
+	e.gauge.Size = UDim2.new(1, 0, 0, if compact then 16 else 22)
+	e.nameLabel.Size = UDim2.new(0.65, 0, 0, if compact then 20 else 24)
+	e.timerLabel.Size = UDim2.new(0.35, 0, 0, if compact then 20 else 22)
+	e.rarityLabel.Visible = not compact
+	e.streakLabel.Visible = not compact
+	e.hintLabel.Visible = not compact
+	e.tutorial.Position = UDim2.new(0.5, 0, 1, if compact then -90 else -210)
+	e.tutorial.Size = UDim2.new(if compact then 0.4 else 0.5, 0, 0, if compact then 40 else 56)
+	e.tutorialSize.MinSize = Vector2.new(280, if compact then 40 else 56)
 end
 
 function CaptureGui.getTouchButton(): TextButton?

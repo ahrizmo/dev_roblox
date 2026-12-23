@@ -127,7 +127,7 @@ local ZONES: { [string]: ZoneDef } = {
 		order = 2,
 		unlock = { cost = 1500, requiredWave = 15 },
 		coinMultiplier = 2.5,
-		collectionReward = 3000,
+		collectionReward = 3750,
 		-- Nouvelle map : 4 lieux (docs/desert-plan.md). Le tombeau secret reste à brancher.
 		world = {
 			folder = "AncientDesert",
@@ -162,7 +162,50 @@ local ZONES: { [string]: ZoneDef } = {
 			rocks = 12,
 		},
 	},
-	-- Monstres pas encore créés : MonsterConfig avec zone = "Volcano" suffit, les 4 lieux se peuplent alors seuls.
+	FrozenMountains = {
+		id = "FrozenMountains",
+		displayName = "Montagnes glacées",
+		center = Vector3.new(-175, 0.2, -100), -- ancienne map seulement (comme `size`)
+		size = Vector2.new(130, 120),
+		maxMonsters = 7,
+		spawnInterval = 3,
+		minSpawnDistance = 18,
+		order = 3,
+		unlock = { cost = 15000, requiredWave = 20 },
+		coinMultiplier = 5,
+		collectionReward = 7500,
+		world = {
+			folder = "FrozenMountains",
+			areas = {
+				{ id = "Camp", displayName = "Camp du treuil", tier = "Beginner" },
+				{ id = "Caverns", displayName = "Terrasse des cavernes", tier = "Intermediate" },
+				{
+					id = "Crevasse",
+					displayName = "Bois de givre",
+					tier = "Advanced",
+					unlock = { requiredWave = 23 },
+				},
+				{
+					id = "Summit",
+					displayName = "Sommet du grand treuil",
+					tier = "Landmark",
+					unlock = { requiredWave = 28 },
+				},
+			},
+			secrets = {
+				{ id = "FrozenHeart", displayName = "Cœur du glacier", reward = 2500 },
+			},
+			parkour = { reward = 750 }, -- glace glissante, difficulté ★★★
+		},
+		decor = {
+			style = "Industrial", -- ancienne map seulement
+			seed = 31,
+			groundColor = Color3.fromRGB(226, 238, 248),
+			trees = 8,
+			mushrooms = 8,
+			rocks = 12,
+		},
+	},
 	Volcano = {
 		id = "Volcano",
 		displayName = "Volcan maudit",
@@ -171,10 +214,10 @@ local ZONES: { [string]: ZoneDef } = {
 		maxMonsters = 7,
 		spawnInterval = 3,
 		minSpawnDistance = 18,
-		order = 4, -- 3 = Montagnes glacées, à venir
-		unlock = { cost = 12000, requiredWave = 25 },
-		coinMultiplier = 6,
-		collectionReward = 9000,
+		order = 4,
+		unlock = { cost = 40000, requiredWave = 25 },
+		coinMultiplier = 10,
+		collectionReward = 15000,
 		world = {
 			folder = "CursedVolcano",
 			areas = {
@@ -195,14 +238,102 @@ local ZONES: { [string]: ZoneDef } = {
 			},
 			secrets = {
 				-- Salle creusée derrière la grande coulée, au bout des colonnes à l'ouest du Trône
-				{ id = "ForgottenForge", displayName = "Forge oubliée", reward = 3000 },
+				{ id = "ForgottenForge", displayName = "Forge oubliée", reward = 5000 },
 			},
-			parkour = { reward = 900 }, -- geysers et lave, difficulté ★★★★★
+			parkour = { reward = 1500 }, -- geysers et lave, difficulté ★★★★★
 		},
 		decor = {
 			style = "Industrial", -- ancienne map seulement
 			seed = 66,
 			groundColor = Color3.fromRGB(90, 80, 80),
+			trees = 8,
+			mushrooms = 8,
+			rocks = 12,
+		},
+	},
+	SkyIslands = {
+		id = "SkyIslands",
+		displayName = "Îles célestes",
+		center = Vector3.new(-175, 0.2, -100), -- ancienne map seulement (comme `size`)
+		size = Vector2.new(130, 120),
+		maxMonsters = 7,
+		spawnInterval = 3,
+		minSpawnDistance = 18,
+		order = 5,
+		unlock = { cost = 100000, requiredWave = 35 },
+		coinMultiplier = 20,
+		collectionReward = 30000,
+		world = {
+			folder = "SkyIslands",
+			areas = {
+				{ id = "Plaza", displayName = "Parvis des nuages", tier = "Beginner" },
+				{ id = "Gardens", displayName = "Jardins d'or", tier = "Intermediate" },
+				{
+					id = "Rotundas",
+					displayName = "Rotondes du vent",
+					tier = "Advanced",
+					unlock = { requiredWave = 38 },
+				},
+				{
+					id = "Temple",
+					displayName = "Temple du Soleil",
+					tier = "Landmark",
+					unlock = { requiredWave = 42 },
+				},
+			},
+			secrets = {
+				{ id = "HiddenObservatory", displayName = "Observatoire oublié", reward = 10000 },
+			},
+			parkour = { reward = 3000 }, -- nuages mobiles et vent, difficulté ★★★★
+		},
+		decor = {
+			style = "Industrial", -- ancienne map seulement
+			seed = 51,
+			groundColor = Color3.fromRGB(150, 190, 96),
+			trees = 8,
+			mushrooms = 8,
+			rocks = 12,
+		},
+	},
+	MysteryDimension = {
+		id = "MysteryDimension",
+		displayName = "Dimension mystérieuse",
+		center = Vector3.new(-175, 0.2, -100), -- ancienne map seulement (comme `size`)
+		size = Vector2.new(130, 120),
+		maxMonsters = 7,
+		spawnInterval = 3,
+		minSpawnDistance = 18,
+		order = 6,
+		unlock = { cost = 250000, requiredWave = 45 },
+		coinMultiplier = 40,
+		collectionReward = 60000,
+		world = {
+			folder = "ForgottenDimension",
+			areas = {
+				{ id = "Runes", displayName = "Esplanade des runes", tier = "Beginner" },
+				{ id = "Monoliths", displayName = "Champ des monolithes", tier = "Intermediate" },
+				{
+					id = "Pyramids",
+					displayName = "Pyramides inversées",
+					tier = "Advanced",
+					unlock = { requiredWave = 48 },
+				},
+				{
+					id = "Mirror",
+					displayName = "Parvis du Miroir",
+					tier = "Landmark",
+					unlock = { requiredWave = 52 },
+				},
+			},
+			secrets = {
+				{ id = "DreamVault", displayName = "Chambre du premier rêve", reward = 20000 },
+			},
+			parkour = { reward = 6000 }, -- dalles qui disparaissent, difficulté ★★★★★★
+		},
+		decor = {
+			style = "Industrial", -- ancienne map seulement
+			seed = 61,
+			groundColor = Color3.fromRGB(60, 44, 84),
 			trees = 8,
 			mushrooms = 8,
 			rocks = 12,
@@ -247,6 +378,22 @@ end
 function ZoneConfig.getCoinMultiplier(id: unknown): number
 	local zone = if typeof(id) == "string" then ZONES[id] else nil
 	return if zone then zone.coinMultiplier else 1
+end
+
+-- Échelle des primes sans zone (missions, paliers d'événement) : multiplicateur du monde le plus avancé débloqué.
+-- Même calcul pour le serveur (versement) et l'interface (affichage).
+function ZoneConfig.getRewardScale(unlockedZones: { [string]: boolean }): number
+	local scale = 1
+	for id, zone in ZONES do
+		if unlockedZones[id] == true then
+			scale = math.max(scale, zone.coinMultiplier)
+		end
+	end
+	return scale
+end
+
+function ZoneConfig.scaleReward(coins: number, unlockedZones: { [string]: boolean }): number
+	return math.floor(coins * ZoneConfig.getRewardScale(unlockedZones) + 0.5)
 end
 
 return table.freeze(ZoneConfig)

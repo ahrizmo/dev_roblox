@@ -6,7 +6,7 @@
 
 export type EventTier = {
 	goal: number, -- captures comptées nécessaires
-	coins: number,
+	coins: number, -- dans la Forêt (× ZoneConfig.getRewardScale : monde le plus avancé débloqué)
 	fragments: number,
 }
 

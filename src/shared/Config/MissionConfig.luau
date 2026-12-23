@@ -12,7 +12,7 @@ export type MissionDef = {
 	target: number,
 	minRarity: string?, -- CaptureRarity : rareté minimale du monstre capturé
 	text: string, -- texte affiché (le nombre est dans le texte)
-	reward: number, -- pièces
+	reward: number, -- pièces dans la Forêt (× ZoneConfig.getRewardScale : monde le plus avancé débloqué)
 }
 
 local function mission(
@@ -36,24 +36,24 @@ local function mission(
 end
 
 local MISSIONS: { MissionDef } = {
-	mission("Capture5", "capture", "Capture", 5, "Capturer 5 monstres", 150),
-	mission("Capture15", "capture", "Capture", 15, "Capturer 15 monstres", 400),
+	mission("Capture5", "capture", "Capture", 5, "Capturer 5 monstres", 100),
+	mission("Capture15", "capture", "Capture", 15, "Capturer 15 monstres", 250),
 	mission(
 		"CaptureUncommon3",
 		"rarity",
 		"CaptureRarity",
 		3,
 		"Capturer 3 monstres Peu communs ou mieux",
-		250,
+		150,
 		"Uncommon"
 	),
-	mission("CaptureRare2", "rarity", "CaptureRarity", 2, "Capturer 2 monstres Rares ou mieux", 400, "Rare"),
-	mission("CaptureEpic1", "rarity", "CaptureRarity", 1, "Capturer 1 monstre Épique ou mieux", 600, "Epic"),
-	mission("Streak3", "streak", "Streak", 3, "Atteindre une série de 3 captures", 200),
-	mission("Streak6", "streak", "Streak", 6, "Atteindre une série de 6 captures", 450),
-	mission("Pull3", "pull", "Pull", 3, "Faire 3 invocations", 200),
-	mission("Wave3", "wave", "Wave", 3, "Repousser 3 vagues au champ de bataille", 300),
-	mission("Upgrade1", "upgrade", "Upgrade", 1, "Améliorer un grappin", 250),
+	mission("CaptureRare2", "rarity", "CaptureRarity", 2, "Capturer 2 monstres Rares ou mieux", 250, "Rare"),
+	mission("CaptureEpic1", "rarity", "CaptureRarity", 1, "Capturer 1 monstre Épique ou mieux", 400, "Epic"),
+	mission("Streak3", "streak", "Streak", 3, "Atteindre une série de 3 captures", 150),
+	mission("Streak6", "streak", "Streak", 6, "Atteindre une série de 6 captures", 300),
+	mission("Pull1", "pull", "Pull", 1, "Faire une invocation", 100),
+	mission("Wave3", "wave", "Wave", 3, "Repousser 3 vagues au champ de bataille", 200),
+	mission("Upgrade1", "upgrade", "Upgrade", 1, "Améliorer un grappin", 150),
 }
 
 local BY_ID: { [string]: MissionDef } = {}
@@ -65,8 +65,8 @@ end
 local MissionConfig = {
 	DAILY_COUNT = 3,
 	RESET_PERIOD = 86400, -- un jour : les missions changent à minuit UTC
-	-- Bonus quand les DAILY_COUNT missions du jour sont réclamées
-	BONUS_COINS = 500,
+	-- Bonus quand les DAILY_COUNT missions du jour sont réclamées (pièces × même échelle que les missions)
+	BONUS_COINS = 350,
 	BONUS_FRAGMENTS = 10,
 	MISSIONS = table.freeze(MISSIONS),
 	BY_ID = table.freeze(BY_ID),

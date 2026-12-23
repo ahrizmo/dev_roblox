@@ -1,11 +1,13 @@
 --!strict
 -- EnemyModelBuilder : assemble les ennemis en modèle voxel (EnemyModelConfig) du champ de bataille.
 -- Root invisible et ancré (déplacé par EnemyRuntime) -> Motor6D « BodyJoint » -> corps -> autres pièces soudées.
--- Le client anime tout l'ennemi avec ce seul joint (EnemyVisualsController). Un gabarit par modèle et par taille est
+-- Membres articulés (gobelins) : la première pièce de chaque membre est reliée au corps par un Motor6D « Joint_<membre> »,
+-- les suivantes lui sont soudées. Le client anime ces joints (EnemyVisualsController). Un gabarit par modèle et par taille est
 -- gardé en mémoire puis cloné : une apparition ne reconstruit rien.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Constants = require(ReplicatedStorage.Shared.Constants)
 local EnemyModelConfig = require(ReplicatedStorage.Shared.Config.EnemyModelConfig)
 
 local EnemyModelBuilder = {}
@@ -36,6 +38,8 @@ local function createTemplate(def: EnemyModelConfig.EnemyModel, size: number): M
 	model.PrimaryPart = root
 
 	local body: Part? = nil
+	local bodyOffset = CFrame.identity
+	local leads: { [string]: Part } = {} -- première pièce de chaque membre
 	for index, data in def.parts do
 		local part = newPart(
 			if index == 1 then "Body" else `Voxel{index}`,
@@ -52,13 +56,29 @@ local function createTemplate(def: EnemyModelConfig.EnemyModel, size: number): M
 		end
 		part.CFrame = offset
 		part.Parent = model
-		if body then
+		if data.shield then
+			part:SetAttribute(Constants.SHIELD_PART, true)
+		end
+		local limb = data.limb
+		local pivot = if limb and def.pivots then def.pivots[limb] else nil
+		if body and limb and pivot and leads[limb] == nil then
+			leads[limb] = part
+			local at = CFrame.new(Vector3.new(pivot[1], pivot[2] - 0.5, pivot[3]) * size)
+			local joint = Instance.new("Motor6D")
+			joint.Name = `Joint_{limb}`
+			joint.Part0 = body
+			joint.Part1 = part
+			joint.C0 = bodyOffset:Inverse() * at
+			joint.C1 = offset:Inverse() * at
+			joint.Parent = root
+		elseif body then
 			local weld = Instance.new("WeldConstraint")
-			weld.Part0 = body
+			weld.Part0 = if limb and leads[limb] then leads[limb] else body
 			weld.Part1 = part
 			weld.Parent = part
 		else
 			body = part
+			bodyOffset = offset
 			local joint = Instance.new("Motor6D")
 			joint.Name = "BodyJoint"
 			joint.Part0 = root

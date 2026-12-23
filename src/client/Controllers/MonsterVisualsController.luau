@@ -15,6 +15,7 @@ local Constants = require(ReplicatedStorage.Shared.Constants)
 local EscapeFx = require(script.Parent.Parent.Effects.EscapeFx)
 local MonsterAttackFx = require(script.Parent.Parent.Effects.MonsterAttackFx)
 local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
+local MonsterGait = require(ReplicatedStorage.Shared.Modules.MonsterGait)
 local MutationFx = require(script.Parent.Parent.Effects.MutationFx)
 local MutationLogic = require(ReplicatedStorage.Shared.Modules.MutationLogic)
 local QualityManager = require(script.Parent.Parent.Effects.QualityManager)
@@ -29,6 +30,10 @@ type Joint = {
 	role: string,
 	pivot: Vector3, -- point autour duquel tourne la part pour son rôle (par défaut : son centre)
 	chain: number?, -- rôle tail : rang dans la queue
+	axis: Vector3?, -- rôle wheel : axe unitaire de la roue
+	spin: number, -- rôle wheel : tours relatifs (longueur de l'axe)
+	followRole: string?, -- rôle du groupe qui le porte, et son articulation
+	followPivot: Vector3?,
 	light: PointLight?,
 }
 
@@ -46,8 +51,14 @@ type Pose = {
 	-- Angles accumulés image par image : leur vitesse varie, `t × vitesse` les ferait sauter
 	tailPhase: number,
 	circlePhase: number,
+	haloPhase: number, -- roue verticale (rôle halo)
+	wheelPhase: number, -- roues d'horloge (rôle wheel)
+	size: number, -- hauteur du Root (studs)
 	bookPhase: number,
 	spin: number, -- roulade ou toupie en cours (rad, 0 = droit)
+	gait: string?, -- démarche propre (MonsterGait), nil = style d'animation seul
+	gaitPhase: number,
+	gaitWeight: number, -- 0 (arrêté, accroché) .. 1
 }
 
 type Animated = {
@@ -61,6 +72,10 @@ type Animated = {
 	walking: boolean,
 	tailPhase: number,
 	circlePhase: number,
+	haloPhase: number, -- roue verticale (rôle halo)
+	wheelPhase: number, -- roues d'horloge (rôle wheel)
+	gaitPhase: number,
+	pace: number, -- vitesse lissée (studs / s)
 	bookPhase: number,
 	spin: number,
 	moving: number, -- 0 (immobile) .. 1 (en marche), lissé
@@ -79,6 +94,7 @@ type Animated = {
 
 local REACT_DURATION = 1.2 -- s
 local SPIN_SPEED: { [string]: number } = { Roll = 13, Shell = 16 } -- rad / s
+local WHEEL_REWIND = 2.4 -- rad : retour en arrière des roues d'horloge pendant la réaction
 local MOVE_HOLD = 0.15 -- s sans nouvelle position avant de considérer le monstre arrêté
 local SHELL_DROP = 0.16 -- Toupie-carapace : le corps descend de cette part de sa hauteur, les pattes rentrent d'autant
 -- Tête de hibou : angles successifs (rad) d'une rotation par saccades, une étape toutes les TURN_STEP secondes.
@@ -116,6 +132,11 @@ local function emitBurst(position: Vector3, color: Color3)
 end
 
 local function createNameTag(root: BasePart, def: MonsterConfig.MonsterDef, mutation: string)
+	-- Monstre déchargé par le streaming puis revenu : même instance, avec son ancienne étiquette
+	local previous = root:FindFirstChild("NameTag")
+	if previous then
+		previous:Destroy()
+	end
 	local rarity = RarityConfig.get(def.rarity)
 	local billboard = Instance.new("BillboardGui")
 	billboard.Name = "NameTag"
@@ -197,6 +218,9 @@ local function track(instance: Instance)
 	do
 		task.wait(0.1)
 	end
+	if animated[model] or not model:IsDescendantOf(Workspace) then
+		return -- déjà suivi, ou parti pendant l'attente (le tag le signalera à son retour)
+	end
 
 	local joints: { Joint } = {}
 	for _, child in root:GetChildren() do
@@ -204,6 +228,9 @@ local function track(instance: Instance)
 		if child:IsA("Motor6D") and typeof(role) == "string" then
 			local part = child.Part1
 			local pivot = child:GetAttribute("Pivot")
+			local axis = child:GetAttribute("Axis")
+			local followRole = child:GetAttribute("FollowRole")
+			local followPivot = child:GetAttribute("FollowPivot")
 			table.insert(joints, {
 				motor = child,
 				c0 = child.C0,
@@ -213,6 +240,10 @@ local function track(instance: Instance)
 				chain = if typeof(child:GetAttribute("Chain")) == "number"
 					then child:GetAttribute("Chain") :: number
 					else nil,
+				axis = if typeof(axis) == "Vector3" and axis.Magnitude > 0 then axis.Unit else nil,
+				spin = if typeof(axis) == "Vector3" then axis.Magnitude else 0,
+				followRole = if typeof(followRole) == "string" then followRole else nil,
+				followPivot = if typeof(followPivot) == "Vector3" then followPivot else nil,
 				-- lumière directe ou portée par un Attachment (monstres en maillages)
 				light = if part then part:FindFirstChildWhichIsA("PointLight", true) :: PointLight? else nil,
 			})
@@ -245,6 +276,10 @@ local function track(instance: Instance)
 		walking = false,
 		tailPhase = 0,
 		circlePhase = 0,
+		haloPhase = 0,
+		wheelPhase = 0,
+		gaitPhase = 0,
+		pace = 0,
 		bookPhase = 0,
 		spin = 0,
 		moving = 0,
@@ -332,6 +367,11 @@ local function track(instance: Instance)
 	animated[model] = entry
 end
 
+local function gaitFrame(offset: MonsterGait.Offset, size: number): CFrame
+	return CFrame.new(offset.x * size, offset.y * size, offset.z * size)
+		* CFrame.Angles(offset.pitch, offset.yaw, offset.roll)
+end
+
 -- Posture du corps pendant une fuite spéciale (EscapeConfig.pose). L'avant du modèle regarde vers -Z.
 local function escapeOffset(entry: Animated, pose: Pose): CFrame
 	local e = pose.escaping
@@ -394,6 +434,9 @@ local function bodyOffset(entry: Animated, pose: Pose): CFrame
 	else -- Float
 		base = CFrame.new(0, wave * anim.amplitude, 0) * CFrame.Angles(0, 0, math.sin(t * anim.speed * 0.5) * 0.08)
 	end
+	if pose.gait then
+		base *= gaitFrame(MonsterGait.body(pose.gait, pose.gaitPhase, pose.gaitWeight), pose.size)
+	end
 	-- Accroché : se penche en arrière (loin du joueur) et tremble ; réaction : petit bond (ou charge en Gallop).
 	local h, r = pose.hooked, pose.react
 	local shake = CFrame.new(math.sin(t * 31) * 0.08 * h, 0, 0)
@@ -416,6 +459,11 @@ end
 -- Rotation d'un segment de queue (rang i sur `count`).
 local function tailRotation(i: number, count: number, pose: Pose): CFrame
 	local yaw, pitch = TailMotion.angles(i, count, pose.tailPhase, pose.t, pose)
+	if pose.gait then
+		local gaitYaw, gaitPitch = MonsterGait.tail(pose.gait, i, count, pose.gaitPhase, pose.gaitWeight)
+		yaw += gaitYaw
+		pitch += gaitPitch
+	end
 	return CFrame.Angles(pitch, yaw, 0)
 end
 
@@ -442,7 +490,10 @@ local function roleRotation(role: string, pose: Pose): CFrame
 		return CFrame.Angles(-math.sin(t * 10) * 0.5 * moving, 0, 0)
 	elseif role == "legFL" or role == "legFR" or role == "legBL" or role == "legBR" then
 		local front = role == "legFL" or role == "legFR"
-		local swing = math.sin(t * pose.speed * 0.5 + (LEG_PHASE[role] or 0)) * 0.55 * moving * (1 - h)
+		local swing = math.sin(t * pose.speed * 0.5 + (LEG_PHASE[role] or 0))
+			* (if pose.gait then 0 else 0.55) -- démarche propre : MonsterGait s'en charge
+			* moving
+			* (1 - h)
 		-- accroché : pattes avant plantées devant, arrière en appui ; réaction : la patte avant gauche frappe
 		local brace = (if front then 0.45 else -0.3) * h + math.sin(t * 30) * 0.04 * h
 		local stomp = if role == "legFL" then 0.9 * r else 0
@@ -457,6 +508,24 @@ local function roleRotation(role: string, pose: Pose): CFrame
 		return CFrame.Angles(pitch - 0.4 * r, 0, side * (idle + flail + 1.1 * r))
 	elseif role == "circle" then
 		return CFrame.Angles(0, pose.circlePhase, 0)
+	elseif role == "halo" then -- roue face au joueur : plus lente que `circle`
+		return CFrame.Angles(0, 0, pose.haloPhase)
+	elseif role == "scytheL" or role == "scytheR" then
+		-- faux de mante : garde qui respire ; accroché : fauche à gauche, à droite ; réaction : les deux s'abattent
+		local side = if role == "scytheL" then -1 else 1
+		local idle = math.sin(t * 1.8 + side) * 0.07 + math.sin(t * 6 + side) * 0.08 * moving
+		local slash = math.max(0, math.sin(t * 9 + side * math.pi / 2))
+		local chop = if pose.reactProgress > 0 then math.sin(2 * math.pi * pose.reactProgress) * 0.9 else 0
+		return CFrame.Angles(idle * (1 - h) + (0.5 - 1.2 * slash) * h + chop, side * 0.35 * slash * h, side * 0.15 * r)
+	elseif role == "hoverL" or role == "hoverR" then
+		-- morceau détaché (poing, main, orbe) : flotte en décalé ; accroché : frappe devant ; réaction : se lève et s'abat
+		local side = if role == "hoverL" then -1 else 1
+		local size = pose.size
+		local bob = math.sin(t * 1.9 + side * 0.9) * 0.03 * size
+		local punch = math.max(0, math.sin(t * 10 + side * math.pi / 2)) * h
+		local lift = if pose.reactProgress > 0 then math.sin(2 * math.pi * pose.reactProgress) * 0.16 * size else 0
+		return CFrame.new(side * 0.04 * size * r, bob * (1 - h) + lift, -(0.18 * punch + 0.12 * r) * size)
+			* CFrame.Angles(0, 0, math.sin(t * 1.3 + side) * 0.06)
 	elseif role == "blink" then
 		-- Clignement : les yeux rentrent dans le corps (vers +Z, l'arrière) 0,15 s toutes les 4 s.
 		return if t % 4 < 0.15 then CFrame.new(0, 0, 0.15) else CFrame.identity
@@ -487,6 +556,22 @@ local function shellTuck(entry: Animated, joint: Joint, pose: Pose): CFrame
 	return CFrame.identity
 end
 
+-- Mouvement du groupe qui porte cette part (VoxelRig.follow), identité si elle n'est portée par rien.
+local function carried(joint: Joint, pose: Pose): CFrame
+	local followRole, followPivot = joint.followRole, joint.followPivot
+	if followRole == nil or followPivot == nil then
+		return CFrame.identity
+	end
+	local rotation = roleRotation(followRole, pose)
+	if pose.gait then
+		local step = MonsterGait.role(pose.gait, followRole, pose.gaitPhase, pose.gaitWeight)
+		if step then
+			rotation = gaitFrame(step, pose.size) * rotation
+		end
+	end
+	return around(followPivot, rotation)
+end
+
 local function animate(entry: Animated, now: number, dt: number)
 	local position = entry.root.Position
 	local speed = if dt > 0 then (position - entry.lastPosition).Magnitude / dt else 0
@@ -500,6 +585,9 @@ local function animate(entry: Animated, now: number, dt: number)
 		local travelled = (position - entry.lastPosition).Magnitude
 		local walkSpeed = travelled / math.clamp(now - entry.lastMoveAt, 1 / 60, MOVE_HOLD)
 		entry.walking = walkSpeed > 0.5 and walkSpeed < 60 -- > 60 : téléportation, pas de la marche
+		if entry.walking then
+			entry.pace += (walkSpeed - entry.pace) * math.min(1, dt * 6)
+		end
 		entry.lastMoveAt = now
 	elseif now - entry.lastMoveAt > MOVE_HOLD then
 		entry.walking = false
@@ -510,11 +598,20 @@ local function animate(entry: Animated, now: number, dt: number)
 	local hookedTarget = if entry.model:GetAttribute(Constants.TARGET_ATTRIBUTES.IS_HOOKED) == true then 1 else 0
 	entry.hooked += (hookedTarget - entry.hooked) * math.min(1, dt * 6)
 
+	local gait = entry.def.anim.gait
+	if gait then
+		local advance = MonsterGait.advance(gait, entry.pace, entry.root.Size.Y, dt)
+		entry.gaitPhase = (entry.gaitPhase + advance) % (2 * math.pi)
+	end
+
 	local escapeTarget = if entry.escapeActive then 1 - hookedTarget else 0
 	entry.escaping += (escapeTarget - entry.escaping) * math.min(1, dt * 9)
 
 	entry.tailPhase = (entry.tailPhase + dt * TailMotion.speed(entry.moving)) % (2 * math.pi)
 	entry.circlePhase = (entry.circlePhase + dt * (1.2 + 3 * entry.hooked)) % (2 * math.pi)
+	entry.haloPhase = (entry.haloPhase + dt * (0.4 + 2 * entry.hooked)) % (2 * math.pi)
+	-- Jamais ramenée à 0 : les roues tournent à des vitesses différentes, un modulo les ferait sauter
+	entry.wheelPhase += dt * (0.55 + 5 * entry.hooked)
 	entry.bookPhase = (entry.bookPhase + dt * (0.6 + 2.4 * entry.hooked)) % (2 * math.pi)
 
 	-- Roulade / toupie : une fois la fuite finie, le tour en cours se termine (jamais de retour en arrière brusque).
@@ -543,8 +640,14 @@ local function animate(entry: Animated, now: number, dt: number)
 		climb = entry.climb,
 		tailPhase = entry.tailPhase,
 		circlePhase = entry.circlePhase,
+		haloPhase = entry.haloPhase,
+		wheelPhase = entry.wheelPhase,
 		bookPhase = entry.bookPhase,
+		size = entry.root.Size.Y,
 		spin = entry.spin,
+		gait = gait,
+		gaitPhase = entry.gaitPhase,
+		gaitWeight = entry.moving * (1 - entry.hooked),
 	}
 	local t = pose.t
 	local body = bodyOffset(entry, pose)
@@ -575,6 +678,12 @@ local function animate(entry: Animated, now: number, dt: number)
 			desired = body * CFrame.Angles(0, t * 1.6, 0) * joint.c0 * CFrame.Angles(0, t * 3, 0)
 		elseif role == "tail" and joint.chain then
 			desired = body * (chainFrames[joint.chain] or CFrame.identity) * joint.c0
+		elseif role == "wheel" then
+			-- roue d'horloge : portée par la queue ou par la tête ; réaction : le temps rembobine d'un coup
+			local axis = joint.axis or Vector3.zAxis
+			local carrier = if joint.chain then chainFrames[joint.chain] or CFrame.identity else carried(joint, pose)
+			local angle = (pose.wheelPhase - pose.react * WHEEL_REWIND) * joint.spin
+			desired = body * carrier * around(joint.pivot, CFrame.fromAxisAngle(axis, angle)) * joint.c0
 		elseif role == "pageL" or role == "pageR" then
 			-- grimoire : tourne autour du monstre et s'ouvre / se ferme sur sa reliure (s'affole si accroché)
 			local orbit = CFrame.Angles(0, pose.bookPhase, 0)
@@ -585,7 +694,16 @@ local function animate(entry: Animated, now: number, dt: number)
 			desired = body * orbit * around(joint.pivot, CFrame.Angles(0, side * open, 0)) * joint.c0
 		else
 			-- Rotation du rôle autour de l'articulation (pivot), puis la part à sa place (C0)
-			desired = body * shellTuck(entry, joint, pose) * around(joint.pivot, roleRotation(role, pose)) * joint.c0
+			local rotation = roleRotation(role, pose)
+			local step = if gait then MonsterGait.role(gait, role, pose.gaitPhase, pose.gaitWeight) else nil
+			if step then
+				rotation = gaitFrame(step, pose.size) * rotation
+			end
+			desired = body
+				* shellTuck(entry, joint, pose)
+				* carried(joint, pose)
+				* around(joint.pivot, rotation)
+				* joint.c0
 		end
 		-- Part1 = Part0 * C0 * Transform : on en déduit le Transform qui donne la position voulue.
 		joint.motor.Transform = joint.c0Inverse * desired
@@ -594,6 +712,13 @@ local function animate(entry: Animated, now: number, dt: number)
 			light.Brightness = (1.3 + 0.7 * math.sin(t * 3)) * (1 + 3 * pose.react)
 		end
 	end
+end
+
+-- Monstre animé par la scène de capture (nil = aucun) : ce contrôleur n'y touche plus.
+local stagedModel: Model? = nil
+
+function MonsterVisualsController.setStaged(model: Model?)
+	stagedModel = model
 end
 
 local function onRenderStep(dt: number)
@@ -605,13 +730,15 @@ local function onRenderStep(dt: number)
 	local now = os.clock()
 	local animationDistance = QualityManager.getAnimationDistance()
 	for _, entry in animated do
-		if (entry.root.Position - cameraPosition).Magnitude <= animationDistance then
+		-- Monstre en scène de capture : ses articulations sont écrites par CaptureSceneController
+		local staged = entry.model == stagedModel
+		if not staged and (entry.root.Position - cameraPosition).Magnitude <= animationDistance then
 			animate(entry, now, dt)
 		else
 			entry.lastPosition = entry.root.Position
 			local fx = entry.fx
 			if fx then
-				fx:update(now, 0) -- trop loin : pas de bourrasque figée sur place
+				fx:update(now, 0) -- trop loin ou en scène : pas de bourrasque figée sur place
 			end
 		end
 	end

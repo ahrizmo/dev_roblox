@@ -43,6 +43,7 @@ type SimEnemy = {
 	minionWave: number,
 	abilityTimer: number,
 	abilityLeft: number,
+	blocks: number,
 	status: MutationLogic.Status,
 	court: { SimEnemy }, -- sujets appelés par un roi (Court)
 }
@@ -97,6 +98,7 @@ local function spawn(sim: Sim, spec: BattleDifficulty.EnemySpec, progress: numbe
 		minionWave = minionWave or 1,
 		abilityTimer = 0,
 		abilityLeft = 0,
+		blocks = EnemyAbilities.shieldHits(spec),
 		status = MutationLogic.newStatus(),
 		court = {},
 	}
@@ -146,7 +148,7 @@ local function stepAbility(sim: Sim, enemy: SimEnemy, dt: number)
 		EnemyAbilities.heal(enemy :: any, sim.enemies :: any, ability)
 		return
 	end
-	if ability.kind == "Summon" or ability.kind == "Court" then
+	if ability.kind == "Summon" or ability.kind == "Court" or ability.kind == "Rally" then
 		for i = 1, ability.count do
 			if #sim.enemies >= BattleConfig.MAX_ENEMIES_PER_LANE then
 				break
@@ -173,9 +175,13 @@ local function step(sim: Sim, dt: number): { SimEnemy }
 			stepAbility(sim, enemy, dt)
 		end
 	end
+	local sources = EnemyAbilities.hasteSources(sim.enemies :: any)
 	for i = #sim.enemies, 1, -1 do
 		local enemy = sim.enemies[i]
-		enemy.progress += EnemyAbilities.speed(enemy :: any) * MutationLogic.speedFactor(enemy.status, enemy.spec.boss) * dt
+		enemy.progress += EnemyAbilities.speed(enemy :: any, sources) * MutationLogic.speedFactor(
+			enemy.status,
+			enemy.spec.boss
+		) * dt
 		if enemy.progress >= sim.geometry.length then
 			table.remove(sim.enemies, i)
 			if enemy.spec.boss then
@@ -230,10 +236,11 @@ local function step(sim: Sim, dt: number): { SimEnemy }
 				slot.cooldown = slot.stats.cooldown
 				if enemy.alive then
 					local mutation = slot.stats.mutation or ""
-					local armor = if MutationLogic.ignoresArmor(mutation)
-						then 0
-						else EnemyAbilities.armor(enemy :: any, sim.enemies :: any)
-					local dealt = BattleLogic.applyArmor(slot.stats.damage, armor)
+					local dealt = slot.stats.damage
+					if not MutationLogic.ignoresArmor(mutation) then
+						dealt = BattleLogic.applyArmor(dealt, EnemyAbilities.armor(enemy :: any, sim.enemies :: any))
+							* EnemyAbilities.blockHit(enemy :: any)
+					end
 					enemy.hp -= dealt
 					MutationLogic.applyHit(enemy.status, mutation, dealt)
 					if enemy.hp <= 0 then
@@ -245,6 +252,7 @@ local function step(sim: Sim, dt: number): { SimEnemy }
 			end
 		end
 	end
+	EnemyAbilities.detonate(killed :: any, sim.enemies :: any)
 	for i = #sim.enemies, 1, -1 do
 		if not sim.enemies[i].alive then
 			table.remove(sim.enemies, i)
@@ -343,12 +351,14 @@ end
 
 export type InfiniteResult = { time: number, kills: number, bosses: number, level: number }
 
--- Une partie infinie jusqu'à la défaite (ou `limit` secondes).
+-- Une partie infinie jusqu'à la défaite (ou `limit` secondes). onKill : appelé à chaque élimination, avec le niveau et
+-- le numéro du boss (0 pour un ennemi ordinaire), pour compter les gains.
 function BattleSim.infinite(
 	defenders: { Defender },
 	rng: () -> number,
 	limit: number?,
-	geometry: Geometry?
+	geometry: Geometry?,
+	onKill: ((spec: BattleDifficulty.EnemySpec, level: number, bossRank: number) -> ())?
 ): InfiniteResult
 	local sim = newSim(defenders, geometry)
 	local cap = limit or 3600
@@ -377,6 +387,9 @@ function BattleSim.infinite(
 			if enemy.spec.boss then
 				bosses += 1
 				sim.baseHp = math.min(BattleConfig.BASE_HP, sim.baseHp + InfiniteConfig.BOSS_KILL_HEAL)
+			end
+			if onKill then
+				onKill(enemy.spec, level, if enemy.spec.boss then bosses else 0)
 			end
 		end
 	end

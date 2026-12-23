@@ -15,7 +15,7 @@ local CampaignConfig = {
 	PAUSE_BETWEEN_WAVES = 5, -- secondes entre la victoire sur le boss et la vague suivante (passable)
 	BOSS_DELAY = 2, -- secondes entre le dernier ennemi éliminé et l'arrivée du boss (annonce)
 
-	-- Types d'ennemis après l'ouverture : poids dans la vague, à partir de la vague `from`
+	-- Types d'ennemis hors des époques (ERAS) : poids dans la vague, à partir de la vague `from`
 	KIND_WEIGHTS = table.freeze({
 		table.freeze({ kind = "Normal", weight = 60, from = 1 }),
 		table.freeze({ kind = "Fast", weight = 15, from = 3 }),
@@ -24,24 +24,52 @@ local CampaignConfig = {
 		table.freeze({ kind = "Elite", weight = 3, from = 12 }),
 	}),
 
-	-- Ouverture : les vagues 1 à LAST_WAVE n'ont que des slimes (types et boss ci-dessous, à partir de la vague `from`).
-	-- Un nouveau slime toutes les deux vagues ; son grand frère est le boss ; le Roi des slimes règne dès la vague 10.
-	OPENING = table.freeze({
-		LAST_WAVE = 15,
-		KIND_WEIGHTS = table.freeze({
-			table.freeze({ kind = "RedSlime", weight = 50, from = 1 }),
-			table.freeze({ kind = "YellowSlime", weight = 18, from = 3 }),
-			table.freeze({ kind = "BlueSlime", weight = 13, from = 5 }),
-			table.freeze({ kind = "GreenSlime", weight = 12, from = 7 }),
-			table.freeze({ kind = "PurpleSlime", weight = 9, from = 9 }),
+	-- Époques : de la vague `first` à la vague `last`, les ennemis et les boss viennent d'une seule famille (types et boss
+	-- ci-dessous, à partir de la vague `from`). Un nouveau type toutes les deux vagues ; après la dernière époque : types
+	-- habituels (KIND_WEIGHTS) et rotation des boss (BossConfig.FAMILIES).
+	ERAS = table.freeze({
+		-- Slimes : le grand frère de chaque type est le boss ; le Roi des slimes règne dès la vague 10
+		table.freeze({
+			id = "Slimes",
+			first = 1,
+			last = 14,
+			KIND_WEIGHTS = table.freeze({
+				table.freeze({ kind = "RedSlime", weight = 50, from = 1 }),
+				table.freeze({ kind = "YellowSlime", weight = 18, from = 3 }),
+				table.freeze({ kind = "BlueSlime", weight = 13, from = 5 }),
+				table.freeze({ kind = "GreenSlime", weight = 12, from = 7 }),
+				table.freeze({ kind = "PurpleSlime", weight = 9, from = 9 }),
+			}),
+			BOSSES = table.freeze({
+				table.freeze({ family = "ChiefRed", from = 1 }),
+				table.freeze({ family = "ChiefYellow", from = 3 }),
+				table.freeze({ family = "ChiefBlue", from = 5 }),
+				table.freeze({ family = "ChiefGreen", from = 7 }),
+				table.freeze({ family = "ChiefPurple", from = 9 }),
+				table.freeze({ family = "TitanSlimeKing", from = 10 }),
+			}),
 		}),
-		BOSSES = table.freeze({
-			table.freeze({ family = "ChiefRed", from = 1 }),
-			table.freeze({ family = "ChiefYellow", from = 3 }),
-			table.freeze({ family = "ChiefBlue", from = 5 }),
-			table.freeze({ family = "ChiefGreen", from = 7 }),
-			table.freeze({ family = "ChiefPurple", from = 9 }),
-			table.freeze({ family = "TitanSlimeKing", from = 10 }),
+		-- Gobelins : le Chef de guerre mène l'invasion (vague 15), envoie ses champions, puis revient pour la fin
+		table.freeze({
+			id = "Goblins",
+			first = 15,
+			last = 30,
+			KIND_WEIGHTS = table.freeze({
+				table.freeze({ kind = "GoblinScout", weight = 48, from = 15 }),
+				table.freeze({ kind = "GoblinRunner", weight = 18, from = 17 }),
+				table.freeze({ kind = "GoblinBrute", weight = 13, from = 19 }),
+				table.freeze({ kind = "GoblinBomber", weight = 12, from = 21 }),
+				table.freeze({ kind = "GoblinShaman", weight = 9, from = 23 }),
+			}),
+			BOSSES = table.freeze({
+				table.freeze({ family = "GoblinWarChief", from = 15 }),
+				table.freeze({ family = "ChiefScout", from = 16 }),
+				table.freeze({ family = "ChiefRunner", from = 17 }),
+				table.freeze({ family = "ChiefBrute", from = 19 }),
+				table.freeze({ family = "ChiefBomber", from = 21 }),
+				table.freeze({ family = "ChiefShaman", from = 23 }),
+				table.freeze({ family = "GoblinWarChief", from = 25 }),
+			}),
 		}),
 	}),
 

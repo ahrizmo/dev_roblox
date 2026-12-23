@@ -2,7 +2,7 @@
 # ids relevés dans Studio après l'upload (mesh_ids.json : un id de mesh par nom de maillage, « _texture » = atlas).
 #   py tools/blender/make_monster_mesh_data.py src/server/World/MonsterMeshData.luau \
 #       assets/monsters/primordial_wyrm/mesh/PrimordialWyrm_mesh.json assets/monsters/primordial_wyrm/mesh/mesh_ids.json [...]
-# (une paire json / ids par monstre). Repère : celui de export_voxel_model.py (sol à Y = 0, avant = -Z) ; les maillages
+# (une paire json / ids par monstre ; familiers : même commande vers src/server/World/PetMeshData.luau). Repère : celui de export_voxel_model.py (sol à Y = 0, avant = -Z) ; les maillages
 # importés gardent ce repère (vérifié dans Studio le 21/12/2026 : aucune rotation).
 import json
 import sys
@@ -16,7 +16,8 @@ def main(out_path, pairs):
     lines = [
         "--!strict",
         "-- GÉNÉRÉ par tools/blender/make_monster_mesh_data.py : ne pas éditer à la main.",
-        "-- Monstres en maillages texturés (tools/blender/export_monster_mesh.py), publiés sur le compte du porteur du",
+        "-- %s en maillages texturés (tools/blender/export_monster_mesh.py), publiés sur le compte du porteur du"
+        % ("Familiers" if "PetMeshData" in out_path else "Monstres"),
         "-- projet. Un maillage par articulation (group = groupe Blender) ; glow = blocs lumineux (Neon, sans texture).",
         "-- Repère : sol à Y = 0, avant = -Z (MonsterMeshBuilder retire rootHeight). lights = points lumineux.",
         "",

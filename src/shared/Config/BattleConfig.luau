@@ -25,6 +25,11 @@ export type DefenderStats = {
 --   Heal   : toutes les `every` s, rend `amount` × leurs PV max aux ennemis (hors boss) à moins de `radius` studs
 --   Court  : toutes les `every` s, appelle `count` `minion` devant lui (`amount` × ses PV max chacun) ; ceux encore en
 --            vie `duration` s plus tard sont absorbés et lui rendent chacun `heal` × ses PV max
+--   Frenzy : vitesse × `amount` dès qu'il a moins de `threshold` × ses PV max
+--   Block  : un bouclier réduit de `amount` les dégâts des `count` premiers coups, puis casse
+--   Explode: à sa mort, inflige `amount` × ses PV max aux ennemis (hors boss) à moins de `radius` studs ; en chaîne possible
+--   Haste  : vitesse + `haste` (part) pour les autres ennemis (hors boss) à moins de `radius` studs (ne se cumule pas)
+--   Rally  : toutes les `every` s, comme Summon, puis comme Haste pendant `duration` s
 export type EnemyAbility = {
 	kind: string,
 	every: number,
@@ -35,6 +40,8 @@ export type EnemyAbility = {
 	minion: string?,
 	radius: number?,
 	heal: number?,
+	threshold: number?,
+	haste: number?,
 }
 
 -- Type d'ennemi : multiplicateurs appliqués aux stats de base de la vague / du niveau
@@ -142,7 +149,7 @@ local BattleConfig = {
 			neon = true,
 		}),
 
-		-- ===== Slimes : ennemis des 15 premières vagues de la Campagne (CampaignConfig.OPENING) =====
+		-- ===== Slimes : ennemis des 14 premières vagues de la Campagne (CampaignConfig.ERAS) =====
 		RedSlime = table.freeze({
 			displayName = "Slime rouge",
 			hpMult = 0.75,
@@ -262,6 +269,99 @@ local BattleConfig = {
 			color = { 50, 190, 170 },
 			neon = false,
 			model = "Courtier",
+		}),
+
+		-- ===== Gobelins : ennemis des vagues 15 à 30 de la Campagne (CampaignConfig.ERAS) =====
+		GoblinScout = table.freeze({
+			displayName = "Gobelin éclaireur",
+			hpMult = 0.95,
+			speedMult = 1,
+			damageMult = 1,
+			armorBonus = 0,
+			size = 4.4,
+			color = { 92, 150, 54 },
+			neon = false,
+			model = "GoblinScout",
+		}),
+		GoblinRunner = table.freeze({
+			displayName = "Gobelin coureur",
+			hpMult = 0.65,
+			speedMult = 1.35,
+			damageMult = 1,
+			armorBonus = 0,
+			size = 4.2,
+			color = { 181, 48, 50 },
+			neon = false,
+			model = "GoblinRunner",
+			ability = table.freeze({
+				kind = "Frenzy",
+				every = 0,
+				duration = 0,
+				amount = 1.5,
+				count = 0,
+				threshold = 0.5,
+				text = "Sauve-qui-peut : blessé, il court encore plus vite",
+			}),
+		}),
+		GoblinBrute = table.freeze({
+			displayName = "Gobelin brute",
+			hpMult = 2,
+			speedMult = 0.7,
+			damageMult = 2,
+			armorBonus = 0.1,
+			size = 5.6,
+			color = { 116, 116, 124 },
+			neon = false,
+			model = "GoblinBrute",
+			ability = table.freeze({
+				kind = "Block",
+				every = 0,
+				duration = 0,
+				amount = 0.7,
+				count = 5,
+				text = "Bouclier : encaisse les 5 premiers coups, puis se brise",
+			}),
+		}),
+		GoblinBomber = table.freeze({
+			displayName = "Gobelin bombardier",
+			hpMult = 1.1,
+			speedMult = 0.95,
+			damageMult = 3,
+			armorBonus = 0,
+			size = 5,
+			color = { 255, 154, 40 },
+			neon = false,
+			model = "GoblinBomber",
+			ability = table.freeze({
+				kind = "Explode",
+				every = 0,
+				duration = 0,
+				amount = 0.6,
+				count = 0,
+				radius = 11,
+				text = "Bombe : explose à sa mort et blesse les gobelins proches ; gros dégâts s'il atteint la base",
+			}),
+		}),
+		GoblinShaman = table.freeze({
+			displayName = "Gobelin chaman",
+			hpMult = 1.25,
+			speedMult = 0.85,
+			damageMult = 1,
+			armorBonus = 0.05,
+			size = 5,
+			color = { 180, 92, 255 },
+			neon = false,
+			model = "GoblinShaman",
+			ability = table.freeze({
+				kind = "Haste",
+				every = 0,
+				duration = 0,
+				amount = 0,
+				count = 0,
+				radius = 14,
+				haste = 0.3,
+				text = "Transe : les gobelins autour de lui avancent plus vite",
+			}),
 		}),
 	} :: { [string]: EnemyKind }),
 

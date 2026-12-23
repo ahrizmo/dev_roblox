@@ -95,7 +95,11 @@ local function onClaim(player: Player)
 	data.event.claimedTiers = index
 	DataService.markDirty(player)
 	if tier.coins > 0 then
-		CurrencyService.add(player, tier.coins, `{event.displayName} : palier {index}`)
+		CurrencyService.add(
+			player,
+			ZoneConfig.scaleReward(tier.coins, data.unlockedZones),
+			`{event.displayName} : palier {index}`
+		)
 	end
 	if tier.fragments > 0 then
 		InventoryService.addFragments(player, tier.fragments)

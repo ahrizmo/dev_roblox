@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
+local PetConfig = require(ReplicatedStorage.Shared.Config.PetConfig)
 local Theme = require(script.Parent.Theme)
 
 local ModelPreview = {}
@@ -249,6 +250,30 @@ end
 
 function ModelPreview.grappleThumb(holder: Instance, grappleId: string, size: number, top: number)
 	thumb(holder, ModelPreview.grapple(holder, grappleId), size, top)
+end
+
+-- Familier : modèle publié par le serveur (PetConfig.MODELS_FOLDER). Renvoie nil tant qu'il n'est pas disponible.
+function ModelPreview.pet(parent: Instance, petId: string): ViewportFrame?
+	local key = `pet:{petId}`
+	local viewport = cache[key]
+	if viewport then
+		viewport.Parent = parent
+		return viewport
+	end
+	local folder = ReplicatedStorage:FindFirstChild(PetConfig.MODELS_FOLDER)
+	local source = folder and folder:FindFirstChild(petId)
+	if source == nil then
+		return nil
+	end
+	local world = Instance.new("WorldModel")
+	local model = Instance.new("Model")
+	copyParts(source, model)
+	model.Parent = world
+	return attach(key, parent, frameModel(world, model, nil, 1.1))
+end
+
+function ModelPreview.petThumb(holder: Instance, petId: string, size: number)
+	thumb(holder, ModelPreview.pet(holder, petId), size, 4)
 end
 
 function ModelPreview.monsterThumb(holder: Instance, monsterId: string, size: number)

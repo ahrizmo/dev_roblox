@@ -2,14 +2,15 @@
 -- Générateur des parcours entre le hub et les mondes (à la place des ponts). Outil de construction, PAS mappé par Rojo.
 -- Lancement dans Studio (mode Edit) via le MCP `execute_luau`, en collant ce fichier dans une fonction :
 --   local Parkour = (function() <contenu de ce fichier> end)()
---   return Parkour.build("EnchantedForest")   -- "AncientDesert" ou "CursedVolcano" ; remplace Worlds/<Id>/Bridge (ou l'ancien Parkour) par le parcours
+--   return Parkour.build("EnchantedForest")   -- "AncientDesert", "CursedVolcano", "FrozenMountains", "SkyIslands", "ForgottenDimension" ; remplace Worlds/<Id>/Bridge (ou l'ancien Parkour) par le parcours
 --   return Parkour.audit("EnchantedForest")   -- sauts possibles en marchant, faces superposées
 -- Le portique (Gate) et le belvédère à mi-chemin de l'ancien pont sont gardés. L'ancien pont doit avoir une copie dans
 -- assets/map-backups/ AVANT le premier lancement (<Id>_HubBridge.rbxm).
 --
 -- Repère d'un parcours : d = distance depuis HubEnd vers l'île, x = décalage à droite, y = hauteur au-dessus du sol du
 -- hub (dessus des pièces). Difficulté = longueur des sauts à plat et taille des appuis (voir COURSES).
--- Lu par le jeu : tag ParkourCheckpoint (ParkourService), tags ParkourBounce, ParkourCrumble, ParkourGeyser et ParkourLava (ParkourController).
+-- Lu par le jeu : tag ParkourCheckpoint (ParkourService), tags ParkourBounce, ParkourCrumble, ParkourGeyser et ParkourLava (ParkourController),
+-- ParkourCloud, ParkourWind et ParkourPhase (Effects/ParkourPlatforms). ParkourIce : la glace garde l'élan.
 
 local CollectionService = game:GetService("CollectionService")
 local Workspace = game:GetService("Workspace")
@@ -27,14 +28,24 @@ type Step = {
 		| "Obsidian"
 		| "Geyser"
 		| "Curtain"
-		| "LavaFloor",
+		| "LavaFloor"
+		| "Snow"
+		| "Ice"
+		| "Icicle"
+		| "Marble"
+		| "Cloud"
+		| "WindBridge"
+		| "Dream"
+		| "Shard"
+		| "Phase",
 	d: number,
 	x: number,
 	y: number,
 	w: number, -- largeur (x)
 	l: number, -- longueur (d)
 	power: number?, -- Geyser : vitesse de lancement (studs/s)
-	offset: number?, -- Geyser, Curtain : décalage du cycle (s)
+	offset: number?, -- Geyser, Curtain, Cloud, WindBridge, Phase : décalage du cycle (s)
+	sway: number?, -- Cloud : amplitude du va-et-vient (studs) ; WindBridge : sens du vent (1 ou -1)
 }
 type Checkpoint = { d: number, x: number, y: number, w: number, l: number, label: string? }
 type Course = {
@@ -55,7 +66,198 @@ local CRUMBLE_RESPAWN = 2.5 -- s avant son retour
 local GEYSER = { period = 3.2, active = 0.8 }
 local CURTAIN = { period = 3, active = 1.3 }
 
+-- Îles célestes : un nuage va et vient en 5 s ; rafales de 1,4 s sur 3,4 (6 studs/s, sur une passerelle de 7)
+local CLOUD_PERIOD = 5
+local WIND = { period = 3.4, active = 1.4, speed = 6 }
+-- Dimension : une dalle manque 1,8 s sur 5 ; deux dalles voisines sont décalées, il y en a toujours une au rendez-vous
+local PHASE = { period = 5, active = 1.8 }
+
+-- Parcours décrit en deux moitiés (avant et après le belvédère) : les écarts entre appuis sont répartis également.
+-- Un appui : { genre, x, y, largeur, longueur, réglages? } ; `cp` = checkpoint. Le premier touche le hub, le dernier l'île.
+type Item = { any }
+local function chain(length: number, first: { Item }, second: { Item }): ({ Step }, { Checkpoint })
+	local steps: { Step }, checkpoints: { Checkpoint } = {}, {}
+	local half = length / 2
+	local count = 0
+	local function place(items: { Item }, from: number, to: number)
+		local total = 0
+		for _, item in items do
+			total += item[5]
+		end
+		local gap = (to - from - total) / #items -- autant d'écarts que d'appuis : un seul bout touche la terre ferme
+		local cursor = if from == 0 then 0 else from + gap
+		for _, item in items do
+			local options = item[6] or {}
+			local step: any =
+				{ kind = item[1], d = cursor + item[5] / 2, x = item[2], y = item[3], w = item[4], l = item[5] }
+			step.offset, step.sway = options.offset, options.sway
+			table.insert(steps, step)
+			if options.cp then
+				local last = to == length and item == items[#items]
+				local ends = from == 0 and item == items[1] or last
+				count += if ends then 0 else 1
+				table.insert(checkpoints, {
+					d = step.d,
+					x = 0,
+					y = step.y,
+					w = if ends then 30 else 26,
+					l = math.min(step.l - 1, 13),
+					label = if ends then nil else tostring(count),
+				})
+			end
+			cursor += item[5] + gap
+		end
+	end
+	place(first, 0, half - 12)
+	count += 1
+	table.insert(checkpoints, { d = half - 6.5, x = 0, y = 0.1, w = 30, l = 9, label = tostring(count) })
+	place(second, half + 12, length)
+	return steps, checkpoints
+end
+
+local START, SAVE, FINISH = { cp = true }, { cp = true }, { cp = true }
+
+local function describe(
+	sign: string,
+	signColor: string,
+	lampColor: string,
+	length: number,
+	first: { Item },
+	second: { Item }
+): Course
+	local steps, checkpoints = chain(length, first, second)
+	return {
+		sign = sign,
+		signD = 11.5,
+		signColor = Color3.fromHex(signColor),
+		lampColor = Color3.fromHex(lampColor),
+		belvedere = { d = length / 2, w = 17, l = 24 },
+		steps = steps,
+		checkpoints = checkpoints,
+	}
+end
+
 local COURSES: { [string]: Course } = {
+	-- ★★★ : glace qui glisse (freiner avant le bord), pics de glace étroits mais adhérents
+	FrozenMountains = describe(
+		"PARCOURS ★★★\nLa glace glisse : freine avant le bord !",
+		"2f5f8c",
+		"8fe6ff",
+		540,
+		{
+			{ "Snow", 0, 0.1, 14, 14, START },
+			{ "Ice", 0, 0.1, 9, 10 },
+			{ "Ice", 3, 1.1, 9, 10 },
+			{ "Icicle", -2, 2.6, 6, 6 },
+			{ "Ice", 1, 3.1, 8, 18 },
+			{ "Icicle", 5, 5.1, 6, 6 },
+			{ "Snow", 0, 6.1, 14, 12, SAVE },
+			{ "Ice", -3, 6.1, 8, 10 },
+			{ "Ice", 3, 6.1, 8, 10 },
+			{ "Ice", -3, 7.1, 8, 10 },
+			{ "Icicle", 1, 9.1, 6, 6 },
+			{ "Snow", 0, 11.1, 14, 12, SAVE },
+			{ "Ice", 0, 10.1, 7, 26 },
+			{ "Icicle", 4, 8.1, 6, 6 },
+			{ "Ice", -1, 5.1, 8, 10 },
+			{ "Ice", 2, 2.1, 9, 12 },
+		},
+		{
+			{ "Ice", 0, 0.1, 9, 10 },
+			{ "Icicle", 4, 2.1, 6, 6 },
+			{ "Ice", 0, 3.1, 7, 22 },
+			{ "Icicle", -4, 5.1, 6, 6 },
+			{ "Icicle", 1, 7.1, 6, 6 },
+			{ "Snow", 0, 9.1, 14, 12, SAVE },
+			{ "Ice", 3, 9.1, 7, 10 },
+			{ "Ice", -3, 10.1, 7, 10 },
+			{ "Ice", 3, 11.1, 7, 10 },
+			{ "Icicle", -1, 13.1, 6, 6 },
+			{ "Snow", 0, 14.1, 14, 12, SAVE },
+			{ "Ice", 0, 13.1, 6, 26 },
+			{ "Icicle", 4, 10.1, 6, 6 },
+			{ "Ice", 0, 7.1, 7, 12 },
+			{ "Icicle", -4, 4.1, 6, 6 },
+			{ "Snow", 0, 0.1, 14, 14, FINISH },
+		}
+	),
+	-- ★★★★ : nuages qui vont et viennent, passerelles de marbre balayées par le vent
+	SkyIslands = describe("PARCOURS ★★★★\nLes nuages bougent, le vent pousse !", "b8862f", "ffe08a", 540, {
+		{ "Marble", 0, 0.1, 14, 14, START },
+		{ "Cloud", 0, 0.1, 10, 12, { sway = 5, offset = 0 } },
+		{ "Cloud", 0, 2.1, 10, 12, { sway = 5, offset = 2.5 } },
+		{ "Cloud", 0, 4.1, 10, 12, { sway = 6, offset = 0 } },
+		{ "Marble", 0, 5.1, 14, 11, SAVE },
+		{ "WindBridge", 0, 5.1, 7, 26, { sway = 1, offset = 0 } },
+		{ "Cloud", 0, 7.1, 9, 11, { sway = 6, offset = 1.2 } },
+		{ "Cloud", 0, 9.1, 9, 11, { sway = 6, offset = 3.7 } },
+		{ "Marble", 0, 11.1, 14, 11, SAVE },
+		{ "WindBridge", 0, 10.1, 7, 26, { sway = -1, offset = 1.7 } },
+		{ "Cloud", 0, 8.1, 9, 11, { sway = 7, offset = 0 } },
+		{ "Cloud", 0, 5.1, 9, 11, { sway = 7, offset = 2.5 } },
+		{ "Cloud", 0, 2.1, 10, 12, { sway = 5, offset = 0 } },
+	}, {
+		{ "Cloud", 0, 1.1, 9, 9, { sway = 6, offset = 0 } },
+		{ "Cloud", 0, 3.1, 9, 9, { sway = 7, offset = 2.5 } },
+		{ "WindBridge", 0, 4.1, 6, 26, { sway = 1, offset = 0.8 } },
+		{ "Marble", 0, 5.1, 14, 11, SAVE },
+		{ "Cloud", 0, 7.1, 8, 8, { sway = 6, offset = 0 } },
+		{ "Cloud", 0, 9.1, 8, 8, { sway = 6, offset = 1.7 } },
+		{ "Cloud", 0, 11.1, 8, 8, { sway = 6, offset = 3.4 } },
+		{ "Marble", 0, 13.1, 14, 11, SAVE },
+		{ "WindBridge", 0, 12.1, 6, 26, { sway = -1, offset = 0 } },
+		{ "WindBridge", 0, 10.1, 6, 26, { sway = 1, offset = 1.7 } },
+		{ "Cloud", 0, 7.1, 9, 9, { sway = 7, offset = 0 } },
+		{ "Cloud", 0, 3.6, 9, 9, { sway = 7, offset = 2.5 } },
+		{ "Marble", 0, 0.1, 14, 14, FINISH },
+	}),
+	-- ★★★★★★ : dalles qui disparaissent et reviennent, éclats étroits
+	ForgottenDimension = describe(
+		"PARCOURS ★★★★★★\nLes dalles s'effacent : saute au bon moment !",
+		"5a2f7c",
+		"ff8af0",
+		570,
+		{
+			{ "Dream", 0, 0.1, 14, 14, START },
+			{ "Phase", 0, 0.1, 8, 10, { offset = 0 } },
+			{ "Phase", 3, 1.6, 8, 10, { offset = 2.5 } },
+			{ "Shard", -2, 3.1, 6, 6 },
+			{ "Phase", 2, 4.6, 8, 10, { offset = 0 } },
+			{ "Phase", -2, 6.1, 8, 10, { offset = 2.5 } },
+			{ "Dream", 0, 7.6, 14, 11, SAVE },
+			{ "Phase", -4, 8.1, 7, 9, { offset = 0 } },
+			{ "Phase", 2, 9.6, 7, 9, { offset = 3.75 } },
+			{ "Phase", -3, 11.1, 7, 9, { offset = 2.5 } },
+			{ "Phase", 3, 12.6, 7, 9, { offset = 1.25 } },
+			{ "Shard", 0, 14.1, 6, 6 },
+			{ "Dream", 0, 15.6, 14, 11, SAVE },
+			{ "Phase", 3, 13.1, 7, 9, { offset = 0 } },
+			{ "Shard", -2, 11.1, 6, 6 },
+			{ "Phase", 2, 8.1, 7, 9, { offset = 2.5 } },
+			{ "Phase", -2, 5.1, 7, 9, { offset = 0 } },
+			{ "Phase", 0, 2.1, 8, 10, { offset = 2.5 } },
+		},
+		{
+			{ "Phase", 0, 1.1, 7, 9, { offset = 0 } },
+			{ "Phase", 4, 2.6, 7, 9, { offset = 3.75 } },
+			{ "Shard", 0, 4.1, 6, 6 },
+			{ "Phase", -4, 5.6, 7, 9, { offset = 2.5 } },
+			{ "Phase", 0, 7.1, 7, 9, { offset = 0 } },
+			{ "Dream", 0, 8.6, 14, 11, SAVE },
+			{ "Shard", 3, 9.6, 6, 6 },
+			{ "Phase", -2, 11.1, 7, 9, { offset = 0 } },
+			{ "Shard", 2, 12.6, 6, 6 },
+			{ "Phase", -2, 14.1, 7, 9, { offset = 2.5 } },
+			{ "Shard", 2, 15.6, 6, 6 },
+			{ "Dream", 0, 17.1, 14, 11, SAVE },
+			{ "Phase", -3, 15.1, 7, 9, { offset = 0 } },
+			{ "Phase", 3, 12.1, 7, 9, { offset = 3.75 } },
+			{ "Phase", -3, 9.1, 7, 9, { offset = 2.5 } },
+			{ "Phase", 3, 6.1, 7, 9, { offset = 1.25 } },
+			{ "Shard", 0, 3.1, 6, 6 },
+			{ "Dream", 0, 0.1, 14, 14, FINISH },
+		}
+	),
 	-- ★ : sauts de 3 à 4 studs, appuis de 7 ; champignons rebondissants pour monter
 	EnchantedForest = {
 		sign = "PARCOURS ★\nTermine-le pour ouvrir le portail",
@@ -218,6 +420,18 @@ local C = {
 	-- Neon : bien plus sombre que voulu, le Bloom l'éclaircit
 	lava = Color3.fromHex("e0640c"),
 	lavaDark = Color3.fromHex("cc4408"),
+	snow = Color3.fromHex("f1f8ff"),
+	frozenRock = Color3.fromHex("6f8296"),
+	ice = Color3.fromHex("7fd4f2"),
+	iceDeep = Color3.fromHex("3f8fc4"),
+	marble = Color3.fromHex("f6efe2"),
+	marbleShade = Color3.fromHex("d9cbb4"),
+	cloud = Color3.fromHex("ffffff"),
+	cloudShade = Color3.fromHex("ffd9c2"),
+	dream = Color3.fromHex("d8cbe6"),
+	void = Color3.fromHex("2c2140"),
+	voidLight = Color3.fromHex("4a3568"),
+	magenta = Color3.fromHex("b8329e"),
 }
 
 local Parkour = {}
@@ -602,6 +816,183 @@ function builders.LavaFloor(m: Instance, s: Step, at: At, _rng: Random)
 		pool.CastShadow = false
 		hazard(model, pool, "ParkourLava", m, {})
 	end
+end
+
+-- Appui adhérent (checkpoints, départ, arrivée) : neige sur roche, deux lanternes de glace
+function builders.Snow(m: Instance, s: Step, at: At, _rng: Random)
+	part(m, "Top", Vector3.new(s.w, 1.2, s.l), at(s.x, s.y - 0.6, s.d), C.snow, Enum.Material.Snow)
+	part(m, "Rock", Vector3.new(s.w - 1, 2.6, s.l - 1), at(s.x, s.y - 2.4, s.d), C.frozenRock, Enum.Material.Slate)
+	part(m, "Tip", Vector3.new(s.w * 0.55, 4, s.l * 0.55), at(s.x, s.y - 5.5, s.d), C.iceDeep, Enum.Material.Ice)
+	part(m, "TipLow", Vector3.new(s.w * 0.28, 4, s.l * 0.28), at(s.x, s.y - 9.3, s.d), C.ice, Enum.Material.Ice)
+	for _, side in { -1, 1 } do
+		local x, d = s.x + side * (s.w / 2 - 0.9), s.d - s.l / 2 + 0.9
+		part(m, "Post", Vector3.new(1.2, 3.2, 1.2), at(x, s.y + 1.5, d), C.frozenRock, Enum.Material.Slate)
+		decor(part(m, "Glow", Vector3.new(0.8, 1, 0.8), at(x, s.y + 3.55, d), C.iceDeep, Enum.Material.Neon))
+	end
+end
+
+-- Plaque de glace : presque aucun frottement, bord blanc pour voir où elle s'arrête
+function builders.Ice(m: Instance, s: Step, at: At, _rng: Random)
+	local slab = part(m, "IceSlab", Vector3.new(s.w, 1, s.l), at(s.x, s.y - 0.5, s.d), C.ice, Enum.Material.Ice)
+	slab.CustomPhysicalProperties = PhysicalProperties.new(0.9, 0.02, 0.05, 100, 1)
+	CollectionService:AddTag(slab, "ParkourIce") -- élan gardé par ParkourPlatforms
+	part(m, "Frost", Vector3.new(s.w + 0.5, 0.5, s.l + 0.5), at(s.x, s.y - 0.7, s.d), C.snow, Enum.Material.Snow)
+	part(m, "Under", Vector3.new(s.w - 1.2, 1.8, s.l - 1.2), at(s.x, s.y - 1.95, s.d), C.iceDeep, Enum.Material.Ice)
+	for k = -1, 1 do
+		local drop = 2.4 + (k + 1) % 2 * 1.6
+		local cf = at(s.x + k * s.w * 0.28, s.y - 2.8 - drop / 2, s.d + k * s.l * 0.22)
+		decor(part(m, "Stalactite", Vector3.new(1.3, drop, 1.3), cf, C.ice, Enum.Material.Ice))
+	end
+end
+
+-- Pic de glace coiffé de neige : étroit, mais on y tient
+function builders.Icicle(m: Instance, s: Step, at: At, _rng: Random)
+	part(m, "Top", Vector3.new(s.w, 1, s.l), at(s.x, s.y - 0.5, s.d), C.snow, Enum.Material.Snow)
+	for i, size in { 0.86, 0.62, 0.36 } do
+		local color = if i % 2 == 1 then C.iceDeep else C.ice
+		part(
+			m,
+			"Shaft",
+			Vector3.new(s.w * size, 4, s.l * size),
+			at(s.x, s.y + 0.9 - i * 3.8, s.d),
+			color,
+			Enum.Material.Ice
+		)
+	end
+end
+
+-- Appui sûr des Îles célestes : marbre cerclé d'or, deux vasques
+function builders.Marble(m: Instance, s: Step, at: At, _rng: Random)
+	part(m, "Top", Vector3.new(s.w, 1, s.l), at(s.x, s.y - 0.5, s.d), C.marble, Enum.Material.Marble)
+	part(m, "Trim", Vector3.new(s.w + 0.6, 0.5, s.l + 0.6), at(s.x, s.y - 0.8, s.d), C.gold)
+	part(
+		m,
+		"Rock",
+		Vector3.new(s.w - 1.4, 2.4, s.l - 1.4),
+		at(s.x, s.y - 2.2, s.d),
+		C.marbleShade,
+		Enum.Material.Marble
+	)
+	part(m, "Tip", Vector3.new(s.w * 0.5, 3, s.l * 0.5), at(s.x, s.y - 4.9, s.d), C.rock, Enum.Material.Slate)
+	for _, side in { -1, 1 } do
+		local x, d = s.x + side * (s.w / 2 - 0.9), s.d - s.l / 2 + 0.9
+		part(m, "Column", Vector3.new(1.1, 4, 1.1), at(x, s.y + 1.9, d), C.marble, Enum.Material.Marble)
+		part(m, "Bowl", Vector3.new(1.7, 0.6, 1.7), at(x, s.y + 4.2, d), C.gold)
+	end
+end
+
+-- Nuage mobile (ParkourPlatforms) : cinq blocs, déplacé d'un seul tenant
+function builders.Cloud(m: Instance, s: Step, at: At, _rng: Random)
+	local model = Instance.new("Model")
+	model.Name = "MovingCloud"
+	local slab = part(model, "Puff", Vector3.new(s.w, 1.4, s.l), at(s.x, s.y - 0.7, s.d), C.cloud)
+	for _, puff in { { -0.42, 0.2, 0.5 }, { 0.42, -0.2, 0.5 }, { 0, 0.42, 0.42 }, { 0.05, -0.05, 0.66 } } do
+		local drop = if puff[3] > 0.6 then 1.9 else 1.05
+		decor(
+			part(
+				model,
+				"Puff",
+				Vector3.new(s.w * puff[3], 1.8, s.l * puff[3]),
+				at(s.x + puff[1] * s.w, s.y - drop - 0.05, s.d + puff[2] * s.l),
+				if puff[3] > 0.6 then C.cloudShade else C.cloud
+			)
+		)
+	end
+	model.PrimaryPart = slab
+	model.WorldPivot = slab.CFrame
+	model:SetAttribute("Sway", s.sway or 5)
+	model:SetAttribute("Period", CLOUD_PERIOD)
+	model:SetAttribute("Offset", s.offset or 0)
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	model.Parent = m
+	CollectionService:AddTag(model, "ParkourCloud")
+end
+
+-- Passerelle de marbre dans le vent : le volume pousse vers la droite du parcours (sway = 1) ou la gauche (-1)
+function builders.WindBridge(m: Instance, s: Step, at: At, _rng: Random)
+	part(m, "Deck", Vector3.new(s.w, 1, s.l), at(s.x, s.y - 0.5, s.d), C.marble, Enum.Material.Marble)
+	part(m, "Trim", Vector3.new(s.w + 0.5, 0.4, s.l - 0.6), at(s.x, s.y - 0.75, s.d), C.gold)
+	part(m, "Under", Vector3.new(s.w - 1.4, 1.4, s.l - 2), at(s.x, s.y - 1.7, s.d), C.marbleShade, Enum.Material.Marble)
+	local side = s.sway or 1
+	-- Tête de vent dorée, du côté d'où il souffle : on sait vers où se pencher
+	for _, d in { -0.3, 0.3 } do
+		local x = s.x - side * (s.w / 2 + 4)
+		part(m, "Vane", Vector3.new(1.2, 6, 3), at(x, s.y + 2, s.d + d * s.l), C.gold)
+		decor(part(m, "VaneMouth", Vector3.new(0.5, 3, 1.6), at(x + side * 0.55, s.y + 3, s.d + d * s.l), C.cloud))
+	end
+	local turn = if side > 0 then CFrame.identity else CFrame.Angles(0, math.pi, 0)
+	local gust = decor(part(m, "Wind", Vector3.new(s.w + 6, 12, s.l), at(s.x, s.y + 5.5, s.d) * turn, C.cloud))
+	gust.Transparency = 1
+	gust.CastShadow = false
+	local e = Instance.new("ParticleEmitter")
+	e.Name = "Gusts"
+	e.Enabled = false -- allumé par ParkourPlatforms pendant la rafale
+	e.Color = ColorSequence.new(C.cloud)
+	e.Transparency = NumberSequence.new(0.35, 1)
+	e.Size = NumberSequence.new(0.35, 0.1)
+	e.Lifetime = NumberRange.new(0.4, 0.6)
+	e.Rate = 60
+	e.Speed = NumberRange.new(22, 30)
+	e.EmissionDirection = Enum.NormalId.Right
+	e.SpreadAngle = Vector2.new(4, 4)
+	e.Parent = gust
+	gust:SetAttribute("Speed", WIND.speed)
+	gust:SetAttribute("Period", WIND.period)
+	gust:SetAttribute("Active", WIND.active)
+	gust:SetAttribute("Offset", s.offset or 0)
+	CollectionService:AddTag(gust, "ParkourWind")
+end
+
+-- Appui sûr de la Dimension : pierre pâle, deux lanternes magenta
+function builders.Dream(m: Instance, s: Step, at: At, _rng: Random)
+	part(m, "Top", Vector3.new(s.w, 1, s.l), at(s.x, s.y - 0.5, s.d), C.dream, Enum.Material.Slate)
+	part(m, "Trim", Vector3.new(s.w + 0.6, 0.4, s.l + 0.6), at(s.x, s.y - 0.75, s.d), C.magenta, Enum.Material.Neon)
+	part(m, "Rock", Vector3.new(s.w - 1.4, 3, s.l - 1.4), at(s.x, s.y - 2.5, s.d), C.void, Enum.Material.Slate)
+	part(m, "Tip", Vector3.new(s.w * 0.5, 4, s.l * 0.5), at(s.x, s.y - 6, s.d), C.voidLight, Enum.Material.Slate)
+	for _, side in { -1, 1 } do
+		local x, d = s.x + side * (s.w / 2 - 0.9), s.d - s.l / 2 + 0.9
+		part(m, "Post", Vector3.new(0.9, 3.4, 0.9), at(x, s.y + 1.6, d), C.void, Enum.Material.Slate)
+		decor(part(m, "Glow", Vector3.new(1.2, 1.2, 1.2), at(x, s.y + 3.85, d), C.magenta, Enum.Material.Neon))
+	end
+end
+
+-- Éclat fixe : petit, toujours là
+function builders.Shard(m: Instance, s: Step, at: At, _rng: Random)
+	part(m, "Top", Vector3.new(s.w, 1, s.l), at(s.x, s.y - 0.5, s.d), C.dream, Enum.Material.Slate)
+	part(m, "Core", Vector3.new(s.w - 0.8, 3, s.l - 0.8), at(s.x, s.y - 2.5, s.d), C.voidLight, Enum.Material.Slate)
+	part(m, "Tip", Vector3.new(s.w * 0.45, 3, s.l * 0.45), at(s.x, s.y - 5.4, s.d), C.void, Enum.Material.Slate)
+end
+
+-- Dalle intermittente (ParkourPlatforms) : verre violet cerné de magenta
+function builders.Phase(m: Instance, s: Step, at: At, _rng: Random)
+	local model = Instance.new("Model")
+	model.Name = "PhaseTile"
+	local slab = part(model, "Slab", Vector3.new(s.w, 1, s.l), at(s.x, s.y - 0.5, s.d), C.voidLight)
+	for _, side in { -1, 1 } do
+		local along, across = Vector3.new(0.5, 0.5, s.l + 0.3), Vector3.new(s.w - 0.8, 0.5, 0.5)
+		decor(
+			part(model, "Edge", along, at(s.x + side * (s.w / 2 - 0.1), s.y - 0.18, s.d), C.magenta, Enum.Material.Neon)
+		)
+		decor(
+			part(
+				model,
+				"Edge",
+				across,
+				at(s.x, s.y - 0.18, s.d + side * (s.l / 2 - 0.1)),
+				C.magenta,
+				Enum.Material.Neon
+			)
+		)
+	end
+	decor(part(model, "Eye", Vector3.new(1.8, 0.2, 1.8), at(s.x, s.y - 0.03, s.d), C.magenta, Enum.Material.Neon))
+	model.PrimaryPart = slab
+	model.WorldPivot = slab.CFrame
+	model:SetAttribute("Period", PHASE.period)
+	model:SetAttribute("Active", PHASE.active)
+	model:SetAttribute("Offset", s.offset or 0)
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	model.Parent = m
+	CollectionService:AddTag(model, "ParkourPhase")
 end
 
 local function label(face: Part, text: string)

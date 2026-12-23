@@ -93,6 +93,15 @@ local PYRAMID_SAND = Color3.fromHex("e0b676")
 local PYRAMID_RUNE = Color3.fromHex("35e6bc")
 local PYRAMID_GOLD = Color3.fromHex("ffc23a")
 
+local VOID_PINK = Color3.fromHex("ec78f4")
+local VOID_VIOLET = Color3.fromHex("7440bc")
+local VOID_DARK = Color3.fromHex("2a2438")
+local CLOCK_GOLD = Color3.fromHex("d8a848")
+local SHARD_BLUE = Color3.fromHex("8fb4dc")
+local SHARD_PINK = Color3.fromHex("c078d2")
+local MANTIS_ROSE = Color3.fromHex("d050e8")
+local CIPHER_PALE = Color3.fromHex("dcc0e4")
+
 local PROFILES: { [string]: Profile } = {
 	-- Rugit vers le ciel, puis abat la queue : onde de choc de sève et lianes.
 	PrimordialWyrm = {
@@ -431,6 +440,1369 @@ local PROFILES: { [string]: Profile } = {
 		},
 		gust = { colors = { PYRAMID_SAND, PYRAMID_RUNE }, cubes = 26, size = 1.1, radius = 0.75, height = 1 },
 		shot = { colors = { PYRAMID_GOLD, PYRAMID_RUNE }, size = 1.5, impact = PYRAMID_GOLD, arc = 1.8 },
+	},
+	-- Sa flamme s'embrase et crache des étincelles du vide.
+	VoidLarva = {
+		react = {
+			{
+				at = 0.3,
+				anchor = "head",
+				burst = { color = VOID_PINK, count = 16, speed = 7, size = 0.5 },
+				flash = { color = VOID_PINK, range = 8 },
+				spray = {
+					colors = { VOID_PINK, VOID_VIOLET },
+					count = 8,
+					size = 0.3,
+					up = NumberRange.new(4, 8),
+					out = NumberRange.new(2, 5),
+					forward = 0.4,
+					gravity = 16,
+					duration = 0.7,
+				},
+				sound = "MonsterCast",
+			},
+		},
+		gust = { colors = { VOID_PINK, VOID_VIOLET }, cubes = 10, size = 0.3, radius = 0.8, height = 0.9 },
+		shot = { colors = { VOID_PINK, VOID_VIOLET }, size = 0.5, impact = VOID_PINK, arc = 1.2 },
+	},
+	-- Se hérisse : une volée d'éclats prismatiques part de son dos.
+	ShardChameleon = {
+		react = {
+			{
+				at = 0.35,
+				anchor = "root",
+				burst = { color = SHARD_BLUE, count = 18, speed = 8, size = 0.5 },
+				flash = { color = SHARD_PINK, range = 8 },
+				spray = {
+					colors = { SHARD_BLUE, SHARD_PINK, VOID_VIOLET },
+					count = 12,
+					size = 0.4,
+					up = NumberRange.new(8, 13),
+					out = NumberRange.new(4, 9),
+					gravity = 28,
+					duration = 0.8,
+				},
+				sound = "MonsterCast",
+			},
+		},
+		gust = { colors = { SHARD_BLUE, SHARD_PINK }, cubes = 14, size = 0.35, radius = 0.8, height = 0.9 },
+		shot = { colors = { SHARD_BLUE, SHARD_PINK }, size = 0.6, impact = SHARD_PINK, arc = 0.8 },
+	},
+	-- Lève ses deux poings, puis les abat : la dalle se fend.
+	VoidSentinel = {
+		react = {
+			{
+				at = 0.15,
+				anchor = "root",
+				burst = { color = VOID_PINK, count = 18, speed = 8, size = 0.6 },
+				flash = { color = VOID_PINK, range = 11 },
+			},
+			{
+				at = 0.65,
+				anchor = "front",
+				ground = true,
+				burst = { color = VOID_PINK, count = 22, speed = 10, size = 0.7 },
+				shock = { color = VOID_PINK, radius = 9, cubes = 16, size = 0.7 },
+				spray = {
+					colors = { VOID_DARK, VOID_DARK, VOID_PINK },
+					count = 14,
+					size = 0.6,
+					up = NumberRange.new(8, 14),
+					out = NumberRange.new(4, 9),
+					forward = 0.3,
+					gravity = 30,
+					duration = 0.9,
+				},
+				shake = { force = 0.6, radius = 26 },
+				sound = "MonsterSlam",
+			},
+		},
+		gust = { colors = { VOID_DARK, VOID_PINK }, cubes = 16, size = 0.5, radius = 0.8, height = 0.9 },
+		shot = { colors = { VOID_DARK, VOID_PINK }, size = 0.9, impact = VOID_PINK, arc = 1.5 },
+	},
+	-- Ses deux faux tranchent l'air : une faille s'ouvre devant elle.
+	RiftMantis = {
+		react = {
+			{
+				at = 0.2,
+				anchor = "head",
+				burst = { color = MANTIS_ROSE, count = 20, speed = 9, size = 0.6 },
+				flash = { color = MANTIS_ROSE, range = 12 },
+				sound = "MonsterCast",
+			},
+			{
+				at = 0.6,
+				anchor = "front",
+				ground = true,
+				burst = { color = MANTIS_ROSE, count = 22, speed = 14, size = 0.6 },
+				shock = { color = VOID_VIOLET, radius = 9, cubes = 16, size = 0.6 },
+				spray = {
+					colors = { MANTIS_ROSE, VOID_VIOLET },
+					count = 16,
+					size = 0.45,
+					up = NumberRange.new(4, 9),
+					out = NumberRange.new(9, 16),
+					forward = 0.8,
+					gravity = 14,
+					duration = 0.8,
+				},
+				shake = { force = 0.5, radius = 26 },
+				sound = "MonsterSlam",
+			},
+		},
+		gust = { colors = { MANTIS_ROSE, VOID_VIOLET }, cubes = 18, size = 0.45, radius = 0.8, height = 0.9 },
+		shot = { colors = { MANTIS_ROSE, VOID_VIOLET }, size = 0.9, impact = MANTIS_ROSE, arc = 0.3 },
+	},
+	-- Le monolithe s'illumine, puis ses glyphes jaillissent du sol en cercle.
+	CipherLeviathan = {
+		react = {
+			{
+				at = 0.15,
+				anchor = "head",
+				burst = { color = VOID_PINK, count = 30, speed = 12, size = 0.8 },
+				flash = { color = VOID_PINK, range = 15 },
+				sound = "MonsterRoar",
+			},
+			{
+				at = 0.6,
+				anchor = "root",
+				ground = true,
+				shock = { color = CIPHER_PALE, radius = 13, cubes = 20, size = 0.8 },
+				spray = {
+					colors = { VOID_PINK, CIPHER_PALE },
+					count = 16,
+					size = 0.5,
+					up = NumberRange.new(6, 12),
+					out = NumberRange.new(5, 11),
+					gravity = -3,
+					duration = 1.2,
+				},
+				roots = { color = VOID_PINK, count = 10, radius = 8, height = 4 },
+				shake = { force = 0.6, radius = 30 },
+				sound = "MonsterCast",
+			},
+		},
+		gust = { colors = { VOID_PINK, CIPHER_PALE }, cubes = 20, size = 0.5, radius = 0.8, height = 1 },
+		shot = { colors = { VOID_PINK, CIPHER_PALE }, size = 1.1, impact = VOID_PINK, arc = 1.6 },
+	},
+	-- Sa supernova éclate, puis ses quatre mains écrasent le sol.
+	VoidSovereign = {
+		react = {
+			{
+				at = 0.15,
+				anchor = "head",
+				burst = { color = VOID_PINK, count = 38, speed = 15, size = 1 },
+				flash = { color = VOID_PINK, range = 20 },
+				sound = "MonsterRoar",
+			},
+			{
+				at = 0.7,
+				anchor = "root",
+				ground = true,
+				burst = { color = VOID_VIOLET, count = 26, speed = 13, size = 0.9 },
+				shock = { color = VOID_PINK, radius = 16, cubes = 26, size = 0.9 },
+				spray = {
+					colors = { VOID_DARK, VOID_VIOLET, VOID_PINK },
+					count = 20,
+					size = 0.6,
+					up = NumberRange.new(8, 16),
+					out = NumberRange.new(7, 14),
+					gravity = -4,
+					duration = 1.2,
+				},
+				shake = { force = 0.8, radius = 36 },
+				sound = "MonsterSlam",
+			},
+		},
+		gust = { colors = { VOID_DARK, VOID_VIOLET, VOID_PINK }, cubes = 24, size = 0.55, radius = 0.8, height = 1 },
+		shot = { colors = { VOID_PINK, VOID_VIOLET }, size = 1.3, impact = VOID_PINK, arc = 1.4 },
+	},
+	-- Le sablier éblouit, puis trois « secondes » tombent : ondes de plus en plus larges, engrenages d'or et éclats du vide.
+	ParadoxWyrm = {
+		react = {
+			{
+				at = 0.12,
+				anchor = "head",
+				burst = { color = VOID_PINK, count = 46, speed = 19, size = 1.2 },
+				flash = { color = VOID_PINK, range = 30 },
+				sound = "MonsterRoar",
+			},
+			{
+				at = 0.42,
+				anchor = "root",
+				ground = true,
+				shock = { color = CLOCK_GOLD, radius = 14, cubes = 22, size = 1.25 },
+				shake = { force = 0.4, radius = 45 },
+				sound = "MonsterCast",
+			},
+			{
+				at = 0.66,
+				anchor = "root",
+				ground = true,
+				shock = { color = VOID_VIOLET, radius = 22, cubes = 28, size = 1.35 },
+				shake = { force = 0.6, radius = 50 },
+			},
+			{
+				at = 0.9,
+				anchor = "root",
+				ground = true,
+				burst = { color = VOID_PINK, count = 30, speed = 17, size = 1.1 },
+				shock = { color = VOID_PINK, radius = 32, cubes = 34, size = 1.6 },
+				spray = {
+					colors = { CLOCK_GOLD, VOID_DARK, VOID_VIOLET, VOID_PINK },
+					count = 28,
+					size = 0.95,
+					up = NumberRange.new(8, 17),
+					out = NumberRange.new(9, 19),
+					gravity = -3,
+					duration = 1.3,
+				},
+				shake = { force = 1.1, radius = 60 },
+				sound = "MonsterSlam",
+			},
+		},
+		gust = {
+			colors = { CLOCK_GOLD, VOID_DARK, VOID_VIOLET, VOID_PINK },
+			cubes = 30,
+			size = 0.75,
+			radius = 0.85,
+			height = 1,
+		},
+		shot = { colors = { VOID_PINK, CLOCK_GOLD }, size = 1.7, impact = VOID_PINK, arc = 1.4 },
+	},
+	-- Ses pinces claquent, puis il martèle le sol : des éclats de basalte jaillissent.
+	BasaltCrab = {
+		react = {
+			{
+				at = 0.15,
+				anchor = "head",
+				burst = { color = Color3.fromHex("ff7a2a"), count = 16, speed = 8, size = 0.5 },
+				flash = { color = Color3.fromHex("ff7a2a"), range = 8 },
+				sound = "MonsterSlam",
+			},
+			{
+				at = 0.55,
+				anchor = "root",
+				ground = true,
+				shock = { color = Color3.fromHex("8a7a80"), radius = 9, cubes = 16, size = 0.55 },
+				spray = {
+					colors = { Color3.fromHex("ff7a2a"), Color3.fromHex("8a7a80"), Color3.fromHex("4c4650") },
+					count = 12,
+					size = 0.41,
+					up = NumberRange.new(6, 14),
+					out = NumberRange.new(5, 11),
+					gravity = 18,
+					duration = 1.1,
+				},
+				shake = { force = 0.45, radius = 28 },
+				sound = "MonsterSlam",
+			},
+		},
+		gust = {
+			colors = { Color3.fromHex("ff7a2a"), Color3.fromHex("8a7a80"), Color3.fromHex("4c4650") },
+			cubes = 16,
+			size = 0.33,
+			radius = 0.8,
+			height = 0.95,
+		},
+		shot = {
+			colors = { Color3.fromHex("ff7a2a"), Color3.fromHex("8a7a80") },
+			size = 0.9,
+			impact = Color3.fromHex("ff7a2a"),
+			arc = 1.4,
+		},
+	},
+	-- Aboiement de soufre, puis gerbe de braises vers l'avant.
+	BrimstoneHound = {
+		react = {
+			{
+				at = 0.15,
+				anchor = "head",
+				burst = { color = Color3.fromHex("ffb03a"), count = 20, speed = 10, size = 0.6 },
+				flash = { color = Color3.fromHex("ffb03a"), range = 10 },
+				sound = "MonsterRoar",
+			},
+			{
+				at = 0.5,
+				anchor = "front",
+				ground = true,
+				shock = { color = Color3.fromHex("ff6a2a"), radius = 8, cubes = 14, size = 0.5 },
+				spray = {
+					colors = { Color3.fromHex("ffb03a"), Color3.fromHex("ff6a2a"), Color3.fromHex("3a2e30") },
+					count = 11,
+					size = 0.38,
+					up = NumberRange.new(6, 14),
+					out = NumberRange.new(5, 11),
+					forward = 0.8,
+					gravity = 14,
+					duration = 1.1,
+				},
+				shake = { force = 0.35, radius = 26 },
+				sound = "MonsterSlam",
+			},
+		},
+		gust = {
+			colors = { Color3.fromHex("ffb03a"), Color3.fromHex("ff6a2a"), Color3.fromHex("3a2e30") },
+			cubes = 16,
+			size = 0.3,
+			radius = 0.8,
+			height = 0.95,
+		},
+		shot = {
+			colors = { Color3.fromHex("ffb03a"), Color3.fromHex("ff6a2a") },
+			size = 0.9,
+			impact = Color3.fromHex("ffb03a"),
+			arc = 1.4,
+		},
+	},
+	-- Il hurle, puis son bond fend le sol en laves.
+	MagmaHound = {
+		react = {
+			{
+				at = 0.15,
+				anchor = "head",
+				burst = { color = Color3.fromHex("ff5a1e"), count = 26, speed = 12, size = 0.7 },
+				flash = { color = Color3.fromHex("ff5a1e"), range = 13 },
+				sound = "MonsterRoar",
+			},
+			{
+				at = 0.6,
+				anchor = "front",
+				ground = true,
+				shock = { color = Color3.fromHex("ffa03a"), radius = 11, cubes = 18, size = 0.6 },
+				spray = {
+					colors = { Color3.fromHex("ff5a1e"), Color3.fromHex("ffa03a"), Color3.fromHex("33282c") },
+					count = 14,
+					size = 0.45,
+					up = NumberRange.new(6, 14),
+					out = NumberRange.new(5, 11),
+					forward = 0.5,
+					gravity = 18,
+					duration = 1.1,
+				},
+				shake = { force = 0.55, radius = 32 },
+				sound = "MonsterSlam",
+			},
+		},
+		gust = {
+			colors = { Color3.fromHex("ff5a1e"), Color3.fromHex("ffa03a"), Color3.fromHex("33282c") },
+			cubes = 18,
+			size = 0.36,
+			radius = 0.8,
+			height = 0.95,
+		},
+		shot = {
+			colors = { Color3.fromHex("ff5a1e"), Color3.fromHex("ffa03a") },
+			size = 1,
+			impact = Color3.fromHex("ff5a1e"),
+			arc = 1.4,
+		},
+	},
+	-- Ses trois gueules s'embrasent, puis une pluie de météorites s'abat.
+	MeteorHydra = {
+		react = {
+			{
+				at = 0.15,
+				anchor = "head",
+				burst = { color = Color3.fromHex("ff7a2a"), count = 36, speed = 15, size = 1 },
+				flash = { color = Color3.fromHex("ff7a2a"), range = 18 },
+				sound = "MonsterRoar",
+			},
+			{
+				at = 0.7,
+				anchor = "root",
+				ground = true,
+				shock = { color = Color3.fromHex("8a5cff"), radius = 15, cubes = 24, size = 0.8 },
+				spray = {
+					colors = { Color3.fromHex("ff7a2a"), Color3.fromHex("8a5cff"), Color3.fromHex("3a3038") },
+					count = 19,
+					size = 0.6,
+					up = NumberRange.new(6, 14),
+					out = NumberRange.new(8, 17),
+					gravity = 20,
+					duration = 1.1,
+				},
+				shake = { force = 0.75, radius = 40 },
+				sound = "MonsterSlam",
+			},
+		},
+		gust = {
+			colors = { Color3.fromHex("ff7a2a"), Color3.fromHex("8a5cff"), Color3.fromHex("3a3038") },
+			cubes = 24,
+			size = 0.48,
+			radius = 0.8,
+			height = 0.95,
+		},
+		shot = {
+			colors = { Color3.fromHex("ff7a2a"), Color3.fromHex("8a5cff") },
+			size = 1.3,
+			impact = Color3.fromHex("ff7a2a"),
+			arc = 1.4,
+		},
+	},
+	-- Ses deux volcans crachent, puis il écrase le sol et la lave jaillit de son cratère.
+	CraterGolem = {
+		react = {
+			{
+				at = 0.15,
+				anchor = "head",
+				burst = { color = Color3.fromHex("ff8a22"), count = 34, speed = 15, size = 0.9 },
+				flash = { color = Color3.fromHex("ff8a22"), range = 20 },
+				sound = "MonsterRoar",
+			},
+			{
+				at = 0.6,
+				anchor = "front",
+				ground = true,
+				shock = { color = Color3.fromHex("f0481a"), radius = 15, cubes = 22, size = 0.8 },
+				spray = {
+					colors = { Color3.fromHex("ffd23c"), Color3.fromHex("f0481a"), Color3.fromHex("2f2a30") },
+					count = 20,
+					size = 0.7,
+					up = NumberRange.new(12, 22),
+					out = NumberRange.new(5, 12),
+					forward = 0.2,
+					gravity = 34,
+					duration = 1.2,
+				},
+				shake = { force = 0.8, radius = 40 },
+				sound = "MonsterSlam",
+			},
+		},
+		gust = {
+			colors = { Color3.fromHex("ff8a22"), Color3.fromHex("f0481a"), Color3.fromHex("2f2a30") },
+			cubes = 22,
+			size = 0.45,
+			radius = 0.75,
+			height = 0.95,
+		},
+		shot = {
+			colors = { Color3.fromHex("2f2a30"), Color3.fromHex("ff8a22") },
+			size = 1.4,
+			impact = Color3.fromHex("ff8a22"),
+			arc = 5,
+		},
+	},
+	-- Son bâton appelle le givre et le feu, puis les runes de son cercle explosent.
+	FrostfireLich = {
+		react = {
+			{
+				at = 0.15,
+				anchor = "head",
+				burst = { color = Color3.fromHex("5ac8ff"), count = 44, speed = 18, size = 1.2 },
+				flash = { color = Color3.fromHex("5ac8ff"), range = 26 },
+				sound = "MonsterRoar",
+			},
+			{
+				at = 0.75,
+				anchor = "root",
+				ground = true,
+				shock = { color = Color3.fromHex("ff5a3a"), radius = 24, cubes = 30, size = 1.2 },
+				spray = {
+					colors = { Color3.fromHex("5ac8ff"), Color3.fromHex("ff5a3a"), Color3.fromHex("c8d4e8") },
+					count = 24,
+					size = 0.9,
+					up = NumberRange.new(4, 9),
+					out = NumberRange.new(8, 17),
+					gravity = -3,
+					duration = 1.1,
+				},
+				shake = { force = 0.9, radius = 58 },
+				sound = "MonsterCast",
+			},
+		},
+		gust = {
+			colors = { Color3.fromHex("5ac8ff"), Color3.fromHex("ff5a3a"), Color3.fromHex("c8d4e8") },
+			cubes = 28,
+			size = 0.72,
+			radius = 0.8,
+			height = 0.95,
+		},
+		shot = {
+			colors = { Color3.fromHex("5ac8ff"), Color3.fromHex("ff5a3a") },
+			size = 1.6,
+			impact = Color3.fromHex("5ac8ff"),
+			arc = 1.4,
+		},
+	},
+	-- Ses ailes lancent des éclairs d'or, puis son sabot tonne.
+	TempestPegasus = {
+		react = {
+			{
+				at = 0.15,
+				anchor = "head",
+				burst = { color = Color3.fromHex("ffd84a"), count = 26, speed = 13, size = 0.7 },
+				flash = { color = Color3.fromHex("ffd84a"), range = 14 },
+				sound = "MonsterCast",
+			},
+			{
+				at = 0.55,
+				anchor = "legFL",
+				ground = true,
+				shock = { color = Color3.fromHex("7c8cb0"), radius = 11, cubes = 18, size = 0.55 },
+				spray = {
+					colors = { Color3.fromHex("ffd84a"), Color3.fromHex("7c8cb0"), Color3.fromHex("ffffff") },
+					count = 14,
+					size = 0.41,
+					up = NumberRange.new(6, 14),
+					out = NumberRange.new(5, 11),
+					gravity = 14,
+					duration = 1.1,
+				},
+				shake = { force = 0.5, radius = 32 },
+				sound = "MonsterSlam",
+			},
+		},
+		gust = {
+			colors = { Color3.fromHex("ffd84a"), Color3.fromHex("7c8cb0"), Color3.fromHex("ffffff") },
+			cubes = 18,
+			size = 0.33,
+			radius = 0.8,
+			height = 0.95,
+		},
+		shot = {
+			colors = { Color3.fromHex("ffd84a"), Color3.fromHex("7c8cb0") },
+			size = 1,
+			impact = Color3.fromHex("ffd84a"),
+			arc = 1.4,
+		},
+	},
+	-- Rugissement solaire, puis sa patte fait voler des éclats de marbre.
+	MarbleLion = {
+		react = {
+			{
+				at = 0.15,
+				anchor = "head",
+				burst = { color = Color3.fromHex("f0c45a"), count = 32, speed = 14, size = 0.9 },
+				flash = { color = Color3.fromHex("f0c45a"), range = 16 },
+				sound = "MonsterRoar",
+			},
+			{
+				at = 0.55,
+				anchor = "legFL",
+				ground = true,
+				shock = { color = Color3.fromHex("efe8dc"), radius = 13, cubes = 20, size = 0.65 },
+				spray = {
+					colors = { Color3.fromHex("f0c45a"), Color3.fromHex("efe8dc"), Color3.fromHex("ffffff") },
+					count = 16,
+					size = 0.49,
+					up = NumberRange.new(6, 14),
+					out = NumberRange.new(8, 17),
+					gravity = 18,
+					duration = 1.1,
+				},
+				shake = { force = 0.65, radius = 36 },
+				sound = "MonsterSlam",
+			},
+		},
+		gust = {
+			colors = { Color3.fromHex("f0c45a"), Color3.fromHex("efe8dc"), Color3.fromHex("ffffff") },
+			cubes = 20,
+			size = 0.39,
+			radius = 0.8,
+			height = 0.95,
+		},
+		shot = {
+			colors = { Color3.fromHex("f0c45a"), Color3.fromHex("efe8dc") },
+			size = 1.1,
+			impact = Color3.fromHex("f0c45a"),
+			arc = 1.4,
+		},
+	},
+	-- Son halo s'illumine, puis des étoiles s'élèvent en cercle.
+	ConstellationSeraph = {
+		react = {
+			{
+				at = 0.15,
+				anchor = "head",
+				burst = { color = Color3.fromHex("ffe8a0"), count = 38, speed = 15, size = 0.9 },
+				flash = { color = Color3.fromHex("ffe8a0"), range = 20 },
+				sound = "MonsterCast",
+			},
+			{
+				at = 0.7,
+				anchor = "root",
+				ground = true,
+				shock = { color = Color3.fromHex("4a5cc0"), radius = 15, cubes = 24, size = 0.65 },
+				spray = {
+					colors = { Color3.fromHex("ffe8a0"), Color3.fromHex("4a5cc0"), Color3.fromHex("ffffff") },
+					count = 19,
+					size = 0.49,
+					up = NumberRange.new(4, 9),
+					out = NumberRange.new(8, 17),
+					gravity = -4,
+					duration = 1.1,
+				},
+				shake = { force = 0.55, radius = 40 },
+				sound = "MonsterCast",
+			},
+		},
+		gust = {
+			colors = { Color3.fromHex("ffe8a0"), Color3.fromHex("4a5cc0"), Color3.fromHex("ffffff") },
+			cubes = 24,
+			size = 0.39,
+			radius = 0.8,
+			height = 0.95,
+		},
+		shot = {
+			colors = { Color3.fromHex("ffe8a0"), Color3.fromHex("4a5cc0") },
+			size = 1.2,
+			impact = Color3.fromHex("ffe8a0"),
+			arc = 1.4,
+		},
+	},
+	-- Sa galaxie rayonne, puis une onde d'étoiles balaie le sol.
+	GalaxyDragon = {
+		react = {
+			{
+				at = 0.15,
+				anchor = "head",
+				burst = { color = Color3.fromHex("a070ff"), count = 44, speed = 18, size = 1.2 },
+				flash = { color = Color3.fromHex("a070ff"), range = 26 },
+				sound = "MonsterRoar",
+			},
+			{
+				at = 0.8,
+				anchor = "root",
+				ground = true,
+				shock = { color = Color3.fromHex("5ad0ff"), radius = 24, cubes = 30, size = 1.2 },
+				spray = {
+					colors = { Color3.fromHex("a070ff"), Color3.fromHex("5ad0ff"), Color3.fromHex("ffd8f8") },
+					count = 24,
+					size = 0.9,
+					up = NumberRange.new(4, 9),
+					out = NumberRange.new(8, 17),
+					gravity = -2,
+					duration = 1.1,
+				},
+				shake = { force = 1, radius = 58 },
+				sound = "MonsterSlam",
+			},
+		},
+		gust = {
+			colors = { Color3.fromHex("a070ff"), Color3.fromHex("5ad0ff"), Color3.fromHex("ffd8f8") },
+			cubes = 28,
+			size = 0.72,
+			radius = 0.8,
+			height = 0.95,
+		},
+		shot = {
+			colors = { Color3.fromHex("a070ff"), Color3.fromHex("5ad0ff") },
+			size = 1.6,
+			impact = Color3.fromHex("a070ff"),
+			arc = 1.4,
+		},
+	},
+	-- Se dresse puis retombe sur le ventre : gerbe de neige.
+	SnowSeal = {
+		react = {
+			{
+				at = 0.15,
+				anchor = "head",
+				burst = { color = Color3.fromHex("8ad8f4"), count = 17, speed = 9, size = 0.55 },
+				flash = { color = Color3.fromHex("8ad8f4"), range = 9 },
+				sound = "MonsterCast",
+			},
+			{
+				at = 0.6,
+				anchor = "root",
+				ground = true,
+				shock = { color = Color3.fromHex("ffffff"), radius = 7, cubes = 12, size = 0.45 },
+				spray = {
+					colors = { Color3.fromHex("ffffff"), Color3.fromHex("d8eef8") },
+					count = 11,
+					size = 0.39,
+					up = NumberRange.new(7, 14),
+					out = NumberRange.new(4, 9),
+					gravity = 30,
+					duration = 0.9,
+				},
+				shake = { force = 0.25, radius = 18 },
+				sound = "MonsterSlam",
+			},
+		},
+		gust = {
+			colors = { Color3.fromHex("ffffff"), Color3.fromHex("d8eef8") },
+			cubes = 13,
+			size = 0.36,
+			radius = 0.8,
+			height = 0.9,
+		},
+		shot = {
+			colors = { Color3.fromHex("ffffff"), Color3.fromHex("d8eef8") },
+			size = 0.65,
+			impact = Color3.fromHex("8ad8f4"),
+			arc = 1.4,
+		},
+	},
+	-- Se hérisse : une volée d'écailles de givre part de son dos.
+	FrostPangolin = {
+		react = {
+			{
+				at = 0.15,
+				anchor = "head",
+				burst = { color = Color3.fromHex("7fdcff"), count = 18, speed = 9, size = 0.57 },
+				flash = { color = Color3.fromHex("7fdcff"), range = 9 },
+				sound = "MonsterCast",
+			},
+			{
+				at = 0.6,
+				anchor = "tail",
+				ground = true,
+				shock = { color = Color3.fromHex("a8dcf0"), radius = 8, cubes = 13, size = 0.47 },
+				spray = {
+					colors = { Color3.fromHex("a8dcf0"), Color3.fromHex("e8f6ff") },
+					count = 12,
+					size = 0.40,
+					up = NumberRange.new(8, 14),
+					out = NumberRange.new(4, 9),
+					gravity = 30,
+					duration = 0.9,
+				},
+				shake = { force = 0.30, radius = 19 },
+				sound = "MonsterSlam",
+			},
+		},
+		gust = {
+			colors = { Color3.fromHex("a8dcf0"), Color3.fromHex("e8f6ff") },
+			cubes = 13,
+			size = 0.38,
+			radius = 0.8,
+			height = 0.9,
+		},
+		shot = {
+			colors = { Color3.fromHex("a8dcf0"), Color3.fromHex("e8f6ff") },
+			size = 0.68,
+			impact = Color3.fromHex("7fdcff"),
+			arc = 1.4,
+		},
+	},
+	-- Tête baissée, coup de cornes qui fend la glace.
+	GlacierRam = {
+		react = {
+			{
+				at = 0.15,
+				anchor = "head",
+				burst = { color = Color3.fromHex("5fe0ff"), count = 20, speed = 10, size = 0.61 },
+				flash = { color = Color3.fromHex("5fe0ff"), range = 10 },
+				sound = "MonsterCast",
+			},
+			{
+				at = 0.6,
+				anchor = "front",
+				ground = true,
+				shock = { color = Color3.fromHex("8fd8ee"), radius = 9, cubes = 14, size = 0.51 },
+				spray = {
+					colors = { Color3.fromHex("8fd8ee"), Color3.fromHex("f0f2f6") },
+					count = 13,
+					size = 0.44,
+					up = NumberRange.new(8, 15),
+					out = NumberRange.new(5, 10),
+					gravity = 30,
+					duration = 0.9,
+				},
+				shake = { force = 0.40, radius = 22 },
+				sound = "MonsterSlam",
+			},
+		},
+		gust = {
+			colors = { Color3.fromHex("8fd8ee"), Color3.fromHex("f0f2f6") },
+			cubes = 14,
+			size = 0.40,
+			radius = 0.8,
+			height = 0.9,
+		},
+		shot = {
+			colors = { Color3.fromHex("8fd8ee"), Color3.fromHex("f0f2f6") },
+			size = 0.74,
+			impact = Color3.fromHex("5fe0ff"),
+			arc = 1.4,
+		},
+	},
+	-- Frappe le sol de ses deux poings gelés.
+	FrostYeti = {
+		react = {
+			{
+				at = 0.15,
+				anchor = "head",
+				burst = { color = Color3.fromHex("4fe8e0"), count = 24, speed = 12, size = 0.69 },
+				flash = { color = Color3.fromHex("4fe8e0"), range = 11 },
+				sound = "MonsterRoar",
+			},
+			{
+				at = 0.6,
+				anchor = "front",
+				ground = true,
+				shock = { color = Color3.fromHex("7fd8e6"), radius = 11, cubes = 16, size = 0.59 },
+				spray = {
+					colors = { Color3.fromHex("7fd8e6"), Color3.fromHex("eef2fa"), Color3.fromHex("5a90c8") },
+					count = 16,
+					size = 0.51,
+					up = NumberRange.new(10, 18),
+					out = NumberRange.new(6, 12),
+					gravity = 30,
+					duration = 0.9,
+				},
+				shake = { force = 0.60, radius = 27 },
+				sound = "MonsterSlam",
+			},
+		},
+		gust = {
+			colors = { Color3.fromHex("7fd8e6"), Color3.fromHex("eef2fa"), Color3.fromHex("5a90c8") },
+			cubes = 17,
+			size = 0.45,
+			radius = 0.8,
+			height = 0.9,
+		},
+		shot = {
+			colors = { Color3.fromHex("7fd8e6"), Color3.fromHex("eef2fa"), Color3.fromHex("5a90c8") },
+			size = 0.86,
+			impact = Color3.fromHex("4fe8e0"),
+			arc = 1.4,
+		},
+	},
+	-- Rugit, puis fait jaillir des stalagmites en retombant.
+	StalagmiteBear = {
+		react = {
+			{
+				at = 0.15,
+				anchor = "head",
+				burst = { color = Color3.fromHex("3fd0ff"), count = 28, speed = 14, size = 0.77 },
+				flash = { color = Color3.fromHex("3fd0ff"), range = 12 },
+				sound = "MonsterRoar",
+			},
+			{
+				at = 0.6,
+				anchor = "front",
+				ground = true,
+				shock = { color = Color3.fromHex("6cc4e4"), radius = 13, cubes = 18, size = 0.67 },
+				spray = {
+					colors = { Color3.fromHex("6cc4e4"), Color3.fromHex("b8ecf4"), Color3.fromHex("e8eef5") },
+					count = 19,
+					size = 0.58,
+					up = NumberRange.new(11, 20),
+					out = NumberRange.new(7, 14),
+					gravity = 30,
+					duration = 0.9,
+				},
+				shake = { force = 0.80, radius = 32 },
+				sound = "MonsterSlam",
+			},
+		},
+		gust = {
+			colors = { Color3.fromHex("6cc4e4"), Color3.fromHex("b8ecf4"), Color3.fromHex("e8eef5") },
+			cubes = 19,
+			size = 0.50,
+			radius = 0.8,
+			height = 0.9,
+		},
+		shot = {
+			colors = { Color3.fromHex("6cc4e4"), Color3.fromHex("b8ecf4"), Color3.fromHex("e8eef5") },
+			size = 0.98,
+			impact = Color3.fromHex("3fd0ff"),
+			arc = 1.4,
+		},
+	},
+	-- Piaille : une bouffée de petits nuages.
+	NimbusChirp = {
+		react = {
+			{
+				at = 0.15,
+				anchor = "head",
+				burst = { color = Color3.fromHex("ffffff"), count = 15, speed = 8, size = 0.51 },
+				flash = { color = Color3.fromHex("ffffff"), range = 8 },
+				sound = "MonsterCast",
+			},
+			{
+				at = 0.5,
+				anchor = "root",
+				ground = true,
+				shock = { color = Color3.fromHex("ffffff"), radius = 6, cubes = 11, size = 0.41 },
+				spray = {
+					colors = { Color3.fromHex("ffffff"), Color3.fromHex("cfe4f6") },
+					count = 10,
+					size = 0.35,
+					up = NumberRange.new(7, 12),
+					out = NumberRange.new(3, 8),
+					gravity = 30,
+					duration = 0.9,
+				},
+				shake = { force = 0.15, radius = 15 },
+				sound = "MonsterSlam",
+			},
+		},
+		gust = {
+			colors = { Color3.fromHex("ffffff"), Color3.fromHex("cfe4f6") },
+			cubes = 11,
+			size = 0.34,
+			radius = 0.8,
+			height = 0.9,
+		},
+		shot = {
+			colors = { Color3.fromHex("ffffff"), Color3.fromHex("cfe4f6") },
+			size = 0.59,
+			impact = Color3.fromHex("ffffff"),
+			arc = 1.4,
+		},
+	},
+	-- Bat des ailes : rafale et plumes dorées.
+	GaleGryph = {
+		react = {
+			{
+				at = 0.15,
+				anchor = "head",
+				burst = { color = Color3.fromHex("f6fbff"), count = 19, speed = 10, size = 0.59 },
+				flash = { color = Color3.fromHex("f6fbff"), range = 10 },
+				sound = "MonsterCast",
+			},
+			{
+				at = 0.6,
+				anchor = "front",
+				ground = true,
+				shock = { color = Color3.fromHex("e9c572"), radius = 8, cubes = 13, size = 0.49 },
+				spray = {
+					colors = { Color3.fromHex("e9c572"), Color3.fromHex("6cc0de"), Color3.fromHex("fdfcfb") },
+					count = 12,
+					size = 0.42,
+					up = NumberRange.new(8, 15),
+					out = NumberRange.new(4, 10),
+					gravity = 30,
+					duration = 0.9,
+				},
+				shake = { force = 0.35, radius = 21 },
+				sound = "MonsterSlam",
+			},
+		},
+		gust = {
+			colors = { Color3.fromHex("e9c572"), Color3.fromHex("6cc0de"), Color3.fromHex("fdfcfb") },
+			cubes = 14,
+			size = 0.39,
+			radius = 0.8,
+			height = 0.9,
+		},
+		shot = {
+			colors = { Color3.fromHex("e9c572"), Color3.fromHex("6cc0de"), Color3.fromHex("fdfcfb") },
+			size = 0.71,
+			impact = Color3.fromHex("f6fbff"),
+			arc = 1.4,
+		},
+	},
+	-- Sa lanterne s'embrase et sème des étoiles.
+	AetherOwl = {
+		react = {
+			{
+				at = 0.15,
+				anchor = "head",
+				burst = { color = Color3.fromHex("ffe9a0"), count = 18, speed = 9, size = 0.57 },
+				flash = { color = Color3.fromHex("ffe9a0"), range = 9 },
+				sound = "MonsterCast",
+			},
+			{
+				at = 0.5,
+				anchor = "front",
+				ground = true,
+				shock = { color = Color3.fromHex("bdf6ff"), radius = 8, cubes = 13, size = 0.47 },
+				spray = {
+					colors = { Color3.fromHex("bdf6ff"), Color3.fromHex("ffd766") },
+					count = 12,
+					size = 0.40,
+					up = NumberRange.new(8, 14),
+					out = NumberRange.new(4, 9),
+					gravity = 30,
+					duration = 0.9,
+				},
+				shake = { force = 0.30, radius = 19 },
+				sound = "MonsterSlam",
+			},
+		},
+		gust = {
+			colors = { Color3.fromHex("bdf6ff"), Color3.fromHex("ffd766") },
+			cubes = 13,
+			size = 0.38,
+			radius = 0.8,
+			height = 0.9,
+		},
+		shot = {
+			colors = { Color3.fromHex("bdf6ff"), Color3.fromHex("ffd766") },
+			size = 0.68,
+			impact = Color3.fromHex("ffe9a0"),
+			arc = 1.4,
+		},
+	},
+	-- Souffle turquoise, puis coup de queue qui disperse les nuages.
+	SkyWyrm = {
+		react = {
+			{
+				at = 0.15,
+				anchor = "head",
+				burst = { color = Color3.fromHex("2ff0ff"), count = 24, speed = 12, size = 0.69 },
+				flash = { color = Color3.fromHex("2ff0ff"), range = 11 },
+				sound = "MonsterRoar",
+			},
+			{
+				at = 0.7,
+				anchor = "tail",
+				ground = true,
+				shock = { color = Color3.fromHex("ffffff"), radius = 11, cubes = 16, size = 0.59 },
+				spray = {
+					colors = { Color3.fromHex("ffffff"), Color3.fromHex("83d8da"), Color3.fromHex("f6d07c") },
+					count = 16,
+					size = 0.51,
+					up = NumberRange.new(10, 18),
+					out = NumberRange.new(6, 12),
+					gravity = 30,
+					duration = 0.9,
+				},
+				shake = { force = 0.60, radius = 27 },
+				sound = "MonsterSlam",
+			},
+		},
+		gust = {
+			colors = { Color3.fromHex("ffffff"), Color3.fromHex("83d8da"), Color3.fromHex("f6d07c") },
+			cubes = 17,
+			size = 0.45,
+			radius = 0.8,
+			height = 0.9,
+		},
+		shot = {
+			colors = { Color3.fromHex("ffffff"), Color3.fromHex("83d8da"), Color3.fromHex("f6d07c") },
+			size = 0.86,
+			impact = Color3.fromHex("2ff0ff"),
+			arc = 1.4,
+		},
+	},
+	-- L'étoile de son front résonne : anneau d'écho.
+	EchoJelly = {
+		react = {
+			{
+				at = 0.15,
+				anchor = "head",
+				burst = { color = Color3.fromHex("8dfbe2"), count = 16, speed = 8, size = 0.53 },
+				flash = { color = Color3.fromHex("8dfbe2"), range = 9 },
+				sound = "MonsterCast",
+			},
+			{
+				at = 0.5,
+				anchor = "root",
+				ground = true,
+				shock = { color = Color3.fromHex("8dfbe2"), radius = 7, cubes = 12, size = 0.43 },
+				spray = {
+					colors = { Color3.fromHex("8dfbe2"), Color3.fromHex("a491d6") },
+					count = 10,
+					size = 0.37,
+					up = NumberRange.new(7, 13),
+					out = NumberRange.new(4, 8),
+					gravity = 30,
+					duration = 0.9,
+				},
+				shake = { force = 0.20, radius = 17 },
+				sound = "MonsterSlam",
+			},
+		},
+		gust = {
+			colors = { Color3.fromHex("8dfbe2"), Color3.fromHex("a491d6") },
+			cubes = 12,
+			size = 0.35,
+			radius = 0.8,
+			height = 0.9,
+		},
+		shot = {
+			colors = { Color3.fromHex("8dfbe2"), Color3.fromHex("a491d6") },
+			size = 0.62,
+			impact = Color3.fromHex("8dfbe2"),
+			arc = 1.4,
+		},
+	},
+	-- Coup de queue qui ride l'espace.
+	WarpAxolotl = {
+		react = {
+			{
+				at = 0.15,
+				anchor = "head",
+				burst = { color = Color3.fromHex("ff9cf0"), count = 18, speed = 9, size = 0.57 },
+				flash = { color = Color3.fromHex("ff9cf0"), range = 9 },
+				sound = "MonsterCast",
+			},
+			{
+				at = 0.6,
+				anchor = "tail",
+				ground = true,
+				shock = { color = Color3.fromHex("a5f4ff"), radius = 8, cubes = 13, size = 0.47 },
+				spray = {
+					colors = { Color3.fromHex("a5f4ff"), Color3.fromHex("e07be0") },
+					count = 12,
+					size = 0.40,
+					up = NumberRange.new(8, 14),
+					out = NumberRange.new(4, 9),
+					gravity = 30,
+					duration = 0.9,
+				},
+				shake = { force = 0.30, radius = 19 },
+				sound = "MonsterSlam",
+			},
+		},
+		gust = {
+			colors = { Color3.fromHex("a5f4ff"), Color3.fromHex("e07be0") },
+			cubes = 13,
+			size = 0.38,
+			radius = 0.8,
+			height = 0.9,
+		},
+		shot = {
+			colors = { Color3.fromHex("a5f4ff"), Color3.fromHex("e07be0") },
+			size = 0.68,
+			impact = Color3.fromHex("ff9cf0"),
+			arc = 1.4,
+		},
+	},
+	-- Abat ses sabots : le sable d'or jaillit du sol.
+	HourglassStag = {
+		react = {
+			{
+				at = 0.15,
+				anchor = "head",
+				burst = { color = Color3.fromHex("ffd98a"), count = 23, speed = 11, size = 0.67 },
+				flash = { color = Color3.fromHex("ffd98a"), range = 11 },
+				sound = "MonsterCast",
+			},
+			{
+				at = 0.55,
+				anchor = "front",
+				ground = true,
+				shock = { color = Color3.fromHex("ffd98a"), radius = 11, cubes = 15, size = 0.57 },
+				spray = {
+					colors = { Color3.fromHex("ffd98a"), Color3.fromHex("fff2cf"), Color3.fromHex("6b4fa0") },
+					count = 15,
+					size = 0.49,
+					up = NumberRange.new(9, 17),
+					out = NumberRange.new(5, 11),
+					gravity = 30,
+					duration = 0.9,
+				},
+				shake = { force = 0.55, radius = 26 },
+				sound = "MonsterSlam",
+			},
+		},
+		gust = {
+			colors = { Color3.fromHex("ffd98a"), Color3.fromHex("fff2cf"), Color3.fromHex("6b4fa0") },
+			cubes = 16,
+			size = 0.44,
+			radius = 0.8,
+			height = 0.9,
+		},
+		shot = {
+			colors = { Color3.fromHex("ffd98a"), Color3.fromHex("fff2cf"), Color3.fromHex("6b4fa0") },
+			size = 0.83,
+			impact = Color3.fromHex("ffd98a"),
+			arc = 1.4,
+		},
+	},
+	-- Il gonfle son plumage, puis tape des pattes : petite bourrasque de flocons.
+	SnowballPenguin = {
+		react = {
+			{
+				at = 0.15,
+				anchor = "head",
+				burst = { color = Color3.fromHex("dff6ff"), count = 18, speed = 9, size = 0.5 },
+				sound = "MonsterCast",
+			},
+			{
+				at = 0.5,
+				anchor = "root",
+				ground = true,
+				shock = { color = Color3.fromHex("b3dff0"), radius = 6, cubes = 12, size = 0.4 },
+				spray = {
+					colors = { Color3.fromHex("ffffff"), Color3.fromHex("d6ecf8"), Color3.fromHex("3b7fdc") },
+					count = 12,
+					size = 0.35,
+					up = NumberRange.new(6, 12),
+					out = NumberRange.new(4, 9),
+					gravity = 16,
+					duration = 1,
+				},
+			},
+		},
+		gust = {
+			colors = { Color3.fromHex("ffffff"), Color3.fromHex("b3dff0") },
+			cubes = 14,
+			size = 0.3,
+			radius = 0.8,
+			height = 0.8,
+		},
+		shot = {
+			colors = { Color3.fromHex("ffffff"), Color3.fromHex("6aa6ec") },
+			size = 0.7,
+			impact = Color3.fromHex("b3dff0"),
+			arc = 2.4,
+		},
+	},
+	-- Ses cristaux s'illuminent, puis un coup de queue sème des éclats de glace.
+	FrostFox = {
+		react = {
+			{
+				at = 0.15,
+				anchor = "head",
+				burst = { color = Color3.fromHex("4fd8ff"), count = 24, speed = 12, size = 0.6 },
+				flash = { color = Color3.fromHex("4fd8ff"), range = 12 },
+				sound = "MonsterCast",
+			},
+			{
+				at = 0.6,
+				anchor = "tail",
+				ground = true,
+				shock = { color = Color3.fromHex("8ad2f0"), radius = 9, cubes = 16, size = 0.5 },
+				spray = {
+					colors = { Color3.fromHex("8ad2f0"), Color3.fromHex("e2f8ff"), Color3.fromHex("56aedd") },
+					count = 18,
+					size = 0.45,
+					up = NumberRange.new(9, 17),
+					out = NumberRange.new(6, 13),
+					gravity = 30,
+					duration = 1,
+				},
+				shake = { force = 0.35, radius = 22 },
+				sound = "MonsterSlam",
+			},
+		},
+		gust = {
+			colors = { Color3.fromHex("8ad2f0"), Color3.fromHex("e2f8ff") },
+			cubes = 18,
+			size = 0.35,
+			radius = 0.8,
+			height = 0.9,
+		},
+		shot = {
+			colors = { Color3.fromHex("7fdcff"), Color3.fromHex("e2f8ff") },
+			size = 0.8,
+			impact = Color3.fromHex("4fd8ff"),
+			arc = 1.2,
+		},
+	},
+	-- Barrissement, puis il écrase le sol : avalanche de neige et de roche.
+	GlacierMammoth = {
+		react = {
+			{
+				at = 0.15,
+				anchor = "head",
+				burst = { color = Color3.fromHex("35e6ee"), count = 34, speed = 15, size = 1 },
+				flash = { color = Color3.fromHex("35e6ee"), range = 18 },
+				sound = "MonsterRoar",
+			},
+			{
+				at = 0.6,
+				anchor = "legFL",
+				ground = true,
+				shock = { color = Color3.fromHex("e8eef5"), radius = 17, cubes = 24, size = 0.9 },
+				spray = {
+					colors = { Color3.fromHex("ffffff"), Color3.fromHex("c6d6e4"), Color3.fromHex("5b6f82") },
+					count = 22,
+					size = 0.75,
+					up = NumberRange.new(10, 20),
+					out = NumberRange.new(7, 16),
+					gravity = 36,
+					duration = 1.2,
+				},
+				shake = { force = 0.9, radius = 45 },
+				sound = "MonsterSlam",
+			},
+		},
+		gust = {
+			colors = { Color3.fromHex("ffffff"), Color3.fromHex("a6c6da"), Color3.fromHex("35e6ee") },
+			cubes = 24,
+			size = 0.55,
+			radius = 0.8,
+			height = 0.9,
+		},
+		shot = {
+			colors = { Color3.fromHex("a6c6da"), Color3.fromHex("ffffff") },
+			size = 1.4,
+			impact = Color3.fromHex("35e6ee"),
+			arc = 2,
+		},
+	},
+	-- Ses orbites flamboient, puis il fait feu : salve de givre droit devant.
+	FrostCorsair = {
+		react = {
+			{
+				at = 0.15,
+				anchor = "head",
+				burst = { color = Color3.fromHex("74fbf2"), count = 28, speed = 12, size = 0.7 },
+				flash = { color = Color3.fromHex("74fbf2"), range = 14 },
+				sound = "MonsterCast",
+			},
+			{
+				at = 0.55,
+				anchor = "front",
+				spray = {
+					colors = { Color3.fromHex("8fd6e6"), Color3.fromHex("d8f6fb"), Color3.fromHex("8ff0f2") },
+					count = 18,
+					size = 0.5,
+					up = NumberRange.new(5, 11),
+					out = NumberRange.new(12, 22),
+					gravity = 24,
+					duration = 0.9,
+				},
+				burst = { color = Color3.fromHex("8ff0f2"), count = 30, speed = 20, size = 0.8 },
+				flash = { color = Color3.fromHex("8ff0f2"), range = 18 },
+				shake = { force = 0.5, radius = 30 },
+				sound = "MonsterSlam",
+			},
+		},
+		gust = {
+			colors = { Color3.fromHex("8ff0f2"), Color3.fromHex("343251"), Color3.fromHex("d8f6fb") },
+			cubes = 20,
+			size = 0.42,
+			radius = 0.8,
+			height = 0.95,
+		},
+		shot = {
+			colors = { Color3.fromHex("8ff0f2"), Color3.fromHex("d8f6fb") },
+			size = 1,
+			impact = Color3.fromHex("74fbf2"),
+			arc = 0.4,
+		},
+	},
+	-- Cri d'aurore, puis il rabat ses ailes : onde boréale et plumes lumineuses qui montent.
+	AuroraPhoenix = {
+		react = {
+			{
+				at = 0.15,
+				anchor = "head",
+				burst = { color = Color3.fromHex("48f4f0"), count = 44, speed = 18, size = 1.2 },
+				flash = { color = Color3.fromHex("5cf0a4"), range = 26 },
+				sound = "MonsterRoar",
+			},
+			{
+				at = 0.8,
+				anchor = "root",
+				ground = true,
+				shock = { color = Color3.fromHex("5cf0a4"), radius = 24, cubes = 30, size = 1.2 },
+				spray = {
+					colors = { Color3.fromHex("5cf0a4"), Color3.fromHex("a26cf0"), Color3.fromHex("4f8ad8") },
+					count = 26,
+					size = 0.9,
+					up = NumberRange.new(6, 12),
+					out = NumberRange.new(8, 17),
+					gravity = -3,
+					duration = 1.3,
+				},
+				shake = { force = 1, radius = 58 },
+				sound = "MonsterSlam",
+			},
+		},
+		gust = {
+			colors = { Color3.fromHex("5cf0a4"), Color3.fromHex("a26cf0"), Color3.fromHex("8fd0ea") },
+			cubes = 28,
+			size = 0.72,
+			radius = 0.8,
+			height = 0.95,
+		},
+		shot = {
+			colors = { Color3.fromHex("5cf0a4"), Color3.fromHex("a26cf0") },
+			size = 1.6,
+			impact = Color3.fromHex("48f4f0"),
+			arc = 1.4,
+		},
 	},
 }
 

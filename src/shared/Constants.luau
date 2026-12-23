@@ -51,6 +51,10 @@ local Constants = {
 		PARKOUR_CRUMBLE = "ParkourCrumble", -- dalle qui tombe (attributs Delay, Respawn), gérée par ParkourController
 		PARKOUR_GEYSER = "ParkourGeyser", -- dalle qui lance le joueur par intermittence (attributs Power, Period, Active, Offset)
 		PARKOUR_LAVA = "ParkourLava", -- lave brûlante : mare, ou rideau intermittent si Period (client Effects/ParkourHazards)
+		PARKOUR_CLOUD = "ParkourCloud", -- nuage mobile (attributs Sway, Period, Offset), client Effects/ParkourPlatforms
+		PARKOUR_WIND = "ParkourWind", -- volume de vent (attributs Speed, Period, Active, Offset)
+		PARKOUR_ICE = "ParkourIce", -- plaque de glace : le joueur y garde son élan
+		PARKOUR_PHASE = "ParkourPhase", -- dalle qui disparaît par intermittence (attributs Period, Active, Offset)
 		-- Champ de bataille (Workspace.Map.BattleArena.LaneN, attribut Lane sur le Model de la voie ; Slot sur LaneSlot)
 		LANE_BASE = "LaneBase",
 		LANE_DEFENSE_LINE = "LaneDefenseLine",
@@ -101,6 +105,8 @@ local Constants = {
 		DAMAGE = "Damage", -- number : PV retirés à la base s'il l'atteint
 		POISONED = "Poisoned", -- boolean, sur la base (LaneBase) : poison en cours
 	}),
+
+	SHIELD_PART = "ShieldPart", -- boolean, pièce du bouclier d'un ennemi (capacité Block) : masquée quand il se brise
 
 	-- Attributs des cibles attrapables (Model tagué Grabbable)
 	TARGET_ATTRIBUTES = table.freeze({

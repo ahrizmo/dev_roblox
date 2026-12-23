@@ -1063,6 +1063,15 @@ Remplace à terme le camp, l'île flottante et les zones actuelles. Hors des 11 
     Vérifié en Play (MCP, 1 joueur, avatar max) : trajet à pied jusqu'à la salle, +3 000 ; portail refusé sans la vague puis sans les
     pièces, accordé (-12 000) ; checkpoints 0 à 7 dans l'ordre (réapparition sur chacun) = +900. Non testé : voyage par le portail.
     **Son** : `GeyserRumble` publié sur le compte du porteur (asset 115668344967750), joué à moins de 70 studs.
+  - **Montagnes glacées, Îles célestes, Dimension (23/12/2026, version de place 361 ; avant : 351)** — à valider par le porteur.
+    `Worlds/<Id>/Island` + `Parkour` : 5 325 / 5 285 / 3 712 pièces, 36 / 28 / 47 lumières ; parcours 259 / 238 / 279 pièces, 540 / 540 / 570 studs,
+    5 checkpoints chacun. Outils : `build_upper_worlds.luau`, `build_parkour.luau`. Anciens ponts : `assets/map-backups/UpperWorlds_HubBridges.rbxm`
+    (tags dans `_BackupTags`, relue avec Lune). Secrets : `FrozenHeart`, `HiddenObservatory`, `DreamVault`.
+    **Contrôles** : 13 / 9 / 4 faces confondues, cachées ou en bord de falaise. Chemins calculés (rayon 2, hauteur 6,4) de l'entrée vers
+    13 dalles de sol et le secret de chaque monde : tous trouvés. **Corrigé** : porte de `DreamVault` (6,5 -> 8,7 de haut), dalles
+    intermittentes (décalage inversé), glace qui ne glissait que de 2 studs (3,7 mesurés en marchant), lumière de la Dimension relevée.
+    **Robot en Play** : Glace 36 s sans chute, Ciel 66 s et 5 chutes, Dimension 45 s sans chute. Non testé : îles à pied, mobile.
+    **Assets des monstres** (compte du porteur) : CloudLamb 123009195644217, EmberSalamander 115167641121056, MagmaToad 122928099642616, ObsidianImp 108905477920729, BasaltCrab 118784626268914, BrimstoneHound 72848614063459, MagmaHound 84887120120992, MeteorHydra 117474720849729, FrostfireLich 92503857748301, CinderPuff 91869576917733, CraterGolem 129312088022028, TempestPegasus 113898172615080, SunbeamDove 106432681998620, MarbleLion 131158169139275, ConstellationSeraph 123401316124686, GalaxyDragon 88745385251039. **Montagnes glacées** (23/12/2026) : SnowballPenguin 103115912596774, FrostFox 117331526756188, GlacierMammoth 113422655786453, FrostCorsair 91445203115692, AuroraPhoenix 86343600719973. **Dimension, Secret** (23/12/2026) : ParadoxWyrm 135261943047835.
 - Explorer : `Workspace.Map` → `Hub`, `BattleArena`, `Bases`, `Portals`, `Shops`, `Worlds`.
   Repères utiles aux systèmes futurs (emplacements, apparitions, lignes de défense) à taguer (`CollectionService`).
 - **La map construite à la main vit dans le fichier de place** (pas dans Rojo) : sauvegarder la place souvent et exporter

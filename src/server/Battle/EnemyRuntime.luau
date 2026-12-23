@@ -157,6 +157,8 @@ function EnemyRuntime.spawn(lane: Lane, spec: BattleDifficulty.EnemySpec, progre
 		minionWave = minionWave or 1,
 		abilityTimer = 0,
 		abilityLeft = 0,
+		blocks = EnemyAbilities.shieldHits(spec),
+		frenzied = false,
 		status = MutationLogic.newStatus(),
 		court = {},
 		pulses = 0,
@@ -164,6 +166,9 @@ function EnemyRuntime.spawn(lane: Lane, spec: BattleDifficulty.EnemySpec, progre
 	local ability = EnemyAbilities.of(spec)
 	if ability then
 		enemy.abilityTimer = ability.every
+	end
+	if enemy.blocks > 0 then
+		model:SetAttribute(ATTRIBUTES.ABILITY_ACTIVE, true) -- bouclier levé
 	end
 	showHp(enemy)
 	model.Parent = folder or Workspace
@@ -178,7 +183,8 @@ local function setActive(enemy: Enemy, kind: string, active: boolean)
 		enemy.body.Material = if active then Enum.Material.ForceField else Enum.Material.SmoothPlastic
 	elseif kind == "Phase" then
 		for _, part in enemy.model:GetDescendants() do
-			if part:IsA("BasePart") then
+			-- Le Root d'un modèle voxel reste invisible
+			if part:IsA("BasePart") and (part ~= enemy.root or enemy.root == enemy.body) then
 				part.Transparency = if active then 0.7 else 0
 			end
 		end
@@ -196,7 +202,7 @@ end
 -- Boss protégé par sa capacité (armure ou brume) : affiché dans l'interface
 function EnemyRuntime.isShielded(enemy: Enemy): boolean
 	local kind = EnemyAbilities.activeKind(enemy :: any)
-	return kind == "Armor" or kind == "Phase"
+	return kind == "Armor" or kind == "Phase" or enemy.blocks > 0
 end
 
 -- Fin de la cour royale : le roi absorbe les sujets encore en vie et regagne des PV
@@ -239,8 +245,16 @@ local function stepAbility(lane: Lane, enemy: Enemy, dt: number)
 		end
 		return
 	end
+	if ability.kind == "Frenzy" then
+		local frenzied = EnemyAbilities.isFrenzied(enemy :: any)
+		if frenzied ~= enemy.frenzied then
+			enemy.frenzied = frenzied
+			setActive(enemy, ability.kind, frenzied)
+		end
+		return
+	end
 	if ability.every <= 0 then
-		return -- capacité passive (Split, Guard, Poison)
+		return -- capacité passive (Split, Guard, Poison, Block, Explode, Haste)
 	end
 	enemy.abilityTimer -= dt
 	if enemy.abilityTimer > 0 then
@@ -256,7 +270,7 @@ local function stepAbility(lane: Lane, enemy: Enemy, dt: number)
 		end
 		return
 	end
-	if ability.kind == "Summon" or ability.kind == "Court" then
+	if ability.kind == "Summon" or ability.kind == "Court" or ability.kind == "Rally" then
 		for i = 1, ability.count do
 			if #lane.enemies >= BattleConfig.MAX_ENEMIES_PER_LANE then
 				break
@@ -288,9 +302,13 @@ function EnemyRuntime.move(lane: Lane, dt: number): { Enemy }
 			stepAbility(lane, enemy, dt)
 		end
 	end
+	local sources = EnemyAbilities.hasteSources(lane.enemies :: any)
 	for i = #lane.enemies, 1, -1 do
 		local enemy = lane.enemies[i]
-		enemy.progress += EnemyAbilities.speed(enemy :: any) * MutationLogic.speedFactor(enemy.status, enemy.spec.boss) * dt
+		enemy.progress += EnemyAbilities.speed(enemy :: any, sources) * MutationLogic.speedFactor(
+			enemy.status,
+			enemy.spec.boss
+		) * dt
 		if enemy.progress >= lane.length then
 			enemy.alive = false
 			enemy.model:Destroy()
@@ -352,10 +370,15 @@ function EnemyRuntime.hit(lane: Lane, enemy: Enemy, damage: number, mutation: st
 	if not enemy.alive then
 		return false
 	end
-	local armor = if MutationLogic.ignoresArmor(mutation)
-		then 0
-		else EnemyAbilities.armor(enemy :: any, lane.enemies :: any)
-	local dealt = BattleLogic.applyArmor(damage, armor)
+	local dealt = damage
+	if not MutationLogic.ignoresArmor(mutation) then
+		local shielded = enemy.blocks > 0
+		dealt = BattleLogic.applyArmor(damage, EnemyAbilities.armor(enemy :: any, lane.enemies :: any))
+			* EnemyAbilities.blockHit(enemy :: any)
+		if shielded and enemy.blocks == 0 then
+			setActive(enemy, "Block", false) -- le bouclier se brise
+		end
+	end
 	enemy.hp -= dealt
 	MutationLogic.applyHit(enemy.status, mutation, dealt)
 	if enemy.hp <= 0 then
@@ -364,6 +387,17 @@ function EnemyRuntime.hit(lane: Lane, enemy: Enemy, damage: number, mutation: st
 	end
 	showHp(enemy)
 	return false
+end
+
+-- Explosions des ennemis tués pendant cette frame ; leurs victimes sont ajoutées à `killed`
+function EnemyRuntime.detonate(lane: Lane, killed: { Enemy })
+	if EnemyAbilities.detonate(killed :: any, lane.enemies :: any) then
+		for _, enemy in lane.enemies do
+			if enemy.alive then
+				showHp(enemy)
+			end
+		end
+	end
 end
 
 -- Retire de la voie les ennemis morts ; un slime qui se divise (Split) laisse ses morceaux sur place

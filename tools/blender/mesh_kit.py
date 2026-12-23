@@ -24,10 +24,11 @@ S = vk.S
 PAINT = 1024  # image de peinture des vgrid : un pixel par face de voxel
 
 
-def setup(name, hexes, glows, px_height, height, texel, seed=7):
-    """px_height = hauteur du monstre sur la planche (pixels) ; height = hauteur dans le .blend."""
+def setup(name, hexes, glows, px_height, height, texel, seed=7, grain=1.0):
+    """px_height = hauteur du monstre sur la planche (pixels) ; height = hauteur dans le .blend ; grain = force du grain."""
     root = vk.setup(name, hexes, glows, texel, seed)
     S["u"] = height / px_height
+    S["grain"] = grain
     S["paint"] = np.zeros((PAINT, PAINT, 3), dtype=np.float32)
     S["shelf"] = [0, 0, 0]
     S["rnd"] = random.Random(seed)
@@ -76,7 +77,7 @@ def _vcol():
         x, y = r.randint(n), r.randint(n)
         for dx in range(s):
             for dy in range(s):
-                g[(y + dy) % n, (x + dx) % n] = 0.5 * r.choice([0.8, 0.88, 1.12, 1.22])
+                g[(y + dy) % n, (x + dx) % n] = 0.5 * (1 + S["grain"] * (r.choice([0.8, 0.88, 1.12, 1.22]) - 1))
     px = np.ones((n, n, 4), dtype=np.float32)
     px[:, :, :3] = g[:, :, None]
     im = bpy.data.images.new("px_noise", n, n)

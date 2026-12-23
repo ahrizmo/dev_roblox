@@ -90,6 +90,49 @@ SKIES = {
         "aurora": None,
         "moon": None,
     },
+    # Montagnes glacées : nuit polaire claire, grandes aurores vertes et violettes, mer de brume bleue
+    "FrozenMountains": {
+        "seed": 101,
+        "gradient": [(0.0, "bfeaf7"), (0.10, "8ccbea"), (0.28, "5a90d2"), (0.55, "36509f"), (1.0, "1b2559")],
+        "below": [(0.0, "bfeaf7"), (0.4, "7fb4dc"), (1.0, "41639f")],
+        "cloud_light": "e9f7ff",
+        "cloud_shade": "86a9d8",
+        "sea_light": "dff4ff",
+        "sea_shade": "7fa6d2",
+        "coverage": 0.67,
+        "stars": 0.14,
+        "aurora": ("6dffc4", "a98bff"),
+        "moon": ((0.62, 0.42, -0.66), 0.085, "f4fbff", "cfe2f8"),
+    },
+    # Îles célestes : coucher de soleil doré, mer de nuages pêche ; soleil dans la direction de celui de la place
+    "SkyIslands": {
+        "seed": 131,
+        "gradient": [(0.0, "ffe0a0"), (0.08, "ffc67c"), (0.20, "ffa98a"), (0.36, "e59ac0"), (0.60, "7f9ee0"), (1.0, "3f68bf")],
+        "below": [(0.0, "ffe0a0"), (0.35, "ffc08a"), (1.0, "c98aa8")],
+        "cloud_light": "fff6e2",
+        "cloud_shade": "f0a48a",
+        "sea_light": "fff0cf",
+        "sea_shade": "eda486",
+        "coverage": 0.55,
+        "stars": 0,
+        "aurora": None,
+        "moon": ((-0.558, 0.728, -0.399), 0.12, "fffdf0", "fff0b8"),
+        "rays": (16, "ffe9a0"),
+    },
+    # Dimension mystérieuse : néant violet, lueur magenta à l'horizon, étoiles serrées
+    "ForgottenDimension": {
+        "seed": 167,
+        "gradient": [(0.0, "a64fb8"), (0.09, "7a3a9c"), (0.26, "482672"), (0.55, "241643"), (1.0, "0e0a1e")],
+        "below": [(0.0, "a64fb8"), (0.3, "5c2c80"), (1.0, "1a1030")],
+        "cloud_light": "8a4fb0",
+        "cloud_shade": "3a2360",
+        "sea_light": "8c4aa8",
+        "sea_shade": "35205a",
+        "coverage": 0.62,
+        "stars": 0.26,
+        "aurora": ("ff6fe0", "7a5cff"),
+        "moon": ((0.62, 0.42, -0.66), 0.10, "f4dcff", "c58ae8"),
+    },
 }
 
 

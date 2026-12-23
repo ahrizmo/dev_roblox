@@ -18,6 +18,7 @@ local EFFECT_LABELS: { [string]: string } = {
 	auto = "Auto",
 	full = "Complets",
 	low = "Réduits",
+	minimal = "Performance",
 }
 
 local function volumeRow(container: Instance, title: string, key: string, value: number, actions: Actions)
@@ -53,7 +54,7 @@ end
 function SettingsPanel.render(
 	container: Instance,
 	settings: SettingsConfig.Settings,
-	isTouch: boolean,
+	level: string, -- niveau réellement appliqué (QualityConfig.Level)
 	actions: Actions
 )
 	volumeRow(container, "Musique", "musicVolume", settings.musicVolume, actions)
@@ -62,8 +63,8 @@ function SettingsPanel.render(
 	Window.section(container, `Effets visuels : {EFFECT_LABELS[settings.effects] or settings.effects}`)
 	Window.info(
 		container,
-		"Réduits = moins de particules et de lumières, monstres animés de moins loin (plus fluide sur téléphone). "
-			.. `Auto = {if isTouch then "réduits sur cet appareil" else "complets sur cet appareil"}.`
+		"Réduits = moins de particules et de lumières. Performance = en plus, sans ombres ni halos "
+			.. `(le plus fluide). Auto = selon l'appareil. En ce moment : {EFFECT_LABELS[level] or level}.`
 	)
 	local effects: { Window.Button } = {}
 	for _, mode in SettingsConfig.EFFECTS do

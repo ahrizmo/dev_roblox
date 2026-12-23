@@ -270,6 +270,18 @@ local function updateHud()
 	GrappleHud.setCooldown(readyRatio, mouse)
 end
 
+-- Masque ou réaffiche la corde du joueur local (CaptureSceneController dessine la sienne).
+function GrappleController.setLocalRopeHidden(hidden: boolean)
+	local visual = visuals[player]
+	if visual then
+		visual:setHidden(hidden)
+	end
+end
+
+function GrappleController.getLocalRopeColor(): Color3
+	return getStats().ropeColor
+end
+
 function GrappleController.init()
 	requestFire = Remotes.getEvent("RequestGrappleFire")
 	GrappleHud.mount(player:WaitForChild("PlayerGui") :: PlayerGui)

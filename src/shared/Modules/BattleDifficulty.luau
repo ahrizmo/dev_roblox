@@ -31,6 +31,13 @@ export type BaseStats = {
 
 type KindWeight = { read kind: string, read weight: number, read from: number }
 
+type Era = {
+	read first: number,
+	read last: number,
+	read KIND_WEIGHTS: { KindWeight },
+	read BOSSES: { { read family: string, read from: number } },
+}
+
 local BattleDifficulty = {}
 
 -- Stats d'un ennemi « normal » à la vague (ou vague effective) w >= 1, plafonnées
@@ -152,17 +159,30 @@ function BattleDifficulty.campaignSpawnInterval(wave: number): number
 	)
 end
 
--- Types possibles à la vague : slimes pendant l'ouverture, puis les types habituels
-function BattleDifficulty.campaignKindWeights(wave: number): { KindWeight }
-	local opening = CampaignConfig.OPENING
-	return if wave <= opening.LAST_WAVE then opening.KIND_WEIGHTS else CampaignConfig.KIND_WEIGHTS
+-- Époque (slimes, gobelins…) de la vague, ou nil après la dernière
+local function eraAt(wave: number): Era?
+	for _, era in CampaignConfig.ERAS do
+		if wave >= era.first and wave <= era.last then
+			return era
+		end
+	end
+	return nil
 end
 
--- Type d'ennemi rencontré pour la première fois à cette vague de l'ouverture (annonce au joueur), ou nil
+-- Types possibles à la vague : ceux de son époque, puis les types habituels
+function BattleDifficulty.campaignKindWeights(wave: number): { KindWeight }
+	local era = eraAt(wave)
+	return if era then era.KIND_WEIGHTS else CampaignConfig.KIND_WEIGHTS
+end
+
+-- Type d'ennemi rencontré pour la première fois à cette vague d'une époque (annonce au joueur), ou nil
 function BattleDifficulty.campaignNewKind(wave: number): string?
-	for _, entry in CampaignConfig.OPENING.KIND_WEIGHTS do
-		if entry.from == wave then
-			return entry.kind
+	local era = eraAt(wave)
+	if era then
+		for _, entry in era.KIND_WEIGHTS do
+			if entry.from == wave then
+				return entry.kind
+			end
 		end
 	end
 	return nil
@@ -179,16 +199,16 @@ function BattleDifficulty.campaignWave(wave: number, rng: () -> number): { Enemy
 	return list
 end
 
--- Rang du boss de la vague dans la rotation (hors ouverture) : change toutes les BOSS_FAMILY_EVERY vagues, puis recommence
+-- Rang du boss de la vague dans la rotation (hors époques) : change toutes les BOSS_FAMILY_EVERY vagues, puis recommence
 function BattleDifficulty.campaignBossIndex(wave: number): number
 	return math.floor((wave - 1) / CampaignConfig.BOSS_FAMILY_EVERY) + 1
 end
 
 local function campaignFamily(wave: number): BossConfig.BossFamily
-	local opening = CampaignConfig.OPENING
-	if wave <= opening.LAST_WAVE then
-		for i = #opening.BOSSES, 1, -1 do
-			local entry = opening.BOSSES[i]
+	local era = eraAt(wave)
+	if era then
+		for i = #era.BOSSES, 1, -1 do
+			local entry = era.BOSSES[i]
 			local family = BossConfig.get(entry.family)
 			if wave >= entry.from and family then
 				return family

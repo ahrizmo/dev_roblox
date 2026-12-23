@@ -5,7 +5,7 @@ articulation pour les blocs lumineux (rendus en Neon dans Roblox, sans texture).
 Usage (racine du repo) :
   & "C:\\Program Files\\Blender Foundation\\Blender 5.3\\blender.exe" --background --factory-startup \\
       assets\\monsters\\primordial_wyrm\\primordial_wyrm.blend --python tools\\blender\\export_monster_mesh.py -- \\
-      <dossier de sortie> <Id> <Collection> <échelle> [blocs à lumière séparés par des virgules] [taille de l'atlas] [force des ombres 0..1]
+      <dossier de sortie> <Id> <Collection> <échelle> [blocs à lumière séparés par des virgules] [taille de l'atlas] [force des ombres 0..1] [émission minimale d'un bloc lumineux]
 
 Sorties dans <dossier> : <Id>.glb (à publier en asset Model), <Id>_atlas.png (copie de contrôle de la texture),
 <Id>_mesh.json (position, taille, pivot de chaque maillage dans le repère Roblox, lu par make_monster_mesh_data.py).
@@ -26,6 +26,7 @@ OUT, MODEL_ID, COLLECTION, SCALE = os.path.abspath(argv[0]), argv[1], argv[2], f
 LIGHT_BLOCKS = set(argv[4].split(",")) if len(argv) > 4 and argv[4] else set()
 ATLAS = int(argv[5]) if len(argv) > 5 else 1024
 AO = float(argv[6]) if len(argv) > 6 else 0.5  # force des ombres cuites (0 = sans)
+GLOW_MIN = float(argv[7]) if len(argv) > 7 else 0.0  # en dessous, le bloc est cuit dans l'atlas (familiers : 0.3)
 os.makedirs(OUT, exist_ok=True)
 
 
@@ -37,7 +38,7 @@ def is_glow(mat):
     if mat is None or not mat.use_nodes:
         return False
     bsdf = next((n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
-    return bsdf is not None and bsdf.inputs["Emission Strength"].default_value > 0
+    return bsdf is not None and bsdf.inputs["Emission Strength"].default_value > GLOW_MIN
 
 
 def hex_of(mat):

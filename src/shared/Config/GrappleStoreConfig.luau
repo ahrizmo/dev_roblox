@@ -16,10 +16,16 @@ export type Offer = {
 local OFFERS: { Offer } = {
 	{ id = "Vine", zone = "EnchantedForest", zoneName = "Forêt enchantée", price = 500, fragments = 50 },
 	{ id = "Amber", zone = "DesertMystery", zoneName = "Désert mystérieux", price = 1500, fragments = 120 },
-	{ id = "Frost", zone = "FrozenMountains", zoneName = "Montagnes glacées", price = 5000, fragments = 300 },
-	{ id = "Ember", zone = "Volcano", zoneName = "Volcan", price = 12000, fragments = 700 },
-	{ id = "Astral", zone = "SkyIslands", zoneName = "Îles célestes", price = 25000, fragments = 1600 },
-	{ id = "Destiny", zone = "MysteryDimension", zoneName = "Dimension mystérieuse", price = 40000, fragments = 4000 },
+	{ id = "Frost", zone = "FrozenMountains", zoneName = "Montagnes glacées", price = 15000, fragments = 300 },
+	{ id = "Ember", zone = "Volcano", zoneName = "Volcan", price = 40000, fragments = 700 },
+	{ id = "Astral", zone = "SkyIslands", zoneName = "Îles célestes", price = 100000, fragments = 1600 },
+	{
+		id = "Destiny",
+		zone = "MysteryDimension",
+		zoneName = "Dimension mystérieuse",
+		price = 250000,
+		fragments = 4000,
+	},
 }
 
 local GrappleStoreConfig = {
