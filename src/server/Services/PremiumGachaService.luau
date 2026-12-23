@@ -99,7 +99,7 @@ local function grantStyle(data: Types.PlayerData, styleId: string): (boolean, nu
 end
 
 local function onPull(player: Player, bannerId: unknown, count: unknown)
-	if not limiter:allow(player) or typeof(bannerId) ~= "string" or (count ~= 1 and count ~= 10) then
+	if not limiter:allow(player) or typeof(bannerId) ~= "string" or #bannerId > 32 or (count ~= 1 and count ~= 10) then
 		return
 	end
 	local banner = PremiumConfig.BANNERS[bannerId]
@@ -139,7 +139,7 @@ local function onPull(player: Player, bannerId: unknown, count: unknown)
 end
 
 local function onBuy(player: Player, styleId: unknown)
-	if not limiter:allow(player) or typeof(styleId) ~= "string" then
+	if not limiter:allow(player) or typeof(styleId) ~= "string" or #styleId > 32 then
 		return
 	end
 	local style = PremiumConfig.STYLES[styleId]
@@ -159,7 +159,7 @@ local function onBuy(player: Player, styleId: unknown)
 end
 
 local function onEquip(player: Player, styleId: unknown)
-	if not limiter:allow(player) or typeof(styleId) ~= "string" then
+	if not limiter:allow(player) or typeof(styleId) ~= "string" or #styleId > 32 then
 		return
 	end
 	local data = DataService.get(player)

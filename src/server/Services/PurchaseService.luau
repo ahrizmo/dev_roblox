@@ -4,7 +4,8 @@
 -- PurchaseGranted. En cas de doute (joueur absent, profil non chargé, sauvegarde ratée) : NotProcessedYet,
 -- Roblox représentera le reçu plus tard (au plus tard à la prochaine connexion du joueur).
 -- Jamais de PromptProductPurchaseFinished comme preuve d'achat.
--- Limite connue (étape 9) : sans verrou de session, deux serveurs à la fois pour un même joueur restent possibles.
+-- Verrou de session (DataService, étape 9) : seul le serveur qui détient le profil peut sauvegarder, donc accorder
+-- un reçu ; un serveur qui a perdu le verrou répond NotProcessedYet et le reçu sera traité par le bon serveur.
 
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")

@@ -36,7 +36,7 @@ local function onPull(player: Player, bannerId: unknown, count: unknown, free: u
 	if not limiter:allow(player) then
 		return
 	end
-	if typeof(bannerId) ~= "string" or (count ~= 1 and count ~= 10) or typeof(free) ~= "boolean" then
+	if typeof(bannerId) ~= "string" or #bannerId > 32 or (count ~= 1 and count ~= 10) or typeof(free) ~= "boolean" then
 		return
 	end
 	local banner = GachaConfig.BANNERS[bannerId]
@@ -78,7 +78,7 @@ local function onPull(player: Player, bannerId: unknown, count: unknown, free: u
 end
 
 local function onExchange(player: Player, grappleId: unknown)
-	if not limiter:allow(player) or typeof(grappleId) ~= "string" then
+	if not limiter:allow(player) or typeof(grappleId) ~= "string" or #grappleId > 32 then
 		return
 	end
 	local price = GachaConfig.FRAGMENT_PRICES[grappleId]

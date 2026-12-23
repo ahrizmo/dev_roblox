@@ -50,7 +50,7 @@ des zones plus difficiles avec des monstres plus rares.
 | 6 | Progression : améliorations, inventaire, bestiaire, zones | **Codée — à tester dans Studio** |
 | 7 | Gacha gratuit : tirages, doublons, fragments, pity **+ tests automatiques des probabilités dans la CI** | **Codée — à tester dans Studio** (tests Lune OK) |
 | 8 | Gacha Premium : Developer Products, ProcessReceipt, probabilités, PolicyService **+ tests des probabilités affichées = réelles** | **Codée — à tester dans Studio** (ids de produits à créer ; tests Lune OK) |
-| 9 | Sauvegarde complète (verrou de session, migration, reçus) et sécurité | À faire |
+| 9 | Sauvegarde complète (verrou de session, migration, reçus) et sécurité | **Codée — à tester dans Studio** (tests Lune OK) |
 | 10 | Interface, finitions, sons, optimisation mobile | À faire |
 | 11 | Tests et publication | À faire |
 
@@ -209,6 +209,26 @@ Nom de l'expérience / place Roblox actuelle : **test 1** (le jeu s'appelle Hook
 - Tests Lune étendus : mêmes contrôles de probabilités et de pity pour la bannière Premium + règles des produits
   et des styles (ids uniques, achat direct, remboursement non nul).
 
+### Choix de conception de l'étape 9 (sauvegarde complète, sécurité)
+- **Format** : `{ schema = 2, data = PlayerData, session = { id, placeId, lockedAt } }` dans le même DataStore
+  (`PlayerData_v1`, clé `u_<UserId>`). L'ancien format (PlayerData brut) est converti au chargement, sans perte.
+- **Verrou de session** : le chargement prend le verrou dans la même `UpdateAsync` (identifiant unique par serveur,
+  `HttpService:GenerateGUID`). Profil tenu par un autre serveur : 6 essais espacés de 5 s (le temps qu'il le libère),
+  puis expulsion avec message. Verrou non renouvelé depuis 10 min (serveur planté) : repris. Chaque écriture vérifie
+  qu'on détient le verrou, sinon **rien n'est écrit** et le joueur est expulsé. Sauvegarde toutes les 120 s même sans
+  changement (renouvelle le verrou) ; départ et `BindToClose` libèrent le verrou.
+- **Migrations** : `DATA_VERSION` + table `MIGRATIONS` (v -> v + 1, ne jamais modifier une migration publiée). Donnée
+  plus récente que le serveur (ancien serveur après une mise à jour) : jamais écrasée, joueur invité à changer de serveur.
+  Champs manquants ou de type corrompu : complétés / réparés avec la valeur par défaut (`SaveLogic.reconcile`).
+- **Quota DataStore** : attente courte de budget (`GetRequestBudgetForRequestType`) avant chaque `UpdateAsync`.
+- **Reçus** : un serveur sans verrou valide ne peut pas sauvegarder, donc répond `NotProcessedYet` : le reçu est traité
+  par le serveur qui détient le profil, une seule fois.
+- Règles pures dans `Modules/SaveLogic` (format, verrou, migrations, complétion), **testées par la CI** (8 tests).
+- **Sécurité** : `SecurityService` (garde-fou de déplacement : vitesse horizontale mesurée toutes les 0,5 s, au-delà de
+  `max(WalkSpeed, sprint) × 1,6 + 10` deux fois d'affilée = retour à la dernière position valide ; les téléportations du
+  serveur appellent `allowTeleport`). Panneau de déblocage : distance revérifiée côté serveur. Identifiants reçus des
+  clients bornés à 32 caractères. Audit de tous les handlers : types, valeurs, droits, débit.
+
 ### Lobby de spawn : le camp des chasseurs (hors feuille de route, demandé le 19/12/2026)
 - Choix du porteur du projet : style **camp de chasseurs** ; portails vers les zones, autel d'invocation, tableau des
   meilleurs, zone sûre ; branche `feature/spawn-lobby` (partie de `feature/step7-gacha`).
@@ -259,7 +279,8 @@ dans le Creator Store de Roblox. Pipeline prévu :
 - `feature/step7-gacha` (part de `feature/step6-progression`) : gacha gratuit, fragments, pity, tests Lune dans la CI. PR #4.
 - `feature/spawn-lobby` (part de `feature/step7-gacha`) : camp des chasseurs (lobby de spawn). PR #5.
 - PR #4 et #5 fusionnées dans `main` le 19/12/2026.
-- `feature/step8-premium` (part de `main`) : Étoiles, styles cosmétiques, bannière Premium, ProcessReceipt.
+- `feature/step8-premium` (part de `main`) : Étoiles, styles cosmétiques, bannière Premium, ProcessReceipt. PR #6 (fusionnée).
+- `feature/step9-save` (part de `main`) : verrou de session, migrations, sécurité du déplacement.
 - Protection de `main` : ruleset « main » créé par `ahrizmo` (pas de suppression, pas de force-push,
   PR obligatoire, check `StyLua, Selene, Rojo build` obligatoire) mais **désactivé** au 19/12/2026 : à passer
   en « Active » par `ahrizmo` (le compte `Lunarusss` n'a pas les droits d'administration).
@@ -324,7 +345,8 @@ dev_roblox/
     │   │   └── ZoneBuilder.luau        # Sol et décor généré d'une zone
     │   └── Services/
     │       ├── SprintService.luau      # Endurance + WalkSpeed (autorité)
-    │       ├── DataService.luau        # Chargement / sauvegarde des profils (DataStore)
+    │       ├── SecurityService.luau    # Garde-fou de déplacement (anti-téléportation / vitesse)
+    │       ├── DataService.luau        # Profils DataStore : verrou de session, migrations, sauvegardes
     │       ├── CurrencyService.luau    # Solde de pièces (add / spend, serveur uniquement)
     │       ├── RewardService.luau      # Récompense des captures + statistiques
     │       ├── InventoryService.luau   # Grappins possédés / équipé, améliorations, fragments
@@ -385,6 +407,7 @@ dev_roblox/
             ├── RateLimiter.luau        # Anti-spam par joueur (seau à jetons)
             ├── Signal.luau             # Événements entre modules d'un même côté
             ├── GachaLogic.luau         # Règles du tirage : pool, probabilités exactes, pity (pur, testé)
+            ├── SaveLogic.luau          # Règles de sauvegarde : format, verrou, migrations (pur, testé)
             └── WeightedRandom.luau     # Tirage pondéré + probabilités exactes (spawn, gachas)
 ```
 
@@ -582,7 +605,7 @@ Pour **chaque** handler `OnServerEvent` / `OnServerInvoke` :
 - **Start** avec 2+ joueurs pour tester tout ce qui est réseau / réplication.
 - Tester côté serveur les cas abusifs : arguments invalides, appels répétés, joueur qui quitte en pleine action.
 - Developer Console (F9) pour les erreurs côté client en jeu publié.
-- Tests automatisés : `lune run tests/run` (logique pure : gacha, tirage pondéré), aussi lancés par la CI. Les modules
+- Tests automatisés : `lune run tests/run` (logique pure : gacha gratuit et Premium, tirage pondéré, sauvegarde), aussi lancés par la CI. Les modules
   testés ne doivent utiliser aucune API Roblox (le chargeur de `tests/run.luau` ne simule que `script.Parent`).
 - Toujours signaler une erreur avec sa cause ; ne jamais déclarer une fonctionnalité testée sans l'avoir réellement exécutée.
 
