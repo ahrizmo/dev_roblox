@@ -42,6 +42,7 @@ local GachaLogic = loadModule("src/shared/Modules/GachaLogic.luau")
 local PremiumConfig = loadModule("src/shared/Config/PremiumConfig.luau")
 local WeightedRandom = loadModule("src/shared/Modules/WeightedRandom.luau")
 local SaveLogic = loadModule("src/shared/Modules/SaveLogic.luau")
+local SettingsConfig = loadModule("src/shared/Config/SettingsConfig.luau")
 
 local failures = 0
 local passed = 0
@@ -357,6 +358,40 @@ test("complétion : champs ajoutés, valeurs gardées, types corrompus réparés
 	assert(type(data.styles) == "table" and data.styles ~= template.styles, "table partagée avec le modèle")
 	assert(data.grapples.Vine.level == 3 and data.grapples.Starter.level == 1, "fusion des grappins")
 	assert(data.flag == false, "type corrompu non réparé")
+end)
+
+print("Réglages (SettingsConfig)")
+test("valeurs par défaut valides", function()
+	for key, value in SettingsConfig.DEFAULTS do
+		assert(SettingsConfig.validate(key, value), `défaut invalide : {key}`)
+	end
+end)
+test("le serveur refuse clés inconnues, types et bornes invalides", function()
+	local nan = 0 / 0
+	local rejected = {
+		{ "coins", 1 },
+		{ "musicVolume", 1.5 },
+		{ "musicVolume", -0.1 },
+		{ "musicVolume", nan },
+		{ "sfxVolume", "1" },
+		{ "effects", "ultra" },
+		{ "showNames", 1 },
+		{ nil, true },
+	}
+	for _, case in rejected do
+		assert(
+			not SettingsConfig.validate(case[1], case[2]),
+			`accepté à tort : {tostring(case[1])} = {tostring(case[2])}`
+		)
+	end
+	assert(
+		SettingsConfig.validate("effects", "low") and SettingsConfig.validate("sfxVolume", 0),
+		"valeurs valides refusées"
+	)
+end)
+test("volumes arrondis au pas de 10 % et bornés", function()
+	assert(SettingsConfig.roundVolume(0.30000000004) == 0.3, "arrondi")
+	assert(SettingsConfig.roundVolume(1.2) == 1 and SettingsConfig.roundVolume(-1) == 0, "bornes")
 end)
 
 print(`\n{passed} réussis, {failures} échoués`)

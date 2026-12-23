@@ -20,6 +20,7 @@ local RunService = game:GetService("RunService")
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local GrappleConfig = require(ReplicatedStorage.Shared.Config.GrappleConfig)
 local SaveLogic = require(ReplicatedStorage.Shared.Modules.SaveLogic)
+local SettingsConfig = require(ReplicatedStorage.Shared.Config.SettingsConfig)
 local Signal = require(ReplicatedStorage.Shared.Modules.Signal)
 local Types = require(ReplicatedStorage.Shared.Types)
 local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
@@ -81,6 +82,7 @@ local function defaultData(): PlayerData
 		equippedStyle = "",
 		premiumPity = {},
 		processedReceipts = {},
+		settings = table.clone(SettingsConfig.DEFAULTS) :: any,
 	}
 end
 

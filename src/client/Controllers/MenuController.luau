@@ -84,11 +84,11 @@ local function rebuildBar()
 	for index, entry in entries do
 		local button = Instance.new("TextButton")
 		button.LayoutOrder = index
-		button.Size = UDim2.fromOffset(130, 44)
+		button.Size = UDim2.fromOffset(118, 44)
 		button.BackgroundColor3 = Color3.fromRGB(28, 30, 46)
 		button.BackgroundTransparency = 0.1
 		button.Font = Enum.Font.GothamBold
-		button.TextSize = 16
+		button.TextSize = 15
 		button.TextColor3 = Color3.new(1, 1, 1)
 		button.Text = entry.label
 		button.Parent = frame
@@ -181,7 +181,8 @@ function MenuController.init()
 	frame.Name = "MenuBar"
 	frame.AnchorPoint = Vector2.new(0, 1)
 	frame.Position = UDim2.new(0, 16, 1, -16)
-	frame.Size = UDim2.fromOffset(570, 44) -- 4 boutons de 130
+	frame.Size = UDim2.fromOffset(0, 44)
+	frame.AutomaticSize = Enum.AutomaticSize.X -- s'élargit avec le nombre de menus
 	frame.BackgroundTransparency = 1
 	frame.Parent = screen
 	local layout = Instance.new("UIListLayout")
