@@ -1,9 +1,11 @@
 --!strict
--- SettingsPanel : contenu de la fenêtre « Options » (volumes, qualité des effets, noms des monstres).
+-- SettingsPanel : contenu de la fenêtre « Options » (volumes, qualité des effets, noms des monstres,
+-- tremblement de caméra).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local SettingsConfig = require(ReplicatedStorage.Shared.Config.SettingsConfig)
+local Theme = require(script.Parent.Theme)
 local Window = require(script.Parent.Window)
 
 export type Actions = {
@@ -16,76 +18,92 @@ local EFFECT_LABELS: { [string]: string } = {
 	auto = "Auto",
 	full = "Complets",
 	low = "Réduits",
+	minimal = "Performance",
 }
 
 local function volumeRow(container: Instance, title: string, key: string, value: number, actions: Actions)
-	Window.label(container, `{title} : <b>{math.floor(value * 100 + 0.5)} %</b>`, 16)
-	local row = Window.grid(container, 40)
+	Window.section(container, title)
+	Window.progressBar(container, value, Theme.COLORS.BLUE, `{math.floor(value * 100 + 0.5)} %`)
 	local step = SettingsConfig.VOLUME_STEP
-	Window.button(row, {
-		text = "− 10 %",
-		enabled = value > 0,
-		onClick = function()
-			actions.set(key, SettingsConfig.roundVolume(value - step))
-		end,
-	})
-	Window.button(row, {
-		text = "+ 10 %",
-		enabled = value < 1,
-		onClick = function()
-			actions.set(key, SettingsConfig.roundVolume(value + step))
-		end,
-	})
-	Window.button(row, {
-		text = if value > 0 then "Couper" else "Rétablir",
-		enabled = true,
-		color = Color3.fromRGB(110, 115, 140),
-		onClick = function()
-			actions.set(key, if value > 0 then 0 else (SettingsConfig.DEFAULTS :: any)[key])
-		end,
-	})
+	Window.buttonRow(container, {
+		{
+			text = "− 10 %",
+			enabled = value > 0,
+			onClick = function()
+				actions.set(key, SettingsConfig.roundVolume(value - step))
+			end,
+		},
+		{
+			text = "+ 10 %",
+			enabled = value < 1,
+			onClick = function()
+				actions.set(key, SettingsConfig.roundVolume(value + step))
+			end,
+		},
+		{
+			text = if value > 0 then "Couper" else "Rétablir",
+			enabled = true,
+			color = Theme.COLORS.GREY,
+			onClick = function()
+				actions.set(key, if value > 0 then 0 else (SettingsConfig.DEFAULTS :: any)[key])
+			end,
+		},
+	}, 40)
 end
 
 function SettingsPanel.render(
 	container: Instance,
 	settings: SettingsConfig.Settings,
-	isTouch: boolean,
+	level: string, -- niveau réellement appliqué (QualityConfig.Level)
 	actions: Actions
 )
 	volumeRow(container, "Musique", "musicVolume", settings.musicVolume, actions)
 	volumeRow(container, "Effets sonores", "sfxVolume", settings.sfxVolume, actions)
 
-	Window.label(container, `Effets visuels : <b>{EFFECT_LABELS[settings.effects] or settings.effects}</b>`, 16)
-	Window.label(
+	Window.section(container, `Effets visuels : {EFFECT_LABELS[settings.effects] or settings.effects}`)
+	Window.info(
 		container,
-		"Réduits = moins de particules et de lumières, monstres animés de moins loin (plus fluide sur téléphone). "
-			.. `Auto = {if isTouch then "réduits sur cet appareil" else "complets sur cet appareil"}.`,
-		13,
-		Window.COLOR_MUTED
+		"Réduits = moins de particules et de lumières. Performance = en plus, sans ombres ni halos "
+			.. `(le plus fluide). Auto = selon l'appareil. En ce moment : {EFFECT_LABELS[level] or level}.`
 	)
-	local effects = Window.grid(container, 40)
+	local effects: { Window.Button } = {}
 	for _, mode in SettingsConfig.EFFECTS do
-		Window.button(effects, {
+		table.insert(effects, {
 			text = EFFECT_LABELS[mode],
 			enabled = settings.effects ~= mode,
-			color = Color3.fromRGB(80, 140, 255),
+			color = Theme.COLORS.BLUE,
 			onClick = function()
 				actions.set("effects", mode)
 			end,
 		})
 	end
+	Window.buttonRow(container, effects, 40)
 
-	Window.label(container, "Noms des monstres", 16)
+	Window.section(container, "Noms des monstres")
 	local names = Window.grid(container, 40)
 	Window.button(names, {
 		text = if settings.showNames then "Affichés ✓ (masquer)" else "Masqués (afficher)",
 		enabled = true,
-		color = Color3.fromRGB(70, 170, 110),
+		color = Theme.COLORS.GREEN,
 		onClick = function()
 			actions.set("showNames", not settings.showNames)
 		end,
 	})
-	Window.label(container, "Les options sont sauvegardées avec ta progression.", 13, Window.COLOR_MUTED)
+	Window.section(container, "Tremblement de caméra")
+	Window.info(
+		container,
+		"Secousse brève quand un gros monstre frappe le sol près de toi. À couper en cas d'inconfort."
+	)
+	local shake = Window.grid(container, 40)
+	Window.button(shake, {
+		text = if settings.cameraShake then "Activé ✓ (couper)" else "Coupé (activer)",
+		enabled = true,
+		color = Theme.COLORS.GREEN,
+		onClick = function()
+			actions.set("cameraShake", not settings.cameraShake)
+		end,
+	})
+	Window.info(container, "Les options sont sauvegardées avec ta progression.")
 end
 
 return SettingsPanel

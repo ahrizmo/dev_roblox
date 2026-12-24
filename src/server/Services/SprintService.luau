@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Constants = require(ReplicatedStorage.Shared.Constants)
+local MountConfig = require(ReplicatedStorage.Shared.Config.MountConfig)
 local RateLimiter = require(ReplicatedStorage.Shared.Modules.RateLimiter)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local SprintConfig = require(ReplicatedStorage.Shared.Config.SprintConfig)
@@ -124,8 +125,16 @@ local function updatePlayer(player: Player, state: SprintState, dt: number, now:
 	local horizontalSpeed = (root.AssemblyLinearVelocity * HORIZONTAL).Magnitude
 	local isMoving = horizontalSpeed > SprintConfig.MOVING_SPEED_THRESHOLD
 
+	-- En selle (attribut écrit par MountService) : vitesse de la monture, sans sprint ni endurance
+	local ridingId = player:GetAttribute(ATTR.RIDING_MOUNT)
+	local mount = if typeof(ridingId) == "string" then MountConfig.MOUNTS[ridingId] else nil
+
 	-- Décider si le joueur peut courir ce tick
-	local canSprint = state.wantsSprint and isMoving and not state.isExhausted and humanoid.Sit == false
+	local canSprint = mount == nil
+		and state.wantsSprint
+		and isMoving
+		and not state.isExhausted
+		and humanoid.Sit == false
 	if canSprint and not state.isSprinting and state.stamina < SprintConfig.MIN_STAMINA_TO_START then
 		canSprint = false
 	end
@@ -155,6 +164,7 @@ local function updatePlayer(player: Player, state: SprintState, dt: number, now:
 	end
 	local targetSpeed = if isCapturing
 		then 0
+		elseif mount then mount.speed
 		elseif state.isSprinting then SprintConfig.SPRINT_SPEED
 		else SprintConfig.WALK_SPEED
 	if humanoid.WalkSpeed ~= targetSpeed then

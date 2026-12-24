@@ -9,11 +9,17 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
+local BaseService = require(script.Parent.BaseService)
+local BattleService = require(script.Parent.BattleService)
+local Constants = require(ReplicatedStorage.Shared.Constants)
 local CurrencyService = require(script.Parent.CurrencyService)
 local DataService = require(script.Parent.DataService)
 local GachaService = require(script.Parent.GachaService)
 local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
 local MonsterService = require(script.Parent.MonsterService)
+local MutationLogic = require(ReplicatedStorage.Shared.Modules.MutationLogic)
+local MutationService = require(script.Parent.MutationService)
+local PetConfig = require(ReplicatedStorage.Shared.Config.PetConfig)
 local PremiumGachaService = require(script.Parent.PremiumGachaService)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local SecurityService = require(script.Parent.SecurityService)
@@ -126,6 +132,9 @@ local ACTIONS: { [string]: (Player) -> () } = {
 	Coins = function(player)
 		CurrencyService.add(player, 1000, "Test Studio")
 	end,
+	ManyCoins = function(player)
+		CurrencyService.add(player, 100_000, "Test Studio")
+	end,
 	Stars = function(player)
 		local data = DataService.get(player)
 		if data then
@@ -141,16 +150,83 @@ local ACTIONS: { [string]: (Player) -> () } = {
 			DataService.markDirty(player)
 		end
 	end,
+	-- Record de Campagne +5 vagues : tester l'ouverture des îles et des zones
+	Waves = function(player)
+		local data = DataService.get(player)
+		if data then
+			data.bestWave += 5
+			DataService.markDirty(player)
+			ZoneService.updateBestWave(player)
+			BattleService.refresh(player)
+		end
+	end,
+	-- Vague de Campagne à jouer : la suivante (appliquée au prochain lancement ; après la 31, retour à la 1)
+	NextWave = function(player)
+		local data = DataService.get(player)
+		if data then
+			data.campaign.wave = if data.campaign.wave >= 31 then 1 else data.campaign.wave + 1
+			DataService.markDirty(player)
+			BattleService.refresh(player)
+		end
+	end,
 	UnlockZones = function(player)
 		local data = DataService.get(player)
 		if data then
 			for id in ZoneConfig.ZONES do
 				data.unlockedZones[id] = true
+				data.parkoursDone[id] = data.parkoursDone[id] or os.time() -- portail ouvert sans faire le parcours
 			end
 			DataService.markDirty(player)
 			ZoneService.refresh(player)
 		end
 	end,
+	-- Toutes les espèces au bestiaire (pour tester le champ de bataille sans tout capturer)
+	Bestiary = function(player)
+		local data = DataService.get(player)
+		if data then
+			for _, def in MonsterConfig.MONSTERS do
+				if data.bestiary[def.id] == nil then
+					data.bestiary[def.id] = { count = 1, firstCapturedAt = os.time() }
+				end
+			end
+			DataService.markDirty(player)
+			BattleService.refresh(player)
+		end
+	end,
+	-- +10 captures de chaque espèce (découvertes au besoin)
+	SpeciesCaptures = function(player)
+		local data = DataService.get(player)
+		if data then
+			for _, def in MonsterConfig.MONSTERS do
+				local entry = data.bestiary[def.id]
+				if entry then
+					entry.count += 10
+				else
+					data.bestiary[def.id] = { count = 10, firstCapturedAt = os.time() }
+				end
+			end
+			DataService.markDirty(player)
+			BattleService.refresh(player)
+			BaseService.refresh(player)
+		end
+	end,
+	-- EXP de monstre : tester les niveaux élevés (mécanicien)
+	MonsterXp = function(player)
+		local data = DataService.get(player)
+		if data then
+			data.monsterXp += 5000
+			DataService.markDirty(player)
+			BaseService.refresh(player)
+		end
+	end,
+	-- Montre le familier suivant derrière le joueur : simple aperçu, rien n'est donné ni sauvegardé
+	NextPet = function(player)
+		local current = player:GetAttribute(Constants.ATTRIBUTES.EQUIPPED_PET)
+		local index = table.find(PetConfig.PET_ORDER, if typeof(current) == "string" then current else "") or 0
+		player:SetAttribute(Constants.ATTRIBUTES.EQUIPPED_PET, PetConfig.PET_ORDER[index + 1] or "")
+	end,
+	-- Toutes les mutations des espèces déjà capturées
+	Mutations = MutationService.debugGrantAll,
 	FreeSpin = function(player)
 		local data = DataService.get(player)
 		if data then
@@ -166,9 +242,15 @@ local function onGrant(player: Player, action: unknown, argument: unknown)
 		return
 	end
 	if action == "SpawnMonster" then
-		local def = if typeof(argument) == "string" and #argument <= 32 then MonsterConfig.get(argument) else nil
-		if def then
-			print(`[DebugCheats] {player.Name} : {MonsterService.debugSpawn(player, def)}`)
+		if typeof(argument) ~= "string" or #argument > 64 then
+			return
+		end
+		-- « Espèce » (mutation tirée au sort) ou « Espèce/Mutation » (« Espèce/ » = monstre normal)
+		local parts = string.split(argument, "/")
+		local def = MonsterConfig.get(parts[1])
+		local mutation = parts[2]
+		if def and (mutation == nil or mutation == "" or MutationLogic.get(mutation) ~= nil) then
+			print(`[DebugCheats] {player.Name} : {MonsterService.debugSpawn(player, def, mutation)}`)
 		end
 		return
 	end

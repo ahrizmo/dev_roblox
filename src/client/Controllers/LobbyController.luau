@@ -3,6 +3,7 @@
 -- - Panneaux et prompts des portails mis à jour localement (« Voyager » si la zone est débloquée, sinon prix).
 -- - Autel d'invocation : ouvre la fenêtre Invocation (le tirage reste décidé par GachaService).
 -- - Grand livre des Archives (nouvelle map) : ouvre la fenêtre Bestiaire (lecture seule).
+-- - Comptoirs des boutiques (nouvelle map) : ouvrent la fenêtre de leur boutique (LobbyConfig.SHOP_COUNTERS).
 -- - Indicateur « zone sûre » quand le joueur entre dans le camp (attribut InLobby écrit par le serveur).
 
 local CollectionService = game:GetService("CollectionService")
@@ -12,6 +13,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local EconomyConfig = require(ReplicatedStorage.Shared.Config.EconomyConfig)
+local LobbyConfig = require(ReplicatedStorage.Shared.Config.LobbyConfig)
 local MenuController = require(script.Parent.MenuController)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Window = require(script.Parent.Parent.UI.Window)
@@ -27,6 +29,7 @@ local MENU_ACTIONS: { [string]: string } = {
 	Bestiary = "bestiary",
 }
 local unlockedZones: { [string]: boolean } = {}
+local parkoursDone: { [string]: number } = {}
 local lastSafeToast = -math.huge
 
 local function updatePortal(surface: Instance)
@@ -42,12 +45,17 @@ local function updatePortal(surface: Instance)
 	if label then
 		label.Text = if open or unlock == nil
 			then `🌀 {zone.displayName}`
-			else `🔒 {zone.displayName}\n{unlock.cost} {EconomyConfig.CURRENCY_ICON} · {unlock.requiredCaptures} captures`
+			else `🔒 {zone.displayName}\n{unlock.cost} {EconomyConfig.CURRENCY_ICON} · vague {unlock.requiredWave} en Campagne`
 	end
 	-- Prompt sur la surface (camp) ou sur un Attachment de la surface (arches de la nouvelle map)
 	local prompt = surface:FindFirstChildWhichIsA("ProximityPrompt", true)
 	if prompt then
-		prompt.ActionText = if open then "Voyager" else "Débloquer"
+		-- Monde relié par un parcours : portail fermé tant qu'il n'a pas été terminé (revérifié par LobbyService)
+		local needsParkour = zone.world ~= nil and zone.world.parkour ~= nil and parkoursDone[zone.id] == nil
+		prompt.ActionText = if not open
+			then "Débloquer"
+			elseif needsParkour then "🔒 Termine le parcours"
+			else "Voyager"
 	end
 end
 
@@ -77,12 +85,19 @@ function LobbyController.start()
 		if section == "Zones" and typeof(state) == "table" then
 			local unlocked = (state :: any).unlocked
 			unlockedZones = if typeof(unlocked) == "table" then unlocked else {}
+			local done = (state :: any).parkours
+			parkoursDone = if typeof(done) == "table" then done else {}
 			updateAllPortals()
 		end
 	end)
 	ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt, who: Player)
 		local action = prompt:GetAttribute(Constants.LOBBY_ACTION)
 		local menuId = if typeof(action) == "string" then MENU_ACTIONS[action] else nil
+		if action == "Shop" then
+			-- Comptoir de boutique : fenêtre de la boutique (ShopId, Wing copiés sur l'invite par LobbyService)
+			local info = LobbyConfig.getShopCounter(prompt:GetAttribute("ShopId"), prompt:GetAttribute("Wing"))
+			menuId = if info then info.menu else nil
+		end
 		if who == player and menuId then
 			MenuController.open(menuId)
 		end

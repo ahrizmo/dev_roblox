@@ -250,7 +250,15 @@ local function updateHud()
 		local target = if result then findGrabbable(result.Instance) else nil
 		local part = target and target.PrimaryPart
 		if target and part then
-			GrappleHud.setAimTarget(target, (part.Position - root.Position).Magnitude <= stats.range)
+			local required = target:GetAttribute(Constants.TARGET_ATTRIBUTES.REQUIRED_WAVE)
+			local bestWave = player:GetAttribute(Constants.ATTRIBUTES.BEST_WAVE)
+			local locked = typeof(required) == "number"
+				and (if typeof(bestWave) == "number" then bestWave else 0) < required
+			GrappleHud.setAimTarget(
+				target,
+				(part.Position - root.Position).Magnitude <= stats.range,
+				if locked then `🔒 Vague {required} en Campagne` else nil
+			)
 		else
 			GrappleHud.setAimTarget(nil, false)
 		end
@@ -260,6 +268,18 @@ local function updateHud()
 
 	local readyRatio = if stats.cooldown > 0 then (os.clock() - lastFireTime) / stats.cooldown else 1
 	GrappleHud.setCooldown(readyRatio, mouse)
+end
+
+-- Masque ou réaffiche la corde du joueur local (CaptureSceneController dessine la sienne).
+function GrappleController.setLocalRopeHidden(hidden: boolean)
+	local visual = visuals[player]
+	if visual then
+		visual:setHidden(hidden)
+	end
+end
+
+function GrappleController.getLocalRopeColor(): Color3
+	return getStats().ropeColor
 end
 
 function GrappleController.init()

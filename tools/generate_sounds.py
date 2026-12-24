@@ -205,6 +205,60 @@ def ui_click():
     return envelope(tone(900, 700, 0.03, "sine"), attack=0.001, decay_rate=100)
 
 
+def lowpass(samples, smoothing):
+    """Filtre passe-bas à un pôle (adoucit un son déjà produit)."""
+    out = []
+    previous = 0.0
+    for value in samples:
+        previous = previous * smoothing + value * (1 - smoothing)
+        out.append(previous)
+    return out
+
+
+def tremolo(samples, rate, depth):
+    """Variation d'amplitude (grain d'un grognement)."""
+    return [value * (1 - depth + depth * (0.5 + 0.5 * math.sin(2 * math.pi * rate * i / RATE)))
+            for i, value in enumerate(samples)]
+
+
+def monster_roar():
+    # Grognement grave qui enfle puis retombe : bruit filtré granuleux + deux tons graves descendants
+    growl = envelope(tremolo(lowpass(noise(1.1), 0.93), 28, 0.55), attack=0.18, decay_rate=1.6, release=0.25)
+    body = envelope(scale(mix(tone(150, 95, 1.1, "triangle"), scale(tone(225, 140, 1.1, "square"), 0.25)), 0.7),
+                    attack=0.15, decay_rate=1.8, release=0.25)
+    return mix(scale(growl, 1.4), tremolo(body, 18, 0.35))
+
+
+def monster_slam():
+    # Coup sourd au sol : choc très grave + craquement + grondement qui s'éteint
+    thump = envelope(tone(90, 38, 0.6, "sine"), attack=0.002, decay_rate=7)
+    crack = envelope(scale(noise(0.08), 0.7), attack=0.001, decay_rate=45)
+    rumble = envelope(scale(lowpass(noise(1.0), 0.97), 2.5), attack=0.01, decay_rate=3.5, release=0.2)
+    return mix(scale(thump, 1.3), crack, rumble)
+
+
+def monster_cast():
+    # Sort étrange : accord dissonant qui ondule + souffle aigu (corbeaux, runes sombres)
+    chord = envelope(
+        tremolo(mix(tone(311, 294, 1.0, "triangle"), tone(466, 440, 1.0, "triangle"), scale(tone(622, 587, 1.0), 0.4)),
+                7, 0.6),
+        attack=0.05, decay_rate=2.2, release=0.2,
+    )
+    hiss = envelope(scale(noise(0.9, smoothing=0.5), 0.25), attack=0.2, decay_rate=3, release=0.2)
+    return mix(chord, hiss)
+
+
+def geyser_rumble():
+    # Pression qui monte sous la roche (0,9 s = GEYSER_WARNING) : grondement grave de plus en plus fort, puis souffle bref
+    count = int(0.9 * RATE)
+    swell = [0.15 + 0.85 * (i / count) ** 1.6 for i in range(count)]
+    rumble = tremolo(lowpass(noise(0.9), 0.975), 17, 0.5)
+    body = scale(tone(42, 74, 0.9, "triangle"), 0.16)
+    rising = [(r * 3 + b) * g for r, b, g in zip(rumble, body, swell)]
+    whoosh = envelope(scale(noise(0.55, smoothing=0.7), 0.55), attack=0.03, decay_rate=6, release=0.15)
+    return concat(rising, whoosh)
+
+
 SOUNDS = {
     "grapple_launch.wav": grapple_launch,
     "grapple_hit.wav": grapple_hit,
@@ -221,6 +275,10 @@ SOUNDS = {
     "gacha_roll.wav": gacha_roll,
     "gacha_reveal.wav": gacha_reveal,
     "ui_click.wav": ui_click,
+    "monster_roar.wav": monster_roar,
+    "monster_slam.wav": monster_slam,
+    "monster_cast.wav": monster_cast,
+    "geyser_rumble.wav": geyser_rumble,
 }
 
 

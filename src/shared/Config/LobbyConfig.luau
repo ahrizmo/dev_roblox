@@ -23,9 +23,22 @@ local LobbyConfig = {
 
 	-- Nouvelle map (chantier « Map », construite à la main dans Workspace.Map) : emprise du hub au sol, qui sert
 	-- de zone sûre (spawn, champ de bataille, portails, boutiques, arène des boss : aucun monstre à capturer).
-	-- Île du hub (X ±360, Z -165 à 366) + îlot du champ de bataille (jusqu'à Z -525) + îlot de l'arène des boss
-	-- (jusqu'à X 580), reliés par des ponts (version de place 123).
-	HUB_AREA = table.freeze({ minX = -370, maxX = 585, minZ = -530, maxZ = 375, maxY = 100 }),
+	-- Port-Écaille (tortue géante : carapace X ±210, nageoires X ±350, tête jusqu'à Z 420) + îlot des bases
+	-- (jusqu'à Z -560) + pont vers la Dimension (jusqu'à X 580).
+	HUB_AREA = table.freeze({ minX = -370, maxX = 585, minZ = -560, maxZ = 440, maxY = 100 }), -- Z −560 : fond des bases
+
+	-- Comptoirs des boutiques de la nouvelle map (tag ShopCounter) : clé = ShopId, ou "ShopId:Wing" pour un
+	-- bâtiment à deux comptoirs. menu = fenêtre ouverte côté client (MenuController) ; textes de l'invite.
+	SHOP_COUNTERS = table.freeze({
+		GrappleStore = { menu = "grappleStore", actionText = "Parcourir", objectText = "Magasin de grappins" },
+		Upgrades = { menu = "upgrades", actionText = "Améliorer", objectText = "Atelier" },
+		["Summoning:Free"] = { menu = "gacha", actionText = "Invoquer", objectText = "Invocation" },
+		["Summoning:Premium"] = { menu = "shop", actionText = "Boutique", objectText = "Invocation étoilée" },
+		Cosmetics = { menu = "cosmetics", actionText = "Parcourir", objectText = "Boutique cosmétique" },
+		Missions = { menu = "missions", actionText = "Missions", objectText = "Bureau des missions" },
+		Events = { menu = "events", actionText = "Événement", objectText = "Pavillon des événements" },
+		Bestiary = { menu = "bestiary", actionText = "Consulter", objectText = "Archives du bestiaire" },
+	}) :: { [string]: { menu: string, actionText: string, objectText: string } },
 
 	ALTAR_OFFSET = Vector3.new(-17, 0, 6), -- autel d'invocation (gacha)
 	BOARD_OFFSET = Vector3.new(19, 0, 10), -- tableau des meilleurs
@@ -56,6 +69,18 @@ end
 function LobbyConfig.getPortalPosition(portal: PortalDef): Vector3
 	local radians = math.rad(portal.angle)
 	return LobbyConfig.CENTER + Vector3.new(math.sin(radians), 0, -math.cos(radians)) * LobbyConfig.PORTAL_RING
+end
+
+-- Fiche du comptoir d'une boutique (attributs ShopId et Wing posés dans la map), ou nil si inconnu.
+function LobbyConfig.getShopCounter(
+	shopId: unknown,
+	wing: unknown
+): { menu: string, actionText: string, objectText: string }?
+	if typeof(shopId) ~= "string" then
+		return nil
+	end
+	local counters = LobbyConfig.SHOP_COUNTERS
+	return if typeof(wing) == "string" then counters[`{shopId}:{wing}`] or counters[shopId] else counters[shopId]
 end
 
 -- Entrée d'une zone, côté camp : point d'arrivée (au sol) et emplacement du portail de retour,

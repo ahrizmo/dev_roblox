@@ -12,8 +12,10 @@ local Workspace = game:GetService("Workspace")
 local CaptureConfig = require(ReplicatedStorage.Shared.Config.CaptureConfig)
 local MenuController = require(script.Parent.MenuController)
 local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
+local MutationConfig = require(ReplicatedStorage.Shared.Config.MutationConfig)
 local RarityConfig = require(ReplicatedStorage.Shared.Config.RarityConfig)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local Theme = require(script.Parent.Parent.UI.Theme)
 local Window = require(script.Parent.Parent.UI.Window)
 local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 
@@ -22,6 +24,8 @@ local DebugController = {}
 -- Valeurs affichées par rareté (copie locale des réglages envoyés au serveur)
 local values: { [string]: { [string]: number } } = {}
 local rarityIndex = 1
+-- Mutation des monstres du menu Test : 0 = tirée au sort, 1 = aucune, puis MutationConfig.MUTATIONS
+local mutationIndex = 0
 
 local function currentRarity(): string
 	return RarityConfig.MONSTER_RARITIES[rarityIndex]
@@ -39,11 +43,13 @@ local function build(playerGui: PlayerGui, debugTune: RemoteEvent)
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "DebugPanel"
 	gui.ResetOnSpawn = false
-	gui.DisplayOrder = 50
+	gui.DisplayOrder = 15 -- sous les fenêtres (20)
+	Theme.autoScale(gui)
 
 	local toggle = Instance.new("TextButton")
 	toggle.Name = "Toggle"
-	toggle.Position = UDim2.fromOffset(10, 10)
+	-- À droite du bouton principal et du bouton Test (UI/SideMenu)
+	toggle.Position = UDim2.fromOffset(190, 26)
 	toggle.Size = UDim2.fromOffset(110, 30)
 	toggle.BackgroundColor3 = Color3.fromRGB(60, 40, 90)
 	toggle.TextColor3 = Color3.new(1, 1, 1)
@@ -54,7 +60,7 @@ local function build(playerGui: PlayerGui, debugTune: RemoteEvent)
 
 	local window = Instance.new("Frame")
 	window.Name = "Window"
-	window.Position = UDim2.fromOffset(10, 46)
+	window.Position = UDim2.fromOffset(190, 62)
 	window.Size = UDim2.fromOffset(280, 44 + #CaptureConfig.DIFFICULTY_FIELDS * 30)
 	window.BackgroundColor3 = Color3.fromRGB(20, 20, 30)
 	window.BackgroundTransparency = 0.1
@@ -143,10 +149,18 @@ function DebugController.start()
 	local debugGrant = Remotes.getEvent("DebugGrant")
 	local actions = {
 		{ "Coins", "+1 000 pièces" },
+		{ "ManyCoins", "+100 000 pièces" },
 		{ "Stars", "+1 000 Étoiles" },
 		{ "Captures", "+10 captures" },
+		{ "Waves", "+5 vagues de Campagne (record)" },
+		{ "NextWave", "Vague de Campagne suivante (1 à 31)" },
 		{ "UnlockZones", "Débloquer les zones" },
 		{ "FreeSpin", "Tirage gratuit disponible" },
+		{ "Bestiary", "Bestiaire complet (champ de bataille)" },
+		{ "SpeciesCaptures", "+10 captures de chaque espèce" },
+		{ "MonsterXp", "+5 000 EXP de monstre" },
+		{ "NextPet", "Familier suivant (aperçu, non sauvegardé)" },
+		{ "Mutations", "Toutes les mutations (espèces capturées)" },
 		{ "ToggleAreas", "Afficher / masquer les aires des monstres" },
 	}
 	MenuController.addEntry({
@@ -154,6 +168,7 @@ function DebugController.start()
 		label = "🧪 Test",
 		title = "Outils de test (Studio uniquement)",
 		order = 99,
+		standalone = true,
 		render = function(container)
 			Window.label(
 				container,
@@ -181,7 +196,7 @@ function DebugController.start()
 					local world = zone.world
 					local island = if world then worlds:FindFirstChild(world.folder) else nil
 					island = island and island:FindFirstChild("Island")
-					if world == nil or island == nil then
+					if world == nil or island == nil or #world.areas == 0 then
 						continue
 					end
 					Window.label(container, `Aller sur une île : {zone.displayName}`, 16, nil, true)
@@ -207,6 +222,20 @@ function DebugController.start()
 				"Faire apparaître un monstre : devant toi si tu es dans sa zone, sinon au bord de sa zone (zone à débloquer pour le capturer).",
 				14
 			)
+			local forced = MutationConfig.MUTATIONS[mutationIndex - 1]
+			Window.button(container, {
+				text = `Mutation : {if forced
+					then forced.displayName
+					elseif mutationIndex == 1 then "aucune"
+					else "au hasard"} ▶`,
+				enabled = true,
+				color = Color3.fromRGB(150, 90, 190),
+				onClick = function()
+					mutationIndex = (mutationIndex + 1) % (#MutationConfig.MUTATIONS + 2)
+					MenuController.refresh("debug")
+				end,
+			})
+			local suffix = if mutationIndex == 0 then "" else `/{if forced then forced.id else ""}`
 			for _, zone in ZoneConfig.getOrdered() do
 				Window.label(container, zone.displayName, 16, nil, true)
 				local monsterGrid = Window.grid(container, 40)
@@ -217,7 +246,7 @@ function DebugController.start()
 						enabled = true,
 						color = rarity.color,
 						onClick = function()
-							debugGrant:FireServer("SpawnMonster", def.id)
+							debugGrant:FireServer("SpawnMonster", def.id .. suffix)
 							Window.toast(`Apparition : {def.displayName}`, rarity.color)
 						end,
 					})

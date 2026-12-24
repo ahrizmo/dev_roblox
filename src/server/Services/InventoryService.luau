@@ -12,9 +12,13 @@ local DataService = require(script.Parent.DataService)
 local GrappleConfig = require(ReplicatedStorage.Shared.Config.GrappleConfig)
 local RateLimiter = require(ReplicatedStorage.Shared.Modules.RateLimiter)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local Signal = require(ReplicatedStorage.Shared.Modules.Signal)
 local Types = require(ReplicatedStorage.Shared.Types)
 
 local InventoryService = {}
+
+-- Amélioration réussie (joueur, id du grappin, nouveau niveau) : missions quotidiennes
+InventoryService.Upgraded = Signal.new() :: Signal.Signal<Player, string, number>
 
 local progressUpdated: RemoteEvent
 local progressEvent: RemoteEvent
@@ -78,6 +82,7 @@ local function onUpgrade(player: Player, grappleId: unknown)
 	DataService.markDirty(player)
 	publish(player, data)
 	progressEvent:FireClient(player, "Upgraded", id, owned.level)
+	InventoryService.Upgraded:Fire(player, id, owned.level)
 end
 
 -- Ajoute un grappin (gacha). Renvoie vrai si c'est un nouveau grappin ; en double, le joueur reçoit
@@ -117,6 +122,18 @@ end
 function InventoryService.getFragments(player: Player): number
 	local data = DataService.get(player)
 	return if data then data.fragments else 0
+end
+
+-- Ajoute des fragments gagnés en jeu (champ de bataille). Montant entier positif ; appelé seulement par le serveur.
+function InventoryService.addFragments(player: Player, amount: number): boolean
+	local data = DataService.get(player)
+	if data == nil or amount <= 0 or amount % 1 ~= 0 or amount ~= amount then
+		return false
+	end
+	data.fragments += amount
+	DataService.markDirty(player)
+	publish(player, data)
+	return true
 end
 
 -- Retire des fragments si le joueur en a assez. Renvoie vrai si la dépense a eu lieu.

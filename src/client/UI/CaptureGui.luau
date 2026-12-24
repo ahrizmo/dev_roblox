@@ -7,10 +7,10 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
+local EconomyConfig = require(ReplicatedStorage.Shared.Config.EconomyConfig)
 local RarityConfig = require(ReplicatedStorage.Shared.Config.RarityConfig)
 local Theme = require(script.Parent.Theme)
 
-local COLOR_PANEL = Theme.COLORS.BG
 local COLOR_GAUGE = Color3.fromRGB(90, 220, 140)
 local COLOR_GAUGE_LOW = Color3.fromRGB(240, 90, 80)
 local COLOR_QTE = Color3.fromRGB(255, 200, 60)
@@ -24,6 +24,8 @@ local CaptureGui = {}
 type Elements = {
 	gui: ScreenGui,
 	panel: Frame,
+	panelSize: UISizeConstraint,
+	gauge: Frame,
 	panelScale: UIScale,
 	panelStroke: UIStroke,
 	nameLabel: TextLabel,
@@ -42,7 +44,9 @@ type Elements = {
 	qteHeader: TextLabel,
 	banner: TextLabel,
 	bannerScale: UIScale,
+	bannerStroke: UIStroke,
 	tutorial: TextLabel,
+	tutorialSize: UISizeConstraint,
 }
 
 local elements: Elements? = nil
@@ -67,7 +71,7 @@ local function label(parent: Instance, name: string, font: Enum.Font): TextLabel
 	l.Font = font
 	l.TextColor3 = Color3.new(1, 1, 1)
 	l.TextScaled = true
-	Theme.textOutline(l, 0.15)
+	Theme.stroke(l, 2)
 	l.Parent = parent
 	return l
 end
@@ -88,11 +92,10 @@ function CaptureGui.mount(playerGui: PlayerGui)
 	panel.AnchorPoint = Vector2.new(0.5, 1)
 	panel.Position = UDim2.new(0.5, 0, 1, -70)
 	panel.Size = UDim2.new(0.42, 0, 0, 124)
-	panel.BackgroundColor3 = COLOR_PANEL
-	panel.BackgroundTransparency = 0.05
 	panel.Visible = false
 	panel.Parent = gui
-	corner(panel, UDim.new(0, Theme.CORNER))
+	corner(panel, UDim.new(0, 16))
+	Theme.gradient(panel, Theme.COLORS.PANEL, Theme.COLORS.BG)
 	local sizeConstraint = Instance.new("UISizeConstraint")
 	sizeConstraint.MinSize = Vector2.new(280, 124)
 	sizeConstraint.MaxSize = Vector2.new(520, 124)
@@ -137,7 +140,7 @@ function CaptureGui.mount(playerGui: PlayerGui)
 	gauge.Size = UDim2.new(1, 0, 0, 22)
 	gauge.BackgroundColor3 = Theme.COLORS.PANEL_DARK
 	gauge.Parent = panel
-	corner(gauge, UDim.new(0, 2))
+	corner(gauge, UDim.new(0, 8))
 	Theme.outline(gauge)
 	local gaugeScale = Instance.new("UIScale")
 	gaugeScale.Parent = gauge
@@ -147,33 +150,12 @@ function CaptureGui.mount(playerGui: PlayerGui)
 	gaugeFill.BackgroundColor3 = COLOR_GAUGE
 	gaugeFill.BorderSizePixel = 0
 	gaugeFill.Parent = gauge
-	-- Relief dur : reflet en haut, ombre en bas
-	local gradient = Instance.new("UIGradient")
-	gradient.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
-		ColorSequenceKeypoint.new(0.25, Color3.new(1, 1, 1)),
-		ColorSequenceKeypoint.new(0.251, Color3.fromRGB(215, 215, 215)),
-		ColorSequenceKeypoint.new(0.75, Color3.fromRGB(215, 215, 215)),
-		ColorSequenceKeypoint.new(0.751, Color3.fromRGB(150, 150, 150)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(150, 150, 150)),
-	})
-	gradient.Rotation = 90
-	gradient.Parent = gaugeFill
-	-- Graduations : jauge découpée en blocs (style voxel)
-	for i = 1, 9 do
-		local tick = Instance.new("Frame")
-		tick.BackgroundColor3 = Theme.COLORS.OUTLINE
-		tick.BackgroundTransparency = 0.35
-		tick.BorderSizePixel = 0
-		tick.AnchorPoint = Vector2.new(0.5, 0)
-		tick.Position = UDim2.fromScale(i / 10, 0)
-		tick.Size = UDim2.new(0, 2, 1, 0)
-		tick.Parent = gauge
-	end
+	corner(gaugeFill, UDim.new(0, 8))
+	Theme.bevel(gaugeFill) -- la couleur reste dans BackgroundColor3
 	local pausedLabel = label(gauge, "Paused", Theme.FONT_TITLE)
 	pausedLabel.Size = UDim2.fromScale(1, 1)
 	pausedLabel.Text = "⏸ EN PAUSE"
-	pausedLabel.ZIndex = 2
+	pausedLabel.ZIndex = 3
 	pausedLabel.Visible = false
 
 	local hintLabel = label(panel, "Hint", Theme.FONT_BOLD)
@@ -190,19 +172,15 @@ function CaptureGui.mount(playerGui: PlayerGui)
 	touchButton.BackgroundColor3 = COLOR_GAUGE
 	touchButton.Text = "TIRER"
 	touchButton.Font = Theme.FONT_TITLE
-	touchButton.TextScaled = true
+	touchButton.TextSize = 28
 	touchButton.TextColor3 = Color3.new(1, 1, 1)
 	touchButton.Visible = false
 	touchButton.Parent = gui
-	corner(touchButton, UDim.new(0, Theme.CORNER + 2))
+	Theme.round(touchButton)
 	Theme.outline(touchButton, nil, 4)
-	Theme.textOutline(touchButton)
+	Theme.stroke(touchButton, 2.5)
+	Theme.bevel(touchButton) -- calque à taille fixe : pas de UIPadding, le texte a sa propre taille
 	Theme.pressEffect(touchButton)
-	local buttonPadding = Instance.new("UIPadding")
-	buttonPadding.PaddingLeft = UDim.new(0, 18)
-	buttonPadding.PaddingRight = UDim.new(0, 18)
-	buttonPadding.Parent = touchButton
-
 	-- QTE : en-tête, bulle et cercle de temps
 	local qteHeader = label(gui, "QteHeader", Theme.FONT_TITLE)
 	qteHeader.AnchorPoint = Vector2.new(0.5, 0)
@@ -222,14 +200,13 @@ function CaptureGui.mount(playerGui: PlayerGui)
 	bubble.AutoButtonColor = false
 	bubble.Visible = false
 	bubble.Parent = gui
-	-- Bulle carrée (voxel) ; le contour prend la couleur du QTE
-	corner(bubble, UDim.new(0, Theme.CORNER + 2))
+	-- Bulle arrondie ; le contour prend la couleur du QTE
+	corner(bubble, UDim.new(0, 22))
 	Theme.textOutline(bubble)
 	local bubbleStroke = Instance.new("UIStroke")
 	bubbleStroke.Color = COLOR_QTE
 	bubbleStroke.Thickness = 5
 	bubbleStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	bubbleStroke.LineJoinMode = Enum.LineJoinMode.Miter
 	bubbleStroke.Parent = bubble
 	local bubbleScale = Instance.new("UIScale")
 	bubbleScale.Parent = bubble
@@ -245,11 +222,10 @@ function CaptureGui.mount(playerGui: PlayerGui)
 	ring.BackgroundTransparency = 1
 	ring.Visible = false
 	ring.Parent = gui
-	corner(ring, UDim.new(0, Theme.CORNER))
+	corner(ring, UDim.new(0, 22))
 	local ringStroke = Instance.new("UIStroke")
 	ringStroke.Color = COLOR_QTE
 	ringStroke.Thickness = 4
-	ringStroke.LineJoinMode = Enum.LineJoinMode.Miter
 	ringStroke.Parent = ring
 
 	-- Bandeau de résultat
@@ -260,18 +236,23 @@ function CaptureGui.mount(playerGui: PlayerGui)
 	banner.Visible = false
 	local bannerScale = Instance.new("UIScale")
 	bannerScale.Parent = banner
+	local bannerStroke = banner:FindFirstChildOfClass("UIStroke") :: UIStroke
+	bannerStroke.Thickness = 4
 
 	-- Bulle de tutoriel (première capture / premier QTE de la session)
 	local tutorial = label(gui, "Tutorial", Theme.FONT_BOLD)
 	tutorial.AnchorPoint = Vector2.new(0.5, 1)
 	tutorial.Position = UDim2.new(0.5, 0, 1, -210)
 	tutorial.Size = UDim2.new(0.5, 0, 0, 56)
-	tutorial.BackgroundColor3 = Color3.fromRGB(255, 245, 210)
+	tutorial.BackgroundColor3 = Color3.fromRGB(238, 242, 255)
 	tutorial.BackgroundTransparency = 0.05
-	tutorial.TextColor3 = Color3.fromRGB(40, 35, 20)
-	tutorial.TextStrokeTransparency = 1 -- texte sombre sur fond clair
+	tutorial.TextColor3 = Color3.fromRGB(26, 32, 60)
+	local tutorialStroke = tutorial:FindFirstChild("TextOutline")
+	if tutorialStroke then
+		tutorialStroke:Destroy() -- texte sombre sur fond clair
+	end
 	tutorial.Visible = false
-	corner(tutorial, UDim.new(0, Theme.CORNER))
+	corner(tutorial, UDim.new(0, 16))
 	Theme.outline(tutorial)
 	local tutorialPadding = Instance.new("UIPadding")
 	tutorialPadding.PaddingLeft = UDim.new(0, 12)
@@ -287,6 +268,8 @@ function CaptureGui.mount(playerGui: PlayerGui)
 	elements = {
 		gui = gui,
 		panel = panel,
+		panelSize = sizeConstraint,
+		gauge = gauge,
 		panelScale = panelScale,
 		panelStroke = panelStroke,
 		nameLabel = nameLabel,
@@ -305,8 +288,34 @@ function CaptureGui.mount(playerGui: PlayerGui)
 		qteHeader = qteHeader,
 		banner = banner,
 		bannerScale = bannerScale,
+		bannerStroke = bannerStroke,
 		tutorial = tutorial,
+		tutorialSize = tutorialConstraint,
 	}
+end
+
+-- Panneau réduit (nom, temps, jauge) au bord de l'écran, pour laisser voir la scène de capture. L'en-tête des QTE et le
+-- tutoriel donnent alors la consigne ; la rareté reste lisible sur le contour.
+function CaptureGui.setCompact(compact: boolean)
+	local e = elements
+	if e == nil then
+		return
+	end
+	local height = if compact then 62 else 124
+	e.panel.Position = UDim2.new(0.5, 0, 1, if compact then -14 else -70)
+	e.panel.Size = UDim2.new(if compact then 0.26 else 0.42, 0, 0, height)
+	e.panelSize.MinSize = Vector2.new(if compact then 230 else 280, height)
+	e.panelSize.MaxSize = Vector2.new(if compact then 340 else 520, height)
+	e.gauge.Position = UDim2.fromOffset(0, if compact then 26 else 48)
+	e.gauge.Size = UDim2.new(1, 0, 0, if compact then 16 else 22)
+	e.nameLabel.Size = UDim2.new(0.65, 0, 0, if compact then 20 else 24)
+	e.timerLabel.Size = UDim2.new(0.35, 0, 0, if compact then 20 else 22)
+	e.rarityLabel.Visible = not compact
+	e.streakLabel.Visible = not compact
+	e.hintLabel.Visible = not compact
+	e.tutorial.Position = UDim2.new(0.5, 0, 1, if compact then -90 else -210)
+	e.tutorial.Size = UDim2.new(if compact then 0.4 else 0.5, 0, 0, if compact then 40 else 56)
+	e.tutorialSize.MinSize = Vector2.new(280, if compact then 40 else 56)
 end
 
 function CaptureGui.getTouchButton(): TextButton?
@@ -339,10 +348,9 @@ function CaptureGui.show(displayName: string, rarityId: string, touch: boolean, 
 	local rarity = RarityConfig.get(rarityId)
 	e.nameLabel.Text = displayName
 	e.rarityLabel.Text = rarity.displayName
-	e.rarityLabel.TextColor3 = rarity.color
+	e.rarityLabel.TextColor3 = Theme.readable(rarity.color)
 	e.streakLabel.Text = if streak > 0 then `Série : {streak}` else ""
-	e.panelStroke.Color = rarity.color
-	e.panelStroke.Transparency = 0.2
+	e.panelStroke.Color = Theme.readable(rarity.color)
 	e.pausedLabel.Visible = false
 	e.touchButton.Visible = touch
 	e.hintLabel.Text = if touch then "Appuie vite sur TIRER !" else "Clique vite pour remplir la jauge !"
@@ -405,7 +413,6 @@ function CaptureGui.flash(text: string, color: Color3)
 		l.AnchorPoint = Vector2.new(0.5, 0.5)
 		l.Position = UDim2.fromScale(0.5, 0.22)
 		l.Size = UDim2.new(0.4, 0, 0, 56)
-		l.TextStrokeTransparency = 0.2
 		local scaleObject = Instance.new("UIScale")
 		scaleObject.Parent = l
 		flashLabel = l
@@ -528,7 +535,7 @@ function CaptureGui.showTutorial(text: string, duration: number)
 	end)
 end
 
-function CaptureGui.hide(result: string, displayName: string, rarityId: string, streak: number)
+function CaptureGui.hide(result: string, displayName: string, rarityId: string, streak: number, perfectStreak: number)
 	local e = elements
 	if e == nil then
 		return
@@ -544,14 +551,21 @@ function CaptureGui.hide(result: string, displayName: string, rarityId: string, 
 	local rarity = RarityConfig.get(rarityId)
 	local captured = result == "Captured"
 	local text = if captured then `Capturé : {displayName} !` else `{displayName} s'est échappé…`
+	local lines = 1
+	if captured and perfectStreak >= 1 then
+		local percent = math.round(EconomyConfig.getPerfectBonus(perfectStreak) * 100)
+		text ..= `\nCapture parfaite ! +{percent} %`
+		lines += 1
+	end
 	if captured and streak >= 2 then
 		text ..= `\nSérie x{streak} !`
+		lines += 1
 	end
 	e.banner.Text = text
-	e.banner.Size = UDim2.new(0.6, 0, 0, if captured and streak >= 2 then 110 else 70)
-	e.banner.TextColor3 = if captured then rarity.color else COLOR_FAIL
+	e.banner.Size = UDim2.new(0.6, 0, 0, 30 + 40 * lines)
+	e.banner.TextColor3 = if captured then Theme.readable(rarity.color) else COLOR_FAIL
 	e.banner.TextTransparency = 0
-	e.banner.TextStrokeTransparency = 0.2
+	e.bannerStroke.Transparency = 0
 	e.banner.Visible = true
 	e.bannerScale.Scale = if captured then 0.3 else 1.2
 	TweenService:Create(
@@ -566,8 +580,9 @@ function CaptureGui.hide(result: string, displayName: string, rarityId: string, 
 		if token ~= bannerToken then
 			return
 		end
-		local fade =
-			TweenService:Create(e.banner, TweenInfo.new(0.4), { TextTransparency = 1, TextStrokeTransparency = 1 })
+		local info = TweenInfo.new(0.4)
+		TweenService:Create(e.bannerStroke, info, { Transparency = 1 }):Play()
+		local fade = TweenService:Create(e.banner, info, { TextTransparency = 1 })
 		fade:Play()
 		fade.Completed:Wait()
 		if token == bannerToken then

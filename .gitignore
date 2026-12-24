@@ -31,3 +31,6 @@ Thumbs.db
 
 # Graphe de connaissances généré par graphify (local, reconstruit à la demande)
 graphify-out/
+
+# Cache Python
+__pycache__/

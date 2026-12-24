@@ -2,13 +2,14 @@
 -- Réglages du joueur (ReplicatedStorage.Shared.Config.SettingsConfig) : sauvegardés dans son profil.
 -- Module PUR (testé par la CI) : valeurs par défaut et validation des valeurs envoyées par le client.
 
-export type Effects = "auto" | "full" | "low"
+export type Effects = "auto" | "full" | "low" | "minimal"
 
 export type Settings = {
 	musicVolume: number, -- 0 à 1
 	sfxVolume: number, -- 0 à 1
-	effects: Effects, -- "auto" : réduits sur téléphone / tablette, complets sur PC et console
+	effects: Effects, -- "auto" : réduits sur écran tactile (Performance s'il rame), complets ailleurs
 	showNames: boolean, -- noms des monstres au-dessus d'eux
+	cameraShake: boolean, -- tremblement de caméra (coups de queue, sabots...) ; désactivable par confort
 }
 
 local DEFAULTS: Settings = {
@@ -16,12 +17,13 @@ local DEFAULTS: Settings = {
 	sfxVolume = 1,
 	effects = "auto",
 	showNames = true,
+	cameraShake = true,
 }
 
 local SettingsConfig = {
 	DEFAULTS = table.freeze(DEFAULTS),
 	VOLUME_STEP = 0.1,
-	EFFECTS = { "auto", "full", "low" } :: { Effects },
+	EFFECTS = { "auto", "full", "low", "minimal" } :: { Effects },
 }
 
 local function isVolume(value: unknown): boolean
@@ -33,8 +35,8 @@ function SettingsConfig.validate(key: unknown, value: unknown): boolean
 	if key == "musicVolume" or key == "sfxVolume" then
 		return isVolume(value)
 	elseif key == "effects" then
-		return value == "auto" or value == "full" or value == "low"
-	elseif key == "showNames" then
+		return value == "auto" or value == "full" or value == "low" or value == "minimal"
+	elseif key == "showNames" or key == "cameraShake" then
 		return typeof(value) == "boolean"
 	end
 	return false

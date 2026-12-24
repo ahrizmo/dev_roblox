@@ -18,22 +18,41 @@ export type EventName =
 	| "CaptureEvent" -- serveur -> joueur : (kind: CaptureEventKind, ...)
 	| "DebugTune" -- client -> serveur, STUDIO UNIQUEMENT : (rarity: string, field: string, value: number)
 	| "CurrencyEvent" -- serveur -> joueur : ("Gained" | "Spent", amount: number, reason: string, total: number)
-	| "ProgressUpdated" -- serveur -> joueur : (section: "Inventory" | "Bestiary" | "Zones", state: table) état complet
+	| "ProgressUpdated" -- serveur -> joueur : (section: "Inventory" | "Bestiary" | "Mutations" | "Zones"…, state) état complet
 	| "ProgressEvent" -- serveur -> joueur : (kind: string, ...) notifications (Discovered, Upgraded, ZoneUnlocked…)
 	| "RequestEquipGrapple" -- client -> serveur : (grappleId: string)
 	| "RequestUpgradeGrapple" -- client -> serveur : (grappleId: string)
+	| "RequestGrappleBuy" -- client -> serveur : (grappleId: string) achat en pièces, sans hasard
 	| "RequestGachaPull" -- client -> serveur : (bannerId: string, count: 1 | 10, free: boolean)
-	| "RequestFragmentExchange" -- client -> serveur : (grappleId: string)
+	| "RequestFragmentExchange" -- client -> serveur : (grappleId: string) grappin contre des fragments
+	| "RequestSummonExchange" -- client -> serveur : (id: string) familier ou monture contre des fragments
+	| "RequestEquipPet" -- client -> serveur : (petId: string) "" = ranger le familier
+	| "RequestEquipMount" -- client -> serveur : (mountId: string) "" = aucune monture
+	| "RequestRide" -- client -> serveur : (wants: boolean) monter / descendre
 	| "GachaResult" -- serveur -> joueur : (results: { { id: string, isNew: boolean, fragments: number } })
 	| "RequestPremiumPull" -- client -> serveur : (bannerId: string, count: 1 | 10) payé en Étoiles
-	| "RequestStyleBuy" -- client -> serveur : (styleId: string) achat direct, sans hasard
+	| "RequestStyleBuy" -- client -> serveur : (styleId: string, price: number affiché) achat direct, sans hasard
 	| "RequestEquipStyle" -- client -> serveur : (styleId: string) "" = aucun style
 	| "PremiumResult" -- serveur -> joueur : (results: { { id: string, isNew: boolean, refund: number } })
 	| "RequestSaveSetting" -- client -> serveur : (key: string, value: number | string | boolean)
 	| "DebugGrant" -- client -> serveur, STUDIO UNIQUEMENT : (action: string, argument: string?) outils de test
+	| "RequestBattleAction" -- client -> serveur : ("Place", slot, monsterId) | ("Remove", slot) | ("Start") | ("Next")
+	-- | ("Restart") | ("Leave") | ("Join", "Campaign" | "Infinite")
+	| "BattleUpdated" -- serveur -> joueur : (state: BattleState) état complet de sa voie
+	| "BattleEvent" -- serveur -> joueur(s) : (kind: string, ...) annonces (BossIncoming, BossSpawned, WaveCleared,
+	-- BossDefeated, Defeat, RunOver) ; "BaseDestroyed" / "BaseRebuilt" (laneIndex) à tous les clients
+	| "RequestMissionClaim" -- client -> serveur : (index: number) 1..3 = mission du jour, 0 = bonus des trois
+	| "RequestEventClaim" -- client -> serveur : () prochain palier de l'événement en cours
+	| "RequestBaseUpgrade" -- client -> serveur : () niveau suivant de SA base (le serveur sait laquelle)
+	| "RequestBaseRelease" -- client -> serveur : () libère SA base (le serveur sait laquelle)
+	| "BaseUpdated" -- serveur -> joueur : (state: BaseState) sa base ; open = ouvrir la fenêtre du mécanicien
+	| "RequestSetMutation" -- client -> serveur : (monsterId: string, mutationId: string) mutation active, "" = aucune
+	| "RequestMonsterUpgrade" -- client -> serveur : (monsterId: string) niveau suivant d'une espèce (au mécanicien)
 
 -- UnreliableRemoteEvents (messages fréquents, perte acceptable : seul le dernier compte)
-export type UnreliableEventName = "CaptureSnapshot" -- serveur -> joueur : (snapshot: CaptureSnapshot)
+export type UnreliableEventName =
+	"CaptureSnapshot" -- serveur -> joueur : (snapshot: CaptureSnapshot)
+	| "BattleShot" -- serveur -> clients : (from: Vector3, to: Vector3, rarity: string) coup d'un monstre posé
 
 -- Types d'événements envoyés par "GrappleEvent"
 export type GrappleEventKind =
@@ -51,7 +70,8 @@ export type CaptureEventKind =
 	| "QteResult" -- (promptId: number, success: boolean)
 	| "QtePerfect" -- () QTE de résistance sans erreur : bonus combo
 	| "FinalFailed" -- () QTE final raté : la jauge retombe
-	| "Ended" -- (result: "Captured" | "Escaped" | "Cancelled", displayName: string, rarity: string, streak: number)
+	| "Ended" -- (result: "Captured" | "Escaped" | "Cancelled", displayName: string, rarity: string, streak: number,
+-- perfectStreak: number) perfectStreak = captures parfaites d'affilée, 0 = pas parfaite
 
 export type CaptureStartInfo = {
 	displayName: string,
@@ -72,6 +92,71 @@ export type QtePrompt = {
 	final: boolean, -- true = QTE final (jauge pleine)
 }
 
+-- Boss en cours sur la voie d'un joueur
+export type BattleBossState = {
+	name: string,
+	hp: number,
+	maxHp: number,
+	ability: string, -- description de sa capacité
+	shielded: boolean, -- capacité active (armure, brume, charge)
+}
+
+-- Partie en mode Infini
+export type InfiniteRunState = {
+	elapsed: number, -- secondes de survie
+	kills: number,
+	bosses: number,
+	coins: number, -- pièces gagnées pendant la partie
+	fragments: number,
+	level: number, -- niveau de difficulté (0..LEVEL_MAX)
+	nextBossIn: number, -- secondes avant le prochain boss
+	idle: boolean, -- gains réduits (inactif trop longtemps)
+}
+
+-- État de la voie d'un joueur au champ de bataille ("BattleUpdated"). lane = 0 : le joueur n'a pas de voie.
+-- phase : "Setup" (pose des monstres) | "Wave" | "Boss" | "Pause" (campagne) | "Running" (infini)
+--       | "Destroyed" (base détruite, reconstruction) | "Over" (fin de partie en infini)
+-- État de la base du joueur ("BaseUpdated")
+export type BaseState = {
+	lane: number, -- 0 = aucune base (toutes prises, ou ancienne map)
+	level: number,
+	maxLevel: number,
+	nextCost: number?, -- nil au niveau maximal
+	open: boolean?, -- ouvrir la fenêtre du mécanicien
+	upgraded: boolean?, -- amélioration réussie (annonce)
+	monsters: { MonsterLevelState }?, -- espèces capturées et leur niveau (fenêtre du mécanicien)
+	monsterXp: number?, -- réserve d'EXP de monstre
+	monsterUpgraded: string?, -- espèce qui vient de monter de niveau (annonce)
+}
+
+-- Niveau d'une espèce capturée (fenêtre du mécanicien)
+export type MonsterLevelState = {
+	id: string,
+	level: number,
+}
+
+export type BattleState = {
+	lane: number,
+	mode: string, -- "" | "Campaign" | "Infinite"
+	phase: string,
+	wave: number, -- campagne : vague en cours (ou à jouer)
+	waveTotal: number, -- campagne : ennemis de la vague (hors boss)
+	enemiesLeft: number, -- campagne : ennemis de la vague pas encore éliminés ni passés
+	pauseLeft: number, -- campagne : secondes avant la vague suivante
+	baseHp: number,
+	maxHp: number,
+	boss: BattleBossState?,
+	run: InfiniteRunState?,
+	slots: { string }, -- espèce posée par emplacement ("" = libre)
+	unlockedSlots: number, -- socles utilisables (niveau de la base ; 0 = aucune base)
+	owned: { string }, -- espèces capturées, posables
+	levels: { [string]: number }, -- niveau de chaque espèce capturée (absent = 1)
+	mutations: { [string]: string }, -- mutation active de chaque espèce (absent = aucune)
+	bestWave: number,
+	campaignBosses: number,
+	infiniteBest: { time: number, kills: number, bosses: number },
+}
+
 export type CaptureSnapshot = {
 	gauge: number, -- 0..1
 	phase: string, -- "Reel" | "Qte" | "Final"
@@ -90,8 +175,13 @@ local EVENT_NAMES: { EventName } = {
 	"ProgressEvent",
 	"RequestEquipGrapple",
 	"RequestUpgradeGrapple",
+	"RequestGrappleBuy",
 	"RequestGachaPull",
 	"RequestFragmentExchange",
+	"RequestSummonExchange",
+	"RequestEquipPet",
+	"RequestEquipMount",
+	"RequestRide",
 	"GachaResult",
 	"RequestPremiumPull",
 	"RequestStyleBuy",
@@ -99,10 +189,21 @@ local EVENT_NAMES: { EventName } = {
 	"PremiumResult",
 	"RequestSaveSetting",
 	"DebugGrant",
+	"RequestBattleAction",
+	"BattleUpdated",
+	"BattleEvent",
+	"RequestMissionClaim",
+	"RequestEventClaim",
+	"RequestBaseUpgrade",
+	"RequestBaseRelease",
+	"BaseUpdated",
+	"RequestMonsterUpgrade",
+	"RequestSetMutation",
 }
 
 local UNRELIABLE_EVENT_NAMES: { UnreliableEventName } = {
 	"CaptureSnapshot",
+	"BattleShot",
 }
 
 local Remotes = {}

@@ -4,7 +4,8 @@
 -- (un Motor6D par part, nommé comme elle, attribut « Role » pour l'animation côté client ;
 -- attribut « JointCount » sur le Root pour que le client sache quand tout est répliqué).
 --
--- Deux sources de modèle :
+-- Sources de modèle, dans l'ordre :
+-- 0. Maillages texturés publiés (MonsterMeshData, voir MonsterMeshBuilder), une fois préchargés.
 -- 1. Modèle Blender importé : ServerStorage.MonsterModels.<Id> (fichier assets/monsters/models/<Id>.rbxm).
 --    Couleurs, matériaux et rôles viennent de MonsterModelStyle (généré par tools/blender/generate_monsters.py).
 --    Les marqueurs MarkerOrigin / MarkerFront / MarkerUp donnent le repère et l'échelle d'origine.
@@ -16,7 +17,9 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
+local MonsterMeshBuilder = require(script.Parent.MonsterMeshBuilder)
 local MonsterModelStyle = require(script.Parent.MonsterModelStyle)
+local MutationLogic = require(ReplicatedStorage.Shared.Modules.MutationLogic)
 
 local MARKER_SPACING = 2 -- distance (studs) entre MarkerOrigin et MarkerFront / MarkerUp dans le script Blender
 
@@ -29,7 +32,14 @@ local SHAPES: { [MonsterConfig.PartShape]: Enum.PartType } = {
 
 local MonsterBuilder = {}
 
-local function addJoint(root: BasePart, part: BasePart, offset: CFrame, role: string, pivot: Vector3?, chain: number?)
+local function addJoint(
+	root: BasePart,
+	part: BasePart,
+	offset: CFrame,
+	role: string,
+	pivot: Vector3?,
+	chain: number?
+): Motor6D
 	local motor = Instance.new("Motor6D")
 	motor.Name = part.Name
 	motor.Part0 = root
@@ -43,6 +53,7 @@ local function addJoint(root: BasePart, part: BasePart, offset: CFrame, role: st
 		motor:SetAttribute("Chain", chain) -- rang dans une queue articulée : voir PartDef.chain
 	end
 	motor.Parent = root
+	return motor
 end
 
 local function addLight(part: BasePart, color: Color3)
@@ -139,10 +150,65 @@ local function buildFromTemplate(
 	return count
 end
 
+-- Apparence d'une mutation : teinte et transparence (la taille est réglée par applyScale). Les particules et lumières sont ajoutées par chaque
+-- client (Effects/MutationFx) à partir de l'attribut Mutation.
+local function applyMutation(def: MonsterConfig.MonsterDef, model: Model, root: BasePart, mutation: string)
+	local info = MutationLogic.get(mutation)
+	if info == nil then
+		return
+	end
+	model:SetAttribute(Constants.TARGET_ATTRIBUTES.MUTATION, mutation)
+	model:SetAttribute(Constants.TARGET_ATTRIBUTES.DISPLAY_NAME, `{def.displayName} {info.displayName}`)
+	local color = Color3.fromRGB(info.color[1], info.color[2], info.color[3])
+	local index = 0
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") and part ~= root then
+			-- Prismatique : une teinte d'arc-en-ciel par pièce (pas de couleur animée : rien à calculer en jeu)
+			local target = if mutation == "Prismatic" then Color3.fromHSV(index * 0.13 % 1, 0.75, 1) else color
+			part.Color = part.Color:Lerp(target, info.tint)
+			part.Transparency = 1 - (1 - part.Transparency) * (1 - info.transparency)
+			index += 1
+		end
+	end
+end
+
+local function applyScale(model: Model, root: BasePart, scale: number)
+	if scale == 1 then
+		return
+	end
+	model:ScaleTo(scale) -- agrandit aussi les Motor6D ; les articulations sont des attributs, à suivre à la main
+	for _, motor in root:GetChildren() do
+		local jointPivot = motor:GetAttribute("Pivot")
+		if typeof(jointPivot) == "Vector3" then
+			motor:SetAttribute("Pivot", jointPivot * scale)
+		end
+		local followPivot = motor:GetAttribute("FollowPivot")
+		if typeof(followPivot) == "Vector3" then
+			motor:SetAttribute("FollowPivot", followPivot * scale)
+		end
+	end
+end
+
+-- Échelle du modèle : mutation, puis réduction éventuelle à `maxHeight` studs de haut (hitbox).
+function MonsterBuilder.scaleFor(def: MonsterConfig.MonsterDef, mutation: string?, maxHeight: number?): number
+	local scale = MutationLogic.scaleFor(mutation or "", def.hitbox.Y)
+	return if maxHeight then math.min(scale, maxHeight / def.hitbox.Y) else scale
+end
+
 -- Construit le monstre au point `pivot` (CFrame du Root). Le modèle n'est pas encore parenté.
-function MonsterBuilder.build(def: MonsterConfig.MonsterDef, pivot: CFrame): Model
+-- `mutation` ("" ou nil = monstre normal) : l'appelant tient compte de MonsterBuilder.scaleFor pour la hauteur du Root.
+-- `maxHeight` : hauteur maximale (socles des bases, trop serrés pour les très grandes espèces).
+function MonsterBuilder.build(
+	def: MonsterConfig.MonsterDef,
+	pivot: CFrame,
+	mutation: string?,
+	maxHeight: number?
+): Model
 	local model = Instance.new("Model")
 	model.Name = def.displayName
+	-- Streaming : le monstre arrive chez le client d'un seul bloc, à son approche. Sinon le Model vide est envoyé dès
+	-- la connexion et ses pièces bien plus tard : l'animation cessait de les attendre et le monstre restait figé.
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	model:SetAttribute(Constants.TARGET_ATTRIBUTES.MONSTER_ID, def.id)
 	model:SetAttribute(Constants.TARGET_ATTRIBUTES.DISPLAY_NAME, def.displayName)
 	model:SetAttribute(Constants.TARGET_ATTRIBUTES.RARITY, def.rarity)
@@ -163,7 +229,10 @@ function MonsterBuilder.build(def: MonsterConfig.MonsterDef, pivot: CFrame): Mod
 	local templates = ServerStorage:FindFirstChild("MonsterModels")
 	local template = if templates then templates:FindFirstChild(def.id) else nil
 	local styles = (MonsterModelStyle :: any)[def.id]
-	local jointCount = if template and styles then buildFromTemplate(template, styles, root, model) else nil
+	local jointCount = MonsterMeshBuilder.build(def, root, model, addJoint, prepareVisual)
+	if jointCount == nil and template and styles then
+		jointCount = buildFromTemplate(template, styles, root, model)
+	end
 	if jointCount == nil then
 		jointCount = 0
 		for _, partDef in def.parts do
@@ -171,6 +240,8 @@ function MonsterBuilder.build(def: MonsterConfig.MonsterDef, pivot: CFrame): Mod
 		end
 	end
 	root:SetAttribute("JointCount", jointCount)
+	applyMutation(def, model, root, mutation or "")
+	applyScale(model, root, MonsterBuilder.scaleFor(def, mutation, maxHeight))
 
 	CollectionService:AddTag(model, Constants.TAGS.GRABBABLE)
 	CollectionService:AddTag(model, Constants.TAGS.MONSTER)

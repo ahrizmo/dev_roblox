@@ -1,5 +1,5 @@
 --!strict
--- GachaService : gacha GRATUIT de grappins (payé en pièces gagnées en jeu, un tirage offert par jour).
+-- GachaService : gacha GRATUIT de familiers et de montures (payé en pièces gagnées en jeu, un tirage offert par jour).
 -- Tout est décidé ici : prix, tirage (RNG serveur, GachaLogic), pity, doublons -> fragments, échange de fragments.
 -- Le client n'envoie que des demandes ; il affiche les probabilités calculées par la même GachaLogic.
 
@@ -10,13 +10,22 @@ local CurrencyService = require(script.Parent.CurrencyService)
 local DataService = require(script.Parent.DataService)
 local GachaConfig = require(ReplicatedStorage.Shared.Config.GachaConfig)
 local GachaLogic = require(ReplicatedStorage.Shared.Modules.GachaLogic)
-local GrappleConfig = require(ReplicatedStorage.Shared.Config.GrappleConfig)
 local InventoryService = require(script.Parent.InventoryService)
+local MountService = require(script.Parent.MountService)
+local PetService = require(script.Parent.PetService)
 local RateLimiter = require(ReplicatedStorage.Shared.Modules.RateLimiter)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local Signal = require(ReplicatedStorage.Shared.Modules.Signal)
+local SummonCatalog = require(ReplicatedStorage.Shared.Modules.SummonCatalog)
 local Types = require(ReplicatedStorage.Shared.Types)
 
 local GachaService = {}
+
+-- Tirage effectué (joueur, nombre de tirages) : missions quotidiennes
+GachaService.Pulled = Signal.new() :: Signal.Signal<Player, number>
+
+-- Service qui range chaque sorte d'objet (même contrat : owns, add, refresh)
+local holders = { Pet = PetService, Mount = MountService }
 
 local rng = Random.new()
 local limiter = RateLimiter.new(2, 3)
@@ -57,7 +66,7 @@ local function onPull(player: Player, bannerId: unknown, count: unknown, free: u
 
 	-- Paiement (ou tirage gratuit quotidien), AVANT tout tirage
 	if free then
-		if pulls ~= 1 or now < data.freeSpinAt then
+		if not banner.freeDaily or pulls ~= 1 or now < data.freeSpinAt then
 			progressEvent:FireClient(player, "Notice", "Le tirage gratuit n'est pas encore disponible.")
 			return
 		end
@@ -71,53 +80,61 @@ local function onPull(player: Player, bannerId: unknown, count: unknown, free: u
 	end
 
 	local pity = data.gachaPity[banner.id] or 0
+	local holder = holders[banner.kind]
 	local results = {}
 	for _ = 1, pulls do
 		local item
 		item, pity = GachaLogic.draw(banner, pity, rng)
-		local duplicate = GachaConfig.DUPLICATE_FRAGMENTS[item.rarity] or 0
-		local isNew = InventoryService.addGrapple(player, item.id, duplicate, true)
+		local duplicate = GachaConfig.getDuplicateFragments(banner, item.rarity)
+		local isNew = holder.add(player, item.id, duplicate)
 		table.insert(results, { id = item.id, isNew = isNew, fragments = if isNew then 0 else duplicate })
 	end
 	data.gachaPity[banner.id] = pity
 	DataService.markDirty(player)
-	InventoryService.refresh(player) -- un seul envoi de l'inventaire pour tout le tirage
+	holder.refresh(player) -- un seul envoi pour tout le tirage
+	InventoryService.refresh(player) -- fragments des doublons
 	publish(player, data)
 	gachaResult:FireClient(player, results)
+	GachaService.Pulled:Fire(player, pulls)
 end
 
-local function onExchange(player: Player, grappleId: unknown)
-	if not limiter:allow(player) or typeof(grappleId) ~= "string" or #grappleId > 32 then
+local function onExchange(player: Player, id: unknown)
+	if not limiter:allow(player) or typeof(id) ~= "string" or #id > 32 then
 		return
 	end
-	local price = GachaConfig.FRAGMENT_PRICES[grappleId]
-	local data = DataService.get(player)
-	if price == nil or data == nil then
+	local price = GachaConfig.FRAGMENT_PRICES[id]
+	local entry = SummonCatalog.get(id)
+	if price == nil or entry == nil or DataService.get(player) == nil then
 		return
 	end
-	if data.grapples[grappleId] then
-		progressEvent:FireClient(player, "Notice", "Tu possèdes déjà ce grappin.")
+	local holder = holders[entry.kind]
+	if holder.owns(player, id) then
+		progressEvent:FireClient(player, "Notice", "Tu possèdes déjà cet objet.")
 		return
 	end
 	if not InventoryService.spendFragments(player, price) then
 		progressEvent:FireClient(player, "Notice", "Pas assez de fragments.")
 		return
 	end
-	InventoryService.addGrapple(player, grappleId, 0)
-	gachaResult:FireClient(player, { { id = grappleId, isNew = true, fragments = 0 } })
+	holder.add(player, id, 0)
+	holder.refresh(player)
+	gachaResult:FireClient(player, { { id = id, isNew = true, fragments = 0 } })
 end
 
 function GachaService.init()
-	-- Garde-fou : chaque objet de bannière et chaque prix en fragments doit exister dans GrappleConfig
+	-- Garde-fou : chaque objet de bannière et chaque prix en fragments doit exister (SummonCatalog)
 	for _, banner in GachaConfig.BANNERS do
 		for _, item in banner.items do
-			local grapple = GrappleConfig.GRAPPLES[item.id]
-			assert(grapple, `[GachaService] Grappin inconnu dans la bannière {banner.id} : {item.id}`)
-			assert(grapple.rarity == item.rarity, `[GachaService] Rareté incohérente pour {item.id}`)
+			local entry = SummonCatalog.get(item.id)
+			assert(
+				entry and entry.kind == banner.kind,
+				`[GachaService] Objet inconnu dans la bannière {banner.id} : {item.id}`
+			)
+			assert(entry.rarity == item.rarity, `[GachaService] Rareté incohérente pour {item.id}`)
 		end
 	end
 	for id in GachaConfig.FRAGMENT_PRICES do
-		assert(GrappleConfig.GRAPPLES[id], `[GachaService] Prix en fragments pour un grappin inconnu : {id}`)
+		assert(SummonCatalog.get(id), `[GachaService] Prix en fragments pour un objet inconnu : {id}`)
 	end
 	progressUpdated = Remotes.getEvent("ProgressUpdated")
 	progressEvent = Remotes.getEvent("ProgressEvent")
@@ -126,7 +143,7 @@ end
 
 function GachaService.start()
 	Remotes.getEvent("RequestGachaPull").OnServerEvent:Connect(onPull)
-	Remotes.getEvent("RequestFragmentExchange").OnServerEvent:Connect(onExchange)
+	Remotes.getEvent("RequestSummonExchange").OnServerEvent:Connect(onExchange)
 	DataService.onLoaded(publish)
 	Players.PlayerRemoving:Connect(function(player)
 		limiter:remove(player)

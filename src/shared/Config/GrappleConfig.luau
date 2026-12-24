@@ -47,8 +47,10 @@ local function grapple(
 	}
 end
 
+-- Un grappin par zone (GrappleStoreConfig), plus celui de départ. Attraction et puissance de clic : × 1,5 par zone, pour
+-- qu'un grappin neuf dépasse toujours légèrement le précédent au niveau 10 (× 1,45).
 -- Un grappin par rareté (originaux). Colonnes : portée, vitesse projectile, recharge, résistance corde,
--- attraction, puissance de clic, remplissage (fenêtre QTE). Obtenus par le gacha (étape 7), sauf celui de départ.
+-- attraction, puissance de clic, remplissage (fenêtre QTE). Achetés en pièces, sauf celui de départ.
 local GRAPPLES: { [string]: GrappleStats } = {
 	Starter = grapple(
 		"Grappin d'apprenti",
@@ -70,8 +72,8 @@ local GRAPPLES: { [string]: GrappleStats } = {
 		150,
 		1.1,
 		1.45,
-		1.1,
-		1.1,
+		1.2,
+		1.2,
 		1.05,
 		Color3.fromRGB(140, 220, 120),
 		Color3.fromRGB(90, 190, 80)
@@ -83,8 +85,8 @@ local GRAPPLES: { [string]: GrappleStats } = {
 		165,
 		1.0,
 		1.5,
-		1.2,
-		1.2,
+		1.8,
+		1.8,
 		1.1,
 		Color3.fromRGB(255, 190, 90),
 		Color3.fromRGB(240, 150, 40)
@@ -96,8 +98,8 @@ local GRAPPLES: { [string]: GrappleStats } = {
 		180,
 		0.9,
 		1.55,
-		1.35,
-		1.3,
+		2.7,
+		2.7,
 		1.15,
 		Color3.fromRGB(180, 240, 255),
 		Color3.fromRGB(110, 200, 255)
@@ -109,8 +111,8 @@ local GRAPPLES: { [string]: GrappleStats } = {
 		200,
 		0.8,
 		1.6,
-		1.5,
-		1.45,
+		4,
+		4,
 		1.25,
 		Color3.fromRGB(255, 140, 80),
 		Color3.fromRGB(255, 80, 40)
@@ -122,8 +124,8 @@ local GRAPPLES: { [string]: GrappleStats } = {
 		220,
 		0.7,
 		1.65,
-		1.7,
-		1.6,
+		6,
+		6,
 		1.35,
 		Color3.fromRGB(200, 150, 255),
 		Color3.fromRGB(150, 90, 255)
@@ -135,8 +137,8 @@ local GRAPPLES: { [string]: GrappleStats } = {
 		240,
 		0.6,
 		1.7,
-		1.9,
-		1.8,
+		9,
+		9,
 		1.45,
 		Color3.fromRGB(255, 235, 150),
 		Color3.fromRGB(255, 210, 60)
@@ -151,13 +153,13 @@ local UPGRADE = {
 	MAX_LEVEL = 10,
 	-- Coût du passage au niveau suivant = BASE_COST[rareté] × COST_GROWTH^(niveau actuel - 1)
 	BASE_COST = {
-		Common = 50,
-		Uncommon = 80,
-		Rare = 130,
-		Epic = 220,
-		Legendary = 380,
-		Mythic = 650,
-		Divine = 1100,
+		Common = 40,
+		Uncommon = 60,
+		Rare = 300,
+		Epic = 600,
+		Legendary = 1300,
+		Mythic = 3000,
+		Divine = 8000,
 	} :: { [string]: number },
 	COST_GROWTH = 1.6,
 	RANGE_PER_LEVEL = 0.03,

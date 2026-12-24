@@ -81,15 +81,18 @@ local function difficulty(
 end
 
 -- Difficulté par rareté de monstre (à équilibrer en jeu avec le panneau « Réglages »).
+-- Valeurs pour la Forêt et son grappin ; les autres zones s'en déduisent (Modules/CaptureLogic, GrappleStoreConfig).
+-- Le grappin doit compter : à 7 clics/s, le grappin de départ gagne 0,18 de jauge par seconde. La perte continue
+-- (decay ÷ pullPower) dépasse ce gain dès le Mythique : il faut alors un meilleur grappin ou des améliorations.
 -- Colonnes : decay, reel, qtePrompts, qteWindow, miss, bonus, keyCount, finalPrompts, finalAllowedMisses, maxDuration
 local DIFFICULTIES: { [string]: Difficulty } = {
-	Common = difficulty(0.035, 7, 2, 1.9, 0.05, 0.05, 2, 2, 1, 40),
-	Uncommon = difficulty(0.05, 6.5, 2, 1.7, 0.06, 0.045, 2, 3, 1, 40),
-	Rare = difficulty(0.07, 6, 3, 1.5, 0.07, 0.04, 3, 3, 1, 45),
-	Epic = difficulty(0.09, 5.5, 3, 1.35, 0.08, 0.04, 3, 4, 1, 50),
-	Legendary = difficulty(0.12, 5, 4, 1.2, 0.09, 0.035, 4, 4, 1, 55),
-	Mythic = difficulty(0.15, 4.5, 4, 1.05, 0.1, 0.03, 4, 5, 1, 60),
-	Secret = difficulty(0.19, 4, 5, 0.9, 0.12, 0.03, 4, 6, 0, 70),
+	Common = difficulty(0.04, 3.5, 2, 1.5, 0.08, 0.04, 2, 3, 1, 30),
+	Uncommon = difficulty(0.06, 3.25, 2, 1.3, 0.1, 0.04, 2, 3, 1, 30),
+	Rare = difficulty(0.085, 3, 3, 1.15, 0.12, 0.035, 3, 4, 1, 30),
+	Epic = difficulty(0.12, 2.75, 3, 1, 0.15, 0.03, 3, 5, 1, 30),
+	Legendary = difficulty(0.17, 2.5, 4, 0.85, 0.18, 0.025, 4, 5, 1, 30),
+	Mythic = difficulty(0.23, 2.25, 4, 0.72, 0.22, 0.02, 4, 6, 1, 30),
+	Secret = difficulty(0.3, 2, 5, 0.62, 0.26, 0.02, 4, 7, 1, 30),
 }
 
 -- Touches du QTE. Index 1..4 ; le serveur tire un index, le client affiche la touche de l'appareil.
@@ -114,12 +117,12 @@ local CaptureConfig = {
 	INTEGER_FIELDS = table.freeze(INTEGER_FIELDS),
 	QTE_KEYS = table.freeze(QTE_KEYS),
 
-	START_GAUGE = 0.4,
-	CLICK_GAIN = 0.06, -- gain par clic avant multiplicateurs du grappin
-	MAX_COUNTED_CLICKS_PER_SECOND = 10, -- clics au-delà ignorés (anti auto-clicker)
+	START_GAUGE = 0.35,
+	CLICK_GAIN = 0.026, -- gain par clic avant multiplicateurs du grappin
+	MAX_COUNTED_CLICKS_PER_SECOND = 7, -- clics au-delà ignorés : le grappin compte plus que la vitesse de clic
 
-	PERFECT_BONUS = 0.08, -- combo : QTE de résistance sans aucune erreur
-	FINAL_FAIL_GAUGE = 0.75, -- jauge après un QTE final raté
+	PERFECT_BONUS = 0.05, -- combo : QTE de résistance sans aucune erreur
+	FINAL_FAIL_GAUGE = 0.5, -- jauge après un QTE final raté
 	QTE_GAP = 0.25, -- pause entre deux touches d'un même QTE (s)
 	QTE_LATENCY_GRACE = 0.25, -- délai accordé en plus côté serveur pour compenser la latence (s)
 	-- Les grappins améliorent le QTE : fenêtre × fillSpeed, pénalité ÷ pullPower.

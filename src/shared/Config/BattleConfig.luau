@@ -1,0 +1,397 @@
+--!strict
+-- Champ de bataille (ReplicatedStorage.Shared.Config.BattleConfig) : valeurs COMMUNES aux deux modes.
+-- Un joueur rejoint un mode (Campagne ou Infini) depuis une entrée du hub ; le serveur lui donne une voie libre
+-- (Workspace.Map.BattleArena.LaneN), il y pose ses monstres capturés, puis les ennemis descendent la route vers sa base.
+-- Valeurs propres à chaque mode : CampaignConfig, InfiniteConfig ; boss : BossConfig ; récompenses : BattleRewardConfig.
+-- Règles : Modules/BattleLogic (pose, ciblage), Modules/BattleDifficulty, Modules/BattleRewards (purs, testés).
+-- Module PUR (aucune API Roblox) : chargé par les tests Lune.
+
+export type DefenderStats = {
+	damage: number, -- dégâts par coup
+	range: number, -- portée au sol (studs, distance horizontale)
+	cooldown: number, -- secondes entre deux coups
+}
+
+-- Capacité d'un ennemi ou d'un boss (règles : Modules/EnemyAbilities ; appliquée par Battle/EnemyRuntime).
+-- N'agit que sur le camp ennemi ou sur la base : les monstres posés ne sont JAMAIS touchés.
+--   Armor  : toutes les `every` s, résistance + `amount` pendant `duration` s
+--   Summon : toutes les `every` s, `count` sbires `minion` ("Normal" par défaut) à `amount` × leurs PV, devant lui
+--   Phase  : toutes les `every` s, intouchable (non ciblable) pendant `duration` s
+--   Regen  : rend `amount` × ses PV max par seconde
+--   Rush   : toutes les `every` s, vitesse × `amount` pendant `duration` s
+--   Split  : à sa mort, se divise en `count` ennemis `minion` à `amount` × ses PV max
+--   Guard  : résistance + `amount` pour les autres ennemis à moins de `radius` studs (ne se cumule pas)
+--   Poison : s'il atteint la base, elle perd `amount` PV/s pendant `duration` s (un nouveau poison prolonge)
+--   Heal   : toutes les `every` s, rend `amount` × leurs PV max aux ennemis (hors boss) à moins de `radius` studs
+--   Court  : toutes les `every` s, appelle `count` `minion` devant lui (`amount` × ses PV max chacun) ; ceux encore en
+--            vie `duration` s plus tard sont absorbés et lui rendent chacun `heal` × ses PV max
+--   Frenzy : vitesse × `amount` dès qu'il a moins de `threshold` × ses PV max
+--   Block  : un bouclier réduit de `amount` les dégâts des `count` premiers coups, puis casse
+--   Explode: à sa mort, inflige `amount` × ses PV max aux ennemis (hors boss) à moins de `radius` studs ; en chaîne possible
+--   Haste  : vitesse + `haste` (part) pour les autres ennemis (hors boss) à moins de `radius` studs (ne se cumule pas)
+--   Rally  : toutes les `every` s, comme Summon, puis comme Haste pendant `duration` s
+export type EnemyAbility = {
+	kind: string,
+	every: number,
+	duration: number,
+	amount: number,
+	count: number,
+	text: string, -- description affichée
+	minion: string?,
+	radius: number?,
+	heal: number?,
+	threshold: number?,
+	haste: number?,
+}
+
+-- Type d'ennemi : multiplicateurs appliqués aux stats de base de la vague / du niveau
+export type EnemyKind = {
+	displayName: string,
+	hpMult: number,
+	speedMult: number,
+	damageMult: number, -- dégâts contre la base
+	armorBonus: number, -- ajouté à la résistance de base (part des dégâts ignorée)
+	size: number,
+	color: { number }, -- RGB
+	neon: boolean, -- halo lumineux (élite, trésor)
+	model: string?, -- modèle voxel de EnemyModelConfig (sinon : simple cube de couleur)
+	ability: EnemyAbility?,
+}
+
+local BattleConfig = {
+	MODES = table.freeze({ "Campaign", "Infinite" }),
+	MODE_NAMES = table.freeze({ Campaign = "Campagne", Infinite = "Mode infini" } :: { [string]: string }),
+
+	SLOTS_PER_LANE = 8,
+	BASE_HP = 20, -- PV de la base au début d'une partie (et à chaque vague en campagne)
+	MAX_ENEMIES_PER_LANE = 25, -- ennemis vivants au plus sur une voie (les apparitions attendent)
+	ARMOR_MAX = 0.75, -- résistance plafonnée : un coup fait toujours au moins 25 % de ses dégâts
+	REBUILD_TIME = 4, -- secondes entre la destruction de la base et sa reconstruction
+
+	-- Stats de base d'un ennemi « normal » à la vague / au niveau effectif w (BattleDifficulty.baseStats) :
+	-- PV = ENEMY_HP × (1 + HP_LINEAR × (w - 1)) × HP_GROWTH^(w - 1), plafonné à HP_MAX
+	-- (réglé avec le simulateur tools/sim/battle_sim : objectifs de progression testés par la CI)
+	ENEMY_HP = 30,
+	HP_LINEAR = 0.03,
+	HP_GROWTH = 1.03,
+	HP_MAX = 2_000_000,
+	-- vitesse = ENEMY_SPEED + SPEED_GROWTH × (w - 1), plafonnée à SPEED_MAX (studs/s)
+	ENEMY_SPEED = 8,
+	SPEED_GROWTH = 0.04,
+	SPEED_MAX = 16,
+	-- dégâts contre la base = ENEMY_DAMAGE + 1 toutes les DAMAGE_STEP vagues, plafonnés
+	ENEMY_DAMAGE = 1,
+	DAMAGE_STEP = 15,
+	DAMAGE_MAX = 6,
+	-- résistance de base = ARMOR_GROWTH × (w - 1), plafonnée à ARMOR_BASE_MAX
+	ARMOR_GROWTH = 0.004,
+	ARMOR_BASE_MAX = 0.4,
+
+	ENEMY_KINDS = table.freeze({
+		Normal = table.freeze({
+			displayName = "Rôdeur",
+			hpMult = 1,
+			speedMult = 1,
+			damageMult = 1,
+			armorBonus = 0,
+			size = 3,
+			color = { 200, 60, 60 },
+			neon = false,
+		}),
+		Fast = table.freeze({
+			displayName = "Filou",
+			hpMult = 0.6,
+			speedMult = 1.6,
+			damageMult = 1,
+			armorBonus = 0,
+			size = 2.4,
+			color = { 240, 200, 60 },
+			neon = false,
+		}),
+		Tank = table.freeze({
+			displayName = "Carapace",
+			hpMult = 2.2,
+			speedMult = 0.7,
+			damageMult = 1,
+			armorBonus = 0.25,
+			size = 3.8,
+			color = { 110, 120, 140 },
+			neon = false,
+		}),
+		Brute = table.freeze({
+			displayName = "Cogneur",
+			hpMult = 1.5,
+			speedMult = 0.9,
+			damageMult = 3,
+			armorBonus = 0.05,
+			size = 3.6,
+			color = { 150, 60, 40 },
+			neon = false,
+		}),
+		Elite = table.freeze({
+			displayName = "Élite",
+			hpMult = 4,
+			speedMult = 1.05,
+			damageMult = 3,
+			armorBonus = 0.15,
+			size = 4.4,
+			color = { 230, 90, 255 },
+			neon = true,
+		}),
+		Treasure = table.freeze({
+			displayName = "Chapardeur doré",
+			hpMult = 1.2,
+			speedMult = 1.9,
+			damageMult = 0, -- ne fait rien à la base : il s'enfuit avec son butin
+			armorBonus = 0,
+			size = 2.6,
+			color = { 255, 210, 60 },
+			neon = true,
+		}),
+
+		-- ===== Slimes : ennemis des 14 premières vagues de la Campagne (CampaignConfig.ERAS) =====
+		RedSlime = table.freeze({
+			displayName = "Slime rouge",
+			hpMult = 0.75,
+			speedMult = 1,
+			damageMult = 1,
+			armorBonus = 0,
+			size = 3.2,
+			color = { 214, 48, 58 },
+			neon = false,
+			model = "RedSlime",
+			ability = table.freeze({
+				kind = "Split",
+				every = 0,
+				duration = 0,
+				amount = 0.2,
+				count = 2,
+				minion = "RedMini",
+				text = "Division : éclaté, il se sépare en deux mini-slimes",
+			}),
+		}),
+		RedMini = table.freeze({
+			displayName = "Mini-slime rouge",
+			hpMult = 0.2,
+			speedMult = 1.15,
+			damageMult = 1,
+			armorBonus = 0,
+			size = 1.7,
+			color = { 232, 84, 90 },
+			neon = false,
+			model = "RedMini",
+		}),
+		YellowSlime = table.freeze({
+			displayName = "Slime éclair",
+			hpMult = 0.55,
+			speedMult = 1.25,
+			damageMult = 1,
+			armorBonus = 0,
+			size = 2.6,
+			color = { 236, 208, 40 },
+			neon = false,
+			model = "YellowSlime",
+			ability = table.freeze({
+				kind = "Rush",
+				every = 3,
+				duration = 1,
+				amount = 2.2,
+				count = 0,
+				text = "Ruée : fonce d'un coup par moments",
+			}),
+		}),
+		BlueSlime = table.freeze({
+			displayName = "Slime blindé",
+			hpMult = 1.9,
+			speedMult = 0.75,
+			damageMult = 2,
+			armorBonus = 0.15,
+			size = 4,
+			color = { 34, 62, 160 },
+			neon = false,
+			model = "BlueSlime",
+			ability = table.freeze({
+				kind = "Guard",
+				every = 0,
+				duration = 0,
+				amount = 0.25,
+				count = 0,
+				radius = 12,
+				text = "Rempart : les slimes proches de lui subissent moins de dégâts",
+			}),
+		}),
+		GreenSlime = table.freeze({
+			displayName = "Slime toxique",
+			hpMult = 1.1,
+			speedMult = 0.95,
+			damageMult = 1,
+			armorBonus = 0.05,
+			size = 3.2,
+			color = { 70, 168, 50 },
+			neon = false,
+			model = "GreenSlime",
+			ability = table.freeze({
+				kind = "Poison",
+				every = 0,
+				duration = 3,
+				amount = 1,
+				count = 0,
+				text = "Venin : s'il atteint la base, il l'empoisonne quelques secondes",
+			}),
+		}),
+		PurpleSlime = table.freeze({
+			displayName = "Slime régénérant",
+			hpMult = 1.2,
+			speedMult = 0.85,
+			damageMult = 1,
+			armorBonus = 0,
+			size = 2.9,
+			color = { 98, 44, 178 },
+			neon = false,
+			model = "PurpleSlime",
+			ability = table.freeze({
+				kind = "Heal",
+				every = 2.5,
+				duration = 0,
+				amount = 0.12,
+				count = 0,
+				radius = 14,
+				text = "Onde de vie : soigne régulièrement les slimes autour de lui",
+			}),
+		}),
+		Courtier = table.freeze({
+			displayName = "Slime de la cour",
+			hpMult = 0.6,
+			speedMult = 1,
+			damageMult = 1,
+			armorBonus = 0,
+			size = 2.2,
+			color = { 50, 190, 170 },
+			neon = false,
+			model = "Courtier",
+		}),
+
+		-- ===== Gobelins : ennemis des vagues 15 à 30 de la Campagne (CampaignConfig.ERAS) =====
+		GoblinScout = table.freeze({
+			displayName = "Gobelin éclaireur",
+			hpMult = 0.95,
+			speedMult = 1,
+			damageMult = 1,
+			armorBonus = 0,
+			size = 4.4,
+			color = { 92, 150, 54 },
+			neon = false,
+			model = "GoblinScout",
+		}),
+		GoblinRunner = table.freeze({
+			displayName = "Gobelin coureur",
+			hpMult = 0.65,
+			speedMult = 1.35,
+			damageMult = 1,
+			armorBonus = 0,
+			size = 4.2,
+			color = { 181, 48, 50 },
+			neon = false,
+			model = "GoblinRunner",
+			ability = table.freeze({
+				kind = "Frenzy",
+				every = 0,
+				duration = 0,
+				amount = 1.5,
+				count = 0,
+				threshold = 0.5,
+				text = "Sauve-qui-peut : blessé, il court encore plus vite",
+			}),
+		}),
+		GoblinBrute = table.freeze({
+			displayName = "Gobelin brute",
+			hpMult = 2,
+			speedMult = 0.7,
+			damageMult = 2,
+			armorBonus = 0.1,
+			size = 5.6,
+			color = { 116, 116, 124 },
+			neon = false,
+			model = "GoblinBrute",
+			ability = table.freeze({
+				kind = "Block",
+				every = 0,
+				duration = 0,
+				amount = 0.7,
+				count = 5,
+				text = "Bouclier : encaisse les 5 premiers coups, puis se brise",
+			}),
+		}),
+		GoblinBomber = table.freeze({
+			displayName = "Gobelin bombardier",
+			hpMult = 1.1,
+			speedMult = 0.95,
+			damageMult = 3,
+			armorBonus = 0,
+			size = 5,
+			color = { 255, 154, 40 },
+			neon = false,
+			model = "GoblinBomber",
+			ability = table.freeze({
+				kind = "Explode",
+				every = 0,
+				duration = 0,
+				amount = 0.6,
+				count = 0,
+				radius = 11,
+				text = "Bombe : explose à sa mort et blesse les gobelins proches ; gros dégâts s'il atteint la base",
+			}),
+		}),
+		GoblinShaman = table.freeze({
+			displayName = "Gobelin chaman",
+			hpMult = 1.25,
+			speedMult = 0.85,
+			damageMult = 1,
+			armorBonus = 0.05,
+			size = 5,
+			color = { 180, 92, 255 },
+			neon = false,
+			model = "GoblinShaman",
+			ability = table.freeze({
+				kind = "Haste",
+				every = 0,
+				duration = 0,
+				amount = 0,
+				count = 0,
+				radius = 14,
+				haste = 0.3,
+				text = "Transe : les gobelins autour de lui avancent plus vite",
+			}),
+		}),
+	} :: { [string]: EnemyKind }),
+
+	-- Force d'un monstre posé au niveau 1, selon sa rareté. Les monstres posés ne prennent jamais de dégâts.
+	DEFENDERS = table.freeze({
+		Common = table.freeze({ damage = 8, range = 42, cooldown = 1.0 }),
+		Uncommon = table.freeze({ damage = 12, range = 46, cooldown = 0.95 }),
+		Rare = table.freeze({ damage = 17, range = 50, cooldown = 0.9 }),
+		Epic = table.freeze({ damage = 22, range = 55, cooldown = 0.85 }),
+		Legendary = table.freeze({ damage = 35, range = 60, cooldown = 0.8 }),
+		Mythic = table.freeze({ damage = 55, range = 65, cooldown = 0.75 }),
+		Secret = table.freeze({ damage = 90, range = 70, cooldown = 0.7 }),
+	} :: { [string]: DefenderStats }),
+
+	-- Niveau d'une espèce (1 à LEVEL_MAX, amélioré au mécanicien de sa base) : au niveau L, avec s = L - 1, dégâts
+	-- × (1 + DAMAGE_PER_LEVEL × s + DAMAGE_PER_LEVEL_SQ × s²) (les derniers niveaux rapportent plus), délai entre deux
+	-- coups × (1 - COOLDOWN_PER_LEVEL × s),
+	-- portée + RANGE_PER_LEVEL × (L - 1). Conditions et prix : MonsterLevelConfig.
+	DEFENDER_LEVEL = table.freeze({
+		LEVEL_MAX = 10,
+		DAMAGE_PER_LEVEL = 0.1,
+		DAMAGE_PER_LEVEL_SQ = 0.07,
+		COOLDOWN_PER_LEVEL = 0.03,
+		RANGE_PER_LEVEL = 1,
+	}),
+
+	-- Serveur
+	STATE_THROTTLE = 0.25, -- envoi de l'état au joueur au plus tous les … secondes
+	PROMPT_DISTANCE = 12,
+	RETURN_DISTANCE = 220, -- « Quitter » ne ramène au point de départ que si le joueur est à moins de N studs de sa base
+}
+
+return table.freeze(BattleConfig)

@@ -9,7 +9,8 @@
 -- - Nouvelle map : l'arche d'un monde décrit par ZoneConfig.world reçoit un prompt « Voyager » (arrivée sur la dalle
 --   WorldEntry du monde) et son portail WorldReturnPortal un prompt « Retour au hub » (arrivée au spawn du hub).
 --   Les arches des mondes pas encore jouables reçoivent un prompt « Bientôt » (simple notification, aucun voyage).
--- - Nouvelle map : chute dans le vide (sous VOID_RESCUE_Y) -> retour sur la dalle d'entrée du dernier monde visité,
+--   Un monde relié par un parcours (ZoneConfig.world.parkour) n'ouvre son portail qu'une fois ce parcours terminé.
+-- - Nouvelle map : chute dans le vide (sous VOID_RESCUE_Y) -> dernier checkpoint du parcours en cours, sinon retour sur la dalle d'entrée du dernier monde visité,
 --   ou au spawn du hub, avant que Roblox ne détruise le personnage (FallenPartsDestroyHeight = -300, default.project.json).
 
 local CollectionService = game:GetService("CollectionService")
@@ -25,6 +26,7 @@ local GrappleConfig = require(ReplicatedStorage.Shared.Config.GrappleConfig)
 local LobbyBuilder = require(script.Parent.Parent.World.LobbyBuilder)
 local LobbyConfig = require(ReplicatedStorage.Shared.Config.LobbyConfig)
 local MapMode = require(script.Parent.Parent.World.MapMode)
+local ParkourService = require(script.Parent.ParkourService)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local SecurityService = require(script.Parent.SecurityService)
 local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
@@ -34,7 +36,8 @@ local SAFE_CHECK_INTERVAL = 0.3
 -- Sous cette hauteur, le joueur est tombé dans le vide : plus bas que tout sol où l'on marche (champ de bataille
 -- à 0.2) et que le dessous des îles (~ -45), bien plus haut que FallenPartsDestroyHeight (-300) : le client, qui
 -- simule son personnage, a le temps de recevoir le sauvetage malgré la latence.
-local VOID_RESCUE_Y = -45
+-- Fond solide de la mer de lave du volcan à -47 : debout dessus, le centre du corps est vers -43. Rester au-dessus de ça.
+local VOID_RESCUE_Y = -42
 local WORLD_BOUNDS_MARGIN = 10
 
 local LobbyService = {}
@@ -165,8 +168,17 @@ local function travelToZone(player: Player, zoneId: unknown, portal: Instance?)
 	if arrival == nil or not canTravel(player) then
 		return
 	end
-	-- Zone verrouillée : le portail tente le déblocage (mêmes conditions que le panneau de la zone)
+	-- Zone verrouillée : le portail tente le déblocage (mêmes conditions que le panneau de la zone).
+	-- Avant le parcours : celui d'une zone verrouillée ne compte pas (ParkourService), il faut pouvoir l'ouvrir d'abord.
 	if not ZoneService.tryUnlock(player, zone) then
+		return
+	end
+	if not ParkourService.isPortalOpen(player, zone.id) then
+		progressEvent:FireClient(
+			player,
+			"Notice",
+			`🔒 Termine le parcours vers {zone.displayName} pour débloquer ce portail.`
+		)
 		return
 	end
 	teleport(player, arrival, lookAt)
@@ -233,7 +245,7 @@ local function onPromptTriggered(prompt: ProximityPrompt, player: Player)
 		local name = prompt.ObjectText
 		progressEvent:FireClient(player, "Notice", `🚧 {name} : bientôt disponible !`)
 	end
-	-- "Gacha", "Bestiary" : ouvrent seulement une fenêtre côté client (rien à faire ici)
+	-- "Gacha", "Bestiary", "Shop" : ouvrent seulement une fenêtre côté client (rien à faire ici)
 end
 
 local function addPrompt(part: Instance, action: string, actionText: string, objectText: string): ProximityPrompt
@@ -246,6 +258,27 @@ local function addPrompt(part: Instance, action: string, actionText: string, obj
 	prompt:SetAttribute(Constants.LOBBY_ACTION, action)
 	prompt.Parent = part
 	return prompt
+end
+
+-- Nouvelle map : invite sur chaque comptoir de boutique (tag ShopCounter). Elle ouvre une fenêtre côté client
+-- (LobbyController) ; tout achat passe ensuite par les remotes vérifiés des services concernés.
+local function setupShopCounter(counter: Instance)
+	if not counter:IsA("BasePart") or counter:FindFirstChild("ShopPrompt") then
+		return
+	end
+	local shopId, wing = counter:GetAttribute("ShopId"), counter:GetAttribute("Wing")
+	local info = LobbyConfig.getShopCounter(shopId, wing)
+	if info == nil then
+		warn(`[LobbyService] Comptoir sans boutique connue : {counter:GetFullName()}`)
+		return
+	end
+	local prompt = addPrompt(counter, "Shop", info.actionText, info.objectText)
+	prompt.Name = "ShopPrompt"
+	prompt.HoldDuration = 0
+	prompt:SetAttribute("ShopId", shopId)
+	if wing ~= nil then
+		prompt:SetAttribute("Wing", wing)
+	end
 end
 
 -- Repère provisoire (fonctionnel, pas esthétique) au-dessus d'un portail de retour : texte et lumière visibles de loin.
@@ -314,30 +347,48 @@ local function setupWorldPortals()
 		local folder = if world and worlds then worlds:FindFirstChild(world.folder) else nil
 		local island = folder and folder:FindFirstChild("Island")
 		if island and island:IsA("Model") then
-			local frame, size = island:GetBoundingBox()
-			table.insert(worldBounds, { zone = zone, frame = frame, halfSize = size / 2 })
+			-- Une emprise par île (Isle_ / Islet_) : la boîte d'un monde entier déborderait sur le monde voisin
+			local isles: { Model } = {}
+			for _, child in island:GetChildren() do
+				if child:IsA("Model") and string.match(child.Name, "^Isle") then
+					table.insert(isles, child)
+				end
+			end
+			for _, isle in if #isles > 0 then isles else { island } do
+				local frame, size = isle:GetBoundingBox()
+				table.insert(worldBounds, { zone = zone, frame = frame, halfSize = size / 2 })
+			end
 		end
 	end
 end
 
 -- Monde (nouvelle map) dont l'emprise contient cette position (à l'horizontale), ou nil.
+-- Si deux emprises se chevauchent, on garde celle dont on est le plus au centre.
 local function worldAt(position: Vector3): ZoneConfig.ZoneDef?
+	local best: ZoneConfig.ZoneDef? = nil
+	local bestRatio = 1
 	for _, bounds in worldBounds do
 		local localPosition = bounds.frame:PointToObjectSpace(position)
-		if
-			math.abs(localPosition.X) <= bounds.halfSize.X + WORLD_BOUNDS_MARGIN
-			and math.abs(localPosition.Z) <= bounds.halfSize.Z + WORLD_BOUNDS_MARGIN
-		then
-			return bounds.zone
+		local ratio = math.max(
+			math.abs(localPosition.X) / (bounds.halfSize.X + WORLD_BOUNDS_MARGIN),
+			math.abs(localPosition.Z) / (bounds.halfSize.Z + WORLD_BOUNDS_MARGIN)
+		)
+		if ratio <= bestRatio then
+			best, bestRatio = bounds.zone, ratio
 		end
 	end
-	return nil
+	return best
 end
 
 -- Chute dans le vide : retour sur la dalle d'entrée du dernier monde visité, sinon au spawn du hub.
 -- Aucune limite de voyage ici (c'est un sauvetage), mais jamais pendant une capture (le joueur est immobilisé).
 local function rescueFromVoid(player: Player)
 	if player:GetAttribute(Constants.ATTRIBUTES.IS_CAPTURING) == true then
+		return
+	end
+	local checkpoint, ahead = ParkourService.getRespawn(player)
+	if checkpoint then
+		teleport(player, checkpoint, ahead)
 		return
 	end
 	local zone = lastWorld[player]
@@ -501,6 +552,10 @@ function LobbyService.init()
 		print("[LobbyService] Nouvelle map détectée (Workspace.Map) : ancien camp non construit")
 		MapMode.removeLegacyGround()
 		setupWorldPortals()
+		for _, counter in CollectionService:GetTagged(Constants.TAGS.SHOP_COUNTER) do
+			setupShopCounter(counter)
+		end
+		CollectionService:GetInstanceAddedSignal(Constants.TAGS.SHOP_COUNTER):Connect(setupShopCounter)
 	end
 	-- Une place peut contenir un SpawnLocation du modèle de départ de Studio : on le désactive (sans le supprimer)
 	-- pour que tout le monde apparaisse au camp (ou au spawn de la nouvelle map).

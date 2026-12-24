@@ -445,7 +445,7 @@ function LobbyBuilder.portalText(zone: ZoneConfig.ZoneDef, unlocked: boolean): s
 	if unlock == nil or unlocked then
 		return `🌀 {zone.displayName}`
 	end
-	return `🔒 {zone.displayName}\n{unlock.cost} {EconomyConfig.CURRENCY_ICON} · {unlock.requiredCaptures} captures`
+	return `🔒 {zone.displayName}\n{unlock.cost} {EconomyConfig.CURRENCY_ICON} · vague {unlock.requiredWave} en Campagne`
 end
 
 local function buildPortals(parent: Instance)

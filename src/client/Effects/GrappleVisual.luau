@@ -11,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 local CaptureConfig = require(ReplicatedStorage.Shared.Config.CaptureConfig)
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local GrappleConfig = require(ReplicatedStorage.Shared.Config.GrappleConfig)
+local QualityManager = require(script.Parent.QualityManager)
 
 type GrappleStats = GrappleConfig.GrappleStats
 type Phase = "Flying" | "Waiting" | "Hooked" | "Reeling" | "Retracting" | "Destroyed"
@@ -19,6 +20,7 @@ export type GrappleVisual = {
 	hook: (self: GrappleVisual, target: Model) -> (),
 	reel: (self: GrappleVisual, target: Model) -> (),
 	retract: (self: GrappleVisual) -> (),
+	setHidden: (self: GrappleVisual, hidden: boolean) -> (),
 	destroy: (self: GrappleVisual) -> (),
 }
 
@@ -116,6 +118,7 @@ function GrappleVisual.new(
 	local elapsed = 0
 	local hookedTarget: Model? = target
 	local highlight: Highlight? = nil
+	local hidden = false
 	-- Attraction après capture
 	local ghost: Model? = nil
 	local reelStart = Vector3.zero
@@ -214,7 +217,7 @@ function GrappleVisual.new(
 		phase = "Hooked"
 		hookedTarget = newTarget
 		projectile.CFrame = CFrame.new(goalPosition())
-		burst:Emit(30)
+		burst:Emit(QualityManager.burstCount(30))
 		light.Brightness = 4
 		light.Range = 10
 
@@ -226,6 +229,20 @@ function GrappleVisual.new(
 		newHighlight.Adornee = newTarget
 		newHighlight.Parent = projectile
 		highlight = newHighlight
+		newHighlight.Enabled = not hidden
+	end
+
+	-- Masque corde, projectile et surbrillance pendant la scène de capture, qui dessine son propre câble.
+	function visual.setHidden(_self: GrappleVisual, value: boolean)
+		if phase == "Destroyed" then
+			return
+		end
+		hidden = value
+		projectile.LocalTransparencyModifier = if value then 1 else 0
+		beam.Enabled = not value
+		if highlight then
+			highlight.Enabled = not value
+		end
 	end
 
 	-- Capture réussie : une copie de la cible rétrécit et file le long de la corde jusqu'au grappin.
@@ -238,6 +255,7 @@ function GrappleVisual.new(
 			self:retract()
 			return
 		end
+		self:setHidden(false)
 		phase = "Reeling"
 		hookedTarget = nil
 		clearHighlight()
@@ -246,13 +264,14 @@ function GrappleVisual.new(
 		reelElapsed = 0
 		copy.Parent = getEffectsFolder()
 		ghost = copy
-		burst:Emit(20)
+		burst:Emit(QualityManager.burstCount(20))
 	end
 
-	function visual.retract(_self: GrappleVisual)
+	function visual.retract(self: GrappleVisual)
 		if phase == "Destroyed" or phase == "Retracting" or phase == "Reeling" then
 			return
 		end
+		self:setHidden(false)
 		phase = "Retracting"
 		hookedTarget = nil
 		light.Brightness = 1.5
@@ -300,7 +319,7 @@ function GrappleVisual.new(
 				projectile.Transparency = 1
 				beam.Enabled = false
 				light.Enabled = false
-				burst:Emit(25)
+				burst:Emit(QualityManager.burstCount(25))
 				task.delay(0.5, function()
 					projectile:Destroy()
 				end)
@@ -317,7 +336,7 @@ function GrappleVisual.new(
 		end
 	end)
 
-	burst:Emit(8)
+	burst:Emit(QualityManager.burstCount(8))
 	return visual
 end
 

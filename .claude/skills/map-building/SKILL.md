@@ -31,7 +31,7 @@ dit **quoi** construire et où. En cas de conflit, `CLAUDE.md`, le journal et le
 - Nord = **−Z** (regard du joueur à l'apparition). Angles : 0° = +X, 90° = +Z.
 - Hub : sol du plateau **8.2** (dessus de l'herbe), pavés / chemins **8.6**, place **8.65**, terrasse **12.2**
   (chemins 12.6 à 12.8). Les autres hauteurs sont dans `docs/map-log.md`.
-- Arborescence : `Workspace.Map` → `Hub` (quartiers), `Shops`, `Portals`, `BattleArena`, `BossArena`, `Worlds/<Id>`
+- Arborescence : `Workspace.Map` → `Hub` (quartiers), `Shops`, `Portals`, `BattleArena`, `Bases`, `Worlds/<Id>`
   (`Island`, `Bridge`). Un nouvel ensemble = un `Model` nommé clairement, avec des sous-modèles (`Decor`, `Stairs`…).
 - Style **voxel cartoon** : blocs, couleurs nettes, aucun mesh à publier (sauf grappins exposés de `GrappleModelData`).
 
@@ -144,7 +144,7 @@ Un objet qui sort franchement de ces fourchettes : le justifier dans le plan pro
      module). Pour partir d'un point précis : `SpawnLocation` temporaire invisible et sans collision au départ,
      `Player.RespawnLocation` dessus, `LoadCharacter`, puis la supprimer à la fin ;
    - `get_console_output` : aucune erreur ; tester les invites (`ProximityPrompt`) concernées.
-4. Arrêter Play, revenir en Edit. Une capture d'écran peut être noire : le rendu visuel reste **à valider par le
+4. Arrêter Play, revenir en Edit. Fenêtre de Studio réduite = capture noire : le rendu visuel reste **à valider par le
    porteur du projet**.
 
 ## 5. Terminer
