@@ -24,6 +24,7 @@ Règles communes (voir `CLAUDE.md`, section 1) :
      l'utilisateur les nouvelles chances de **tous** les monstres de la zone (elles changent toutes).
    - `behavior` selon la rareté : Commun / Peu commun = `Wander`, Rare / Épique = `Flee`, Légendaire+ = `Blink`.
    - **fuite** : ajouter son entrée dans `EscapeConfig.ESCAPES` (obligatoire, vérifié par les tests Lune).
+   - **attaque au champ de bataille** : ajouter son entrée dans `AttackConfig` (triplet mouvement / frappe / impact unique, vérifié par les tests Lune).
    - `hitbox` plus grande que le corps (visée au doigt), `anim` (Hop / Bob / Float), `parts` (modèle en Parts de repli,
      rôles `body`, `head`, `wingL`, `wingR`, `legA`, `legB`, `orbit`, `glow`).
 2. **Difficulté et récompense** viennent de la rareté : `CaptureConfig.DIFFICULTIES[rarity]` (repli silencieux sur

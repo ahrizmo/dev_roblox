@@ -11,11 +11,14 @@ local Workspace = game:GetService("Workspace")
 
 local BaseService = require(script.Parent.BaseService)
 local BattleService = require(script.Parent.BattleService)
+local BestiaryService = require(script.Parent.BestiaryService)
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local CurrencyService = require(script.Parent.CurrencyService)
 local DataService = require(script.Parent.DataService)
 local GachaService = require(script.Parent.GachaService)
+local GuideConfig = require(ReplicatedStorage.Shared.Config.GuideConfig)
 local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
+local MonsterLevelLogic = require(ReplicatedStorage.Shared.Modules.MonsterLevelLogic)
 local MonsterService = require(script.Parent.MonsterService)
 local MutationLogic = require(ReplicatedStorage.Shared.Modules.MutationLogic)
 local MutationService = require(script.Parent.MutationService)
@@ -40,9 +43,9 @@ local function toggleAreas()
 	end
 	local folder = Instance.new("Folder")
 	folder.Name = AREAS_FOLDER
-	for _, area in MonsterService.getAreas() do
+	local function newMark(name: string): Part
 		local part = Instance.new("Part")
-		part.Name = `{area.zoneId}_{area.id}`
+		part.Name = name
 		part.Anchored = true
 		part.CanCollide = false
 		part.CanQuery = false
@@ -51,6 +54,11 @@ local function toggleAreas()
 		part.Material = Enum.Material.Neon
 		part.Color = Color3.fromRGB(255, 80, 200)
 		part.Transparency = 0.6
+		part.Parent = folder
+		return part
+	end
+	for _, area in MonsterService.getAreas() do
+		local part = newMark(`{area.zoneId}_{area.id}`)
 		if area.shape == "Disc" then
 			part.Shape = Enum.PartType.Cylinder
 			part.Size = Vector3.new(0.2, area.radius * 2, area.radius * 2)
@@ -60,7 +68,16 @@ local function toggleAreas()
 			part.Size = Vector3.new(area.size.X, 0.2, area.size.Y)
 			part.CFrame = CFrame.new(area.center + Vector3.new(0, 0.15, 0))
 		end
-		part.Parent = folder
+		for index, rect in area.extensions do
+			local extra = newMark(`{area.zoneId}_{area.id}_Extension{index}`)
+			extra.Size = Vector3.new(rect.halfWidth * 2, 0.2, rect.halfDepth * 2)
+			-- 0,1 plus haut que le disque : ils se chevauchent, leurs faces ne doivent pas se confondre
+			extra.CFrame = CFrame.fromMatrix(
+				area.center + Vector3.new(rect.x, 0.25, rect.z),
+				Vector3.new(rect.ux, 0, rect.uz),
+				Vector3.yAxis
+			)
+		end
 	end
 	folder.Parent = Workspace
 end
@@ -164,7 +181,7 @@ local ACTIONS: { [string]: (Player) -> () } = {
 	NextWave = function(player)
 		local data = DataService.get(player)
 		if data then
-			data.campaign.wave = if data.campaign.wave >= 31 then 1 else data.campaign.wave + 1
+			data.campaign.wave = if data.campaign.wave >= 41 then 1 else data.campaign.wave + 1
 			DataService.markDirty(player)
 			BattleService.refresh(player)
 		end
@@ -191,6 +208,7 @@ local ACTIONS: { [string]: (Player) -> () } = {
 			end
 			DataService.markDirty(player)
 			BattleService.refresh(player)
+			BestiaryService.refresh(player)
 		end
 	end,
 	-- +10 captures de chaque espèce (découvertes au besoin)
@@ -208,15 +226,25 @@ local ACTIONS: { [string]: (Player) -> () } = {
 			DataService.markDirty(player)
 			BattleService.refresh(player)
 			BaseService.refresh(player)
+			BestiaryService.refresh(player)
 		end
 	end,
-	-- EXP de monstre : tester les niveaux élevés (mécanicien)
+	-- Un niveau de plus pour chaque espèce capturée
 	MonsterXp = function(player)
 		local data = DataService.get(player)
 		if data then
-			data.monsterXp += 5000
+			for monsterId in data.bestiary do
+				local def = MonsterConfig.get(monsterId)
+				local level = MonsterLevelLogic.clampLevel(data.monsterLevels[monsterId])
+				if def and MonsterLevelLogic.nextXp(def.rarity, level) then
+					data.monsterLevels[monsterId] = level + 1
+					data.speciesXp[monsterId] = 0
+					BaseService.MonsterUpgraded:Fire(player, monsterId, level + 1)
+				end
+			end
 			DataService.markDirty(player)
 			BaseService.refresh(player)
+			BestiaryService.refresh(player)
 		end
 	end,
 	-- Montre le familier suivant derrière le joueur : simple aperçu, rien n'est donné ni sauvegardé
@@ -227,6 +255,14 @@ local ACTIONS: { [string]: (Player) -> () } = {
 	end,
 	-- Toutes les mutations des espèces déjà capturées
 	Mutations = MutationService.debugGrantAll,
+	-- Passe l'objectif guidé en cours, sans prime (GuideService envoie le suivant dans la seconde)
+	GuideNext = function(player)
+		local data = DataService.get(player)
+		if data then
+			data.guideStep = math.min(data.guideStep + 1, #GuideConfig.STEPS)
+			DataService.markDirty(player)
+		end
+	end,
 	FreeSpin = function(player)
 		local data = DataService.get(player)
 		if data then

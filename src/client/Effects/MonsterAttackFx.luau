@@ -4,7 +4,7 @@
 -- - réaction (fuite du mini-jeu, téléportation) : suite d'événements datés (éclat, onde de choc, gerbe de cubes,
 --   racines, secousse de caméra, son), calés sur l'animation de réaction de MonsterVisualsController ;
 -- - accroché (attribut IsHooked) : bourrasque de cubes en spirale autour du monstre ;
--- - champ de bataille (remote BattleShot) : projectile + impact au lieu du simple trait.
+-- Attaques des monstres posés au champ de bataille : AttackFx.
 -- Les cubes Neon (style voxel) restent visibles en effets réduits mais en plus petit nombre ; les particules
 -- passent par QualityManager.burstCount (Emit ignore Enabled). Ajouter un monstre = une entrée dans PROFILES.
 
@@ -56,7 +56,6 @@ type Profile = {
 	react: { Event },
 	-- radius et height : fractions de la hitbox (plus grande dimension au sol, hauteur)
 	gust: { colors: { Color3 }, cubes: number, size: number, radius: number, height: number },
-	shot: { colors: { Color3 }, size: number, impact: Color3, arc: number },
 }
 
 -- Couleurs reprises des planches (tools/blender/build_<monstre>.py). Délais calés sur la réaction de
@@ -133,7 +132,6 @@ local PROFILES: { [string]: Profile } = {
 			},
 		},
 		gust = { colors = { WYRM_LEAF, WYRM_SAP }, cubes = 28, size = 1.3, radius = 0.75, height = 1 },
-		shot = { colors = { WYRM_SAP, WYRM_LEAF }, size = 1.8, impact = WYRM_SAP, arc = 2 },
 	},
 	-- Charge tête baissée (Gallop) : terre soulevée, coup de boutoir et gerbe d'épines vers l'avant.
 	BrierBoar = {
@@ -179,7 +177,6 @@ local PROFILES: { [string]: Profile } = {
 			},
 		},
 		gust = { colors = { BOAR_DIRT, BOAR_THORN_LT }, cubes = 14, size = 0.5, radius = 0.7, height = 0.5 },
-		shot = { colors = { BOAR_THORN, BOAR_THORN_LT }, size = 0.7, impact = BOAR_THORN, arc = 0.5 },
 	},
 	-- Lève et abat le sabot avant : racines lumineuses qui jaillissent du sol, pétales, runes dorées.
 	ElderwoodStag = {
@@ -211,7 +208,6 @@ local PROFILES: { [string]: Profile } = {
 			},
 		},
 		gust = { colors = { STAG_PETAL, STAG_ROOT }, cubes = 18, size = 0.5, radius = 0.8, height = 1 },
-		shot = { colors = { STAG_ROOT, STAG_PETAL }, size = 0.9, impact = STAG_PETAL, arc = 1.2 },
 	},
 	-- Relève les bois : les lanternes s'illuminent, les fleurs lâchent une pluie de pétales.
 	SylvaStag = {
@@ -238,7 +234,6 @@ local PROFILES: { [string]: Profile } = {
 			},
 		},
 		gust = { colors = { SYLVA_PETAL, SYLVA_LAMP }, cubes = 14, size = 0.4, radius = 0.8, height = 1 },
-		shot = { colors = { SYLVA_PETAL, SYLVA_LAMP }, size = 0.7, impact = SYLVA_PETAL, arc = 1 },
 	},
 	-- Se fige, gueule éblouissante, puis corbeaux de paille et runes sombres qui s'envolent.
 	Grimopaille = {
@@ -266,7 +261,6 @@ local PROFILES: { [string]: Profile } = {
 			},
 		},
 		gust = { colors = { GRIM_STRAW, GRIM_RUNE }, cubes = 16, size = 0.45, radius = 0.9, height = 1 },
-		shot = { colors = { GRIM_RUNE, GRIM_CROW }, size = 0.9, impact = GRIM_RUNE, arc = 1.5 },
 	},
 	-- Désert mystérieux
 	-- Rugit, son soleil éclate et lâche des plumes turquoise.
@@ -294,7 +288,6 @@ local PROFILES: { [string]: Profile } = {
 			},
 		},
 		gust = { colors = { SPHINX_GEM, SPHINX_SUN }, cubes = 14, size = 0.4, radius = 0.8, height = 1 },
-		shot = { colors = { SPHINX_GEM, SPHINX_SUN }, size = 0.7, impact = SPHINX_GEM, arc = 1 },
 	},
 	-- Déploie sa coiffe runique, puis fouette l'air d'étincelles de cristal.
 	MirageCobra = {
@@ -321,7 +314,6 @@ local PROFILES: { [string]: Profile } = {
 			},
 		},
 		gust = { colors = { MIRAGE_FLAME, MIRAGE_RUNE }, cubes = 14, size = 0.4, radius = 0.8, height = 1 },
-		shot = { colors = { MIRAGE_FLAME, MIRAGE_RUNE }, size = 0.7, impact = MIRAGE_FLAME, arc = 1 },
 	},
 	-- Les hiéroglyphes s'allument, puis des piliers de lumière sortent du sable.
 	SarcophagusCobra = {
@@ -344,7 +336,6 @@ local PROFILES: { [string]: Profile } = {
 			},
 		},
 		gust = { colors = { TOMB_STONE, TOMB_RUNE }, cubes = 16, size = 0.5, radius = 0.8, height = 1 },
-		shot = { colors = { TOMB_RUNE, TOMB_STONE }, size = 0.8, impact = TOMB_RUNE, arc = 0.8 },
 	},
 	-- Abat le dard : la roche se fend, sable et braises jaillissent vers l'avant.
 	SandstormScorpion = {
@@ -377,7 +368,6 @@ local PROFILES: { [string]: Profile } = {
 			},
 		},
 		gust = { colors = { SCORPION_SAND, SCORPION_LAVA }, cubes = 22, size = 0.6, radius = 0.8, height = 0.9 },
-		shot = { colors = { SCORPION_LAVA, SCORPION_SAND }, size = 1, impact = SCORPION_LAVA, arc = 1 },
 	},
 	-- L'éclipse s'embrase, puis des ombres s'envolent en cercle.
 	EclipseJackal = {
@@ -407,7 +397,6 @@ local PROFILES: { [string]: Profile } = {
 			},
 		},
 		gust = { colors = { JACKAL_SHADE, JACKAL_SUN }, cubes = 18, size = 0.5, radius = 0.8, height = 1 },
-		shot = { colors = { JACKAL_SUN, JACKAL_SHADE }, size = 1, impact = JACKAL_SUN, arc = 1.4 },
 	},
 	-- Rugit, son pyramidion aveugle, puis il s'abat : onde de sable et blocs projetés.
 	PyramidWyrm = {
@@ -439,7 +428,6 @@ local PROFILES: { [string]: Profile } = {
 			},
 		},
 		gust = { colors = { PYRAMID_SAND, PYRAMID_RUNE }, cubes = 26, size = 1.1, radius = 0.75, height = 1 },
-		shot = { colors = { PYRAMID_GOLD, PYRAMID_RUNE }, size = 1.5, impact = PYRAMID_GOLD, arc = 1.8 },
 	},
 	-- Sa flamme s'embrase et crache des étincelles du vide.
 	VoidLarva = {
@@ -463,7 +451,6 @@ local PROFILES: { [string]: Profile } = {
 			},
 		},
 		gust = { colors = { VOID_PINK, VOID_VIOLET }, cubes = 10, size = 0.3, radius = 0.8, height = 0.9 },
-		shot = { colors = { VOID_PINK, VOID_VIOLET }, size = 0.5, impact = VOID_PINK, arc = 1.2 },
 	},
 	-- Se hérisse : une volée d'éclats prismatiques part de son dos.
 	ShardChameleon = {
@@ -486,7 +473,6 @@ local PROFILES: { [string]: Profile } = {
 			},
 		},
 		gust = { colors = { SHARD_BLUE, SHARD_PINK }, cubes = 14, size = 0.35, radius = 0.8, height = 0.9 },
-		shot = { colors = { SHARD_BLUE, SHARD_PINK }, size = 0.6, impact = SHARD_PINK, arc = 0.8 },
 	},
 	-- Lève ses deux poings, puis les abat : la dalle se fend.
 	VoidSentinel = {
@@ -518,7 +504,6 @@ local PROFILES: { [string]: Profile } = {
 			},
 		},
 		gust = { colors = { VOID_DARK, VOID_PINK }, cubes = 16, size = 0.5, radius = 0.8, height = 0.9 },
-		shot = { colors = { VOID_DARK, VOID_PINK }, size = 0.9, impact = VOID_PINK, arc = 1.5 },
 	},
 	-- Ses deux faux tranchent l'air : une faille s'ouvre devant elle.
 	RiftMantis = {
@@ -551,7 +536,6 @@ local PROFILES: { [string]: Profile } = {
 			},
 		},
 		gust = { colors = { MANTIS_ROSE, VOID_VIOLET }, cubes = 18, size = 0.45, radius = 0.8, height = 0.9 },
-		shot = { colors = { MANTIS_ROSE, VOID_VIOLET }, size = 0.9, impact = MANTIS_ROSE, arc = 0.3 },
 	},
 	-- Le monolithe s'illumine, puis ses glyphes jaillissent du sol en cercle.
 	CipherLeviathan = {
@@ -583,7 +567,6 @@ local PROFILES: { [string]: Profile } = {
 			},
 		},
 		gust = { colors = { VOID_PINK, CIPHER_PALE }, cubes = 20, size = 0.5, radius = 0.8, height = 1 },
-		shot = { colors = { VOID_PINK, CIPHER_PALE }, size = 1.1, impact = VOID_PINK, arc = 1.6 },
 	},
 	-- Sa supernova éclate, puis ses quatre mains écrasent le sol.
 	VoidSovereign = {
@@ -615,7 +598,6 @@ local PROFILES: { [string]: Profile } = {
 			},
 		},
 		gust = { colors = { VOID_DARK, VOID_VIOLET, VOID_PINK }, cubes = 24, size = 0.55, radius = 0.8, height = 1 },
-		shot = { colors = { VOID_PINK, VOID_VIOLET }, size = 1.3, impact = VOID_PINK, arc = 1.4 },
 	},
 	-- Le sablier éblouit, puis trois « secondes » tombent : ondes de plus en plus larges, engrenages d'or et éclats du vide.
 	ParadoxWyrm = {
@@ -668,7 +650,6 @@ local PROFILES: { [string]: Profile } = {
 			radius = 0.85,
 			height = 1,
 		},
-		shot = { colors = { VOID_PINK, CLOCK_GOLD }, size = 1.7, impact = VOID_PINK, arc = 1.4 },
 	},
 	-- Ses pinces claquent, puis il martèle le sol : des éclats de basalte jaillissent.
 	BasaltCrab = {
@@ -704,12 +685,6 @@ local PROFILES: { [string]: Profile } = {
 			size = 0.33,
 			radius = 0.8,
 			height = 0.95,
-		},
-		shot = {
-			colors = { Color3.fromHex("ff7a2a"), Color3.fromHex("8a7a80") },
-			size = 0.9,
-			impact = Color3.fromHex("ff7a2a"),
-			arc = 1.4,
 		},
 	},
 	-- Aboiement de soufre, puis gerbe de braises vers l'avant.
@@ -748,12 +723,6 @@ local PROFILES: { [string]: Profile } = {
 			radius = 0.8,
 			height = 0.95,
 		},
-		shot = {
-			colors = { Color3.fromHex("ffb03a"), Color3.fromHex("ff6a2a") },
-			size = 0.9,
-			impact = Color3.fromHex("ffb03a"),
-			arc = 1.4,
-		},
 	},
 	-- Il hurle, puis son bond fend le sol en laves.
 	MagmaHound = {
@@ -791,12 +760,6 @@ local PROFILES: { [string]: Profile } = {
 			radius = 0.8,
 			height = 0.95,
 		},
-		shot = {
-			colors = { Color3.fromHex("ff5a1e"), Color3.fromHex("ffa03a") },
-			size = 1,
-			impact = Color3.fromHex("ff5a1e"),
-			arc = 1.4,
-		},
 	},
 	-- Ses trois gueules s'embrasent, puis une pluie de météorites s'abat.
 	MeteorHydra = {
@@ -832,12 +795,6 @@ local PROFILES: { [string]: Profile } = {
 			size = 0.48,
 			radius = 0.8,
 			height = 0.95,
-		},
-		shot = {
-			colors = { Color3.fromHex("ff7a2a"), Color3.fromHex("8a5cff") },
-			size = 1.3,
-			impact = Color3.fromHex("ff7a2a"),
-			arc = 1.4,
 		},
 	},
 	-- Ses deux volcans crachent, puis il écrase le sol et la lave jaillit de son cratère.
@@ -876,12 +833,6 @@ local PROFILES: { [string]: Profile } = {
 			radius = 0.75,
 			height = 0.95,
 		},
-		shot = {
-			colors = { Color3.fromHex("2f2a30"), Color3.fromHex("ff8a22") },
-			size = 1.4,
-			impact = Color3.fromHex("ff8a22"),
-			arc = 5,
-		},
 	},
 	-- Son bâton appelle le givre et le feu, puis les runes de son cercle explosent.
 	FrostfireLich = {
@@ -917,12 +868,6 @@ local PROFILES: { [string]: Profile } = {
 			size = 0.72,
 			radius = 0.8,
 			height = 0.95,
-		},
-		shot = {
-			colors = { Color3.fromHex("5ac8ff"), Color3.fromHex("ff5a3a") },
-			size = 1.6,
-			impact = Color3.fromHex("5ac8ff"),
-			arc = 1.4,
 		},
 	},
 	-- Ses ailes lancent des éclairs d'or, puis son sabot tonne.
@@ -960,12 +905,6 @@ local PROFILES: { [string]: Profile } = {
 			radius = 0.8,
 			height = 0.95,
 		},
-		shot = {
-			colors = { Color3.fromHex("ffd84a"), Color3.fromHex("7c8cb0") },
-			size = 1,
-			impact = Color3.fromHex("ffd84a"),
-			arc = 1.4,
-		},
 	},
 	-- Rugissement solaire, puis sa patte fait voler des éclats de marbre.
 	MarbleLion = {
@@ -1001,12 +940,6 @@ local PROFILES: { [string]: Profile } = {
 			size = 0.39,
 			radius = 0.8,
 			height = 0.95,
-		},
-		shot = {
-			colors = { Color3.fromHex("f0c45a"), Color3.fromHex("efe8dc") },
-			size = 1.1,
-			impact = Color3.fromHex("f0c45a"),
-			arc = 1.4,
 		},
 	},
 	-- Son halo s'illumine, puis des étoiles s'élèvent en cercle.
@@ -1044,12 +977,6 @@ local PROFILES: { [string]: Profile } = {
 			radius = 0.8,
 			height = 0.95,
 		},
-		shot = {
-			colors = { Color3.fromHex("ffe8a0"), Color3.fromHex("4a5cc0") },
-			size = 1.2,
-			impact = Color3.fromHex("ffe8a0"),
-			arc = 1.4,
-		},
 	},
 	-- Sa galaxie rayonne, puis une onde d'étoiles balaie le sol.
 	GalaxyDragon = {
@@ -1085,12 +1012,6 @@ local PROFILES: { [string]: Profile } = {
 			size = 0.72,
 			radius = 0.8,
 			height = 0.95,
-		},
-		shot = {
-			colors = { Color3.fromHex("a070ff"), Color3.fromHex("5ad0ff") },
-			size = 1.6,
-			impact = Color3.fromHex("a070ff"),
-			arc = 1.4,
 		},
 	},
 	-- Se dresse puis retombe sur le ventre : gerbe de neige.
@@ -1128,12 +1049,6 @@ local PROFILES: { [string]: Profile } = {
 			radius = 0.8,
 			height = 0.9,
 		},
-		shot = {
-			colors = { Color3.fromHex("ffffff"), Color3.fromHex("d8eef8") },
-			size = 0.65,
-			impact = Color3.fromHex("8ad8f4"),
-			arc = 1.4,
-		},
 	},
 	-- Se hérisse : une volée d'écailles de givre part de son dos.
 	FrostPangolin = {
@@ -1169,12 +1084,6 @@ local PROFILES: { [string]: Profile } = {
 			size = 0.38,
 			radius = 0.8,
 			height = 0.9,
-		},
-		shot = {
-			colors = { Color3.fromHex("a8dcf0"), Color3.fromHex("e8f6ff") },
-			size = 0.68,
-			impact = Color3.fromHex("7fdcff"),
-			arc = 1.4,
 		},
 	},
 	-- Tête baissée, coup de cornes qui fend la glace.
@@ -1212,12 +1121,6 @@ local PROFILES: { [string]: Profile } = {
 			radius = 0.8,
 			height = 0.9,
 		},
-		shot = {
-			colors = { Color3.fromHex("8fd8ee"), Color3.fromHex("f0f2f6") },
-			size = 0.74,
-			impact = Color3.fromHex("5fe0ff"),
-			arc = 1.4,
-		},
 	},
 	-- Frappe le sol de ses deux poings gelés.
 	FrostYeti = {
@@ -1253,12 +1156,6 @@ local PROFILES: { [string]: Profile } = {
 			size = 0.45,
 			radius = 0.8,
 			height = 0.9,
-		},
-		shot = {
-			colors = { Color3.fromHex("7fd8e6"), Color3.fromHex("eef2fa"), Color3.fromHex("5a90c8") },
-			size = 0.86,
-			impact = Color3.fromHex("4fe8e0"),
-			arc = 1.4,
 		},
 	},
 	-- Rugit, puis fait jaillir des stalagmites en retombant.
@@ -1296,12 +1193,6 @@ local PROFILES: { [string]: Profile } = {
 			radius = 0.8,
 			height = 0.9,
 		},
-		shot = {
-			colors = { Color3.fromHex("6cc4e4"), Color3.fromHex("b8ecf4"), Color3.fromHex("e8eef5") },
-			size = 0.98,
-			impact = Color3.fromHex("3fd0ff"),
-			arc = 1.4,
-		},
 	},
 	-- Piaille : une bouffée de petits nuages.
 	NimbusChirp = {
@@ -1337,12 +1228,6 @@ local PROFILES: { [string]: Profile } = {
 			size = 0.34,
 			radius = 0.8,
 			height = 0.9,
-		},
-		shot = {
-			colors = { Color3.fromHex("ffffff"), Color3.fromHex("cfe4f6") },
-			size = 0.59,
-			impact = Color3.fromHex("ffffff"),
-			arc = 1.4,
 		},
 	},
 	-- Bat des ailes : rafale et plumes dorées.
@@ -1380,12 +1265,6 @@ local PROFILES: { [string]: Profile } = {
 			radius = 0.8,
 			height = 0.9,
 		},
-		shot = {
-			colors = { Color3.fromHex("e9c572"), Color3.fromHex("6cc0de"), Color3.fromHex("fdfcfb") },
-			size = 0.71,
-			impact = Color3.fromHex("f6fbff"),
-			arc = 1.4,
-		},
 	},
 	-- Sa lanterne s'embrase et sème des étoiles.
 	AetherOwl = {
@@ -1421,12 +1300,6 @@ local PROFILES: { [string]: Profile } = {
 			size = 0.38,
 			radius = 0.8,
 			height = 0.9,
-		},
-		shot = {
-			colors = { Color3.fromHex("bdf6ff"), Color3.fromHex("ffd766") },
-			size = 0.68,
-			impact = Color3.fromHex("ffe9a0"),
-			arc = 1.4,
 		},
 	},
 	-- Souffle turquoise, puis coup de queue qui disperse les nuages.
@@ -1464,12 +1337,6 @@ local PROFILES: { [string]: Profile } = {
 			radius = 0.8,
 			height = 0.9,
 		},
-		shot = {
-			colors = { Color3.fromHex("ffffff"), Color3.fromHex("83d8da"), Color3.fromHex("f6d07c") },
-			size = 0.86,
-			impact = Color3.fromHex("2ff0ff"),
-			arc = 1.4,
-		},
 	},
 	-- L'étoile de son front résonne : anneau d'écho.
 	EchoJelly = {
@@ -1505,12 +1372,6 @@ local PROFILES: { [string]: Profile } = {
 			size = 0.35,
 			radius = 0.8,
 			height = 0.9,
-		},
-		shot = {
-			colors = { Color3.fromHex("8dfbe2"), Color3.fromHex("a491d6") },
-			size = 0.62,
-			impact = Color3.fromHex("8dfbe2"),
-			arc = 1.4,
 		},
 	},
 	-- Coup de queue qui ride l'espace.
@@ -1548,12 +1409,6 @@ local PROFILES: { [string]: Profile } = {
 			radius = 0.8,
 			height = 0.9,
 		},
-		shot = {
-			colors = { Color3.fromHex("a5f4ff"), Color3.fromHex("e07be0") },
-			size = 0.68,
-			impact = Color3.fromHex("ff9cf0"),
-			arc = 1.4,
-		},
 	},
 	-- Abat ses sabots : le sable d'or jaillit du sol.
 	HourglassStag = {
@@ -1590,12 +1445,6 @@ local PROFILES: { [string]: Profile } = {
 			radius = 0.8,
 			height = 0.9,
 		},
-		shot = {
-			colors = { Color3.fromHex("ffd98a"), Color3.fromHex("fff2cf"), Color3.fromHex("6b4fa0") },
-			size = 0.83,
-			impact = Color3.fromHex("ffd98a"),
-			arc = 1.4,
-		},
 	},
 	-- Il gonfle son plumage, puis tape des pattes : petite bourrasque de flocons.
 	SnowballPenguin = {
@@ -1628,12 +1477,6 @@ local PROFILES: { [string]: Profile } = {
 			size = 0.3,
 			radius = 0.8,
 			height = 0.8,
-		},
-		shot = {
-			colors = { Color3.fromHex("ffffff"), Color3.fromHex("6aa6ec") },
-			size = 0.7,
-			impact = Color3.fromHex("b3dff0"),
-			arc = 2.4,
 		},
 	},
 	-- Ses cristaux s'illuminent, puis un coup de queue sème des éclats de glace.
@@ -1671,12 +1514,6 @@ local PROFILES: { [string]: Profile } = {
 			radius = 0.8,
 			height = 0.9,
 		},
-		shot = {
-			colors = { Color3.fromHex("7fdcff"), Color3.fromHex("e2f8ff") },
-			size = 0.8,
-			impact = Color3.fromHex("4fd8ff"),
-			arc = 1.2,
-		},
 	},
 	-- Barrissement, puis il écrase le sol : avalanche de neige et de roche.
 	GlacierMammoth = {
@@ -1712,12 +1549,6 @@ local PROFILES: { [string]: Profile } = {
 			size = 0.55,
 			radius = 0.8,
 			height = 0.9,
-		},
-		shot = {
-			colors = { Color3.fromHex("a6c6da"), Color3.fromHex("ffffff") },
-			size = 1.4,
-			impact = Color3.fromHex("35e6ee"),
-			arc = 2,
 		},
 	},
 	-- Ses orbites flamboient, puis il fait feu : salve de givre droit devant.
@@ -1755,12 +1586,6 @@ local PROFILES: { [string]: Profile } = {
 			radius = 0.8,
 			height = 0.95,
 		},
-		shot = {
-			colors = { Color3.fromHex("8ff0f2"), Color3.fromHex("d8f6fb") },
-			size = 1,
-			impact = Color3.fromHex("74fbf2"),
-			arc = 0.4,
-		},
 	},
 	-- Cri d'aurore, puis il rabat ses ailes : onde boréale et plumes lumineuses qui montent.
 	AuroraPhoenix = {
@@ -1797,12 +1622,6 @@ local PROFILES: { [string]: Profile } = {
 			radius = 0.8,
 			height = 0.95,
 		},
-		shot = {
-			colors = { Color3.fromHex("5cf0a4"), Color3.fromHex("a26cf0") },
-			size = 1.6,
-			impact = Color3.fromHex("48f4f0"),
-			arc = 1.4,
-		},
 	},
 }
 
@@ -1810,7 +1629,6 @@ local SHOCK_DURATION = 0.6
 local ROOTS_DURATION = 1.1
 local GUST_TURN_SPEED = 2.2 -- rad / s
 local GUST_RISE_SPEED = 0.45 -- tours de hauteur / s
-local PROJECTILE_SPEED = 90 -- studs / s (champ de bataille)
 local LOW_CUBE_FACTOR = 0.4 -- part des cubes gardée en effets réduits
 
 local MonsterAttackFx = {}
@@ -2044,10 +1862,6 @@ MonsterAttackFx.burstAt = burstAt
 MonsterAttackFx.shockwave = shockwave
 MonsterAttackFx.spray = spray
 
-function MonsterAttackFx.has(monsterId: string): boolean
-	return PROFILES[monsterId] ~= nil
-end
-
 -- Effets attachés à un monstre suivi par MonsterVisualsController (nil si le monstre n'a pas de profil).
 function MonsterAttackFx.new(model: Model, root: BasePart, def: MonsterConfig.MonsterDef): Instance_?
 	local profile = PROFILES[def.id]
@@ -2200,44 +2014,6 @@ function MonsterAttackFx.new(model: Model, root: BasePart, def: MonsterConfig.Mo
 	end
 
 	return fx
-end
-
--- Coup d'un monstre posé sur le champ de bataille. Renvoie false si ce monstre n'a pas d'effet propre
--- (l'appelant dessine alors le trait par défaut).
-function MonsterAttackFx.battleShot(monsterId: string, from: Vector3, to: Vector3): boolean
-	local profile = PROFILES[monsterId]
-	if profile == nil then
-		return false
-	end
-	local shot = profile.shot
-	local projectile = newCube(shot.size, shot.colors[1])
-	projectile.CFrame = CFrame.new(from)
-	local a0 = Instance.new("Attachment")
-	a0.Position = Vector3.new(0, shot.size * 0.4, 0)
-	a0.Parent = projectile
-	local a1 = Instance.new("Attachment")
-	a1.Position = Vector3.new(0, -shot.size * 0.4, 0)
-	a1.Parent = projectile
-	local trail = Instance.new("Trail")
-	trail.Attachment0 = a0
-	trail.Attachment1 = a1
-	trail.Color = ColorSequence.new(shot.colors[1], pick(shot.colors, 2))
-	trail.Transparency = NumberSequence.new(0.1, 1)
-	trail.Lifetime = 0.25
-	trail.LightEmission = 1
-	trail.FaceCamera = true
-	trail.Parent = projectile
-	projectile.Parent = getFolder()
-
-	local duration = math.clamp((to - from).Magnitude / PROJECTILE_SPEED, 0.08, 0.6)
-	animateCubes({ projectile }, duration, function(cube, _index, alpha)
-		local position = from:Lerp(to, alpha) + Vector3.new(0, math.sin(alpha * math.pi) * shot.arc, 0) -- léger arc
-		cube.CFrame = CFrame.new(position) * CFrame.Angles(alpha * 8, alpha * 6, 0)
-		if alpha >= 1 then
-			burstAt(to, shot.impact, 18, 10, shot.size * 0.45)
-		end
-	end)
-	return true
 end
 
 return MonsterAttackFx

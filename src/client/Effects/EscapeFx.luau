@@ -11,6 +11,7 @@ local CameraShake = require(script.Parent.CameraShake)
 local EscapeConfig = require(ReplicatedStorage.Shared.Config.EscapeConfig)
 local MonsterAttackFx = require(script.Parent.MonsterAttackFx)
 local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
+local SoundPlayer = require(script.Parent.SoundPlayer)
 
 type EscapeDef = EscapeConfig.EscapeDef
 
@@ -40,6 +41,9 @@ local SHOCKS: { [string]: number } = { Burrow = 0.8, Soar = 1, Charge = 0.9, Lea
 local MOUND_BLOCKS = 5
 local DECOY_DURATION = 1.8 -- s
 local DECOY_SPREAD = 7 -- studs entre deux leurres
+
+-- Méthodes au ras du sol (terre remuée) ; les autres fendent l'air
+local GROUND_POSES: { [string]: boolean } = { Burrow = true, Roll = true, Shell = true, Charge = true }
 
 local EscapeFx = {}
 
@@ -150,6 +154,7 @@ function EscapeFx.new(model: Model, root: BasePart, def: MonsterConfig.MonsterDe
 		current = pose
 		nextTrailAt = 0
 		impact(pose)
+		SoundPlayer.play(if GROUND_POSES[pose] then "MonsterBurrow" else "MonsterLeap", root)
 		if pose == "Burrow" then
 			moundParts = mound(width * 0.6, colors[1])
 		end

@@ -61,18 +61,8 @@ local function onState(newState: unknown)
 		updatePrompt(prompt)
 	end
 	if data.upgraded == true then
-		SoundPlayer.play("Upgrade")
+		SoundPlayer.play("BaseUpgrade")
 		Window.toast(`🔧 Base améliorée : niveau {state.level} !`, Color3.fromRGB(120, 230, 140), 4)
-	end
-	if typeof(data.monsterUpgraded) == "string" then
-		SoundPlayer.play("Upgrade")
-		local level = 1
-		for _, entry in (data.monsters or {}) :: { Remotes.MonsterLevelState } do
-			if entry.id == data.monsterUpgraded then
-				level = entry.level
-			end
-		end
-		Window.toast(`💪 Monstre entraîné : niveau {level} !`, Color3.fromRGB(120, 230, 140), 4)
 	end
 	if data.open == true then
 		view = "dialog" -- le joueur vient de parler au mécanicien
@@ -88,7 +78,6 @@ function BaseController.init() end
 function BaseController.start()
 	local request = Remotes.getEvent("RequestBaseUpgrade")
 	local releaseRequest = Remotes.getEvent("RequestBaseRelease")
-	local monsterRequest = Remotes.getEvent("RequestMonsterUpgrade")
 	MenuController.addEntry({
 		id = WINDOW_ID,
 		label = "Base",
@@ -117,10 +106,6 @@ function BaseController.start()
 					SoundPlayer.play("UiClick")
 					request:FireServer()
 				end,
-				upgradeMonster = function(monsterId: string)
-					SoundPlayer.play("UiClick")
-					monsterRequest:FireServer(monsterId)
-				end,
 				release = function()
 					SoundPlayer.play("UiClick")
 					if not confirmingRelease then
@@ -132,6 +117,19 @@ function BaseController.start()
 					releaseRequest:FireServer()
 				end,
 			})
+		end,
+	})
+	-- Bouton du HUD : retour devant sa base (le serveur vérifie tout et explique un refus)
+	local returnRequest = Remotes.getEvent("RequestReturnToBase")
+	MenuController.addEntry({
+		id = "returnToBase",
+		label = "🏠 Base",
+		title = "Retour à la base",
+		order = 98,
+		standalone = true,
+		render = function() end,
+		action = function()
+			returnRequest:FireServer()
 		end,
 	})
 	Remotes.getEvent("BaseUpdated").OnClientEvent:Connect(onState)

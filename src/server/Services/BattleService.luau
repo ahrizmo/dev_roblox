@@ -19,11 +19,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
+local AttackConfig = require(ReplicatedStorage.Shared.Config.AttackConfig)
+local AttackShots = require(ReplicatedStorage.Shared.Modules.AttackShots)
 local BaseService = require(script.Parent.BaseService)
 local BattleConfig = require(ReplicatedStorage.Shared.Config.BattleConfig)
 local BattleLogic = require(ReplicatedStorage.Shared.Modules.BattleLogic)
 local BattleNet = require(script.Parent.Parent.Battle.BattleNet)
 local BattleTypes = require(script.Parent.Parent.Battle.BattleTypes)
+local BestiaryService = require(script.Parent.BestiaryService)
 local BossConfig = require(ReplicatedStorage.Shared.Config.BossConfig)
 local CampaignMode = require(script.Parent.Parent.Battle.CampaignMode)
 local Constants = require(ReplicatedStorage.Shared.Constants)
@@ -39,6 +42,7 @@ local RarityConfig = require(ReplicatedStorage.Shared.Config.RarityConfig)
 local RateLimiter = require(ReplicatedStorage.Shared.Modules.RateLimiter)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local SecurityService = require(script.Parent.SecurityService)
+local ZonePower = require(ReplicatedStorage.Shared.Modules.ZonePower)
 
 type Lane = BattleTypes.Lane
 type Slot = BattleTypes.Slot
@@ -46,7 +50,8 @@ type Enemy = BattleTypes.Enemy
 
 local MAX_ID_LENGTH = 32
 local SHOT_HEIGHT = 2.5 -- hauteur du départ du trait au-dessus de l'emplacement
-local ACTIVE_PHASES = { Wave = true, Boss = true, Running = true } -- ennemis en mouvement
+local ACTIVE_PHASES = { Wave = true, Running = true } -- ennemis en mouvement
+local RETURN_COOLDOWN = 5 -- secondes entre deux « Retour à la base »
 local MOVE_THRESHOLD = 1 -- studs : déplacement qui compte comme activité (anti-farm passif)
 
 local MODES: { [string]: BattleTypes.Mode } = {
@@ -64,6 +69,7 @@ local laneOf: { [Player]: Lane } = {}
 local battleUpdated: RemoteEvent
 local battleShot: UnreliableRemoteEvent
 local limiter = RateLimiter.new(8, 12)
+local lastReturn: { [Player]: number } = {}
 
 -- Numéro de voie d'une pièce : attribut Lane sur elle ou un ancêtre, sinon nom « LaneN » d'un ancêtre.
 local function laneIndexOf(instance: Instance): number?
@@ -122,6 +128,8 @@ local function sendState(player: Player, lane: Lane?)
 		waveTotal = 0,
 		enemiesLeft = 0,
 		pauseLeft = 0,
+		autoRetry = if data then data.settings.autoRetry else false,
+		retrying = false,
 		baseHp = BattleConfig.BASE_HP,
 		maxHp = BattleConfig.BASE_HP,
 		boss = nil,
@@ -130,6 +138,7 @@ local function sendState(player: Player, lane: Lane?)
 		unlockedSlots = BaseService.slotsFor(player),
 		owned = ownedList(player),
 		levels = if data then table.clone(data.monsterLevels) else {},
+		collections = if data then table.clone(data.claimedCollections) else {},
 		mutations = MutationService.activeAll(player),
 		bestWave = if data then data.bestWave else 0,
 		campaignBosses = if data then data.campaign.bossesDefeated else 0,
@@ -190,6 +199,7 @@ local function resetLane(lane: Lane)
 	lane.baseHp = BattleConfig.BASE_HP
 	lane.wave = 0
 	lane.waveTotal = 0
+	lane.retrying = false
 	lane.run = nil
 	lane.lastPosition = nil
 	lane.returnTo = nil
@@ -208,6 +218,10 @@ local function teleport(player: Player, cframe: CFrame)
 		return
 	end
 	SecurityService.allowTeleport(player)
+	local root = getRoot(player)
+	if root then
+		root.AssemblyLinearVelocity = Vector3.zero -- une chute en cours ne continue pas à l'arrivée
+	end
 	character:PivotTo(cframe)
 end
 
@@ -253,10 +267,17 @@ local function buildDefender(lane: Lane, slotIndex: number, def: MonsterConfig.M
 	CollectionService:RemoveTag(model, Constants.TAGS.GRABBABLE) -- un défenseur ne s'accroche pas au grappin
 	CollectionService:AddTag(model, Constants.TAGS.BATTLE_DEFENDER)
 	model:SetAttribute(Constants.DEFENDER_LEVEL, slot.level)
+	model:SetAttribute(Constants.DEFENDER_RANK, slot.rank)
 	model.Name = `Defender_{lane.index}_{slotIndex}`
 	model.Parent = Workspace:FindFirstChild("BattleRuntime") or Workspace
 	slot.model = model
 	slot.mutation = mutation
+end
+
+-- Rang de zone d'une espèce pour ce joueur (sa zone, puis les collections complètes)
+local function rankOf(player: Player, def: MonsterConfig.MonsterDef): number
+	local data = DataService.get(player)
+	return ZonePower.rank(def.zone, if data then data.claimedCollections else nil)
 end
 
 local function place(player: Player, lane: Lane, slotIndex: number, monsterId: string)
@@ -272,7 +293,7 @@ local function place(player: Player, lane: Lane, slotIndex: number, monsterId: s
 		return
 	end
 	if slotIndex > BaseService.slotsFor(player) then
-		BattleNet.notice(player, "🔒 Socle verrouillé : améliore ta base auprès du mécanicien.")
+		BattleNet.notice(player, "🔒 Socle verrouillé : améliore ta base auprès du mécanicien.", "Denied")
 		return
 	end
 	local def = MonsterConfig.get(monsterId)
@@ -282,6 +303,7 @@ local function place(player: Player, lane: Lane, slotIndex: number, monsterId: s
 	end
 	clearSlot(slot)
 	slot.level = BaseService.monsterLevel(player, monsterId)
+	slot.rank = rankOf(player, def)
 	buildDefender(lane, slotIndex, def, MutationService.active(player, monsterId))
 	slot.monsterId = monsterId
 	slot.rarity = def.rarity
@@ -298,7 +320,7 @@ local function join(player: Player, mode: string)
 	local current = laneOf[player]
 	if current then
 		if current.mode ~= mode then
-			BattleNet.notice(player, "Quitte d'abord ta voie actuelle (bouton « Quitter »).")
+			BattleNet.notice(player, "Quitte d'abord ta voie actuelle (bouton « Quitter »).", "Denied")
 		end
 		return
 	end
@@ -307,7 +329,7 @@ local function join(player: Player, mode: string)
 		return
 	end
 	if player:GetAttribute(Constants.ATTRIBUTES.IS_CAPTURING) == true then
-		BattleNet.notice(player, "Termine d'abord ta capture.")
+		BattleNet.notice(player, "Termine d'abord ta capture.", "Denied")
 		return
 	end
 	-- Voie = base attribuée par le serveur au joueur (BaseService), jamais un numéro venu du client
@@ -316,7 +338,8 @@ local function join(player: Player, mode: string)
 	if lane == nil or lane.owner ~= nil then
 		BattleNet.notice(
 			player,
-			"⚔ Choisis d'abord ta base : va sous l'arche d'une base libre et prends-la (« Prendre cette base »)."
+			"⚔ Choisis d'abord ta base : va sous l'arche d'une base libre et prends-la (« Prendre cette base »).",
+			"Denied"
 		)
 		return
 	end
@@ -328,6 +351,7 @@ local function join(player: Player, mode: string)
 	lane.lastActivity = os.clock()
 	laneOf[player] = lane
 	teleport(player, laneStandFrame(lane))
+	Remotes.getEvent("ProgressEvent"):FireClient(player, "Traveled")
 	-- Monstres posés lors de la dernière partie (socles débloqués et espèces possédées seulement)
 	local owned: { [string]: boolean } = {}
 	for _, id in ownedList(player) do
@@ -358,11 +382,44 @@ local function begin(player: Player, lane: Lane)
 		return
 	end
 	if not hasDefender(lane) then
-		BattleNet.notice(player, "Pose au moins un monstre avant de commencer.")
+		BattleNet.notice(player, "Pose au moins un monstre avant de commencer.", "Denied")
 		return
 	end
 	mode.begin(lane, player)
 	sendState(player, lane)
+end
+
+-- Bouton « Retour à la base » : devant SA base, celle que le serveur lui a attribuée (aucun argument lu)
+local function onReturnToBase(player: Player)
+	if not limiter:allow(player) then
+		return
+	end
+	local laneIndex = BaseService.laneOf(player)
+	local lane = if laneIndex then lanes[laneIndex] else nil
+	if lane == nil then
+		BattleNet.notice(
+			player,
+			"🏠 Tu n'as pas encore de base : prends-en une libre, sous son arche d'entrée.",
+			"Denied"
+		)
+		return
+	end
+	if player:GetAttribute(Constants.ATTRIBUTES.IS_CAPTURING) == true then
+		BattleNet.notice(player, "Termine d'abord ta capture.", "Denied")
+		return
+	end
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if humanoid == nil or humanoid.Health <= 0 then
+		return
+	end
+	local now = os.clock()
+	if now - (lastReturn[player] or -math.huge) < RETURN_COOLDOWN then
+		return
+	end
+	lastReturn[player] = now
+	teleport(player, laneStandFrame(lane))
+	Remotes.getEvent("ProgressEvent"):FireClient(player, "Traveled")
 end
 
 local function onAction(player: Player, action: unknown, a: unknown, b: unknown)
@@ -398,10 +455,20 @@ local function onAction(player: Player, action: unknown, a: unknown, b: unknown)
 		local mode = MODES[lane.mode]
 		if mode then
 			if lane.phase == "Over" and not hasDefender(lane) then
-				BattleNet.notice(player, "Pose au moins un monstre avant de rejouer.")
+				BattleNet.notice(player, "Pose au moins un monstre avant de rejouer.", "Denied")
 				return
 			end
 			mode.next(lane, player)
+			sendState(player, lane)
+		end
+	elseif action == "AutoRetry" then
+		local data = DataService.get(player)
+		if data and typeof(a) == "boolean" and lane.mode == "Campaign" then
+			data.settings.autoRetry = a
+			DataService.markDirty(player)
+			if not a and lane.retrying then
+				CampaignMode.cancelRetry(lane)
+			end
 			sendState(player, lane)
 		end
 	elseif action == "Leave" then
@@ -423,39 +490,53 @@ local function destroyBase(lane: Lane, player: Player)
 	end
 end
 
-local function fireDefenders(lane: Lane, dt: number): { Enemy }
-	local killed = {}
+-- Coups arrivés au contact : dégâts sur la cible et, pour une attaque de zone, sur les ennemis proches
+local function landShots(lane: Lane, dt: number, killed: { Enemy })
+	AttackShots.step(lane.shots, lane.enemies :: any, dt, function(unit, shot, damage)
+		local enemy = (unit :: any) :: Enemy
+		if EnemyRuntime.hit(lane, enemy, damage, shot.mutation) then
+			table.insert(killed, enemy)
+		end
+		if enemy == lane.boss then
+			lane.dirty = true -- barre de vie du boss
+		end
+	end)
+end
+
+-- Départ des coups : les dégâts tombent plus tard, à l'impact (landShots)
+local function fireDefenders(lane: Lane, dt: number)
 	if #lane.enemies == 0 then
 		for _, slot in lane.slots do
 			slot.cooldown = math.max(0, slot.cooldown - dt)
 		end
-		return killed
+		return
 	end
 	local candidates = EnemyRuntime.candidates(lane)
 	for _, slot in lane.slots do
 		if slot.monsterId ~= "" then
 			slot.cooldown -= dt
 			if slot.cooldown <= 0 then
-				local stats = BattleLogic.defenderStats(slot.rarity, slot.level, slot.mutation)
+				local stats = BattleLogic.defenderStats(slot.rarity, slot.level, slot.mutation, slot.rank)
 				local from = slot.part.Position
 				local target = BattleLogic.pickTarget(from.X, from.Z, stats.range, candidates)
 				if target then
 					local enemy = lane.enemies[target]
 					slot.cooldown = stats.cooldown
 					local to = enemy.root.Position
-					battleShot:FireAllClients(from + Vector3.new(0, SHOT_HEIGHT, 0), to, slot.rarity, slot.monsterId)
-					if EnemyRuntime.hit(lane, enemy, stats.damage, slot.mutation) then
-						candidates[target].alive = false
-						table.insert(killed, enemy)
+					local distance = ((to - from) * Vector3.new(1, 0, 1)).Magnitude
+					local delay = AttackShots.impactDelay(slot.monsterId, stats.cooldown, distance)
+					local area = AttackConfig.areaOf(slot.monsterId)
+					local units = lane.enemies :: any
+					AttackShots.launch(lane.shots, enemy :: any, units, stats.damage, slot.mutation, area, delay)
+					if AttackShots.isDoomed(lane.shots, enemy :: any) then
+						candidates[target].alive = false -- les autres monstres visent l'ennemi suivant
 					end
-					if enemy == lane.boss then
-						lane.dirty = true -- barre de vie du boss
-					end
+					local start = from + Vector3.new(0, SHOT_HEIGHT, 0)
+					battleShot:FireAllClients(start, to, slot.rarity, slot.model, enemy.model, delay)
 				end
 			end
 		end
 	end
-	return killed
 end
 
 local function stepLane(lane: Lane, player: Player, dt: number)
@@ -512,9 +593,8 @@ local function stepLane(lane: Lane, player: Player, dt: number)
 		lane.dirty = true -- barre de vie du boss (régénération, capacité) ; envoi limité par STATE_THROTTLE
 	end
 	local killed = EnemyRuntime.stepStatus(lane, dt)
-	for _, enemy in fireDefenders(lane, dt) do
-		table.insert(killed, enemy)
-	end
+	landShots(lane, dt, killed)
+	fireDefenders(lane, dt)
 	EnemyRuntime.detonate(lane, killed)
 	EnemyRuntime.sweep(lane)
 	for _, enemy in killed do
@@ -607,6 +687,7 @@ local function buildLanes()
 				model = nil,
 				rarity = "Common",
 				level = 1,
+				rank = 1,
 				mutation = "",
 				cooldown = 0,
 			})
@@ -628,11 +709,13 @@ local function buildLanes()
 			baseHp = BattleConfig.BASE_HP,
 			poison = EnemyAbilities.newPoison(),
 			enemies = {},
+			shots = {},
 			spawnTimer = 0,
 			wave = 0,
 			queue = {},
 			waveTotal = 0,
 			boss = nil,
+			retrying = false,
 			run = nil,
 			dirty = false,
 			lastSent = 0,
@@ -657,6 +740,7 @@ end
 function BattleService.start()
 	-- Remote connecté même sans champ de bataille : les demandes sont simplement ignorées (aucune voie)
 	Remotes.getEvent("RequestBattleAction").OnServerEvent:Connect(onAction)
+	Remotes.getEvent("RequestReturnToBase").OnServerEvent:Connect(onReturnToBase)
 	if not MapMode.isNewMap() then
 		return
 	end
@@ -679,8 +763,9 @@ function BattleService.start()
 	Players.PlayerRemoving:Connect(function(player)
 		release(player)
 		limiter:remove(player)
+		lastReturn[player] = nil
 	end)
-	-- Espèce améliorée au mécanicien : les exemplaires déjà posés sur sa voie frappent tout de suite plus fort
+	-- Niveau d'une espèce monté (EXP des captures) : les exemplaires déjà posés sur sa voie frappent tout de suite plus fort
 	BaseService.MonsterUpgraded:Connect(function(player, monsterId, level)
 		local lane = laneOf[player]
 		if lane == nil then
@@ -691,6 +776,22 @@ function BattleService.start()
 				slot.level = level
 				if slot.model then
 					slot.model:SetAttribute(Constants.DEFENDER_LEVEL, level)
+				end
+			end
+		end
+		sendState(player, lane)
+	end)
+	-- Collection complète : les monstres déjà posés passent tout de suite à leur nouveau rang
+	BestiaryService.CollectionCompleted:Connect(function(player, _zoneId)
+		local lane = laneOf[player]
+		if lane then
+			for _, slot in lane.slots do
+				local def = MonsterConfig.get(slot.monsterId)
+				if def then
+					slot.rank = rankOf(player, def)
+					if slot.model then
+						slot.model:SetAttribute(Constants.DEFENDER_RANK, slot.rank)
+					end
 				end
 			end
 		end

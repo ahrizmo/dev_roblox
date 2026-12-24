@@ -7,7 +7,8 @@
 --   reconstruction des bases (vues par tous les joueurs, BattleFx).
 -- - Prompts des emplacements : visibles seulement sur sa propre voie (réglage local) ; ouvrir un emplacement
 --   affiche le choix du monstre. Le client n'envoie que des intentions (RequestBattleAction).
--- - Coups des monstres posés : trait lumineux local (BattleShot), proche de la caméra seulement.
+-- - Coups des monstres posés (BattleShot) : animation d'attaque du monstre (MonsterVisualsController.attack), ou simple
+--   trait lumineux s'il est trop loin pour être animé.
 
 local CollectionService = game:GetService("CollectionService")
 local Debris = game:GetService("Debris")
@@ -18,13 +19,15 @@ local Workspace = game:GetService("Workspace")
 
 local BattleFx = require(script.Parent.Parent.Effects.BattleFx)
 local BattleHud = require(script.Parent.Parent.UI.BattleHud)
+local BattleLogic = require(ReplicatedStorage.Shared.Modules.BattleLogic)
 local BattleModesPanel = require(script.Parent.Parent.UI.BattleModesPanel)
 local BattleRewards = require(ReplicatedStorage.Shared.Modules.BattleRewards)
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local MenuController = require(script.Parent.MenuController)
-local MonsterAttackFx = require(script.Parent.Parent.Effects.MonsterAttackFx)
+local MonsterVisualsController = require(script.Parent.MonsterVisualsController)
 local RarityConfig = require(ReplicatedStorage.Shared.Config.RarityConfig)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local SoundConfig = require(ReplicatedStorage.Shared.Config.SoundConfig)
 local SoundPlayer = require(script.Parent.Parent.Effects.SoundPlayer)
 local Theme = require(script.Parent.Parent.UI.Theme)
 local Window = require(script.Parent.Parent.UI.Window)
@@ -47,6 +50,8 @@ local state: Remotes.BattleState = {
 	waveTotal = 0,
 	enemiesLeft = 0,
 	pauseLeft = 0,
+	autoRetry = false,
+	retrying = false,
 	baseHp = 0,
 	maxHp = 0,
 	boss = nil,
@@ -56,6 +61,7 @@ local state: Remotes.BattleState = {
 	owned = {},
 	levels = {},
 	mutations = {},
+	collections = {},
 	bestWave = 0,
 	campaignBosses = 0,
 	infiniteBest = { time = 0, kills = 0, bosses = 0 },
@@ -64,6 +70,7 @@ local slotPrompts: { [ProximityPrompt]: boolean } = {}
 local requestEvent: RemoteEvent
 local ownLane = 0 -- numéro de sa base (0 = aucune), envoyé par BaseService
 local atBase = false
+local battleMusic: string? = nil -- musique de combat en cours (nil = celle de la zone)
 
 local callbacks: BattleHud.Callbacks = {
 	start = function()
@@ -77,6 +84,9 @@ local callbacks: BattleHud.Callbacks = {
 	end,
 	leave = function()
 		requestEvent:FireServer("Leave")
+	end,
+	setAutoRetry = function(enabled)
+		requestEvent:FireServer("AutoRetry", enabled)
 	end,
 	place = function(slot, monsterId)
 		requestEvent:FireServer("Place", slot, monsterId)
@@ -106,6 +116,24 @@ local function trackPrompt(instance: Instance)
 	end
 end
 
+-- Sons de sa propre partie, déduits du changement d'état (rien en rejoignant ou en quittant une voie)
+local function playStateSounds(previous: Remotes.BattleState)
+	if state.lane == 0 or previous.lane ~= state.lane or previous.mode ~= state.mode then
+		return
+	end
+	if previous.phase ~= state.phase and (state.phase == "Wave" or state.phase == "Running") then
+		SoundPlayer.play("WaveStart")
+	elseif previous.phase == state.phase and state.baseHp < previous.baseHp and state.baseHp > 0 then
+		SoundPlayer.play("BaseDamage")
+	end
+	for slot, monsterId in state.slots do
+		if monsterId ~= "" and previous.slots[slot] ~= monsterId then
+			SoundPlayer.play("MonsterPlace")
+			break
+		end
+	end
+end
+
 local function onState(newState: unknown)
 	if typeof(newState) ~= "table" then
 		return
@@ -113,6 +141,7 @@ local function onState(newState: unknown)
 	local previous = state
 	state = newState :: any
 	BattleHud.update(state)
+	playStateSounds(previous)
 	if previous.lane == 0 and state.lane ~= 0 then
 		if Window.isOpen(MODES_WINDOW) then
 			Window.close() -- mode rejoint : on voit sa voie
@@ -130,23 +159,8 @@ local function onState(newState: unknown)
 	end
 end
 
-local function drawShot(from: unknown, to: unknown, rarity: unknown, monsterId: unknown)
-	if typeof(from) ~= "Vector3" or typeof(to) ~= "Vector3" then
-		return
-	end
-	local camera = Workspace.CurrentCamera
-	if camera == nil or (camera.CFrame.Position - to).Magnitude > SHOT_DISTANCE then
-		return
-	end
-	-- Monstre avec son propre effet d'attaque (ex. souffle de sève du Primordial-Wyrm)
-	if
-		typeof(monsterId) == "string"
-		and #monsterId <= 32
-		and MonsterAttackFx.has(monsterId)
-		and MonsterAttackFx.battleShot(monsterId, from, to)
-	then
-		return
-	end
+-- Trait lumineux d'un monstre trop loin pour être animé
+local function drawTracer(from: Vector3, to: Vector3, rarity: unknown)
 	local length = (to - from).Magnitude
 	local beam = Instance.new("Part")
 	beam.Anchored = true
@@ -162,24 +176,53 @@ local function drawShot(from: unknown, to: unknown, rarity: unknown, monsterId: 
 	Debris:AddItem(beam, SHOT_DURATION)
 end
 
+-- Coup d'un monstre posé : `enemy` = ennemi visé (suivi jusqu'à l'impact), `delay` = secondes avant les dégâts
+local function drawShot(from: unknown, to: unknown, rarity: unknown, model: unknown, enemy: unknown, delay: unknown)
+	if typeof(from) ~= "Vector3" or typeof(to) ~= "Vector3" or typeof(delay) ~= "number" then
+		return
+	end
+	local camera = Workspace.CurrentCamera
+	if camera == nil or (camera.CFrame.Position - to).Magnitude > SHOT_DISTANCE then
+		return
+	end
+	local target = if typeof(enemy) == "Instance" and enemy:IsA("Model") then enemy.PrimaryPart else nil
+	if
+		typeof(model) == "Instance"
+		and model:IsA("Model")
+		and MonsterVisualsController.attack(model, to, target, delay)
+	then
+		return
+	end
+	task.delay(delay, function()
+		drawTracer(from, if target and target.Parent then target.Position else to, rarity)
+	end)
+end
+
 local function onEvent(kind: unknown, a: unknown, b: unknown, c: unknown, d: unknown, e: unknown)
 	if kind == "BaseDestroyed" or kind == "BaseRebuilt" then
 		if typeof(b) == "Instance" and b:IsA("BasePart") then
 			if kind == "BaseDestroyed" then
 				BattleFx.baseDestroyed(b)
+				SoundPlayer.play("BaseDestroyed", b.Position)
 			else
 				BattleFx.baseRebuilt(b)
 			end
 		end
 	elseif kind == "BossIncoming" and typeof(a) == "string" then
 		local seconds = if typeof(b) == "number" then b else 0
+		SoundPlayer.play("BossAnnounce")
 		BattleHud.announce(`⚠ BOSS EN APPROCHE ⚠\n{a} dans {seconds} s`, Theme.COLORS.RED, 3)
 		if typeof(c) == "string" and c ~= "" then
 			Window.toast(`👑 {a} : {c}`, Theme.COLORS.PURPLE, 5)
 		end
 	elseif kind == "BossSpawned" and typeof(a) == "string" then
 		BattleHud.announce(`👑 {a} arrive !`, Theme.COLORS.PURPLE, 2)
+		if typeof(b) == "string" and b ~= "" then
+			SoundPlayer.play("BossAnnounce") -- mode Infini : déjà joué à « BossIncoming »
+			Window.toast(`👑 {a} : {b}`, Theme.COLORS.PURPLE, 5) -- campagne : le boss arrive avec la vague, sans annonce
+		end
 	elseif kind == "WaveCleared" and typeof(a) == "number" then
+		SoundPlayer.play("WaveCleared")
 		local coins = if typeof(b) == "number" then b else 0
 		local fragments = if typeof(c) == "number" then c else 0
 		local text = `✅ VAGUE {a} VALIDÉE !\n+{Theme.number(coins)} 💰`
@@ -196,6 +239,7 @@ local function onEvent(kind: unknown, a: unknown, b: unknown, c: unknown, d: unk
 			)
 		end
 	elseif kind == "BossDefeated" and typeof(a) == "string" then
+		SoundPlayer.play("WaveCleared")
 		local coins = if typeof(b) == "number" then b else 0
 		local fragments = if typeof(c) == "number" then c else 0
 		BattleHud.announce(
@@ -277,6 +321,26 @@ local function checkArrival()
 	end
 end
 
+-- Musique de combat près de sa base seulement : la partie continue quand on part explorer
+local function updateMusic()
+	local theme = BattleLogic.musicFor(state.phase, state.boss ~= nil, state.wave, state.enemiesLeft, battleMusic)
+	if theme then
+		local deck = ownDeck()
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if
+			deck == nil
+			or root == nil
+			or not root:IsA("BasePart")
+			or (root.Position - deck.Position).Magnitude > SoundConfig.MUSIC.battleDistance
+		then
+			theme = nil
+		end
+	end
+	battleMusic = theme
+	SoundPlayer.setBattleTheme(theme)
+end
+
 function BattleController.init() end
 
 function BattleController.start()
@@ -322,6 +386,7 @@ function BattleController.start()
 		while true do
 			task.wait(ARRIVAL_CHECK_INTERVAL)
 			checkArrival()
+			updateMusic()
 		end
 	end)
 

@@ -3,6 +3,7 @@
 -- Le serveur les applique (pièces : CurrencyService, fragments : InventoryService) ; l'interface affiche les mêmes
 -- chances de butin rare. Aucune API Roblox : testé automatiquement (Lune, CI). Hasard injecté (rng() dans [0, 1[).
 
+local BattleDifficulty = require(script.Parent.BattleDifficulty)
 local BattleRewardConfig = require(script.Parent.Parent.Config.BattleRewardConfig)
 local BossConfig = require(script.Parent.Parent.Config.BossConfig)
 
@@ -42,8 +43,9 @@ end
 
 -- Récompense du boss de la vague `wave`. milestonesPaid : plus haut palier déjà payé (sauvegardé).
 function BattleRewards.campaignBoss(wave: number, family: string, milestonesPaid: number, rng: () -> number): Reward
+	local strength = BattleDifficulty.campaignStrength(wave)
 	local coins =
-		math.min(CAMPAIGN.COINS_MAX, math.floor(CAMPAIGN.COINS_BASE + CAMPAIGN.COINS_PER_WAVE_SQ * wave ^ 2 + 0.5))
+		math.min(CAMPAIGN.COINS_MAX, math.floor(CAMPAIGN.COINS_BASE + CAMPAIGN.COINS_PER_WAVE_SQ * strength ^ 2 + 0.5))
 	local fragments = 0
 	if wave % CAMPAIGN.FRAGMENTS_EVERY == 0 then
 		fragments += CAMPAIGN.FRAGMENTS_BASE + wave // 10
@@ -59,7 +61,9 @@ function BattleRewards.campaignBoss(wave: number, family: string, milestonesPaid
 	end
 	local milestone = BattleRewards.campaignMilestone(wave)
 	if milestone > milestonesPaid then
-		coins += math.min(CAMPAIGN.MILESTONE_COINS_MAX, CAMPAIGN.MILESTONE_COINS * milestone ^ 2)
+		-- Arrondie à 50 pièces ; selon la force, comme les pièces des vagues
+		local prime = math.floor(CAMPAIGN.MILESTONE_COINS * (strength / 10) ^ 2 / 50 + 0.5) * 50
+		coins += math.min(CAMPAIGN.MILESTONE_COINS_MAX, prime)
 		fragments += math.min(CAMPAIGN.MILESTONE_FRAGMENTS_MAX, CAMPAIGN.MILESTONE_FRAGMENTS * milestone)
 	else
 		milestone = 0

@@ -15,6 +15,7 @@ local MountConfig = require(ReplicatedStorage.Shared.Config.MountConfig)
 local MountsPanel = require(script.Parent.Parent.UI.MountsPanel)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Signal = require(ReplicatedStorage.Shared.Modules.Signal)
+local SoundPlayer = require(script.Parent.Parent.Effects.SoundPlayer)
 
 local ATTR = Constants.ATTRIBUTES
 local ACTION_NAME = "HookHunters_Mount"
@@ -171,6 +172,7 @@ local function watch(target: Player)
 	target:GetAttributeChangedSignal(ATTR.RIDING_MOUNT):Connect(function()
 		syncRidden(target)
 		if target == player then
+			SoundPlayer.play(if MountController.isRiding() then "MountUp" else "MountDown")
 			MountController.Changed:Fire()
 		end
 	end)

@@ -16,15 +16,15 @@ export type Offer = {
 local OFFERS: { Offer } = {
 	{ id = "Vine", zone = "EnchantedForest", zoneName = "Forêt enchantée", price = 500, fragments = 50 },
 	{ id = "Amber", zone = "DesertMystery", zoneName = "Désert mystérieux", price = 1500, fragments = 120 },
-	{ id = "Frost", zone = "FrozenMountains", zoneName = "Montagnes glacées", price = 15000, fragments = 300 },
-	{ id = "Ember", zone = "Volcano", zoneName = "Volcan", price = 40000, fragments = 700 },
-	{ id = "Astral", zone = "SkyIslands", zoneName = "Îles célestes", price = 100000, fragments = 1600 },
+	{ id = "Frost", zone = "FrozenMountains", zoneName = "Montagnes glacées", price = 30000, fragments = 600 },
+	{ id = "Ember", zone = "Volcano", zoneName = "Volcan", price = 60000, fragments = 1050 },
+	{ id = "Astral", zone = "SkyIslands", zoneName = "Îles célestes", price = 120000, fragments = 1920 },
 	{
 		id = "Destiny",
 		zone = "MysteryDimension",
 		zoneName = "Dimension mystérieuse",
-		price = 250000,
-		fragments = 4000,
+		price = 270000,
+		fragments = 4320,
 	},
 }
 

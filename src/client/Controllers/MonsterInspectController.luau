@@ -11,6 +11,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
+local AttackConfig = require(ReplicatedStorage.Shared.Config.AttackConfig)
 local BattleConfig = require(ReplicatedStorage.Shared.Config.BattleConfig)
 local BattleLogic = require(ReplicatedStorage.Shared.Modules.BattleLogic)
 local BossConfig = require(ReplicatedStorage.Shared.Config.BossConfig)
@@ -80,13 +81,15 @@ local function defenderContent(model: Model): MonsterCard.Content?
 		return nil
 	end
 	local level = math.max(1, numberOf(model, Constants.DEFENDER_LEVEL))
+	local rank = math.max(1, numberOf(model, Constants.DEFENDER_RANK))
 	local mutation = model:GetAttribute(Constants.TARGET_ATTRIBUTES.MUTATION)
 	local info = MutationLogic.get(mutation)
-	local stats = BattleLogic.defenderStats(def.rarity, level, if info then info.id else "")
+	local stats = BattleLogic.defenderStats(def.rarity, level, if info then info.id else "", rank)
 	local rarity = RarityConfig.get(def.rarity)
+	local area = AttackConfig.areaOf(def.id)
 	return {
 		title = def.displayName .. (if info then ` {info.displayName}` else ""),
-		subtitle = `{rarity.displayName} · niveau {level}`,
+		subtitle = `{rarity.displayName} · niveau {level} · puissance ×{BattleLogic.zoneMultiplier(rank)}`,
 		color = rarity.color,
 		hp = nil,
 		rows = {
@@ -94,6 +97,12 @@ local function defenderContent(model: Model): MonsterCard.Content?
 			{ label = "⏱ Recharge", value = `{string.format("%.2f", stats.cooldown)} s` },
 			{ label = "💥 Dégâts / s", value = decimal(stats.damage / stats.cooldown) },
 			{ label = "🎯 Portée", value = decimal(stats.range) },
+			{
+				label = "🌀 Dégâts de zone",
+				value = if area > 0
+					then `{math.floor(AttackConfig.AREA_SHARE * 100 + 0.5)} % à {area} studs`
+					else "Non",
+			},
 		},
 		note = if info then `{info.icon} Mutation : {info.effectText}` else "",
 	}
@@ -212,15 +221,14 @@ function MonsterInspectController.start()
 	highlight.Enabled = false
 	highlight.Parent = Workspace -- créée par le client : reste locale
 
-	-- Position donnée hors de la barre du haut : ramenée aux pixels du viewport
+	-- Position déjà en pixels du viewport (barre du haut comprise) : ne pas y ajouter GetGuiInset
 	UserInputService.TouchTapInWorld:Connect(function(position: Vector2, processed: boolean)
 		local camera = Workspace.CurrentCamera
 		if processed or camera == nil then
 			return
 		end
-		local point = position + game:GetService("GuiService"):GetGuiInset()
-		local found = pick(camera, point)
-		touchPoint = if found then point else nil
+		local found = pick(camera, position)
+		touchPoint = if found then position else nil
 		touchUntil = os.clock() + TOUCH_DURATION
 		setTarget(found)
 	end)

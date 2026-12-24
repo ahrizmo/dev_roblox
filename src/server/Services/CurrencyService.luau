@@ -33,7 +33,8 @@ function CurrencyService.getCoins(player: Player): number
 end
 
 -- Ajoute des pièces. reason : texte court affiché au joueur (« Capture : Mousselin »). Renvoie vrai si appliqué.
-function CurrencyService.add(player: Player, amount: number, reason: string): boolean
+-- quiet : pas de texte volant (le gain est affiché ailleurs, comme la carte d'une capture).
+function CurrencyService.add(player: Player, amount: number, reason: string, quiet: boolean?): boolean
 	local data = DataService.get(player)
 	if data == nil or not isValidAmount(amount) then
 		return false
@@ -41,7 +42,7 @@ function CurrencyService.add(player: Player, amount: number, reason: string): bo
 	data.coins += amount
 	DataService.markDirty(player)
 	publish(player, data.coins)
-	currencyEvent:FireClient(player, "Gained", amount, reason, data.coins)
+	currencyEvent:FireClient(player, "Gained", amount, reason, data.coins, quiet == true)
 	return true
 end
 

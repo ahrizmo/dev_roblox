@@ -1,0 +1,12 @@
+GAME CONTEXT
+Hook Hunters is a Roblox game. The player catches voxel monsters from a distance with a magic grapple: hook the monster, then pull on the rope while it fights back. Caught monsters go into a collection and defend the player's base against waves of enemies. There are six worlds on floating islands. Mood: colorful, epic, fun, for all ages.
+
+HOW TO USE THE ATTACHED IMAGES
+The attached board is a reference sheet, not a layout. Copy the exact shapes, colors and details of the creatures. Do not copy the board's grid, labels, plain green backgrounds or any interface text.
+
+SCENE
+Wide panoramic view above a sea of clouds. In the center, a Roblox avatar seen from behind stands at the edge of a floating island, holding a grapple. In front, six floating voxel islands in an arc, each with its own sky color taken from the board: enchanted forest with a giant hollow tree and turquoise and purple leaves; golden desert with a temple and an oasis; snowy frozen mountains; bright sky islands with white marble and gold; a volcano crater filled with lava; a dark purple dimension with black towers. In the middle distance, a town built on the back of a giant turtle floating in the clouds. Keep empty sky at the top for a title.
+
+STYLE
+16:9 image, 1920x1080. Polished 3D Roblox key art, voxel creatures made of small cubes, vibrant saturated colors, strong rim light, glowing accents, cinematic lighting, sharp subject, slightly blurred background, high contrast, readable at small size.
+No text, no logo, no watermark, no interface, no extra limbs, no blood.

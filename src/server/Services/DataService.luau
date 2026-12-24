@@ -95,6 +95,7 @@ local function defaultData(): PlayerData
 		baseLevel = 1,
 		basePlacements = {},
 		monsterLevels = {},
+		speciesXp = {},
 		monsterXp = 0,
 		mutations = {},
 		activeMutations = {},

@@ -71,7 +71,7 @@ local BattleConfig = {
 	-- Stats de base d'un ennemi « normal » à la vague / au niveau effectif w (BattleDifficulty.baseStats) :
 	-- PV = ENEMY_HP × (1 + HP_LINEAR × (w - 1)) × HP_GROWTH^(w - 1), plafonné à HP_MAX
 	-- (réglé avec le simulateur tools/sim/battle_sim : objectifs de progression testés par la CI)
-	ENEMY_HP = 30,
+	ENEMY_HP = 188,
 	HP_LINEAR = 0.03,
 	HP_GROWTH = 1.03,
 	HP_MAX = 2_000_000,
@@ -149,7 +149,7 @@ local BattleConfig = {
 			neon = true,
 		}),
 
-		-- ===== Slimes : ennemis des 14 premières vagues de la Campagne (CampaignConfig.ERAS) =====
+		-- ===== Slimes : ennemis des vagues 1 à 20 de la Campagne (CampaignConfig.ERAS) =====
 		RedSlime = table.freeze({
 			displayName = "Slime rouge",
 			hpMult = 0.75,
@@ -271,7 +271,7 @@ local BattleConfig = {
 			model = "Courtier",
 		}),
 
-		-- ===== Gobelins : ennemis des vagues 15 à 30 de la Campagne (CampaignConfig.ERAS) =====
+		-- ===== Gobelins : ennemis des vagues 21 à 40 de la Campagne (CampaignConfig.ERAS) =====
 		GoblinScout = table.freeze({
 			displayName = "Gobelin éclaireur",
 			hpMult = 0.95,
@@ -365,15 +365,20 @@ local BattleConfig = {
 		}),
 	} :: { [string]: EnemyKind }),
 
-	-- Force d'un monstre posé au niveau 1, selon sa rareté. Les monstres posés ne prennent jamais de dégâts.
+	-- Puissance par zone : les monstres d'une zone frappent ZONE_POWER fois plus fort que ceux de la précédente
+	-- (Modules/ZonePower), et les PV des ennemis sont multipliés d'autant (BattleDifficulty.zoneFactor).
+	ZONE_POWER = 3,
+	ZONE_POWER_RANKS = 6, -- une par zone de ZoneConfig (vérifié par un test)
+
+	-- Force d'un monstre de la 1re zone posé au niveau 1, selon sa rareté. Les monstres posés ne prennent jamais de dégâts.
 	DEFENDERS = table.freeze({
-		Common = table.freeze({ damage = 8, range = 42, cooldown = 1.0 }),
-		Uncommon = table.freeze({ damage = 12, range = 46, cooldown = 0.95 }),
-		Rare = table.freeze({ damage = 17, range = 50, cooldown = 0.9 }),
-		Epic = table.freeze({ damage = 22, range = 55, cooldown = 0.85 }),
-		Legendary = table.freeze({ damage = 35, range = 60, cooldown = 0.8 }),
-		Mythic = table.freeze({ damage = 55, range = 65, cooldown = 0.75 }),
-		Secret = table.freeze({ damage = 90, range = 70, cooldown = 0.7 }),
+		Common = table.freeze({ damage = 50, range = 42, cooldown = 1.0 }),
+		Uncommon = table.freeze({ damage = 75, range = 46, cooldown = 0.95 }),
+		Rare = table.freeze({ damage = 105, range = 50, cooldown = 0.9 }),
+		Epic = table.freeze({ damage = 140, range = 55, cooldown = 0.85 }),
+		Legendary = table.freeze({ damage = 220, range = 60, cooldown = 0.8 }),
+		Mythic = table.freeze({ damage = 345, range = 65, cooldown = 0.75 }),
+		Secret = table.freeze({ damage = 565, range = 70, cooldown = 0.7 }),
 	} :: { [string]: DefenderStats }),
 
 	-- Niveau d'une espèce (1 à LEVEL_MAX, amélioré au mécanicien de sa base) : au niveau L, avec s = L - 1, dégâts

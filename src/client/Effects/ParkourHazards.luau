@@ -29,7 +29,7 @@ local BURN_COOLDOWN = 0.7
 local WARNING_VISIBILITY = 0.75 -- transparence locale d'un rideau qui va tomber
 local BUBBLES = 8
 local BURST = 26
-local RUMBLE_DISTANCE = 70 -- studs : au-delà, le grondement d'un geyser n'est pas joué
+local RUMBLE_DISTANCE = 70 -- studs : au-delà, un geyser est muet
 
 type Hazard = {
 	model: Model,
@@ -77,9 +77,9 @@ end
 local function setPhase(hazard: Hazard, phase: ParkourTiming.Phase)
 	hazard.phase = phase
 	local slab, camera = hazard.model.PrimaryPart, Workspace.CurrentCamera
-	if hazard.geyser and phase == "Warning" and slab and camera then
+	if hazard.geyser and phase ~= "Idle" and slab and camera then
 		if (slab.Position - camera.CFrame.Position).Magnitude < RUMBLE_DISTANCE then
-			SoundPlayer.play("GeyserRumble", slab)
+			SoundPlayer.play(if phase == "Active" then "GeyserErupt" else "GeyserRumble", slab)
 		end
 	end
 	local hidden = if phase == "Active"
@@ -108,6 +108,7 @@ local function burn(hazard: Hazard, now: number, root: BasePart, humanoid: Human
 	humanoid:ChangeState(Enum.HumanoidStateType.Freefall)
 	root.AssemblyLinearVelocity = burnDirection * BURN_BACK + Vector3.new(0, BURN_UP, 0)
 	CameraShake.impulse(root.Position, 0.5, 20)
+	SoundPlayer.play("LavaBurn", root)
 end
 
 local function isTouching(part: BasePart, feet: Vector3, margin: number): boolean

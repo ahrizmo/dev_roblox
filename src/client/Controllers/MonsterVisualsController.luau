@@ -4,6 +4,8 @@
 -- Au-delà de ANIMATION_DISTANCE, un monstre n'est plus animé (économie de calcul sur mobile).
 -- Trois états lus sur le Model (écrits par le serveur) : en marche (le Root bouge), accroché (IsHooked : se débat)
 -- et réaction (après une fuite du mini-jeu ou une téléportation : flash, ailes / bras déployés, coup de queue).
+-- Monstre posé au champ de bataille : `attack` joue son attaque (AttackConfig). Le Root ne bouge pas : c'est le corps,
+-- déplacé par ses articulations, qui va jusqu'à la cible et revient.
 
 local CollectionService = game:GetService("CollectionService")
 local Debris = game:GetService("Debris")
@@ -11,7 +13,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
+local AttackConfig = require(ReplicatedStorage.Shared.Config.AttackConfig)
+local AttackFx = require(script.Parent.Parent.Effects.AttackFx)
+local AttackMotion = require(ReplicatedStorage.Shared.Modules.AttackMotion)
+local BattleLogic = require(ReplicatedStorage.Shared.Modules.BattleLogic)
 local Constants = require(ReplicatedStorage.Shared.Constants)
+local EscapeConfig = require(ReplicatedStorage.Shared.Config.EscapeConfig)
 local EscapeFx = require(script.Parent.Parent.Effects.EscapeFx)
 local MonsterAttackFx = require(script.Parent.Parent.Effects.MonsterAttackFx)
 local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
@@ -20,6 +27,7 @@ local MutationFx = require(script.Parent.Parent.Effects.MutationFx)
 local MutationLogic = require(ReplicatedStorage.Shared.Modules.MutationLogic)
 local QualityManager = require(script.Parent.Parent.Effects.QualityManager)
 local RarityConfig = require(ReplicatedStorage.Shared.Config.RarityConfig)
+local SoundPlayer = require(script.Parent.Parent.Effects.SoundPlayer)
 local TailMotion = require(ReplicatedStorage.Shared.Modules.TailMotion)
 local Theme = require(script.Parent.Parent.UI.Theme)
 
@@ -59,6 +67,24 @@ type Pose = {
 	gait: string?, -- démarche propre (MonsterGait), nil = style d'animation seul
 	gaitPhase: number,
 	gaitWeight: number, -- 0 (arrêté, accroché) .. 1
+	attack: string?, -- mouvement d'attaque en cours (AttackConfig.Move)
+	attackProgress: number,
+}
+
+-- Attaque en cours d'un monstre posé
+type Attack = {
+	def: AttackConfig.AttackDef,
+	colors: { Color3 },
+	power: number,
+	start: number,
+	duration: number,
+	target: Vector3, -- centre de la cible
+	part: BasePart?, -- ennemi visé : la cible avance pendant l'attaque
+	impactAt: number, -- os.clock() des dégâts (délai donné par le serveur)
+	ground: Vector3, -- sol sous la cible
+	reach: Vector3, -- déplacement du corps jusqu'au contact (monde)
+	released: boolean,
+	lastTrail: Vector3,
 }
 
 type Animated = {
@@ -89,10 +115,18 @@ type Animated = {
 	escaping: number, -- 0 .. 1, lissé
 	climb: number,
 	escapeFx: EscapeFx.Instance_?,
+	attack: Attack?,
+	aim: number, -- lacet vers la dernière cible (rad, repère du Root), lissé
+	aimTarget: number,
+	aimUntil: number, -- os.clock() jusqu'auquel il garde sa cible des yeux
 	fx: MonsterAttackFx.Instance_?, -- effets propres au monstre (rugissement, bourrasque...), nil sinon
 }
 
 local REACT_DURATION = 1.2 -- s
+local AIM_HOLD = 2.5 -- s : le monstre posé reste tourné vers sa cible, puis reprend sa place
+local AIM_SPEED = 14
+local CONTACT_GAP = 1.5 -- studs entre le museau et le centre de la cible
+local TRAIL_STEP = 2.5 -- studs entre deux morceaux de traînée
 local SPIN_SPEED: { [string]: number } = { Roll = 13, Shell = 16 } -- rad / s
 local WHEEL_REWIND = 2.4 -- rad : retour en arrière des roues d'horloge pendant la réaction
 local MOVE_HOLD = 0.15 -- s sans nouvelle position avant de considérer le monstre arrêté
@@ -105,6 +139,9 @@ local LEG_PHASE: { [string]: number } = { legFL = 0, legFR = 0.8, legBL = math.p
 local MonsterVisualsController = {}
 
 local animated: { [Model]: Animated } = {}
+local RARE_DISTANCE = 80 -- studs : un monstre chargé de plus loin est annoncé quand le joueur approche
+-- Monstres déjà annoncés : un monstre déchargé puis revenu (streaming) est la même instance
+local announced: { [Model]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 
 local function emitBurst(position: Vector3, color: Color3)
 	local anchor = Instance.new("Part")
@@ -129,6 +166,7 @@ local function emitBurst(position: Vector3, color: Color3)
 	emitter.Parent = anchor
 	emitter:Emit(QualityManager.burstCount(30))
 	Debris:AddItem(anchor, 1.5)
+	AttackFx.puff(position, { color }, 1)
 end
 
 local function createNameTag(root: BasePart, def: MonsterConfig.MonsterDef, mutation: string)
@@ -169,6 +207,26 @@ end
 local function isNear(root: BasePart): boolean
 	local camera = Workspace.CurrentCamera
 	return camera ~= nil and (camera.CFrame.Position - root.Position).Magnitude <= QualityManager.getAnimationDistance()
+end
+
+-- Monstre sauvage muté, Mythique ou Secret à portée d'oreille : une seule annonce par monstre
+local function announceRare(entry: Animated)
+	local model = entry.model
+	if announced[model] then
+		return
+	end
+	local mutation = model:GetAttribute(Constants.TARGET_ATTRIBUTES.MUTATION)
+	local rare = (typeof(mutation) == "string" and mutation ~= "")
+		or RarityConfig.get(entry.def.rarity).order >= RarityConfig.get("Mythic").order
+	if not rare or CollectionService:HasTag(model, Constants.TAGS.BATTLE_DEFENDER) then
+		announced[model] = true
+		return
+	end
+	local camera = Workspace.CurrentCamera
+	if camera and (camera.CFrame.Position - entry.root.Position).Magnitude <= RARE_DISTANCE then
+		announced[model] = true
+		SoundPlayer.play("RareSpawn", entry.root)
+	end
 end
 
 local function untrack(model: Model)
@@ -292,6 +350,10 @@ local function track(instance: Instance)
 		escapeActive = false,
 		escaping = 0,
 		climb = 0,
+		attack = nil,
+		aim = 0,
+		aimTarget = 0,
+		aimUntil = 0,
 		escapeFx = EscapeFx.new(model, root, def),
 		fx = MonsterAttackFx.new(model, root, def),
 	}
@@ -321,6 +383,7 @@ local function track(instance: Instance)
 			local from = model:GetAttribute(Constants.TARGET_ATTRIBUTES.BLINK_FROM)
 			if typeof(from) == "Vector3" then
 				emitBurst(from, rarityColor)
+				SoundPlayer.play("MonsterTeleport", from)
 				local escapeFx = entry.escapeFx
 				if escapeFx and isNear(root) then
 					escapeFx:decoys(from)
@@ -333,6 +396,15 @@ local function track(instance: Instance)
 			task.defer(function() -- après réplication de la nouvelle position
 				emitBurst(root.Position, rarityColor)
 			end)
+		end)
+	)
+	-- Fin de vie d'un monstre sauvage : éclat, le serveur le supprime juste après
+	table.insert(
+		entry.connections,
+		model:GetAttributeChangedSignal(Constants.VANISHING):Connect(function()
+			if isNear(root) then
+				emitBurst(root.Position, rarityColor)
+			end
 		end)
 	)
 	-- Décroché sans être capturé (le Model reste) : le monstre réagit (flash, coup de queue...).
@@ -464,6 +536,11 @@ local function tailRotation(i: number, count: number, pose: Pose): CFrame
 		yaw += gaitYaw
 		pitch += gaitPitch
 	end
+	if pose.attack then
+		local attackYaw, attackPitch = AttackMotion.tail(pose.attack, count, pose.attackProgress)
+		yaw += attackYaw
+		pitch += attackPitch
+	end
 	return CFrame.Angles(pitch, yaw, 0)
 end
 
@@ -535,6 +612,26 @@ local function roleRotation(role: string, pose: Pose): CFrame
 	return CFrame.identity
 end
 
+-- Rotation d'un rôle, avec la démarche propre et l'attaque en cours.
+local function fullRotation(role: string, pose: Pose): CFrame
+	local rotation = roleRotation(role, pose)
+	if pose.gait then
+		local step = MonsterGait.role(pose.gait, role, pose.gaitPhase, pose.gaitWeight)
+		if step then
+			rotation = gaitFrame(step, pose.size) * rotation
+		end
+	end
+	if pose.attack then
+		local strike = AttackMotion.role(pose.attack, role, pose.attackProgress)
+		if strike then
+			rotation = CFrame.new(0, 0, -strike.reach * pose.size)
+				* CFrame.Angles(strike.pitch, strike.yaw, strike.roll)
+				* rotation
+		end
+	end
+	return rotation
+end
+
 -- Rotation autour de l'articulation `pivot` (repère du Root).
 local function around(pivot: Vector3, rotation: CFrame): CFrame
 	return CFrame.new(pivot) * rotation * CFrame.new(-pivot)
@@ -562,17 +659,130 @@ local function carried(joint: Joint, pose: Pose): CFrame
 	if followRole == nil or followPivot == nil then
 		return CFrame.identity
 	end
-	local rotation = roleRotation(followRole, pose)
-	if pose.gait then
-		local step = MonsterGait.role(pose.gait, followRole, pose.gaitPhase, pose.gaitWeight)
-		if step then
-			rotation = gaitFrame(step, pose.size) * rotation
+	return around(followPivot, fullRotation(followRole, pose))
+end
+
+local function attackColors(def: MonsterConfig.MonsterDef, attack: AttackConfig.AttackDef): { Color3 }
+	local escape = EscapeConfig.get(def.id)
+	local source = attack.colors or (if escape then escape.colors else { "ffffff" })
+	local colors = {}
+	for _, hex in source do
+		table.insert(colors, Color3.fromHex(hex))
+	end
+	return colors
+end
+
+-- Part d'où part la frappe (repli : tête, puis Root)
+local ORIGIN_ROLES: { [string]: { string } } = {
+	head = { "head", "headTurn" },
+	tail = { "tail", "head", "headTurn" },
+	arm = { "armR", "scytheR", "hoverR", "head", "headTurn" },
+	ground = {},
+}
+
+local function originPart(entry: Animated, origin: string): BasePart
+	for _, role in ORIGIN_ROLES[origin] do
+		local best: Joint? = nil
+		for _, joint in entry.joints do
+			if joint.role == role and (best == nil or (joint.chain or 0) > (best.chain or 0)) then
+				best = joint
+			end
+		end
+		local part = if best then best.motor.Part1 else nil
+		if part then
+			return part
 		end
 	end
-	return around(followPivot, rotation)
+	return entry.root
+end
+
+-- Trajet du corps jusqu'au contact : il s'arrête juste devant la cible, pieds au même sol qu'elle
+local function reachOf(root: BasePart, target: Vector3, drop: number): Vector3
+	local flat = (target - root.Position) * Vector3.new(1, 0, 1)
+	local distance = math.max(0, flat.Magnitude - root.Size.Z * 0.4 - CONTACT_GAP)
+	local direction = if flat.Magnitude > 0.1 then flat.Unit else root.CFrame.LookVector
+	return direction * distance + Vector3.new(0, drop, 0)
+end
+
+-- Tant que le coup n'est pas parti, l'attaque suit l'ennemi visé (la route est plate : même hauteur de sol)
+local function followTarget(root: BasePart, attack: Attack)
+	local part = attack.part
+	if part == nil or part.Parent == nil then
+		return
+	end
+	local position = part.Position
+	attack.target = position
+	attack.ground = Vector3.new(position.X, attack.ground.Y, position.Z)
+	attack.reach = reachOf(root, position, attack.reach.Y)
+end
+
+-- Déplacement du corps pendant l'attaque (repère du Root) ; déclenche aussi ses effets au bon moment.
+local function attackFrame(entry: Animated, now: number, dt: number): (CFrame, string?, number)
+	-- Regard : par le plus court chemin, puis retour à sa place
+	local aimTarget = if now < entry.aimUntil then entry.aimTarget else 0
+	local turn = (aimTarget - entry.aim + math.pi) % (2 * math.pi) - math.pi
+	entry.aim += turn * math.min(1, dt * AIM_SPEED)
+
+	local attack = entry.attack
+	if attack == nil then
+		return CFrame.Angles(0, entry.aim, 0), nil, 0
+	end
+	local progress = (now - attack.start) / attack.duration
+	if progress >= 1 then
+		entry.attack = nil
+		return CFrame.Angles(0, entry.aim, 0), nil, 0
+	end
+	local move = attack.def.move
+	local motion = AttackMotion.MOVES[move]
+	local root = entry.root
+	local size = root.Size
+	if not attack.released then
+		followTarget(root, attack)
+	end
+	local pose = AttackMotion.body(move, progress)
+	local offset = root.CFrame:VectorToObjectSpace(attack.reach) * pose.travel + Vector3.new(0, pose.lift * size.Y, 0)
+	local frame = CFrame.new(offset)
+		* CFrame.Angles(0, entry.aim + pose.yaw, 0)
+		* CFrame.Angles(pose.pitch, 0, pose.roll)
+
+	local colors, power = attack.colors, attack.power
+	local center = root.CFrame:PointToWorldSpace(offset)
+	if motion.melee then
+		local step = (center - attack.lastTrail).Magnitude
+		if step > TRAIL_STEP then
+			if move == "Blink" and step > 6 then
+				AttackFx.puff(attack.lastTrail, colors, power)
+				AttackFx.puff(center, colors, power)
+			end
+			attack.lastTrail = center
+			AttackFx.trail(center, colors, math.min(size.Y, 8))
+		end
+	end
+	if not attack.released and progress >= motion.release then
+		attack.released = true
+		local from = originPart(entry, motion.origin).Position
+		if motion.origin == "ground" then
+			local front = if motion.melee then Vector3.zero else (attack.target - center) * Vector3.new(1, 0, 1)
+			local ahead = if front.Magnitude > 0.1 then front.Unit * size.Z * 0.5 else Vector3.zero
+			from = center + ahead - Vector3.new(0, size.Y * 0.4, 0)
+		end
+		AttackFx.strike({
+			def = attack.def,
+			colors = colors,
+			from = from,
+			to = attack.target,
+			ground = attack.ground,
+			power = power,
+			target = attack.part,
+			time = attack.impactAt - now,
+			area = AttackConfig.areaOf(entry.def.id),
+		})
+	end
+	return frame, move, progress
 end
 
 local function animate(entry: Animated, now: number, dt: number)
+	announceRare(entry)
 	local position = entry.root.Position
 	local speed = if dt > 0 then (position - entry.lastPosition).Magnitude / dt else 0
 	if dt > 0 and speed < 60 then
@@ -628,6 +838,7 @@ local function animate(entry: Animated, now: number, dt: number)
 
 	local age = now - entry.reactStart
 	local progress = if age >= 0 and age < REACT_DURATION then age / REACT_DURATION else 0
+	local strikeFrame, strikeMove, strikeProgress = attackFrame(entry, now, dt)
 	local pose: Pose = {
 		t = now + entry.phase,
 		speed = entry.def.anim.speed,
@@ -648,9 +859,11 @@ local function animate(entry: Animated, now: number, dt: number)
 		gait = gait,
 		gaitPhase = entry.gaitPhase,
 		gaitWeight = entry.moving * (1 - entry.hooked),
+		attack = strikeMove,
+		attackProgress = strikeProgress,
 	}
 	local t = pose.t
-	local body = bodyOffset(entry, pose)
+	local body = strikeFrame * bodyOffset(entry, pose)
 	local fx = entry.fx
 	if fx then
 		fx:update(now, entry.hooked)
@@ -694,15 +907,10 @@ local function animate(entry: Animated, now: number, dt: number)
 			desired = body * orbit * around(joint.pivot, CFrame.Angles(0, side * open, 0)) * joint.c0
 		else
 			-- Rotation du rôle autour de l'articulation (pivot), puis la part à sa place (C0)
-			local rotation = roleRotation(role, pose)
-			local step = if gait then MonsterGait.role(gait, role, pose.gaitPhase, pose.gaitWeight) else nil
-			if step then
-				rotation = gaitFrame(step, pose.size) * rotation
-			end
 			desired = body
 				* shellTuck(entry, joint, pose)
 				* carried(joint, pose)
-				* around(joint.pivot, rotation)
+				* around(joint.pivot, fullRotation(role, pose))
 				* joint.c0
 		end
 		-- Part1 = Part0 * C0 * Transform : on en déduit le Transform qui donne la position voulue.
@@ -721,6 +929,64 @@ function MonsterVisualsController.setStaged(model: Model?)
 	stagedModel = model
 end
 
+-- Sol sous la cible (sans les monstres ni les ennemis)
+local function groundUnder(position: Vector3, fallbackY: number): Vector3
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local runtime = Workspace:FindFirstChild("BattleRuntime")
+	params.FilterDescendantsInstances = if runtime then { runtime } else {}
+	params.RespectCanCollide = true -- ni effets ni décor traversable
+	local hit = Workspace:Raycast(position, Vector3.new(0, -30, 0), params)
+	return if hit then hit.Position else Vector3.new(position.X, fallbackY, position.Z)
+end
+
+-- Joue l'attaque d'un monstre posé sur l'ennemi `part` (en `target` au départ), qui touche dans `delay` s. Renvoie false s'il n'est pas animé ici (trop loin, pas encore chargé).
+function MonsterVisualsController.attack(model: Model, target: Vector3, part: BasePart?, delay: number): boolean
+	local entry = animated[model]
+	local def = if entry then AttackConfig.get(entry.def.id) else nil
+	if entry == nil or def == nil or not isNear(entry.root) then
+		return false
+	end
+	local root = entry.root
+	local size = root.Size
+	local level = model:GetAttribute(Constants.DEFENDER_LEVEL)
+	local mutation = model:GetAttribute(Constants.TARGET_ATTRIBUTES.MUTATION)
+	local stats = BattleLogic.defenderStats( -- cadence seulement : le rang de zone ne la change pas
+		entry.def.rarity,
+		if typeof(level) == "number" then level else 1,
+		if typeof(mutation) == "string" then mutation else nil
+	)
+	local feet = root.Position.Y - entry.def.rootHeight * size.Y / entry.def.hitbox.Y
+	local ground = groundUnder(target, feet)
+	local flat = (target - root.Position) * Vector3.new(1, 0, 1)
+	local direction = if flat.Magnitude > 0.1 then flat.Unit else root.CFrame.LookVector
+	local motion = AttackMotion.MOVES[def.move]
+	local drop = if motion.melee then ground.Y - feet else 0
+	local now = os.clock()
+	local localDirection = root.CFrame:VectorToObjectSpace(direction)
+	entry.aimTarget = math.atan2(-localDirection.X, -localDirection.Z)
+	entry.aimUntil = now + AIM_HOLD
+	local attack: Attack = {
+		def = def,
+		colors = attackColors(entry.def, def),
+		power = AttackConfig.POWER[entry.def.rarity] or 1,
+		start = now,
+		duration = AttackConfig.duration(stats.cooldown),
+		target = target,
+		part = part,
+		impactAt = now + delay,
+		ground = ground,
+		reach = reachOf(root, target, drop),
+		released = false,
+		lastTrail = root.Position,
+	}
+	entry.attack = attack
+	if not motion.melee then
+		AttackFx.charge(originPart(entry, motion.origin), attack.colors, attack.power, motion.release * attack.duration)
+	end
+	return true
+end
+
 local function onRenderStep(dt: number)
 	local camera = Workspace.CurrentCamera
 	if camera == nil then
@@ -732,7 +998,9 @@ local function onRenderStep(dt: number)
 	for _, entry in animated do
 		-- Monstre en scène de capture : ses articulations sont écrites par CaptureSceneController
 		local staged = entry.model == stagedModel
-		if not staged and (entry.root.Position - cameraPosition).Magnitude <= animationDistance then
+		-- Attaque commencée : jouée jusqu'au bout même si la caméra s'éloigne (sinon le corps resterait sur la cible)
+		local near = (entry.root.Position - cameraPosition).Magnitude <= animationDistance or entry.attack ~= nil
+		if not staged and near then
 			animate(entry, now, dt)
 		else
 			entry.lastPosition = entry.root.Position

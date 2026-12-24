@@ -56,9 +56,9 @@ local FOREST = { "Secret", "Mythic", "Legendary", "Epic", "Rare", "Uncommon", "C
 -- Objectifs : vague de campagne atteinte (min..max) par une composition à un niveau donné
 local TARGETS = {
 	{ name = "1 Commun niv. 1", rarities = { "Common" }, level = 1, min = 3, max = 6 },
-	{ name = "C+PC+R niv. 3", rarities = { "Rare", "Uncommon", "Common" }, level = 3, min = 8, max = 13 },
-	{ name = "Forêt niv. 5", rarities = FOREST, level = 5, min = 27, max = 34 },
-	{ name = "Forêt niv. 10", rarities = FOREST, level = 10, min = 55, max = 66 },
+	{ name = "C+PC+R niv. 3", rarities = { "Rare", "Uncommon", "Common" }, level = 3, min = 10, max = 16 },
+	{ name = "Forêt niv. 5", rarities = FOREST, level = 5, min = 66, max = 82 },
+	{ name = "Forêt niv. 10", rarities = FOREST, level = 10, min = 116, max = 140 },
 }
 
 local BATTLE = "src/shared/Config/BattleConfig.luau"
@@ -117,7 +117,7 @@ for lowIndex, low in LOW do
 				},
 			}
 			local campaign =
-				{ BOSS_HP_MULT_START = 1, BOSS_HP_MULT = 40, BOSS_HP_RAMP = ramp, BOSS_HP_RAMP_POWER = power }
+				{ BOSS_HP_MULT_START = 1.5, BOSS_HP_MULT = 40, BOSS_HP_RAMP = ramp, BOSS_HP_RAMP_POWER = power }
 			local score, results = evaluate(battle, campaign)
 			print(
 				string.format(

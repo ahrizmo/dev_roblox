@@ -1,9 +1,10 @@
 --!strict
 -- BattleDifficulty : règles PURES de difficulté des deux modes du champ de bataille.
--- - Campagne : composition de chaque vague et boss de fin de vague, selon le numéro de vague (sans limite).
+-- - Campagne : composition de chaque vague (boss compris), selon le numéro de vague (sans limite). La FORCE d'une vague
+--   (campaignStrength) remplace son numéro dans toutes les formules de stats.
 -- - Infini : niveau de difficulté (temps, éliminations, boss), type de chaque apparition, intervalle, boss.
 -- Les deux modes partagent les formules de base (BattleConfig) : un ennemi du niveau infini L a les stats d'un
--- ennemi de la vague de campagne 1 + L × WAVE_PER_LEVEL. Tout est plafonné (PV, vitesse, dégâts, résistance).
+-- ennemi de force 1 + L × WAVE_PER_LEVEL. Tout est plafonné (PV, vitesse, dégâts, résistance).
 -- Aucune API Roblox : testé automatiquement (Lune, CI). Le hasard est injecté (rng() dans [0, 1[).
 
 local BattleConfig = require(script.Parent.Parent.Config.BattleConfig)
@@ -40,10 +41,30 @@ type Era = {
 
 local BattleDifficulty = {}
 
+-- PV des ennemis selon la force : ils suivent la puissance par zone des monstres (BattleConfig.ZONE_POWER). × 1 jusqu'à la
+-- fin de la 1re zone, puis montée régulière : × ZONE_POWER à la fin de la 2e, × ZONE_POWER² à la fin de la 3e...
+-- Le joueur a donc toute la zone pour capturer ses monstres. Les points de CampaignConfig.DIFFICULTY sont les fins de zone.
+function BattleDifficulty.zoneFactor(strength: number): number
+	local points = CampaignConfig.DIFFICULTY
+	if strength <= points[2][2] then
+		return 1
+	end
+	local index = 2
+	while index < #points - 1 and strength > points[index + 1][2] do
+		index += 1
+	end
+	local from, to = points[index][2], points[index + 1][2]
+	local steps = index - 2 + (strength - from) / (to - from)
+	return BattleConfig.ZONE_POWER ^ math.min(steps, BattleConfig.ZONE_POWER_RANKS - 1)
+end
+
 -- Stats d'un ennemi « normal » à la vague (ou vague effective) w >= 1, plafonnées
 function BattleDifficulty.baseStats(w: number): BaseStats
 	local n = math.max(0, w - 1)
-	local hp = BattleConfig.ENEMY_HP * (1 + BattleConfig.HP_LINEAR * n) * BattleConfig.HP_GROWTH ^ n
+	local hp = BattleConfig.ENEMY_HP
+		* (1 + BattleConfig.HP_LINEAR * n)
+		* BattleConfig.HP_GROWTH ^ n
+		* BattleDifficulty.zoneFactor(w)
 	return {
 		hp = math.min(BattleConfig.HP_MAX, math.floor(hp + 0.5)),
 		speed = math.min(BattleConfig.SPEED_MAX, BattleConfig.ENEMY_SPEED + BattleConfig.SPEED_GROWTH * n),
@@ -145,17 +166,38 @@ end
 
 -- ===== Campagne =====
 
+-- Force de la vague : ligne droite entre les points de CampaignConfig.DIFFICULTY, prolongée après le dernier
+function BattleDifficulty.campaignStrength(wave: number): number
+	local points = CampaignConfig.DIFFICULTY
+	local index = 1
+	while index < #points - 1 and wave > points[index + 1][1] do
+		index += 1
+	end
+	local from, to = points[index], points[index + 1]
+	return math.max(1, from[2] + (to[2] - from[2]) * (wave - from[1]) / (to[1] - from[1]))
+end
+
+-- Zone de la vague (rang dans ZoneConfig.getOrdered, 1 = la première) et numéro de la vague dans cette zone
+function BattleDifficulty.campaignZone(wave: number): (number, number)
+	local size = CampaignConfig.WAVES_PER_ZONE
+	return (wave - 1) // size + 1, (wave - 1) % size + 1
+end
+
+-- Ennemis de la vague, sans le boss
 function BattleDifficulty.campaignCount(wave: number): number
 	return math.min(
 		CampaignConfig.COUNT_MAX,
-		math.floor(CampaignConfig.COUNT_BASE + CampaignConfig.COUNT_PER_WAVE * (wave - 1))
+		math.floor(
+			CampaignConfig.COUNT_BASE + CampaignConfig.COUNT_PER_WAVE * (BattleDifficulty.campaignStrength(wave) - 1)
+		)
 	)
 end
 
 function BattleDifficulty.campaignSpawnInterval(wave: number): number
 	return math.max(
 		CampaignConfig.SPAWN_INTERVAL_MIN,
-		CampaignConfig.SPAWN_INTERVAL - CampaignConfig.SPAWN_INTERVAL_STEP * (wave - 1)
+		CampaignConfig.SPAWN_INTERVAL
+			- CampaignConfig.SPAWN_INTERVAL_STEP * (BattleDifficulty.campaignStrength(wave) - 1)
 	)
 end
 
@@ -188,14 +230,17 @@ function BattleDifficulty.campaignNewKind(wave: number): string?
 	return nil
 end
 
--- Ennemis de la vague (hors boss), dans l'ordre d'apparition
+-- Ennemis de la vague dans l'ordre d'apparition, le boss au milieu d'eux (BOSS_POSITION)
 function BattleDifficulty.campaignWave(wave: number, rng: () -> number): { EnemySpec }
 	local list = {}
 	local weights = BattleDifficulty.campaignKindWeights(wave)
-	for _ = 1, BattleDifficulty.campaignCount(wave) do
+	local strength = BattleDifficulty.campaignStrength(wave)
+	local count = BattleDifficulty.campaignCount(wave)
+	for _ = 1, count do
 		local kind = BattleDifficulty.pickKind(weights, wave, rng())
-		table.insert(list, BattleDifficulty.enemy(kind, wave))
+		table.insert(list, BattleDifficulty.enemy(kind, strength))
 	end
+	table.insert(list, math.floor(count * CampaignConfig.BOSS_POSITION) + 1, BattleDifficulty.campaignBoss(wave))
 	return list
 end
 
@@ -219,17 +264,20 @@ local function campaignFamily(wave: number): BossConfig.BossFamily
 end
 
 function BattleDifficulty.campaignBoss(wave: number): EnemySpec
+	local strength = BattleDifficulty.campaignStrength(wave)
+	local speedRamp = math.clamp((strength - 1) / CampaignConfig.BOSS_SPEED_RAMP, 0, 1)
 	return bossSpec(
 		campaignFamily(wave),
-		wave,
+		strength,
 		BattleDifficulty.bossHpMult(
 			CampaignConfig.BOSS_HP_MULT_START,
 			CampaignConfig.BOSS_HP_MULT,
 			CampaignConfig.BOSS_HP_RAMP,
 			CampaignConfig.BOSS_HP_RAMP_POWER,
-			wave
+			strength
 		),
-		CampaignConfig.BOSS_SPEED_MULT,
+		CampaignConfig.BOSS_SPEED_MULT_START
+			+ (CampaignConfig.BOSS_SPEED_MULT - CampaignConfig.BOSS_SPEED_MULT_START) * speedRamp,
 		CampaignConfig.BOSS_DAMAGE
 	)
 end

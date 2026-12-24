@@ -24,11 +24,11 @@ local progressEvent: RemoteEvent
 local function checkZone(player: Player, offer: GrappleStoreConfig.Offer): boolean
 	-- isUnlocked répond « vrai » pour une zone inconnue : vérifier d'abord qu'elle existe
 	if ZoneConfig.get(offer.zone) == nil then
-		progressEvent:FireClient(player, "Notice", `{offer.zoneName} : zone bientôt disponible.`)
+		progressEvent:FireClient(player, "Notice", `{offer.zoneName} : zone bientôt disponible.`, "Denied")
 		return false
 	end
 	if not ZoneService.isUnlocked(player, offer.zone) then
-		progressEvent:FireClient(player, "Notice", `Débloque d'abord la zone {offer.zoneName}.`)
+		progressEvent:FireClient(player, "Notice", `Débloque d'abord la zone {offer.zoneName}.`, "Denied")
 		return false
 	end
 	return true
@@ -45,7 +45,7 @@ local function purchase(player: Player, grappleId: unknown, useFragments: boolea
 		return
 	end
 	if data.grapples[grappleId] then
-		progressEvent:FireClient(player, "Notice", "Tu possèdes déjà ce grappin.")
+		progressEvent:FireClient(player, "Notice", "Tu possèdes déjà ce grappin.", "Denied")
 		return
 	end
 	if not checkZone(player, offer) then
@@ -55,7 +55,12 @@ local function purchase(player: Player, grappleId: unknown, useFragments: boolea
 		then InventoryService.spendFragments(player, offer.fragments)
 		else CurrencyService.spend(player, offer.price, `Achat : {GrappleConfig.GRAPPLES[grappleId].displayName}`)
 	if not paid then
-		progressEvent:FireClient(player, "Notice", `Pas assez de {if useFragments then "fragments" else "pièces"}.`)
+		progressEvent:FireClient(
+			player,
+			"Notice",
+			`Pas assez de {if useFragments then "fragments" else "pièces"}.`,
+			"Denied"
+		)
 		return
 	end
 	InventoryService.addGrapple(player, grappleId, 0)

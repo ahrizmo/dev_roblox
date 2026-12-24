@@ -9,6 +9,7 @@ export type Settings = {
 	sfxVolume: number, -- 0 à 1
 	effects: Effects, -- "auto" : réduits sur écran tactile (Performance s'il rame), complets ailleurs
 	showNames: boolean, -- noms des monstres au-dessus d'eux
+	autoRetry: boolean, -- Campagne relancée toute seule après une défaite (bouton du bandeau de combat)
 	cameraShake: boolean, -- tremblement de caméra (coups de queue, sabots...) ; désactivable par confort
 }
 
@@ -17,6 +18,7 @@ local DEFAULTS: Settings = {
 	sfxVolume = 1,
 	effects = "auto",
 	showNames = true,
+	autoRetry = false,
 	cameraShake = true,
 }
 
@@ -36,7 +38,7 @@ function SettingsConfig.validate(key: unknown, value: unknown): boolean
 		return isVolume(value)
 	elseif key == "effects" then
 		return value == "auto" or value == "full" or value == "low" or value == "minimal"
-	elseif key == "showNames" or key == "cameraShake" then
+	elseif key == "showNames" or key == "cameraShake" or key == "autoRetry" then
 		return typeof(value) == "boolean"
 	end
 	return false

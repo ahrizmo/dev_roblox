@@ -11,6 +11,7 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
+local AttackShots = require(ReplicatedStorage.Shared.Modules.AttackShots)
 local BattleConfig = require(ReplicatedStorage.Shared.Config.BattleConfig)
 local BattleDifficulty = require(ReplicatedStorage.Shared.Modules.BattleDifficulty)
 local BattleLogic = require(ReplicatedStorage.Shared.Modules.BattleLogic)
@@ -31,6 +32,8 @@ local EnemyRuntime = {}
 local folder: Instance? = nil
 local movedParts: { BasePart } = {}
 local movedFrames: { CFrame } = {}
+
+local KILL_REMOVE_DELAY = 0.1 -- secondes
 
 local function rgb(values: { number }): Color3
 	return Color3.fromRGB(values[1], values[2], values[3])
@@ -331,7 +334,8 @@ function EnemyRuntime.flush()
 	table.clear(movedFrames)
 end
 
--- Candidats au ciblage des monstres posés (même ordre que lane.enemies)
+-- Candidats au ciblage des monstres posés (même ordre que lane.enemies) ; les ennemis que les coups en vol vont
+-- éliminer sont écartés
 function EnemyRuntime.candidates(lane: Lane): { BattleLogic.TargetCandidate }
 	local list: { BattleLogic.TargetCandidate } = {}
 	for index, enemy in lane.enemies do
@@ -340,7 +344,7 @@ function EnemyRuntime.candidates(lane: Lane): { BattleLogic.TargetCandidate }
 			x = position.X,
 			z = position.Z,
 			progress = enemy.progress,
-			alive = EnemyAbilities.isTargetable(enemy :: any),
+			alive = EnemyAbilities.isTargetable(enemy :: any) and not AttackShots.isDoomed(lane.shots, enemy :: any),
 		}
 	end
 	return list
@@ -406,7 +410,13 @@ function EnemyRuntime.sweep(lane: Lane)
 	for i = #lane.enemies, 1, -1 do
 		local enemy = lane.enemies[i]
 		if not enemy.alive then
-			enemy.model:Destroy()
+			if enemy.hp <= 0 then
+				-- Tué, pas passé : le client joue le son de mort. Retrait différé, sinon l'attribut n'est jamais répliqué.
+				enemy.model:SetAttribute(ATTRIBUTES.HP, 0)
+				task.delay(KILL_REMOVE_DELAY, enemy.model.Destroy, enemy.model)
+			else
+				enemy.model:Destroy()
+			end
 			table.remove(lane.enemies, i)
 			table.insert(dead, enemy)
 		end
@@ -449,6 +459,7 @@ function EnemyRuntime.clear(lane: Lane)
 		enemy.model:Destroy()
 	end
 	table.clear(lane.enemies)
+	table.clear(lane.shots)
 	table.clear(lane.queue)
 	lane.boss = nil
 	lane.poison = EnemyAbilities.newPoison()

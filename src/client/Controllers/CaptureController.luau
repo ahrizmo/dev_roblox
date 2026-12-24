@@ -15,8 +15,11 @@ local UserInputService = game:GetService("UserInputService")
 local CaptureConfig = require(ReplicatedStorage.Shared.Config.CaptureConfig)
 local CaptureGui = require(script.Parent.Parent.UI.CaptureGui)
 local Constants = require(ReplicatedStorage.Shared.Constants)
+local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local SoundPlayer = require(script.Parent.Parent.Effects.SoundPlayer)
+local Theme = require(script.Parent.Parent.UI.Theme)
+local Window = require(script.Parent.Parent.UI.Window)
 
 local CaptureController = {}
 
@@ -39,6 +42,15 @@ local tutorialFinalShown = false
 
 local COLOR_PERFECT = Color3.fromRGB(255, 215, 80)
 local COLOR_FAILED = Color3.fromRGB(235, 80, 80)
+
+local WEAK_GRAPPLE_TEXT = "Monstre trop difficile à capturer ! Votre grappin n'est pas assez puissant. "
+	.. "Améliorez-le pour augmenter vos chances de réussite."
+local ESCAPE_MAX_EXTRA = 2 -- s : attente maximale d'une fuite plus longue que la panique (grands envols)
+
+local hookedTarget: Model? = nil
+-- Message « grappin trop faible » : un nouveau numéro annule celui qui est en attente
+local warningToken = 0
+local warning: TextLabel? = nil
 
 -- Petite vibration de la manette sur une touche ratée (si la manette le permet).
 local function vibrate()
@@ -88,10 +100,38 @@ local function usingGamepad(): boolean
 	return last.Name:sub(1, 7) == "Gamepad"
 end
 
+local function clearWarning()
+	warningToken += 1
+	if warning then
+		warning:Destroy()
+		warning = nil
+	end
+end
+
+local function isEscaping(target: Model?): boolean
+	return target ~= nil and target:GetAttribute(Constants.TARGET_ATTRIBUTES.ESCAPE) ~= nil
+end
+
+-- Affiche le message quand le monstre a fini de s'enfuir. Annulé si une nouvelle capture commence.
+local function warnAfterEscape(target: Model?)
+	clearWarning()
+	local token = warningToken
+	task.delay(MonsterConfig.PANIC_DURATION, function()
+		local limit = os.clock() + ESCAPE_MAX_EXTRA
+		while token == warningToken and os.clock() < limit and isEscaping(target) do
+			task.wait(0.1)
+		end
+		if token == warningToken then
+			warning = Window.toast(WEAK_GRAPPLE_TEXT, Theme.COLORS.ORANGE, CaptureConfig.WEAK_GRAPPLE_DURATION)
+		end
+	end)
+end
+
 local function onStarted(info: unknown)
 	if typeof(info) ~= "table" then
 		return
 	end
+	clearWarning()
 	local data = info :: Remotes.CaptureStartInfo
 	active = true
 	phase = "Reel"
@@ -100,7 +140,7 @@ local function onStarted(info: unknown)
 	timeLeft = data.maxDuration
 	currentPromptId = nil
 	local touch = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
-	CaptureGui.show(data.displayName, data.rarity, touch, data.streak)
+	CaptureGui.show(data.displayName, data.rarity, touch, data.streak, data.level)
 
 	-- Tutoriel déjà terminé (sauvegardé côté serveur) : plus de bulles d'aide.
 	if player:GetAttribute(Constants.ATTRIBUTES.TUTORIAL_DONE) == true then
@@ -177,7 +217,14 @@ local function onFinalFailed()
 	CaptureGui.flash("Il se débat ! Encore un effort", COLOR_FAILED)
 end
 
-local function onEnded(result: unknown, displayName: unknown, rarity: unknown, streak: unknown, perfectStreak: unknown)
+local function onEnded(
+	result: unknown,
+	displayName: unknown,
+	rarity: unknown,
+	streak: unknown,
+	perfectStreak: unknown,
+	weakGrapple: unknown
+)
 	if not active then
 		return
 	end
@@ -198,7 +245,11 @@ local function onEnded(result: unknown, displayName: unknown, rarity: unknown, s
 		end
 	elseif resultText == "Escaped" then
 		SoundPlayer.play("CaptureEscape")
+		if weakGrapple == true then -- décidé par le serveur
+			warnAfterEscape(hookedTarget)
+		end
 	end
+	hookedTarget = nil
 end
 
 local function onSnapshot(snapshot: unknown)
@@ -249,6 +300,11 @@ function CaptureController.init()
 end
 
 function CaptureController.start()
+	local function syncMusic()
+		SoundPlayer.setCapturing(player:GetAttribute(Constants.ATTRIBUTES.IS_CAPTURING) == true)
+	end
+	player:GetAttributeChangedSignal(Constants.ATTRIBUTES.IS_CAPTURING):Connect(syncMusic)
+	syncMusic()
 	Remotes.getEvent("CaptureEvent").OnClientEvent:Connect(function(kind: unknown, ...: unknown)
 		if kind == "Started" then
 			onStarted(...)
@@ -262,6 +318,11 @@ function CaptureController.start()
 			onFinalFailed()
 		elseif kind == "Ended" then
 			onEnded(...)
+		end
+	end)
+	Remotes.getEvent("GrappleEvent").OnClientEvent:Connect(function(kind: unknown, shooter: unknown, target: unknown)
+		if kind == "Hooked" and shooter == player and typeof(target) == "Instance" and target:IsA("Model") then
+			hookedTarget = target
 		end
 	end)
 	Remotes.getUnreliableEvent("CaptureSnapshot").OnClientEvent:Connect(onSnapshot)

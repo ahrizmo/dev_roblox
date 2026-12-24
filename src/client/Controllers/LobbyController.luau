@@ -1,6 +1,7 @@
 --!strict
 -- LobbyController : côté client du camp des chasseurs.
 -- - Panneaux et prompts des portails mis à jour localement (« Voyager » si la zone est débloquée, sinon prix).
+-- - Borne de déblocage devant chaque parcours (tag ZoneUnlockButton) : texte et couleur selon le joueur.
 -- - Autel d'invocation : ouvre la fenêtre Invocation (le tirage reste décidé par GachaService).
 -- - Grand livre des Archives (nouvelle map) : ouvre la fenêtre Bestiaire (lecture seule).
 -- - Comptoirs des boutiques (nouvelle map) : ouvrent la fenêtre de leur boutique (LobbyConfig.SHOP_COUNTERS).
@@ -16,6 +17,7 @@ local EconomyConfig = require(ReplicatedStorage.Shared.Config.EconomyConfig)
 local LobbyConfig = require(ReplicatedStorage.Shared.Config.LobbyConfig)
 local MenuController = require(script.Parent.MenuController)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local Theme = require(script.Parent.Parent.UI.Theme)
 local Window = require(script.Parent.Parent.UI.Window)
 local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 
@@ -59,7 +61,39 @@ local function updatePortal(surface: Instance)
 	end
 end
 
+-- Borne de déblocage devant un parcours : rouge avec le prix et la vague demandée, verte une fois le monde ouvert
+local function updateUnlockButton(model: Instance)
+	local zoneId = model:GetAttribute(Constants.TARGET_ATTRIBUTES.ZONE_ID)
+	local zone = if typeof(zoneId) == "string" then ZoneConfig.get(zoneId) else nil
+	local button = model:FindFirstChild("Button")
+	local board = model:FindFirstChild("Board")
+	local label = board and board:FindFirstChildWhichIsA("TextLabel", true)
+	if zone == nil or zone.unlock == nil or button == nil or not button:IsA("BasePart") or label == nil then
+		return
+	end
+	local open = unlockedZones[zone.id] == true
+	local bestWave = tonumber(player:GetAttribute(Constants.ATTRIBUTES.BEST_WAVE)) or 0
+	local waveReady = bestWave >= zone.unlock.requiredWave
+	button.Color = if open
+		then Color3.fromRGB(74, 196, 28)
+		elseif waveReady then Color3.fromRGB(255, 196, 36)
+		else Color3.fromRGB(230, 50, 50)
+	label.Text = if open
+		then `✅ {zone.displayName}\nMonde ouvert : bonne route !`
+		else `🔒 {zone.displayName}\n{Theme.number(zone.unlock.cost)} {EconomyConfig.CURRENCY_ICON} · vague {math.min(
+			bestWave,
+			zone.unlock.requiredWave
+		)}/{zone.unlock.requiredWave}`
+	local prompt = button:FindFirstChildOfClass("ProximityPrompt")
+	if prompt then
+		prompt.Enabled = not open
+	end
+end
+
 local function updateAllPortals()
+	for _, model in CollectionService:GetTagged(Constants.TAGS.ZONE_UNLOCK_BUTTON) do
+		updateUnlockButton(model)
+	end
 	for _, surface in CollectionService:GetTagged(Constants.TAGS.LOBBY_PORTAL) do
 		updatePortal(surface)
 	end
@@ -80,6 +114,8 @@ function LobbyController.init() end
 
 function LobbyController.start()
 	CollectionService:GetInstanceAddedSignal(Constants.TAGS.LOBBY_PORTAL):Connect(updatePortal)
+	CollectionService:GetInstanceAddedSignal(Constants.TAGS.ZONE_UNLOCK_BUTTON):Connect(updateUnlockButton)
+	player:GetAttributeChangedSignal(Constants.ATTRIBUTES.BEST_WAVE):Connect(updateAllPortals)
 	updateAllPortals()
 	Remotes.getEvent("ProgressUpdated").OnClientEvent:Connect(function(section: unknown, state: unknown)
 		if section == "Zones" and typeof(state) == "table" then

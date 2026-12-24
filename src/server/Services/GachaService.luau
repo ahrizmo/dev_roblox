@@ -67,14 +67,14 @@ local function onPull(player: Player, bannerId: unknown, count: unknown, free: u
 	-- Paiement (ou tirage gratuit quotidien), AVANT tout tirage
 	if free then
 		if not banner.freeDaily or pulls ~= 1 or now < data.freeSpinAt then
-			progressEvent:FireClient(player, "Notice", "Le tirage gratuit n'est pas encore disponible.")
+			progressEvent:FireClient(player, "Notice", "Le tirage gratuit n'est pas encore disponible.", "Denied")
 			return
 		end
 		data.freeSpinAt = now + GachaConfig.FREE_SPIN_COOLDOWN
 	else
 		local price = if pulls == 10 then banner.tenCostCoins else banner.costCoins
 		if not CurrencyService.spend(player, price, `{banner.displayName} ×{pulls}`) then
-			progressEvent:FireClient(player, "Notice", "Pas assez de pièces pour ce tirage.")
+			progressEvent:FireClient(player, "Notice", "Pas assez de pièces pour ce tirage.", "Denied")
 			return
 		end
 	end
@@ -109,11 +109,11 @@ local function onExchange(player: Player, id: unknown)
 	end
 	local holder = holders[entry.kind]
 	if holder.owns(player, id) then
-		progressEvent:FireClient(player, "Notice", "Tu possèdes déjà cet objet.")
+		progressEvent:FireClient(player, "Notice", "Tu possèdes déjà cet objet.", "Denied")
 		return
 	end
 	if not InventoryService.spendFragments(player, price) then
-		progressEvent:FireClient(player, "Notice", "Pas assez de fragments.")
+		progressEvent:FireClient(player, "Notice", "Pas assez de fragments.", "Denied")
 		return
 	end
 	holder.add(player, id, 0)

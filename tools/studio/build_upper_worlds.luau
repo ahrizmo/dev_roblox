@@ -910,6 +910,9 @@ local FROZEN: World = {
 		-- Belvédère de l'arche de glace, relié au Bois de givre
 		local islet = buildFloater(b.root, 296, 36.2, 440, 34, 10, b.style)
 		islet.Name = "Islet_Lookout"
+		-- Emprise lue par SkyController (ciel et musique du monde)
+		islet:SetAttribute("CenterWorld", at(296, 36.2, 440).Position)
+		islet:SetAttribute("Radius", 34)
 		buildIceArch(islet, 304, 36.2, 448, 40, 1.1)
 		buildFir(islet, 278, 36.2, 452, 17)
 		local from, dir = b.shore("Crevasse", 296, 440), Vector2.new(0, 0)
@@ -1262,6 +1265,48 @@ local function buildBrazier(parent: Instance, x: number, y: number, z: number, l
 end
 
 -- Cascade : bassin au bord du plateau, puis rideau d'eau qui se perd dans le vide
+-- Étang aux contours arrondis : disques qui se recouvrent (berge, eau claire, eau profonde), galets et nénuphars
+local function buildPond(parent: Instance, x: number, y: number, z: number)
+	local m = model(parent, "GardenPond")
+	local function disc(name: string, dx: number, top: number, dz: number, r: number, color: Color3, material)
+		local cf = at(x + dx, y + top - 0.15, z + dz) * CFrame.Angles(0, 0, math.pi / 2)
+		local p = ghost(part(m, name, Vector3.new(0.3, r * 2, r * 2), cf, color, material))
+		p.Shape = Enum.PartType.Cylinder
+		p.CastShadow = false
+		return p
+	end
+	local lobes = { { -7, 2, 10 }, { 3, 5, 9 }, { 8, -3, 8.5 }, { -1, -5, 8 } }
+	for _, l in lobes do
+		disc("PondBank", l[1], 0.12, l[2], l[3] + 1.4, SKY.marble[2], M.Marble)
+		disc("PondWater", l[1], 0.18, l[2], l[3], SKY.water[1])
+		disc("PondDeep", l[1], 0.24, l[2], l[3] - 3.2, SKY.water[3])
+	end
+	disc("PondDeep", 1, 0.24, 0, 4, SKY.water[3]) -- comble le creux entre les quatre disques
+	-- Galets sur la berge, seulement là où aucun autre disque ne passe
+	for n = 0, 25 do
+		local a = n / 26 * math.pi * 2
+		local reach = 0
+		for _, l in lobes do
+			local along = l[1] * math.cos(a) + l[2] * math.sin(a)
+			local across = l[2] * math.cos(a) - l[1] * math.sin(a)
+			local r = l[3] + 0.7
+			if math.abs(across) < r then
+				reach = math.max(reach, along + math.sqrt(r * r - across * across))
+			end
+		end
+		local s = 1 + n * 7 % 5 * 0.25
+		local cf = at(x + math.cos(a) * reach, y + 0.25, z + math.sin(a) * reach) * CFrame.Angles(0, n * 1.3, 0)
+		ghost(part(m, "PondStone", Vector3.new(s * 1.5, s * 0.8, s * 1.2), cf, SKY.marbleDark[n % 2 + 1], M.Slate))
+	end
+	for n, p in { { -10, 5, 3.4 }, { -6.5, 7, 2.4 }, { 8, -6, 3 }, { 5, 8, 2.6 } } do
+		disc("LilyPad", p[1], 0.34, p[2], p[3] / 2, SKY.grass[n % 2 + 1])
+		if n % 2 == 1 then
+			local cf = at(x + p[1], y + 0.6, z + p[2]) * CFrame.Angles(0, 0.6, 0)
+			ghost(part(m, "LilyFlower", Vector3.new(0.9, 0.6, 0.9), cf, SKY.pink[1]))
+		end
+	end
+end
+
 local function buildWaterfall(parent: Instance, x: number, y: number, edge: number, w: number)
 	local m = model(parent, "Waterfall")
 	for n, s in { { w + 5, 20 }, { w + 2.4, 17.4 }, { w, 15.6 } } do
@@ -1578,21 +1623,8 @@ local SKYWORLD: World = {
 		b.reserve(-236, 360, 16)
 		buildRotunda(d.Temple, 78, yT, 560, 0.8)
 		b.reserve(78, 560, 15)
-		-- Bassin des jardins
-		for n, s in { 26, 23.4 } do
-			for q = 0, 1 do
-				flat(
-					d.Gardens,
-					"GardenPool",
-					s,
-					s,
-					at(-196, yG - 0.08 + n * 0.05 + q * 0.02, 300) * CFrame.Angles(0, q * 0.785, 0),
-					if n == 1 then SKY.marble[1] else SKY.water[1],
-					if n == 1 then M.Marble else M.SmoothPlastic
-				)
-			end
-		end
-		b.reserve(-196, 300, 18)
+		buildPond(d.Gardens, -196, yG, 300)
+		b.reserve(-196, 300, 21)
 		for _, s in
 			{
 				{ "Plaza", -5, 9 },

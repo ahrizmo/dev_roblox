@@ -117,7 +117,7 @@ local function onRide(player: Player, wants: unknown)
 		return
 	end
 	if wants and ParkourService.isOnCourse(player) then
-		progressEvent:FireClient(player, "Notice", "Pas de monture sur un parcours !")
+		progressEvent:FireClient(player, "Notice", "Pas de monture sur un parcours !", "Denied")
 		return
 	end
 	wantsRide[player] = if wants then true else nil

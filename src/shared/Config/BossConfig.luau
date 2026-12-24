@@ -167,8 +167,8 @@ local FAMILIES: { BossFamily } = {
 	},
 }
 
--- Boss des 14 premières vagues de la Campagne (CampaignConfig.ERAS) : grands slimes, puis le Roi à partir de la
--- vague 10. Hors de FAMILIES : ils n'entrent pas dans la rotation des autres vagues ni du mode Infini.
+-- Boss des vagues 1 à 20 de la Campagne (CampaignConfig.ERAS) : grands slimes, puis le Roi, boss final de la Forêt
+-- (vague 20). Hors de FAMILIES : ils n'entrent pas dans la rotation des autres vagues ni du mode Infini.
 local SLIMES: { BossFamily } = {
 	{
 		id = "ChiefRed",
@@ -196,7 +196,7 @@ local SLIMES: { BossFamily } = {
 		displayName = "Grand Slime éclair",
 		color = { 236, 208, 40 },
 		size = 5.2,
-		hpMult = 1.05,
+		hpMult = 0.8,
 		speedMult = 0.9,
 		coinMult = 1,
 		bonusFragments = 0,
@@ -296,7 +296,7 @@ local SLIMES: { BossFamily } = {
 	},
 }
 
--- Boss des vagues 15 à 30 de la Campagne (CampaignConfig.ERAS) : champions gobelins et leur Chef de guerre.
+-- Boss des vagues 21 à 40 de la Campagne (CampaignConfig.ERAS) : champions gobelins et leur Chef de guerre.
 -- Hors de FAMILIES, comme les slimes.
 local GOBLINS: { BossFamily } = {
 	{

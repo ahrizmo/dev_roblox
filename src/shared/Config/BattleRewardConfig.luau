@@ -9,7 +9,7 @@
 
 local BattleRewardConfig = {
 	CAMPAIGN = table.freeze({
-		-- Boss de la vague w : COINS_BASE + COINS_PER_WAVE_SQ × w² pièces, plafonné (en w² : les captures restent la
+		-- Vague de force f (CampaignConfig.DIFFICULTY) : COINS_BASE + COINS_PER_WAVE_SQ × f² pièces, plafonné (en f² : les captures restent la
 		-- première source de pièces au début, et la Campagne compte encore dans les derniers mondes)
 		COINS_BASE = 20,
 		COINS_PER_WAVE_SQ = 0.6,
@@ -24,7 +24,7 @@ local BattleRewardConfig = {
 		RARE_FRAGMENTS = 10,
 		-- Prime de palier (une seule fois par palier, sauvegardée) : vague multiple de MILESTONE_EVERY jamais validée
 		MILESTONE_EVERY = 10,
-		MILESTONE_COINS = 500, -- × numéro du palier au carré
+		MILESTONE_COINS = 500, -- × (force de la vague / 10) au carré
 		MILESTONE_COINS_MAX = 50_000,
 		MILESTONE_FRAGMENTS = 5, -- × numéro du palier
 		MILESTONE_FRAGMENTS_MAX = 50,

@@ -518,7 +518,11 @@ function Forest.buildGround(): string
 		m:SetAttribute("Radius", isle.r - 6)
 	end
 	for _, islet in ISLETS do
-		register(islet.id, "Islet_" .. islet.id):SetAttribute("TopY", islet.y)
+		local m = register(islet.id, "Islet_" .. islet.id)
+		m:SetAttribute("TopY", islet.y)
+		-- Emprise lue par SkyController (ciel et musique du monde)
+		m:SetAttribute("CenterWorld", at(islet.x, islet.y, islet.z).Position)
+		m:SetAttribute("Radius", islet.r)
 	end
 
 	-- Bouts des ponts : pas de rebord à cet endroit

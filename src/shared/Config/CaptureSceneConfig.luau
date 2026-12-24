@@ -125,18 +125,17 @@ CaptureSceneConfig.SECRETS = table.freeze({
 CaptureSceneConfig.SECRET_NEAR, CaptureSceneConfig.SECRET_FAR = 1, 10
 CaptureSceneConfig.SECRET_LAST_NEAR, CaptureSceneConfig.SECRET_LAST_FAR = 6, 25
 
--- Ids des animations du joueur, publiées depuis assets/capture_anim/roblox/CapturePlayerAnimations.rbxmx ("" = pas encore).
--- Une seule manquante : pas de scène dans le jeu publié. Dans Studio, src/shared/CapturePlayerAnimations.rbxmx sert
--- de remplacement s'il existe (copie temporaire, à supprimer une fois les ids renseignés).
+-- Ids des animations du joueur, publiées depuis assets/capture_anim/roblox/CapturePlayerAnimations.rbxmx
+-- (23/12/2026, compte du porteur). Une seule manquante : pas de scène du tout. Clips retouchés = republier et changer l'id.
 CaptureSceneConfig.ANIMATIONS = table.freeze({
-	Player_Launch = "",
-	Player_Pull_1 = "",
-	Player_Pull_2 = "",
-	Player_Pull_3 = "",
-	Player_OffBalance = "",
-	Player_Hold = "",
-	Player_PowerPull = "",
-	Player_Finish = "",
+	Player_Launch = "rbxassetid://81313751901788",
+	Player_Pull_1 = "rbxassetid://122116758774958",
+	Player_Pull_2 = "rbxassetid://78434267216077",
+	Player_Pull_3 = "rbxassetid://139576420409100",
+	Player_OffBalance = "rbxassetid://125213922545035",
+	Player_Hold = "rbxassetid://113504758262935",
+	Player_PowerPull = "rbxassetid://120552401105993",
+	Player_Finish = "rbxassetid://114973808184621",
 }) :: { [string]: string }
 
 -- Le vrai tir a déjà touché quand la capture commence : le lancer reprend juste avant l'impact (secondes).

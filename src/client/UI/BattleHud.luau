@@ -12,8 +12,11 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
+local AttackConfig = require(ReplicatedStorage.Shared.Config.AttackConfig)
+local BattleDifficulty = require(ReplicatedStorage.Shared.Modules.BattleDifficulty)
 local BattleLogic = require(ReplicatedStorage.Shared.Modules.BattleLogic)
 local BattleRewards = require(ReplicatedStorage.Shared.Modules.BattleRewards)
+local CampaignConfig = require(ReplicatedStorage.Shared.Config.CampaignConfig)
 local InfiniteConfig = require(ReplicatedStorage.Shared.Config.InfiniteConfig)
 local ModelPreview = require(script.Parent.ModelPreview)
 local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
@@ -23,12 +26,15 @@ local RarityConfig = require(ReplicatedStorage.Shared.Config.RarityConfig)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Theme = require(script.Parent.Theme)
 local Window = require(script.Parent.Window)
+local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
+local ZonePower = require(ReplicatedStorage.Shared.Modules.ZonePower)
 
 export type Callbacks = {
 	start: () -> (),
 	nextWave: () -> (),
 	restart: () -> (),
 	leave: () -> (),
+	setAutoRetry: (enabled: boolean) -> (),
 	place: (slot: number, monsterId: string) -> (),
 	remove: (slot: number) -> (),
 }
@@ -65,6 +71,7 @@ type Elements = {
 	bossBar: Theme.Bar,
 	info: TextLabel,
 	primary: TextButton,
+	auto: TextButton,
 	health: Frame,
 	healthLabel: TextLabel,
 	healthBar: Theme.Bar,
@@ -75,6 +82,7 @@ type Elements = {
 local elements: Elements? = nil
 local bannerToken = 0
 local primaryAction: (() -> ())? = nil
+local autoRetry = false -- dernier état reçu du serveur
 local hudCallbacks: Callbacks? = nil
 
 local function formatTime(seconds: number): string
@@ -257,6 +265,18 @@ function BattleHud.mount(playerGui: PlayerGui, callbacks: Callbacks)
 	})
 	primary.LayoutOrder = 1
 	primary.Size = UDim2.fromOffset(210, 34)
+	-- « Auto » (campagne) : relance toute seule après une défaite
+	local auto = Window.button(buttons, {
+		text = "🔁 Auto : non",
+		enabled = true,
+		color = Theme.COLORS.GREY,
+		onClick = function()
+			callbacks.setAutoRetry(not autoRetry)
+		end,
+	})
+	auto.LayoutOrder = 2
+	auto.Size = UDim2.fromOffset(124, 34)
+	auto.TextSize = 15
 	-- « Quitter » : petit bouton dans le bandeau
 	local leave = Window.button(header, {
 		text = "Quitter",
@@ -297,6 +317,7 @@ function BattleHud.mount(playerGui: PlayerGui, callbacks: Callbacks)
 		bossBar = bossBar,
 		info = info,
 		primary = primary,
+		auto = auto,
 		health = health,
 		healthLabel = healthLabel,
 		healthBar = healthBar,
@@ -341,10 +362,6 @@ local function setPrimary(text: string?, color: Color3?, action: (() -> ())?)
 		e.primary.Text = text
 		e.primary.BackgroundColor3 = color or Theme.COLORS.GREEN
 	end
-	local buttons = e.primary.Parent
-	if buttons and buttons:IsA("Frame") then
-		buttons.Visible = text ~= nil -- ligne retirée du bandeau pendant le combat
-	end
 	primaryAction = action
 end
 
@@ -352,7 +369,20 @@ local function yellow(value: number): string
 	return `<font color="#ffdc32" size="18">{value}</font>`
 end
 
+-- Bouton « Auto » : campagne seulement, entre deux combats. Ligne des boutons retirée du bandeau si elle est vide.
+local function updateButtons(e: Elements, state: Remotes.BattleState)
+	autoRetry = state.autoRetry
+	e.auto.Visible = state.mode == "Campaign" and state.phase ~= "Wave"
+	e.auto.Text = if autoRetry then "🔁 Auto : oui" else "🔁 Auto : non"
+	e.auto.BackgroundColor3 = if autoRetry then Theme.COLORS.PURPLE else Theme.COLORS.GREY
+	local buttons = e.primary.Parent
+	if buttons and buttons:IsA("Frame") then
+		buttons.Visible = e.primary.Visible or e.auto.Visible
+	end
+end
+
 local function updateCampaign(e: Elements, state: Remotes.BattleState, callbacks: Callbacks)
+	local zoneIndex, zoneWave = BattleDifficulty.campaignZone(state.wave)
 	e.title.Text = `Vague {state.wave}`
 	e.runRow.Visible = false
 	e.info.Text = ""
@@ -361,9 +391,10 @@ local function updateCampaign(e: Elements, state: Remotes.BattleState, callbacks
 	if state.phase == "Wave" then
 		e.side.Text = `Restants : {yellow(state.enemiesLeft)}`
 		Theme.setBar(e.progress, 1 - state.enemiesLeft / math.max(1, state.waveTotal), "")
-	elseif state.phase == "Boss" then
-		e.side.Text = "👑 Boss"
-		Theme.setBar(e.progress, 1, "")
+	elseif state.phase == "Pause" and state.retrying then
+		e.side.Text = "🔁 Relance automatique"
+		Theme.setBar(e.progress, 0, "")
+		setPrimary(`Relancer ({state.pauseLeft} s)`, Theme.COLORS.BLUE, callbacks.nextWave)
 	elseif state.phase == "Pause" then
 		e.side.Text = `<font color="#8cf05a">Vague validée !</font>`
 		Theme.setBar(e.progress, 1, "")
@@ -375,7 +406,11 @@ local function updateCampaign(e: Elements, state: Remotes.BattleState, callbacks
 	else
 		local rare = math.floor(BattleRewards.campaignRareChance(state.wave) * 1000 + 0.5) / 10
 		e.side.Text = `Record : vague {yellow(state.bestWave)}`
-		e.info.Text = `Pose tes monstres, puis commence · Butin rare du boss : {rare} %`
+		local zone = ZoneConfig.getOrdered()[zoneIndex]
+		local place = if zone
+			then `{zone.displayName} · {zoneWave}/{CampaignConfig.WAVES_PER_ZONE}`
+			else "Au-delà des mondes"
+		e.info.Text = `{place} · Butin rare du boss : {rare} %`
 		Theme.setBar(e.progress, 0, "")
 		setPrimary("Commencer", Theme.COLORS.GREEN, callbacks.start)
 	end
@@ -439,6 +474,7 @@ function BattleHud.update(state: Remotes.BattleState)
 	else
 		updateCampaign(e, state, callbacks)
 	end
+	updateButtons(e, state)
 	e.info.Visible = e.info.Text ~= ""
 
 	local boss = state.boss
@@ -563,7 +599,7 @@ function BattleHud.openSlotPicker(state: Remotes.BattleState, slot: number, call
 	end
 	Window.info(
 		container,
-		"Une même espèce une seule fois par voie. Tes monstres sont invulnérables. Force selon la rareté, le niveau (mécanicien) et la mutation active (Bestiaire)."
+		"Une même espèce une seule fois par voie. Tes monstres sont invulnérables. Force selon la zone (×3 par monde), la rareté, le niveau (mécanicien) et la mutation active (Bestiaire)."
 	)
 	local placedElsewhere: { [string]: boolean } = {}
 	for index, id in state.slots do
@@ -579,7 +615,8 @@ function BattleHud.openSlotPicker(state: Remotes.BattleState, slot: number, call
 			local level = (state.levels and state.levels[id]) or 1
 			local mutation = (state.mutations and state.mutations[id]) or ""
 			local info = MutationLogic.get(mutation)
-			local stats = BattleLogic.defenderStats(def.rarity, level, mutation)
+			local stats =
+				BattleLogic.defenderStats(def.rarity, level, mutation, ZonePower.rank(def.zone, state.collections))
 			local here = id == current
 			local busy = placedElsewhere[id] == true
 			local holder = Instance.new("Frame")
@@ -599,7 +636,11 @@ function BattleHud.openSlotPicker(state: Remotes.BattleState, slot: number, call
 			)
 			Window.label(
 				card,
-				`{math.floor(stats.damage + 0.5)} dégâts / {string.format("%.2f", stats.cooldown)} s · portée {stats.range}`,
+				`{Theme.number(math.floor(stats.damage + 0.5))} dégâts / {string.format("%.2f", stats.cooldown)} s · portée {stats.range}{if AttackConfig.areaOf(
+						id
+					) > 0
+					then " · 🌀 zone"
+					else ""}`,
 				13,
 				Window.COLOR_MUTED
 			)

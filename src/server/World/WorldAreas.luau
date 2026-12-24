@@ -10,7 +10,9 @@
 
 local Workspace = game:GetService("Workspace")
 
-local ZoneConfig = require(game:GetService("ReplicatedStorage").Shared.Config.ZoneConfig)
+local Shared = game:GetService("ReplicatedStorage").Shared
+local SpawnShape = require(Shared.Modules.SpawnShape)
+local ZoneConfig = require(Shared.Config.ZoneConfig)
 
 export type WorldArea = {
 	id: string, -- ex. "Clearing" (modèle Isle_Clearing)
@@ -18,6 +20,7 @@ export type WorldArea = {
 	tier: string, -- Beginner, Intermediate, Advanced, Landmark (attribut Tier)
 	center: Vector3, -- centre de l'île, y = dessus du sol
 	radius: number, -- disque où les monstres apparaissent et se déplacent (marge déjà retirée)
+	extensions: { SpawnShape.Rect }, -- rectangles ajoutés au disque (coordonnées relatives au centre)
 	def: ZoneConfig.WorldAreaDef,
 }
 
@@ -74,6 +77,32 @@ local function measureRadius(top: Instance, cover: Instance, center: Vector3, ma
 	return shortest
 end
 
+-- Rectangles de la config, tournés selon l'orientation du monde (attribut `Frame` du modèle Island).
+local function readExtensions(island: Instance, def: ZoneConfig.WorldAreaDef): { SpawnShape.Rect }
+	local rects: { SpawnShape.Rect } = {}
+	if def.extensions == nil then
+		return rects
+	end
+	local frame = island:GetAttribute("Frame")
+	if typeof(frame) ~= "CFrame" then
+		warn(`[WorldAreas] {def.id} : attribut Frame absent, extensions ignorées`)
+		return rects
+	end
+	local right, ahead = frame.RightVector, frame.LookVector
+	for _, extension in def.extensions do
+		local offset = right * extension.x + ahead * extension.z
+		table.insert(rects, {
+			x = offset.X,
+			z = offset.Z,
+			ux = right.X,
+			uz = right.Z,
+			halfWidth = extension.width / 2,
+			halfDepth = extension.depth / 2,
+		})
+	end
+	return rects
+end
+
 local function findIsland(zone: ZoneConfig.ZoneDef): Instance?
 	local world = zone.world
 	local map = Workspace:FindFirstChild("Map")
@@ -114,6 +143,7 @@ function WorldAreas.get(zone: ZoneConfig.ZoneDef): { WorldArea }
 			tier = if typeof(tier) == "string" then tier else "",
 			center = center,
 			radius = math.max(4, measured - EDGE_MARGIN),
+			extensions = readExtensions(island, def),
 			def = def,
 		})
 		task.wait() -- laisse respirer le serveur entre deux îles

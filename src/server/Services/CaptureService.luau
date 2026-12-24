@@ -15,7 +15,6 @@ local CaptureLogic = require(ReplicatedStorage.Shared.Modules.CaptureLogic)
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local DebugTuningService = require(script.Parent.DebugTuningService)
 local GrappleConfig = require(ReplicatedStorage.Shared.Config.GrappleConfig)
-local GrappleStoreConfig = require(ReplicatedStorage.Shared.Config.GrappleStoreConfig)
 local RarityConfig = require(ReplicatedStorage.Shared.Config.RarityConfig)
 local RateLimiter = require(ReplicatedStorage.Shared.Modules.RateLimiter)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
@@ -36,6 +35,7 @@ type Session = {
 	target: Model,
 	stats: CaptureLogic.Power, -- grappin du joueur, rapporté à la résistance de la zone du monstre
 	difficulty: Difficulty,
+	level: CaptureConfig.DifficultyLevel, -- niveau affiché au joueur
 	displayName: string,
 	rarity: string,
 	onFinished: (CaptureResult) -> (),
@@ -53,6 +53,7 @@ type Session = {
 
 	clickWindowStart: number,
 	clicksInWindow: number,
+	countedClicks: number, -- depuis l'accroche
 	snapshotTimer: number,
 	rng: Random,
 }
@@ -77,16 +78,6 @@ local function readTargetInfo(target: Model): (string, string)
 	local rarity = target:GetAttribute(Constants.TARGET_ATTRIBUTES.RARITY)
 	return if typeof(name) == "string" then name else target.Name,
 		RarityConfig.get(if typeof(rarity) == "string" then rarity else "Common").id
-end
-
--- Puissance du grappin face à ce monstre : ceux d'une zone avancée résistent davantage.
-local function powerAgainst(target: Model, stats: GrappleStats): CaptureLogic.Power
-	local zoneId = target:GetAttribute(Constants.TARGET_ATTRIBUTES.ZONE_ID)
-	return CaptureLogic.effectivePower(
-		stats,
-		GrappleConfig.GRAPPLES[GrappleStoreConfig.getZoneGrapple(zoneId)],
-		GrappleConfig.GRAPPLES[GrappleStoreConfig.REFERENCE_GRAPPLE]
-	)
 end
 
 local function sendSnapshot(player: Player, session: Session)
@@ -119,7 +110,19 @@ local function finish(player: Player, result: CaptureResult)
 	if result ~= "Cancelled" then
 		sendSnapshot(player, session)
 	end
-	captureEvent:FireClient(player, "Ended", result, session.displayName, session.rarity, streak, perfectStreak)
+	-- Fuite due à un grappin trop faible : le client l'explique une fois la fuite terminée
+	local weakGrapple = result == "Escaped"
+		and CaptureLogic.isGrappleToBlame(session.level, session.countedClicks, session.elapsed)
+	captureEvent:FireClient(
+		player,
+		"Ended",
+		result,
+		session.displayName,
+		session.rarity,
+		streak,
+		perfectStreak,
+		weakGrapple
+	)
 	session.onFinished(result)
 	if result == "Captured" then
 		CaptureService.Captured:Fire(player, session.target, streak, perfectStreak)
@@ -257,11 +260,17 @@ function CaptureService.begin(player: Player, target: Model, stats: GrappleStats
 	end
 	local displayName, rarity = readTargetInfo(target)
 	local difficulty = DebugTuningService.getDifficulty(rarity)
+	local power = CaptureLogic.powerAgainst(
+		stats,
+		target:GetAttribute(Constants.TARGET_ATTRIBUTES.ZONE_ID),
+		target:GetAttribute(Constants.TARGET_ATTRIBUTES.MONSTER_ID)
+	)
 	local now = os.clock()
 	local session: Session = {
 		target = target,
-		stats = powerAgainst(target, stats),
+		stats = power,
 		difficulty = difficulty,
+		level = CaptureLogic.levelFor(difficulty, power),
 		displayName = displayName,
 		rarity = rarity,
 		onFinished = onFinished,
@@ -276,6 +285,7 @@ function CaptureService.begin(player: Player, target: Model, stats: GrappleStats
 		nextPromptAt = now,
 		clickWindowStart = now,
 		clicksInWindow = 0,
+		countedClicks = 0,
 		snapshotTimer = 0,
 		rng = Random.new(),
 	}
@@ -288,6 +298,7 @@ function CaptureService.begin(player: Player, target: Model, stats: GrappleStats
 		gauge = session.gauge,
 		maxDuration = difficulty.maxDuration,
 		streak = streaks[player] or 0,
+		level = session.level.id,
 	}
 	captureEvent:FireClient(player, "Started", info)
 end
@@ -309,6 +320,7 @@ local function onClick(player: Player, session: Session)
 	end
 	if session.clicksInWindow < CaptureConfig.MAX_COUNTED_CLICKS_PER_SECOND then
 		session.clicksInWindow += 1
+		session.countedClicks += 1
 		session.gauge = math.min(1, session.gauge + CaptureConfig.CLICK_GAIN * session.stats.clickPower)
 		if session.gauge >= 1 then
 			startFinal(player, session)

@@ -15,6 +15,7 @@ local Workspace = game:GetService("Workspace")
 
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local ParkourTiming = require(ReplicatedStorage.Shared.Modules.ParkourTiming)
+local SoundPlayer = require(script.Parent.SoundPlayer)
 
 local ParkourPlatforms = {}
 
@@ -24,6 +25,7 @@ local PHASE_WARNING = 0.9 -- s de clignotement avant la disparition
 local BLINK = 9 -- clignotements par seconde (x 2 pi)
 local ABSENT = 0.88 -- transparence d'une dalle absente : sa place reste devinable
 local ICE_GRIP = 3 -- par seconde : ~5 studs de glisse en marchant, ~9 en courant
+local WIND_DISTANCE = 70 -- studs : au-delà, une rafale est muette
 local MAX_CARRY = 3 -- studs : au-delà (retour d'un onglet en pause), le joueur n'est pas emporté
 
 type Cloud =
@@ -81,6 +83,10 @@ function ParkourPlatforms.animate()
 			local gusts = wind.part:FindFirstChildOfClass("ParticleEmitter")
 			if gusts then
 				gusts.Enabled = blowing
+			end
+			local camera = Workspace.CurrentCamera
+			if blowing and camera and (camera.CFrame.Position - wind.part.Position).Magnitude < WIND_DISTANCE then
+				SoundPlayer.play("WindGust", wind.part)
 			end
 		end
 	end

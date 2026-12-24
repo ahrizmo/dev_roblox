@@ -8,6 +8,7 @@ local CurrencyService = require(script.Parent.Parent.Services.CurrencyService)
 local InventoryService = require(script.Parent.Parent.Services.InventoryService)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Signal = require(ReplicatedStorage.Shared.Modules.Signal)
+local SoundConfig = require(ReplicatedStorage.Shared.Config.SoundConfig)
 
 local BattleNet = {}
 
@@ -22,10 +23,11 @@ function BattleNet.init()
 	battleEvent = Remotes.getEvent("BattleEvent")
 end
 
-function BattleNet.notice(player: Player, text: string)
+-- sound : bruitage joué avec le message (nil = aucun)
+function BattleNet.notice(player: Player, text: string, sound: SoundConfig.SoundName?)
 	local remote = progressEvent
 	if remote and player.Parent then
-		remote:FireClient(player, "Notice", text)
+		remote:FireClient(player, "Notice", text, sound)
 	end
 end
 

@@ -21,6 +21,8 @@ local Constants = require(ReplicatedStorage.Shared.Constants)
 local EnemyGait = require(ReplicatedStorage.Shared.Modules.EnemyGait)
 local EnemyModelConfig = require(ReplicatedStorage.Shared.Config.EnemyModelConfig)
 local QualityManager = require(script.Parent.Parent.Effects.QualityManager)
+local SoundConfig = require(ReplicatedStorage.Shared.Config.SoundConfig)
+local SoundPlayer = require(script.Parent.Parent.Effects.SoundPlayer)
 
 local ATTRIBUTES = Constants.ENEMY_ATTRIBUTES
 local HEAL_COLOR = Color3.fromRGB(240, 112, 232)
@@ -41,6 +43,7 @@ type Tracked = {
 	style: string,
 	modelId: string,
 	color: Color3,
+	boss: boolean,
 	ability: BattleConfig.EnemyAbility?,
 	phase: number, -- décalage de l'animation (les slimes ne bondissent pas tous ensemble)
 	lean: number, -- inclinaison actuelle (lissée)
@@ -92,6 +95,7 @@ local function breakShield(entry: Tracked)
 		local front = root.Position + root.CFrame.LookVector * entry.size * 0.4
 		BattleFx.burst(front, Color3.fromRGB(122, 74, 44), 9, entry.size * 0.07, 14)
 		BattleFx.burst(front, IRON_COLOR, 6, entry.size * 0.06, 16)
+		SoundPlayer.play("ShieldBreak", front)
 	end
 end
 
@@ -124,6 +128,7 @@ local function track(instance: Instance)
 		style = def.style,
 		modelId = modelId :: string,
 		color = Color3.fromHex(def.splash),
+		boss = family ~= nil,
 		ability = if family then family.ability elseif kind then kind.ability else nil,
 		phase = random:NextNumber(),
 		lean = 0,
@@ -150,9 +155,25 @@ local function track(instance: Instance)
 	)
 end
 
+local function deathSound(boss: boolean, modelId: string?): SoundConfig.SoundName
+	if boss then
+		return "BossDeath"
+	elseif modelId == nil then
+		return "EnemyDeath"
+	end
+	return if string.find(modelId, "^Goblin") then "GoblinDeath" else "SlimeDeath"
+end
+
 local function untrack(instance: Instance)
+	-- Son réservé aux ennemis tués : 0 PV écrit par le serveur (absorbé, passé ou voie vidée = PV restants)
+	local killed = instance:GetAttribute(ATTRIBUTES.HP) == 0
 	local entry = tracked[instance :: Model]
 	if entry == nil then
+		-- Ennemi sans modèle animé (vagues tardives, mode Infini) : seulement le son
+		local kind = instance:GetAttribute(ATTRIBUTES.KIND)
+		if killed and instance:IsA("Model") and typeof(kind) == "string" then
+			SoundPlayer.play(deathSound(BossConfig.get(kind) ~= nil, nil), instance:GetPivot().Position)
+		end
 		return
 	end
 	tracked[instance :: Model] = nil
@@ -164,10 +185,16 @@ local function untrack(instance: Instance)
 	end
 	-- Éclaté (ou absorbé, ou passé) : gerbe de gelée à sa dernière position
 	local position = entry.lastPosition
+	if position and killed then
+		SoundPlayer.play(deathSound(entry.boss, entry.modelId), position)
+	end
 	local ability = entry.ability
 	if position and ability and ability.kind == "Explode" then
 		-- Bombardier : boule de feu, onde à la portée réelle de l'explosion
 		BattleFx.blast(position, ability.radius or 8)
+		if killed then
+			SoundPlayer.play("Explosion", position)
+		end
 		BattleFx.wave(groundOf(entry, position), SPARK_COLOR, ability.radius or 8)
 		BattleFx.burst(position, SPARK_COLOR, 14, entry.size * 0.14, 24)
 	elseif position then

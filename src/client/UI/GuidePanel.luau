@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local GuideConfig = require(ReplicatedStorage.Shared.Config.GuideConfig)
+local GuideLogic = require(ReplicatedStorage.Shared.Modules.GuideLogic)
 local Theme = require(script.Parent.Theme)
 
 local WIDTH = 250
@@ -182,7 +183,10 @@ function GuidePanel.show(done: number, progress: number, target: Vector3?)
 	place = if step then target else nil
 	if step then
 		hasBar = step.target > 1
-		e.header.Text = `OBJECTIF {done + 1} / {#GuideConfig.STEPS}`
+		local number, chapter, rank = GuideLogic.chapter(done)
+		if number and chapter then
+			e.header.Text = `CHAPITRE {number} · {chapter.title} · {rank} / {chapter.count}`
+		end
 		e.title.Text = step.title
 		e.hint.Text = step.hint
 		e.rewardLabel.Text = `+{Theme.number(step.reward)}`

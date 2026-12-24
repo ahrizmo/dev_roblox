@@ -1,9 +1,9 @@
 --!strict
 -- CampaignMode : mode Campagne du champ de bataille.
--- Setup (pose) -> « Commencer » -> Wave (ennemis un par un) -> tous éliminés ou passés -> Boss (annonce, puis le
--- boss) -> boss vaincu = vague validée (récompenses, vague sauvegardée) -> Pause -> vague suivante.
--- Impossible de passer à la vague suivante sans vaincre le boss. Base détruite -> reconstruction -> reprise au
--- dernier palier de vagues franchi, BattleRewards.checkpointWave (monstres capturés, inventaire et récompenses déjà gagnées conservés ; meilleure vague gardée).
+-- Setup (pose) -> « Commencer » -> Wave (ennemis un par un, le boss au milieu d'eux) -> plus personne sur la voie =
+-- vague validée (récompenses, vague sauvegardée) -> Pause -> vague suivante.
+-- Un boss qui passe détruit la base : impossible d'avancer sans le vaincre. Base détruite -> reconstruction -> reprise au
+-- dernier palier de vagues franchi, tout de suite si « Auto » est activé, BattleRewards.checkpointWave (monstres capturés, inventaire et récompenses déjà gagnées conservés ; meilleure vague gardée).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -40,6 +40,7 @@ local function startWave(lane: Lane, player: Player)
 	lane.baseHp = BattleConfig.BASE_HP -- base remise en état à chaque vague
 	lane.boss = nil
 	lane.phase = "Wave"
+	lane.retrying = false
 	lane.dirty = true
 	-- Premier passage d'un nouvel ennemi : lui et sa capacité sont annoncés
 	local newKind = BattleDifficulty.campaignNewKind(lane.wave)
@@ -48,6 +49,15 @@ local function startWave(lane: Lane, player: Player)
 		local ability = def.ability
 		BattleNet.notice(player, `🆕 {def.displayName}{if ability then ` — {ability.text}` else ""}`)
 	end
+end
+
+local function hasDefender(lane: Lane): boolean
+	for _, slot in lane.slots do
+		if slot.monsterId ~= "" then
+			return true
+		end
+	end
+	return false
 end
 
 local function countLeft(lane: Lane): number
@@ -60,74 +70,17 @@ local function countLeft(lane: Lane): number
 	return alive + #lane.queue
 end
 
-function CampaignMode.begin(lane: Lane, player: Player)
-	startWave(lane, player)
-	BattleNet.notice(player, `⚔ Campagne : vague {lane.wave} !`)
-end
-
-function CampaignMode.step(lane: Lane, player: Player, dt: number)
-	if lane.phase == "Pause" then
-		if math.ceil(lane.phaseTimer - dt) ~= math.ceil(lane.phaseTimer) then
-			lane.dirty = true -- compte à rebours affiché
-		end
-		lane.phaseTimer -= dt
-		if lane.phaseTimer <= 0 then
-			startWave(lane, player)
-		end
-		return
-	end
-	if lane.phase == "Wave" then
-		if #lane.queue > 0 then
-			lane.spawnTimer -= dt
-			if lane.spawnTimer <= 0 and #lane.enemies < BattleConfig.MAX_ENEMIES_PER_LANE then
-				EnemyRuntime.spawn(lane, table.remove(lane.queue, 1) :: BattleDifficulty.EnemySpec)
-				lane.spawnTimer = BattleDifficulty.campaignSpawnInterval(lane.wave)
-				lane.dirty = true
-			end
-		elseif countLeft(lane) == 0 then
-			-- Vague terminée : le boss arrive après une courte annonce
-			local spec = BattleDifficulty.campaignBoss(lane.wave)
-			local family = BossConfig.get(spec.family)
-			lane.phase = "Boss"
-			lane.phaseTimer = CampaignConfig.BOSS_DELAY
-			lane.dirty = true
-			BattleNet.event(
-				player,
-				"BossIncoming",
-				if family then family.displayName else "Boss",
-				CampaignConfig.BOSS_DELAY,
-				if family then family.ability.text else ""
-			)
-		end
-		return
-	end
-	if lane.phase == "Boss" and lane.boss == nil then
-		lane.phaseTimer -= dt
-		if lane.phaseTimer <= 0 then
-			local spec = BattleDifficulty.campaignBoss(lane.wave)
-			lane.boss = EnemyRuntime.spawn(lane, spec, 0, lane.wave)
-			lane.dirty = true
-			local family = BossConfig.get(spec.family)
-			BattleNet.event(player, "BossSpawned", if family then family.displayName else "Boss")
-		end
-	end
-end
-
-function CampaignMode.onKill(lane: Lane, player: Player, enemy: Enemy)
-	lane.dirty = true
-	if not enemy.spec.boss or enemy ~= lane.boss then
-		return -- un sbire ou un ennemi de la vague : aucune récompense en campagne (seul le boss paie)
-	end
-	-- Vague validée
-	lane.boss = nil
+-- Vague validée : récompenses du boss, vague suivante sauvegardée
+local function clearWave(lane: Lane, player: Player)
 	local data = DataService.get(player)
 	if data == nil then
 		return
 	end
-	-- Les sbires restants n'empêchent pas la victoire : ils disparaissent
+	lane.boss = nil
 	EnemyRuntime.clear(lane)
-	local reward = BattleRewards.campaignBoss(lane.wave, enemy.spec.family, data.campaign.milestonesPaid, roll)
-	local coins, fragments = BattleNet.grant(player, reward.coins, reward.fragments, `Boss de la vague {lane.wave}`)
+	local family = BattleDifficulty.campaignBoss(lane.wave).family
+	local reward = BattleRewards.campaignBoss(lane.wave, family, data.campaign.milestonesPaid, roll)
+	local coins, fragments = BattleNet.grant(player, reward.coins, reward.fragments, `Vague {lane.wave} validée`)
 	data.campaign.bossesDefeated += 1
 	data.campaign.coinsEarned += coins
 	data.campaign.fragmentsEarned += fragments
@@ -143,6 +96,64 @@ function CampaignMode.onKill(lane: Lane, player: Player, enemy: Enemy)
 	BattleNet.WaveCleared:Fire(player, lane.wave)
 	lane.phase = "Pause"
 	lane.phaseTimer = CampaignConfig.PAUSE_BETWEEN_WAVES
+	lane.dirty = true
+end
+
+function CampaignMode.begin(lane: Lane, player: Player)
+	startWave(lane, player)
+	BattleNet.notice(player, `⚔ Campagne : vague {lane.wave} !`)
+end
+
+function CampaignMode.step(lane: Lane, player: Player, dt: number)
+	if lane.phase == "Pause" then
+		if lane.retrying and not hasDefender(lane) then
+			CampaignMode.cancelRetry(lane) -- dernier monstre retiré pendant le compte à rebours
+			return
+		end
+		if math.ceil(lane.phaseTimer - dt) ~= math.ceil(lane.phaseTimer) then
+			lane.dirty = true -- compte à rebours affiché
+		end
+		lane.phaseTimer -= dt
+		if lane.phaseTimer <= 0 then
+			startWave(lane, player)
+		end
+		return
+	end
+	if lane.phase ~= "Wave" then
+		return
+	end
+	if #lane.queue == 0 then
+		if countLeft(lane) == 0 then
+			clearWave(lane, player) -- tous éliminés ou passés, boss compris (un boss qui passe détruit la base)
+		end
+		return
+	end
+	lane.spawnTimer -= dt
+	if lane.spawnTimer <= 0 and #lane.enemies < BattleConfig.MAX_ENEMIES_PER_LANE then
+		local spec = table.remove(lane.queue, 1) :: BattleDifficulty.EnemySpec
+		if spec.boss then
+			lane.boss = EnemyRuntime.spawn(lane, spec, 0, BattleDifficulty.campaignStrength(lane.wave))
+			local family = BossConfig.get(spec.family)
+			BattleNet.event(
+				player,
+				"BossSpawned",
+				if family then family.displayName else "Boss",
+				if family then family.ability.text else ""
+			)
+		else
+			EnemyRuntime.spawn(lane, spec)
+		end
+		lane.spawnTimer = BattleDifficulty.campaignSpawnInterval(lane.wave)
+		lane.dirty = true
+	end
+end
+
+-- Aucune récompense par ennemi en campagne : la vague paie une fois validée
+function CampaignMode.onKill(lane: Lane, _player: Player, enemy: Enemy)
+	lane.dirty = true
+	if enemy == lane.boss then
+		lane.boss = nil
+	end
 end
 
 function CampaignMode.onDefeat(lane: Lane, player: Player)
@@ -160,7 +171,25 @@ function CampaignMode.onRebuilt(lane: Lane, player: Player)
 	lane.phase = "Setup"
 	lane.baseHp = BattleConfig.BASE_HP
 	lane.dirty = true
+	local data = DataService.get(player)
+	if data and data.settings.autoRetry and hasDefender(lane) then
+		-- Même règle que l'anti-farm du mode Infini : personne devant l'écran, la relance s'arrête
+		if BattleRewards.idleMultiplier(os.clock() - lane.lastActivity) == 1 then
+			lane.phase = "Pause"
+			lane.phaseTimer = CampaignConfig.PAUSE_BETWEEN_WAVES
+			lane.retrying = true
+			return
+		end
+		BattleNet.notice(player, "🔁 Relance automatique arrêtée : tu es inactif depuis longtemps.")
+	end
 	BattleNet.notice(player, `🏰 Base reconstruite. La campagne reprend à la vague {lane.wave} quand tu es prêt.`)
+end
+
+-- « Auto » coupé pendant le compte à rebours d'une relance : retour à la préparation
+function CampaignMode.cancelRetry(lane: Lane)
+	lane.retrying = false
+	lane.phase = "Setup"
+	lane.dirty = true
 end
 
 function CampaignMode.next(lane: Lane, player: Player)
@@ -170,13 +199,14 @@ function CampaignMode.next(lane: Lane, player: Player)
 end
 
 function CampaignMode.finish(_lane: Lane, _player: Player)
-	-- Rien à faire : la vague à jouer est sauvegardée à chaque boss vaincu (reprise au prochain passage)
+	-- Rien à faire : la vague à jouer est sauvegardée à chaque vague validée (reprise au prochain passage)
 end
 
 function CampaignMode.fill(lane: Lane, player: Player, state: { [string]: any })
 	state.wave = if lane.phase == "Setup" then savedWave(player) else lane.wave
 	state.waveTotal = lane.waveTotal
 	state.enemiesLeft = if lane.phase == "Wave" then countLeft(lane) else 0
+	state.retrying = lane.retrying
 	state.pauseLeft = if lane.phase == "Pause" then math.max(0, math.ceil(lane.phaseTimer)) else 0
 end
 

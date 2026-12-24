@@ -30,13 +30,15 @@ La démo ne contient pas les effets manga (voir le point 6).
 
 Le monstre n'a rien à publier : ses pièces sont rigides, le module écrit directement leurs `Motor6D`, comme le jeu le fait déjà.
 
-## 3. Publier les 8 animations du joueur (à faire une fois)
+## 3. Publier les 8 animations du joueur
+
+**Fait le 23/12/2026** (Open Cloud, `assetType` « Animation », un `.rbxm` par KeyframeSequence). À refaire seulement après une retouche.
 
 1. Dans la place du jeu : clic droit sur `ServerStorage` > **Insert from File** > `CapturePlayerAnimations.rbxmx`.
 2. Clic droit sur chaque `Player_*` > **Save to Roblox**, sur le compte propriétaire du jeu, puis noter son id.
 3. Supprimer le dossier de `ServerStorage`.
 
-Ces ids iront dans un fichier de configuration (`CaptureAnimationConfig`). Dans la démo, les animations passent par
+Ces ids vont dans `CaptureSceneConfig.ANIMATIONS`. Dans la démo, les animations passent par
 `RegisterKeyframeSequence`, qui ne marche que dans Studio.
 
 ## 4. Points d'attache
@@ -66,8 +68,7 @@ Aucun changement côté serveur, aucun nouveau remote.
 - **Affichage habituel gardé** si le monstre n'est pas prévu, l'avatar est R6, le joueur est en l'air, une animation manque ou
   la place manque (sol plat, volume libre, caméra dégagée ; 10 orientations essayées).
 - **Publier les animations** : importer `CapturePlayerAnimations.rbxmx` dans Studio, enregistrer chaque `Player_*` sur Roblox
-  (compte propriétaire du jeu, priorité Action), coller les 8 ids dans `CaptureSceneConfig.ANIMATIONS`, puis supprimer
-  `src/shared/CapturePlayerAnimations.rbxmx` (copie temporaire, lue dans Studio seulement).
+  (compte propriétaire du jeu, priorité Action), puis coller les 8 ids dans `CaptureSceneConfig.ANIMATIONS`.
 - **Ajouter un monstre** : une ligne dans `CaptureSceneConfig.MONSTERS` s'il a quatre pattes, ou deux ailes et des pattes d'un seul bloc (sinon : clips à lui, point 6), puis une vraie capture dans Studio.
   `CaptureMotion.settle` relève la tête et le corps d'un monstre court sur pattes ; la caméra recule au-delà de 9 studs de haut.
 

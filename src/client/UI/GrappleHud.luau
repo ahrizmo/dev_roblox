@@ -1,20 +1,30 @@
 --!strict
 -- GrappleHud : retours visuels de visée et de recharge du grappin (client uniquement).
 -- - Surbrillance de la cible survolée : verte si à portée, rouge sinon (+ « Hors de portée » ou « 🔒 N captures »).
+-- - Pastille de difficulté de capture au-dessus du nom du monstre visé (UI/DifficultyBadge).
 -- - Petite barre de recharge près du curseur (PC) ou au-dessus de la barre d'endurance (tactile).
 
 local Workspace = game:GetService("Workspace")
 
+local CaptureConfig = require(game:GetService("ReplicatedStorage").Shared.Config.CaptureConfig)
+local DifficultyBadge = require(script.Parent.DifficultyBadge)
 local Theme = require(script.Parent.Theme)
 
 local COLOR_IN_RANGE = Color3.fromRGB(90, 230, 120)
 local COLOR_OUT_OF_RANGE = Color3.fromRGB(235, 80, 80)
 local CURSOR_OFFSET = Vector2.new(0, 26)
+-- Étiquette de visée : posée juste au-dessus du nom du monstre (NameTag, 36 px de haut, même décalage en studs)
+local LABEL_SIZE = Vector2.new(160, 52)
+local LABEL_LIFT = 20 -- pixels entre le centre du nom et le bas de l'étiquette
+local LABEL_MAX_HEIGHT = 9 -- studs : reste à l'écran au-dessus d'un monstre géant
 
 local GrappleHud = {}
 
 local highlight: Highlight? = nil
-local rangeLabel: BillboardGui? = nil
+local aimLabel: BillboardGui? = nil
+local rangeText: TextLabel? = nil
+local badge: DifficultyBadge.Badge? = nil
+local aimedTarget: Model? = nil
 local cooldownFrame: Frame? = nil
 local cooldownFill: Frame? = nil
 
@@ -33,13 +43,17 @@ function GrappleHud.mount(playerGui: PlayerGui)
 	highlight = newHighlight
 
 	local billboard = Instance.new("BillboardGui")
-	billboard.Name = "AimRangeLabel"
-	billboard.Size = UDim2.fromOffset(140, 24)
-	billboard.StudsOffset = Vector3.new(0, 5.5, 0)
+	billboard.Name = "AimLabel"
+	billboard.Size = UDim2.fromOffset(LABEL_SIZE.X, LABEL_SIZE.Y)
+	billboard.SizeOffset = Vector2.new(0, 0.5 + LABEL_LIFT / LABEL_SIZE.Y)
+	billboard.LightInfluence = 0
 	billboard.AlwaysOnTop = true
+	billboard.ResetOnSpawn = false -- sinon détruit à la première réapparition
 	billboard.Enabled = false
 	local label = Instance.new("TextLabel")
-	label.Size = UDim2.fromScale(1, 1)
+	label.AnchorPoint = Vector2.new(0.5, 0)
+	label.Position = UDim2.fromScale(0.5, 0)
+	label.Size = UDim2.new(1, 0, 0, 22)
 	label.BackgroundTransparency = 1
 	label.Text = "Hors de portée"
 	label.TextColor3 = COLOR_OUT_OF_RANGE
@@ -47,8 +61,11 @@ function GrappleHud.mount(playerGui: PlayerGui)
 	label.Font = Theme.FONT_BOLD
 	label.TextScaled = true
 	label.Parent = billboard
+	local newBadge = DifficultyBadge.new(billboard, 116, 24)
+	newBadge.frame.AnchorPoint = Vector2.new(0.5, 1)
+	newBadge.frame.Position = UDim2.new(0.5, 0, 1, -2)
 	billboard.Parent = playerGui
-	rangeLabel = billboard
+	aimLabel, rangeText, badge = billboard, label, newBadge
 
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "GrappleHud"
@@ -82,13 +99,21 @@ function GrappleHud.mount(playerGui: PlayerGui)
 end
 
 -- target = nil pour ne rien surligner. lockText : raison pour laquelle la cible est verrouillée (nil = accrochable).
-function GrappleHud.setAimTarget(target: Model?, inRange: boolean, lockText: string?)
-	local hl = highlight
-	local billboard = rangeLabel
-	if hl == nil or billboard == nil then
+-- level : difficulté de capture avec le grappin actuel (masquée si la cible est verrouillée).
+function GrappleHud.setAimTarget(
+	target: Model?,
+	inRange: boolean,
+	lockText: string?,
+	level: CaptureConfig.DifficultyLevel?
+)
+	local hl, billboard, label, difficulty = highlight, aimLabel, rangeText, badge
+	if hl == nil or billboard == nil or label == nil or difficulty == nil then
 		return
 	end
+	local changed = target ~= aimedTarget
+	aimedTarget = target
 	if target == nil then
+		difficulty.set(nil)
 		hl.Enabled = false
 		hl.Adornee = nil
 		billboard.Enabled = false
@@ -103,11 +128,13 @@ function GrappleHud.setAimTarget(target: Model?, inRange: boolean, lockText: str
 	hl.Enabled = true
 	local part = target.PrimaryPart
 	billboard.Adornee = part :: any
-	billboard.Enabled = part ~= nil and not ready
-	local label = billboard:FindFirstChildOfClass("TextLabel")
-	if label then
-		label.Text = lockText or "Hors de portée"
+	billboard.Enabled = part ~= nil
+	if part then
+		billboard.StudsOffset = Vector3.new(0, math.min(part.Size.Y / 2 + 1.2, LABEL_MAX_HEIGHT), 0)
 	end
+	label.Visible = not ready
+	label.Text = lockText or "Hors de portée"
+	difficulty.set(if lockText then nil else level, changed)
 end
 
 -- readyRatio : 0 = vient de tirer, 1 = prêt. screenPosition : position du curseur, ou nil (tactile).

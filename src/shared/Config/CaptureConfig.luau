@@ -111,8 +111,62 @@ local QTE_KEYS: { QteKey } = {
 	{ keyboard = Enum.KeyCode.F, gamepad = Enum.KeyCode.ButtonR1, label = "F", gamepadLabel = "R1" },
 }
 
+-- Difficulté propre à une espèce (identifiant de MonsterConfig), en plus de sa rareté ; absente = 1.
+-- 1.2 = résiste comme si le grappin était 1,2 fois moins puissant ; 0.8 = plus facile. Agit sur la VRAIE capture
+-- (Modules/CaptureLogic.powerAgainst), donc aussi sur l'indicateur. Ex. : ["CraterGolem"] = 1.15
+-- Côté grappins, tout se règle dans GrappleConfig (pullPower, clickPower, UPGRADE.POWER_PER_LEVEL).
+local MONSTER_RESISTANCE: { [string]: number } = {}
+
+-- Niveau affiché au joueur (jamais de pourcentage), selon l'effort demandé par le monstre : vitesse à laquelle il vide
+-- la jauge ÷ gain maximal du grappin (CaptureLogic.effort). 1 = impossible de gagner du terrain en cliquant.
+-- Un niveau s'applique jusqu'à son maxEffort compris. La CI compare ces niveaux aux chances réelles simulées.
+export type DifficultyLevel = {
+	id: string,
+	label: string,
+	color: Color3,
+	maxEffort: number,
+	grappleTooWeak: boolean, -- une fuite à ce niveau peut venir du grappin (message après la fuite)
+}
+
+local DIFFICULTY_LEVELS: { DifficultyLevel } = {
+	{
+		id = "Easy",
+		label = "FACILE",
+		color = Color3.fromRGB(96, 224, 96),
+		maxEffort = 0.25,
+		grappleTooWeak = false,
+	},
+	{
+		id = "Medium",
+		label = "MOYEN",
+		color = Color3.fromRGB(255, 222, 64),
+		maxEffort = 0.43,
+		grappleTooWeak = false,
+	},
+	{
+		id = "Hard",
+		label = "DIFFICILE",
+		color = Color3.fromRGB(255, 150, 40),
+		maxEffort = 0.75,
+		grappleTooWeak = true,
+	},
+	{
+		id = "Extreme",
+		label = "EXTRÊME",
+		color = Color3.fromRGB(255, 82, 76),
+		maxEffort = math.huge,
+		grappleTooWeak = true,
+	},
+}
+
 local CaptureConfig = {
 	DIFFICULTIES = table.freeze(DIFFICULTIES),
+	MONSTER_RESISTANCE = table.freeze(MONSTER_RESISTANCE),
+	DIFFICULTY_LEVELS = table.freeze(DIFFICULTY_LEVELS),
+	-- Message « grappin pas assez puissant » : seulement si le joueur a vraiment essayé (sinon la fuite vient de lui)
+	WEAK_GRAPPLE_MIN_CLICKS = 2, -- clics comptés par seconde de phase Reel
+	WEAK_GRAPPLE_GRACE = 1, -- s laissées pour réagir avant de compter
+	WEAK_GRAPPLE_DURATION = 5.5, -- s à l'écran
 	DIFFICULTY_FIELDS = table.freeze(DIFFICULTY_FIELDS),
 	INTEGER_FIELDS = table.freeze(INTEGER_FIELDS),
 	QTE_KEYS = table.freeze(QTE_KEYS),
@@ -136,6 +190,15 @@ local CaptureConfig = {
 	REEL_IN_DURATION = 0.6, -- animation d'attraction du monstre vers le grappin
 	TEST_TARGET_RESPAWN_TIME = 4, -- réapparition des mannequins de test
 }
+
+function CaptureConfig.getLevel(id: unknown): DifficultyLevel?
+	for _, level in DIFFICULTY_LEVELS do
+		if level.id == id then
+			return level
+		end
+	end
+	return nil
+end
 
 function CaptureConfig.getBaseDifficulty(rarity: string): Difficulty
 	return DIFFICULTIES[rarity] or DIFFICULTIES.Common

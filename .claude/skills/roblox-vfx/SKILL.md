@@ -140,6 +140,8 @@ du grappin et la ligne de vue), `CanTouch = false`, `CastShadow = false`, `Trans
 - Texture personnalisée : générer un PNG à fond transparent par script (`tools/`, Python bibliothèque standard, comme
   `generate_sounds.py`) dans `assets/vfx/`, puis **le porteur l'importe** (Asset Manager) et colle l'id dans la config.
   Id vide = texture par défaut, l'effet doit marcher quand même.
+- **Pas d'images 2D collées dans le monde** (essai pixelfx refusé par le porteur) : s'inspirer du minutage de pixelfx et le
+  refaire en blocs avec les aides d'`Effects/AttackFx` (`flash`, `wave`, `debris`, `puffs`).
 - Flipbook : grille 2×2, 4×4, 8×8 ou personnalisée, **marge transparente entre les images**, taille de l'image =
   multiple exact de la grille ; `FlipbookFramerate` ≤ 30.
 

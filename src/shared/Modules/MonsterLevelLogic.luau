@@ -1,6 +1,6 @@
 --!strict
 -- MonsterLevelLogic : règles du niveau des espèces sur le champ de bataille (pur, testé par la CI).
--- Le serveur décide (BaseService, au mécanicien) ; la fenêtre du mécanicien affiche les mêmes calculs.
+-- Le serveur décide (BaseService.grantXp) ; la carte des gains et le Bestiaire affichent les mêmes calculs.
 
 local MonsterLevelConfig = require(script.Parent.Parent.Config.MonsterLevelConfig)
 
@@ -31,31 +31,33 @@ function MonsterLevelLogic.nextXp(rarity: string, level: number): number?
 	return math.floor(base * MonsterLevelConfig.XP_GROWTH ^ (level - 1) + 0.5)
 end
 
--- Prix en pièces du niveau suivant (nil au niveau maximal)
-function MonsterLevelLogic.nextCost(rarity: string, level: number): number?
-	if level >= MonsterLevelConfig.LEVEL_MAX then
-		return nil
+-- EXP déjà gagnée dans le niveau en cours, à partir d'une valeur sauvegardée (absente ou corrompue -> 0)
+function MonsterLevelLogic.clampProgress(progress: unknown): number
+	if typeof(progress) ~= "number" or progress ~= progress or progress == math.huge then
+		return 0
 	end
-	local base = MonsterLevelConfig.BASE_COST[rarity] or MonsterLevelConfig.BASE_COST.Common
-	return math.floor(base * MonsterLevelConfig.COST_GROWTH ^ (level - 1) + 0.5)
+	return math.max(0, math.floor(progress))
 end
 
-export type UpgradeCheck = "ok" | "max" | "xp" | "coins"
-
--- Peut-on passer au niveau suivant ? (xp = réserve d'EXP de monstre du joueur)
-function MonsterLevelLogic.canUpgrade(rarity: string, level: number, xp: number, coins: number): UpgradeCheck
+-- Ajoute de l'EXP à une espèce : passe autant de niveaux que possible. Renvoie (niveau, EXP dans ce niveau) ;
+-- au niveau maximal, l'EXP en trop est perdue.
+function MonsterLevelLogic.addXp(rarity: string, level: number, progress: number, amount: number): (number, number)
+	progress += math.max(0, amount)
 	local needed = MonsterLevelLogic.nextXp(rarity, level)
-	local cost = MonsterLevelLogic.nextCost(rarity, level)
-	if needed == nil or cost == nil then
-		return "max"
+	while needed and progress >= needed do
+		progress -= needed
+		level += 1
+		needed = MonsterLevelLogic.nextXp(rarity, level)
 	end
-	if xp < needed then
-		return "xp"
+	return level, if needed then progress else 0
+end
+
+-- Part d'EXP de chacun des `count` monstres posés (au moins 1 si l'EXP n'est pas nulle)
+function MonsterLevelLogic.teamShare(xp: number, count: number): number
+	if xp <= 0 or count <= 0 then
+		return 0
 	end
-	if coins < cost then
-		return "coins"
-	end
-	return "ok"
+	return math.max(1, math.floor(xp / count + 0.5))
 end
 
 return table.freeze(MonsterLevelLogic)

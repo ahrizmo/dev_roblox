@@ -182,6 +182,15 @@ local GrappleConfig = {
 	-- Distance max du rayon de visée côté client
 	MAX_AIM_DISTANCE = 500,
 
+	-- Visée tactile (viseur « Griffes ») : proportions de l'écran, donc identiques sur tous les appareils.
+	-- L'assistance propose une cible, le serveur valide le tir comme sur PC (portée, obstacles, recharge).
+	TOUCH_AIM = table.freeze({
+		HEIGHT = 0.38, -- hauteur du viseur (0 = haut, 0,5 = milieu) : au-dessus du personnage, qui cacherait la cible
+		RADIUS = 0.12, -- rayon de l'assistance, en part du petit côté de l'écran
+		STICKY = 1.3, -- la cible déjà visée est gardée jusqu'à 1,3 fois ce rayon
+		REFRESH = 0.06, -- secondes entre deux recherches de cible
+	}),
+
 	-- Anti-spam (en plus du temps de recharge)
 	FIRE_RATE_PER_SECOND = 4,
 	FIRE_BURST = 4,

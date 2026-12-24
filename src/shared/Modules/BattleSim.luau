@@ -1,18 +1,27 @@
 --!strict
 -- Simulateur hors ligne du champ de bataille (pur, sans API Roblox) : rejoue les règles du serveur
--- (EnemyRuntime, BattleService.fireDefenders, CampaignMode, InfiniteMode) sur une voie abstraite pour mesurer
+-- (EnemyRuntime, BattleService.fireDefenders et landShots, CampaignMode, InfiniteMode) sur une voie abstraite pour mesurer
 -- jusqu'où tient une composition de défenseurs. Sert à l'équilibrage (tools/sim/battle_sim.luau) et aux tests Lune.
 -- Toute modification des règles côté serveur doit être reportée ici, sinon les chiffres de l'équilibrage mentent.
 
+local AttackConfig = require(script.Parent.Parent.Config.AttackConfig)
+local AttackShots = require(script.Parent.AttackShots)
 local BattleConfig = require(script.Parent.Parent.Config.BattleConfig)
 local BattleDifficulty = require(script.Parent.BattleDifficulty)
 local BattleLogic = require(script.Parent.BattleLogic)
-local CampaignConfig = require(script.Parent.Parent.Config.CampaignConfig)
 local EnemyAbilities = require(script.Parent.EnemyAbilities)
 local InfiniteConfig = require(script.Parent.Parent.Config.InfiniteConfig)
 local MutationLogic = require(script.Parent.MutationLogic)
 
-export type Defender = { damage: number, range: number, cooldown: number, mutation: string? }
+-- area : rayon des dégâts de zone (0 par défaut) ; delay : secondes entre le départ du coup et l'impact
+export type Defender = {
+	damage: number,
+	range: number,
+	cooldown: number,
+	mutation: string?,
+	area: number?,
+	delay: number?,
+}
 
 -- Géométrie d'une voie (mesures des bases générées par tools/studio/build_base.luau) : route droite de LENGTH studs
 -- de l'apparition à la ligne de défense ; socle n à SLOTS[n].progress studs de l'apparition, décalé de `lateral`.
@@ -54,9 +63,11 @@ type Sim = {
 	geometry: Geometry,
 	slots: { SimSlot },
 	enemies: { SimEnemy },
+	shots: { AttackShots.Shot },
 	baseHp: number,
 	poison: EnemyAbilities.Poison,
 	destroyed: boolean,
+	bossLeaked: boolean,
 	kills: number,
 }
 
@@ -81,9 +92,11 @@ local function newSim(defenders: { Defender }, geometry: Geometry?): Sim
 		geometry = geo,
 		slots = slots,
 		enemies = {},
+		shots = {},
 		baseHp = BattleConfig.BASE_HP,
 		poison = EnemyAbilities.newPoison(),
 		destroyed = false,
+		bossLeaked = false,
 		kills = 0,
 	}
 end
@@ -183,9 +196,11 @@ local function step(sim: Sim, dt: number): { SimEnemy }
 			enemy.spec.boss
 		) * dt
 		if enemy.progress >= sim.geometry.length then
+			enemy.alive = false -- les coups en vol vers lui sont perdus
 			table.remove(sim.enemies, i)
 			if enemy.spec.boss then
 				sim.destroyed = true
+				sim.bossLeaked = true
 				return {}
 			end
 			EnemyAbilities.applyLeak(sim.poison, enemy.spec)
@@ -217,6 +232,23 @@ local function step(sim: Sim, dt: number): { SimEnemy }
 			table.insert(killed, enemy)
 		end
 	end
+	AttackShots.step(sim.shots, sim.enemies :: any, dt, function(unit, shot, damage)
+		if not unit.alive then
+			return
+		end
+		local enemy = (unit :: any) :: SimEnemy
+		local dealt = damage
+		if not MutationLogic.ignoresArmor(shot.mutation) then
+			dealt = BattleLogic.applyArmor(dealt, EnemyAbilities.armor(unit, sim.enemies :: any))
+				* EnemyAbilities.blockHit(unit)
+		end
+		enemy.hp -= dealt
+		MutationLogic.applyHit(enemy.status, shot.mutation, dealt)
+		if enemy.hp <= 0 then
+			enemy.alive = false
+			table.insert(killed, enemy)
+		end
+	end)
 	-- Candidats sur un repère où la route est l'axe x et le socle à (progress, lateral)
 	local candidates: { BattleLogic.TargetCandidate } = {}
 	for index, enemy in sim.enemies do
@@ -224,7 +256,7 @@ local function step(sim: Sim, dt: number): { SimEnemy }
 			x = enemy.progress,
 			z = 0,
 			progress = enemy.progress,
-			alive = EnemyAbilities.isTargetable(enemy :: any),
+			alive = EnemyAbilities.isTargetable(enemy :: any) and not AttackShots.isDoomed(sim.shots, enemy :: any),
 		}
 	end
 	for _, slot in sim.slots do
@@ -234,20 +266,19 @@ local function step(sim: Sim, dt: number): { SimEnemy }
 			if target then
 				local enemy = sim.enemies[target]
 				slot.cooldown = slot.stats.cooldown
-				if enemy.alive then
-					local mutation = slot.stats.mutation or ""
-					local dealt = slot.stats.damage
-					if not MutationLogic.ignoresArmor(mutation) then
-						dealt = BattleLogic.applyArmor(dealt, EnemyAbilities.armor(enemy :: any, sim.enemies :: any))
-							* EnemyAbilities.blockHit(enemy :: any)
-					end
-					enemy.hp -= dealt
-					MutationLogic.applyHit(enemy.status, mutation, dealt)
-					if enemy.hp <= 0 then
-						enemy.alive = false
-						candidates[target].alive = false
-						table.insert(killed, enemy)
-					end
+				local stats = slot.stats
+				local units = sim.enemies :: any
+				AttackShots.launch(
+					sim.shots,
+					enemy :: any,
+					units,
+					stats.damage,
+					stats.mutation or "",
+					stats.area or 0,
+					stats.delay or 0
+				)
+				if AttackShots.isDoomed(sim.shots, enemy :: any) then
+					candidates[target].alive = false
 				end
 			end
 		end
@@ -274,10 +305,10 @@ export type WaveResult = {
 	won: boolean,
 	baseHp: number, -- PV restants (0 si détruite)
 	duration: number, -- secondes simulées
-	bossTime: number, -- secondes entre l'apparition du boss et sa chute (ou la fin)
+	bossLeaked: boolean, -- défaite parce que le boss est passé
 }
 
--- Une vague de campagne complète (ennemis puis boss). rng : générateur [0, 1) pour le tirage des types.
+-- Une vague de campagne complète, boss compris : gagnée quand il ne reste plus d'ennemi. rng : générateur [0, 1).
 function BattleSim.campaignWave(
 	defenders: { Defender },
 	wave: number,
@@ -286,49 +317,32 @@ function BattleSim.campaignWave(
 ): WaveResult
 	local sim = newSim(defenders, geometry)
 	local queue = BattleDifficulty.campaignWave(wave, rng)
+	local strength = BattleDifficulty.campaignStrength(wave)
 	local spawnTimer = 0
-	local phase = "Wave"
-	local bossDelay = CampaignConfig.BOSS_DELAY
-	local boss: SimEnemy? = nil
-	local bossSpawnedAt = 0
 	local time = 0
 	local limit = 1800 -- garde-fou : une vague ne dure jamais 30 min
 	while time < limit do
 		time += DT
-		if phase == "Wave" then
-			if #queue > 0 then
-				spawnTimer -= DT
-				if spawnTimer <= 0 and #sim.enemies < BattleConfig.MAX_ENEMIES_PER_LANE then
-					spawn(sim, table.remove(queue, 1) :: BattleDifficulty.EnemySpec)
-					spawnTimer = BattleDifficulty.campaignSpawnInterval(wave)
-				end
-			elseif #sim.enemies == 0 then
-				phase = "Boss"
+		spawnTimer -= DT
+		if #queue > 0 then
+			if spawnTimer <= 0 and #sim.enemies < BattleConfig.MAX_ENEMIES_PER_LANE then
+				spawn(sim, table.remove(queue, 1) :: BattleDifficulty.EnemySpec, 0, strength)
+				spawnTimer = BattleDifficulty.campaignSpawnInterval(wave)
 			end
-		elseif phase == "Boss" and boss == nil then
-			bossDelay -= DT
-			if bossDelay <= 0 then
-				boss = spawn(sim, BattleDifficulty.campaignBoss(wave), 0, wave)
-				bossSpawnedAt = time
-			end
+		elseif #sim.enemies == 0 then
+			return { won = true, baseHp = sim.baseHp, duration = time, bossLeaked = false }
 		end
-		local killed = step(sim, DT)
+		step(sim, DT)
 		if sim.destroyed then
-			return { won = false, baseHp = 0, duration = time, bossTime = if boss then time - bossSpawnedAt else 0 }
-		end
-		for _, enemy in killed do
-			if enemy == boss then
-				return { won = true, baseHp = sim.baseHp, duration = time, bossTime = time - bossSpawnedAt }
-			end
+			return { won = false, baseHp = 0, duration = time, bossLeaked = sim.bossLeaked }
 		end
 	end
-	return { won = false, baseHp = sim.baseHp, duration = time, bossTime = time - bossSpawnedAt }
+	return { won = false, baseHp = sim.baseHp, duration = time, bossLeaked = false }
 end
 
 export type CampaignResult = {
 	maxWave: number, -- dernière vague validée (0 = aucune)
 	failedBy: string, -- "boss" | "leaks" | "limit" : cause de l'échec à maxWave + 1
-	tightestBoss: number, -- part de la route parcourue par le boss le plus dangereux (0..1)
 }
 
 -- Vagues de campagne à la suite à partir de la vague 1, jusqu'au premier échec ou maxWave.
@@ -342,11 +356,11 @@ function BattleSim.campaign(
 	for wave = 1, cap do
 		local result = BattleSim.campaignWave(defenders, wave, rng, geometry)
 		if not result.won then
-			local cause = if result.duration >= 1800 then "limit" elseif result.bossTime > 0 then "boss" else "leaks"
-			return { maxWave = wave - 1, failedBy = cause, tightestBoss = 0 }
+			local cause = if result.duration >= 1800 then "limit" elseif result.bossLeaked then "boss" else "leaks"
+			return { maxWave = wave - 1, failedBy = cause }
 		end
 	end
-	return { maxWave = cap, failedBy = "none", tightestBoss = 0 }
+	return { maxWave = cap, failedBy = "none" }
 end
 
 export type InfiniteResult = { time: number, kills: number, bosses: number, level: number }
@@ -396,16 +410,26 @@ function BattleSim.infinite(
 	return { time = elapsed, kills = sim.kills, bosses = bosses, level = level }
 end
 
--- Défenseurs d'une liste de raretés, tous au niveau `level` (1 par défaut) et de même mutation : mêmes stats que le serveur
-function BattleSim.defendersFor(rarities: { string }, level: number?, mutation: string?): { Defender }
+-- Défenseurs d'une liste de raretés, tous au niveau `level` (1 par défaut) et de même mutation : mêmes stats que le serveur.
+-- area : rayon de zone commun (0 = cible seule, comme la plupart des monstres). Délai d'impact : moyenne des attaques.
+-- rank : rang de zone commun (ZonePower, 1 par défaut).
+function BattleSim.defendersFor(
+	rarities: { string },
+	level: number?,
+	mutation: string?,
+	area: number?,
+	rank: number?
+): { Defender }
 	local list = {}
 	for _, rarity in rarities do
-		local stats = BattleLogic.defenderStats(rarity, level, mutation)
+		local stats = BattleLogic.defenderStats(rarity, level, mutation, rank)
 		table.insert(list, {
 			damage = stats.damage,
 			range = stats.range,
 			cooldown = stats.cooldown,
 			mutation = mutation,
+			area = area,
+			delay = 0.4 * AttackConfig.duration(stats.cooldown) + 0.15,
 		})
 	end
 	return list

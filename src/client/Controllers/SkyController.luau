@@ -1,7 +1,8 @@
 --!strict
--- SkyController : image du ciel propre au hub et à chaque monde (SkyConfig), dans ce client seulement.
+-- SkyController : image du ciel et musique propres au hub et à chaque monde (SkyConfig), dans ce client seulement.
 -- Change l'objet Sky, la lumière et la brume (fondu) et la hauteur de l'herbe si le monde a les siennes ;
--- jamais l'heure. Le monde est reconnu à la distance horizontale aux îles (modèles Isle_* et, au volcan, Lava = tout le cratère ; attributs CenterWorld et Radius) : aucune position n'est recopiée dans la config.
+-- jamais l'heure. Le monde est reconnu à l'emprise au sol de ses îles et de l'espace entre elles (Modules/WorldShape ; modèles
+-- de Island qui portent CenterWorld et Radius) : aucune position n'est recopiée dans la config.
 
 local ContentProvider = game:GetService("ContentProvider")
 local Lighting = game:GetService("Lighting")
@@ -11,10 +12,15 @@ local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local AshFall = require(script.Parent.Parent.Effects.AshFall)
+local Constants = require(ReplicatedStorage.Shared.Constants)
 local SandWind = require(script.Parent.Parent.Effects.SandWind)
 local SkyConfig = require(ReplicatedStorage.Shared.Config.SkyConfig)
+local SoundPlayer = require(script.Parent.Parent.Effects.SoundPlayer)
+local WorldShape = require(ReplicatedStorage.Shared.Modules.WorldShape)
 
 local SkyController = {}
+
+local HUB_THEME = "Hub" -- musique hors des mondes : hub, bases et parcours
 
 local player = Players.LocalPlayer
 local current: string? = nil -- monde dont le ciel est affiché (nil = ciel par défaut)
@@ -43,17 +49,15 @@ local function isInWorld(world: Instance, position: Vector3, margin: number): bo
 	if island == nil then
 		return false
 	end
+	local discs: { WorldShape.Disc } = {}
 	for _, isle in island:GetChildren() do
 		local center = isle:GetAttribute("CenterWorld")
 		local radius = isle:GetAttribute("Radius")
 		if typeof(center) == "Vector3" and typeof(radius) == "number" then
-			local offset = position - center
-			if Vector3.new(offset.X, 0, offset.Z).Magnitude <= radius + margin then
-				return true
-			end
+			table.insert(discs, { x = center.X, z = center.Z, radius = radius })
 		end
 	end
-	return false
+	return WorldShape.contains(discs, position.X, position.Z, margin)
 end
 
 local function findWorld(worlds: Instance, position: Vector3): string?
@@ -198,6 +202,10 @@ function SkyController.start()
 			fadeGrade(def.grade or neutral)
 			SandWind.setActive(def.sandWind == true)
 			AshFall.setActive(def.ashFall == true)
+			-- Attend le profil : le volume choisi dans les Options n'est connu qu'à ce moment
+			if player:GetAttribute(Constants.ATTRIBUTES.DATA_LOADED) == true then
+				SoundPlayer.setMusicTheme(world or HUB_THEME)
+			end
 		end
 		task.wait(SkyConfig.CHECK_INTERVAL)
 	end
