@@ -100,7 +100,7 @@ local function polar(angleDegrees: number, radius: number): Vector3
 end
 
 -- Vrai si l'angle (degrés) tombe dans une ouverture de la palissade (chemins vers les zones).
-local OPENINGS = { { -12, 12 }, { 40, 62 } }
+local OPENINGS = { { -12, 12 }, { 40, 62 }, { -62, -40 } } -- forêt, désert, fonderie
 local function isOpening(angle: number): boolean
 	for _, range in OPENINGS do
 		if angle >= range[1] and angle <= range[2] then
@@ -130,11 +130,12 @@ local function buildGround(parent: Instance)
 		Enum.Material.Slate,
 		Enum.PartType.Cylinder
 	)
-	-- Chemins de terre vers la forêt (nord) et le désert (nord-est)
+	-- Chemins de terre vers la forêt (nord), le désert (nord-est) et la fonderie (nord-ouest)
 	local forest = ZoneConfig.get("EnchantedForest")
 	if forest then
 		local fromZ = LobbyConfig.CENTER.Z - radius + 2
-		local toZ = forest.center.Z + forest.size.Y / 2
+		-- La forêt est une île : le chemin s'arrête au bord du vide, où commence son pont de pierre
+		local toZ = math.max(forest.center.Z + forest.size.Y / 2, ZoneConfig.VOID.southZ)
 		newPart(
 			parent,
 			"PathForest",
@@ -144,21 +145,27 @@ local function buildGround(parent: Instance)
 			Enum.Material.Ground
 		)
 	end
-	local desert = ZoneConfig.get("DesertMystery")
-	if desert then
-		local start = polar(51, radius - 2)
-		local _, entry = LobbyConfig.getZoneEntry(desert)
+	-- Chemin en ligne droite depuis une ouverture de la palissade jusqu'à l'entrée de la zone
+	local function diagonalPath(zoneId: string, angle: number, name: string, color: Color3)
+		local zone = ZoneConfig.get(zoneId)
+		if zone == nil then
+			return
+		end
+		local start = polar(angle, radius - 2)
+		local _, entry = LobbyConfig.getZoneEntry(zone)
 		local flatEntry = Vector3.new(entry.X, start.Y, entry.Z)
 		local length = (flatEntry - start).Magnitude
 		newPart(
 			parent,
-			"PathDesert",
+			name,
 			Vector3.new(8, 0.3, length),
 			CFrame.lookAt((start + flatEntry) / 2, flatEntry),
-			Color3.fromRGB(150, 120, 84),
+			color,
 			Enum.Material.Ground
 		)
 	end
+	diagonalPath("DesertMystery", 51, "PathDesert", Color3.fromRGB(150, 120, 84))
+	diagonalPath("RustFoundry", -51, "PathFoundry", Color3.fromRGB(96, 92, 90))
 end
 
 local function buildPalisade(parent: Instance)
@@ -591,7 +598,7 @@ local function buildDecor(parent: Instance)
 	buildTent(decor, -100, CANVAS[1])
 	buildTent(decor, -140, CANVAS[2])
 	buildTent(decor, 150, CANVAS[3])
-	for index, angle in { -60, 0, 60, 120, 180, -120 } do
+	for index, angle in { -90, 0, 60, 120, 180, -120 } do -- lanternes hors des ouvertures de la palissade
 		buildLantern(decor, polar(angle + 15, LobbyConfig.RADIUS - 2), index % 2 == 1) -- une lumière sur deux (mobile)
 	end
 	buildCampfire(decor, at(Vector3.new(-5, 0, 25)))

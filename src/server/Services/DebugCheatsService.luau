@@ -1,5 +1,6 @@
 --!strict
--- DebugCheatsService : outils de test, DANS STUDIO UNIQUEMENT (pièces, Étoiles, captures, zones, tirage gratuit).
+-- DebugCheatsService : outils de test, DANS STUDIO UNIQUEMENT (pièces, Étoiles, captures, zones, tirage gratuit,
+-- apparition d'un monstre au choix).
 -- En jeu publié, RunService:IsStudio() est faux : toute demande est ignorée (et le menu n'est pas créé).
 -- Attention : avec « Studio Access to API Services », Studio utilise le VRAI DataStore de l'expérience :
 -- ces bonus sont alors sauvegardés dans ta vraie progression.
@@ -10,6 +11,8 @@ local RunService = game:GetService("RunService")
 local CurrencyService = require(script.Parent.CurrencyService)
 local DataService = require(script.Parent.DataService)
 local GachaService = require(script.Parent.GachaService)
+local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
+local MonsterService = require(script.Parent.MonsterService)
 local PremiumGachaService = require(script.Parent.PremiumGachaService)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
@@ -56,8 +59,15 @@ local ACTIONS: { [string]: (Player) -> () } = {
 	end,
 }
 
-local function onGrant(player: Player, action: unknown)
+local function onGrant(player: Player, action: unknown, argument: unknown)
 	if not RunService:IsStudio() or typeof(action) ~= "string" then
+		return
+	end
+	if action == "SpawnMonster" then
+		local def = if typeof(argument) == "string" and #argument <= 32 then MonsterConfig.get(argument) else nil
+		if def then
+			print(`[DebugCheats] {player.Name} : {MonsterService.debugSpawn(player, def)}`)
+		end
 		return
 	end
 	local handler = ACTIONS[action]

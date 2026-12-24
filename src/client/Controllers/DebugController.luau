@@ -10,9 +10,11 @@ local RunService = game:GetService("RunService")
 
 local CaptureConfig = require(ReplicatedStorage.Shared.Config.CaptureConfig)
 local MenuController = require(script.Parent.MenuController)
+local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
 local RarityConfig = require(ReplicatedStorage.Shared.Config.RarityConfig)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Window = require(script.Parent.Parent.UI.Window)
+local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 
 local DebugController = {}
 
@@ -167,6 +169,29 @@ function DebugController.start()
 						debugGrant:FireServer(action[1])
 					end,
 				})
+			end
+
+			-- Faire apparaître un monstre au choix, par zone (couleur = rareté)
+			Window.label(
+				container,
+				"Faire apparaître un monstre : devant toi si tu es dans sa zone, sinon au bord de sa zone (zone à débloquer pour le capturer).",
+				14
+			)
+			for _, zone in ZoneConfig.getOrdered() do
+				Window.label(container, zone.displayName, 16, nil, true)
+				local monsterGrid = Window.grid(container, 40)
+				for _, def in MonsterConfig.getZoneMonsters(zone.id) do
+					local rarity = RarityConfig.get(def.rarity)
+					Window.button(monsterGrid, {
+						text = `{def.displayName} ({rarity.displayName})`,
+						enabled = true,
+						color = rarity.color,
+						onClick = function()
+							debugGrant:FireServer("SpawnMonster", def.id)
+							Window.toast(`Apparition : {def.displayName}`, rarity.color)
+						end,
+					})
+				end
 			end
 		end,
 	})
