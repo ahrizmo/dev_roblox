@@ -4,6 +4,28 @@
 -- `unlock.cost` pièces, à condition d'avoir fait `unlock.requiredCaptures` captures. Tant qu'elle est verrouillée,
 -- une zone est entourée d'une barrière et le serveur renvoie dehors tout joueur qui y entrerait.
 
+-- Nouvelle map : une île d'un monde (modèle Isle_<id> dans Workspace.Map.Worlds.<folder>.Island).
+-- Position et taille sont lues dans la map (server/World/WorldAreas), seuls les monstres sont réglés ici.
+export type WorldAreaDef = {
+	id: string,
+	monsters: { string }, -- ids de MonsterConfig (de la même zone) ; poids = spawnWeight de chaque monstre
+	maxMonsters: number, -- monstres présents en même temps sur l'île (0 = aucun pour l'instant)
+}
+
+-- Zone secrète d'un monde : volume invisible posé dans la map (tag SecretZone, attributs WorldId et SecretId).
+-- Y entrer la première fois la découvre (sauvegardé) et rapporte `reward` pièces.
+export type SecretDef = {
+	id: string, -- unique dans tout le jeu (clé de PlayerData.secretsFound)
+	displayName: string,
+	reward: number,
+}
+
+export type WorldDef = {
+	folder: string, -- nom du dossier dans Workspace.Map.Worlds
+	areas: { WorldAreaDef }, -- dans l'ordre d'affichage (menu Test)
+	secrets: { SecretDef },
+}
+
 export type ZoneDef = {
 	id: string,
 	displayName: string,
@@ -15,36 +37,53 @@ export type ZoneDef = {
 	order: number, -- ordre d'affichage (bestiaire)
 	unlock: { cost: number, requiredCaptures: number }?, -- nil = ouverte d'office
 	collectionReward: number, -- pièces quand tous les monstres de la zone sont dans le bestiaire (une fois)
+	world: WorldDef?, -- nouvelle map : îles du monde (nil = zone pas encore présente dans la nouvelle map)
 	decor: {
-		style: "Forest" | "Desert",
+		style: "Island" | "Desert" | "Industrial",
 		seed: number, -- décor identique à chaque lancement
 		groundColor: Color3,
-		trees: number,
-		mushrooms: number,
-		rocks: number,
+		trees: number, -- Island : petits arbres ; Industrial : machines et cheminées
+		mushrooms: number, -- Industrial : lampadaires et grilles lumineuses
+		rocks: number, -- Island : piliers en ruine ; Industrial : caisses et tas de ferraille
 	},
 }
 
--- Le joueur apparaît au camp des chasseurs (LobbyConfig, centré en z = 48) ; la forêt commence au nord du camp.
+-- Le joueur apparaît au camp des chasseurs (LobbyConfig, centré en z = 48) ; la forêt est une île flottante au nord
+-- du camp, au-dessus d'un vide (voir VOID), reliée au camp par un pont de pierre.
 local ZONES: { [string]: ZoneDef } = {
 	EnchantedForest = {
 		id = "EnchantedForest",
 		displayName = "Forêt enchantée",
-		center = Vector3.new(0, 0.2, -100),
-		size = Vector2.new(150, 120),
+		center = Vector3.new(0, 0.2, -115),
+		size = Vector2.new(130, 120),
 		maxMonsters = 8,
 		spawnInterval = 2.5,
 		minSpawnDistance = 18,
 		order = 1,
 		unlock = nil,
 		collectionReward = 1500,
+		-- Nouvelle map : biome de 4 îles. Clairière : commun ; Ruines : peu commun / rare ; Bois sombre : épique /
+		-- légendaire ; Arbre-mère : mythique et secret (sur cette île, le Wyrm a 1 chance sur 11).
+		world = {
+			folder = "EnchantedForest",
+			areas = {
+				{ id = "Clearing", monsters = { "Falotin" }, maxMonsters = 6 },
+				{ id = "Ruins", monsters = { "Glandouille", "RuneOwl" }, maxMonsters = 5 },
+				{ id = "DarkWood", monsters = { "BrierBoar", "ElderwoodStag" }, maxMonsters = 4 },
+				{ id = "MotherTree", monsters = { "Grimopaille", "PrimordialWyrm" }, maxMonsters = 2 },
+			},
+			secrets = {
+				-- Salle creuse dans le tronc de l'Arbre-mère (entrée par la porte du tronc)
+				{ id = "MotherTreeHollow", displayName = "Cœur de l'Arbre-mère", reward = 500 },
+			},
+		},
 		decor = {
-			style = "Forest",
+			style = "Island", -- île flottante voxel (World/IslandBuilder)
 			seed = 42,
-			groundColor = Color3.fromRGB(76, 140, 72),
-			trees = 26,
-			mushrooms = 18,
-			rocks = 10,
+			groundColor = Color3.fromRGB(95, 143, 58),
+			trees = 12,
+			mushrooms = 22,
+			rocks = 8,
 		},
 	},
 	DesertMystery = {
@@ -72,6 +111,9 @@ local ZONES: { [string]: ZoneDef } = {
 local ZoneConfig = {
 	ZONES = table.freeze(ZONES),
 	DEFAULT_ZONE = "EnchantedForest",
+	-- Vide sous l'île de la forêt : le sol de base (default.project.json) n'existe pas pour |x| < halfWidth et
+	-- z < southZ. À garder identique aux dalles Baseplate / BaseplateWest / BaseplateEast du projet Rojo.
+	VOID = table.freeze({ halfWidth = 90, southZ = -28, northZ = -256 }),
 	BARRIER_HEIGHT = 16,
 }
 

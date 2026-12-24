@@ -8,8 +8,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local RarityConfig = require(ReplicatedStorage.Shared.Config.RarityConfig)
+local Theme = require(script.Parent.Theme)
 
-local COLOR_PANEL = Color3.fromRGB(18, 20, 30)
+local COLOR_PANEL = Theme.COLORS.BG
 local COLOR_GAUGE = Color3.fromRGB(90, 220, 140)
 local COLOR_GAUGE_LOW = Color3.fromRGB(240, 90, 80)
 local COLOR_QTE = Color3.fromRGB(255, 200, 60)
@@ -66,6 +67,7 @@ local function label(parent: Instance, name: string, font: Enum.Font): TextLabel
 	l.Font = font
 	l.TextColor3 = Color3.new(1, 1, 1)
 	l.TextScaled = true
+	Theme.textOutline(l, 0.15)
 	l.Parent = parent
 	return l
 end
@@ -87,17 +89,16 @@ function CaptureGui.mount(playerGui: PlayerGui)
 	panel.Position = UDim2.new(0.5, 0, 1, -70)
 	panel.Size = UDim2.new(0.42, 0, 0, 124)
 	panel.BackgroundColor3 = COLOR_PANEL
-	panel.BackgroundTransparency = 0.15
+	panel.BackgroundTransparency = 0.05
 	panel.Visible = false
 	panel.Parent = gui
-	corner(panel, UDim.new(0, 14))
+	corner(panel, UDim.new(0, Theme.CORNER))
 	local sizeConstraint = Instance.new("UISizeConstraint")
 	sizeConstraint.MinSize = Vector2.new(280, 124)
 	sizeConstraint.MaxSize = Vector2.new(520, 124)
 	sizeConstraint.Parent = panel
-	local panelStroke = Instance.new("UIStroke")
-	panelStroke.Thickness = 2
-	panelStroke.Parent = panel
+	-- Contour épais à la couleur de la rareté (couleur réglée à chaque capture)
+	local panelStroke = Theme.outline(panel, nil, 4)
 	local panelScale = Instance.new("UIScale")
 	panelScale.Parent = panel
 	local padding = Instance.new("UIPadding")
@@ -107,22 +108,22 @@ function CaptureGui.mount(playerGui: PlayerGui)
 	padding.PaddingBottom = UDim.new(0, 10)
 	padding.Parent = panel
 
-	local nameLabel = label(panel, "MonsterName", Enum.Font.GothamBlack)
+	local nameLabel = label(panel, "MonsterName", Theme.FONT_TITLE)
 	nameLabel.Size = UDim2.new(0.65, 0, 0, 24)
 	nameLabel.TextXAlignment = Enum.TextXAlignment.Left
 
-	local rarityLabel = label(panel, "Rarity", Enum.Font.GothamBold)
+	local rarityLabel = label(panel, "Rarity", Theme.FONT_BOLD)
 	rarityLabel.Position = UDim2.fromOffset(0, 24)
 	rarityLabel.Size = UDim2.new(0.65, 0, 0, 16)
 	rarityLabel.TextXAlignment = Enum.TextXAlignment.Left
 
-	local timerLabel = label(panel, "Timer", Enum.Font.GothamBold)
+	local timerLabel = label(panel, "Timer", Theme.FONT_TITLE)
 	timerLabel.AnchorPoint = Vector2.new(1, 0)
 	timerLabel.Position = UDim2.fromScale(1, 0)
 	timerLabel.Size = UDim2.new(0.35, 0, 0, 22)
 	timerLabel.TextXAlignment = Enum.TextXAlignment.Right
 
-	local streakLabel = label(panel, "Streak", Enum.Font.GothamBold)
+	local streakLabel = label(panel, "Streak", Theme.FONT_BOLD)
 	streakLabel.AnchorPoint = Vector2.new(1, 0)
 	streakLabel.Position = UDim2.new(1, 0, 0, 24)
 	streakLabel.Size = UDim2.new(0.35, 0, 0, 16)
@@ -134,32 +135,51 @@ function CaptureGui.mount(playerGui: PlayerGui)
 	gauge.Name = "Gauge"
 	gauge.Position = UDim2.fromOffset(0, 48)
 	gauge.Size = UDim2.new(1, 0, 0, 22)
-	gauge.BackgroundColor3 = Color3.fromRGB(40, 44, 60)
+	gauge.BackgroundColor3 = Theme.COLORS.PANEL_DARK
 	gauge.Parent = panel
-	corner(gauge, UDim.new(1, 0))
+	corner(gauge, UDim.new(0, 2))
+	Theme.outline(gauge)
 	local gaugeScale = Instance.new("UIScale")
 	gaugeScale.Parent = gauge
 	local gaugeFill = Instance.new("Frame")
 	gaugeFill.Name = "Fill"
 	gaugeFill.Size = UDim2.fromScale(0.3, 1)
 	gaugeFill.BackgroundColor3 = COLOR_GAUGE
+	gaugeFill.BorderSizePixel = 0
 	gaugeFill.Parent = gauge
-	corner(gaugeFill, UDim.new(1, 0))
+	-- Relief dur : reflet en haut, ombre en bas
 	local gradient = Instance.new("UIGradient")
-	gradient.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(200, 200, 200))
+	gradient.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
+		ColorSequenceKeypoint.new(0.25, Color3.new(1, 1, 1)),
+		ColorSequenceKeypoint.new(0.251, Color3.fromRGB(215, 215, 215)),
+		ColorSequenceKeypoint.new(0.75, Color3.fromRGB(215, 215, 215)),
+		ColorSequenceKeypoint.new(0.751, Color3.fromRGB(150, 150, 150)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(150, 150, 150)),
+	})
 	gradient.Rotation = 90
 	gradient.Parent = gaugeFill
-	local pausedLabel = label(gauge, "Paused", Enum.Font.GothamBlack)
+	-- Graduations : jauge découpée en blocs (style voxel)
+	for i = 1, 9 do
+		local tick = Instance.new("Frame")
+		tick.BackgroundColor3 = Theme.COLORS.OUTLINE
+		tick.BackgroundTransparency = 0.35
+		tick.BorderSizePixel = 0
+		tick.AnchorPoint = Vector2.new(0.5, 0)
+		tick.Position = UDim2.fromScale(i / 10, 0)
+		tick.Size = UDim2.new(0, 2, 1, 0)
+		tick.Parent = gauge
+	end
+	local pausedLabel = label(gauge, "Paused", Theme.FONT_TITLE)
 	pausedLabel.Size = UDim2.fromScale(1, 1)
 	pausedLabel.Text = "⏸ EN PAUSE"
-	pausedLabel.TextStrokeTransparency = 0.3
 	pausedLabel.ZIndex = 2
 	pausedLabel.Visible = false
 
-	local hintLabel = label(panel, "Hint", Enum.Font.GothamMedium)
+	local hintLabel = label(panel, "Hint", Theme.FONT_BOLD)
 	hintLabel.Position = UDim2.fromOffset(0, 80)
 	hintLabel.Size = UDim2.new(1, 0, 0, 20)
-	hintLabel.TextColor3 = Color3.fromRGB(220, 225, 235)
+	hintLabel.TextColor3 = Theme.COLORS.MUTED
 
 	-- Bouton tactile (mobile / tablette, phase Reel)
 	local touchButton = Instance.new("TextButton")
@@ -169,42 +189,47 @@ function CaptureGui.mount(playerGui: PlayerGui)
 	touchButton.Size = UDim2.fromOffset(110, 110)
 	touchButton.BackgroundColor3 = COLOR_GAUGE
 	touchButton.Text = "TIRER"
-	touchButton.Font = Enum.Font.GothamBlack
+	touchButton.Font = Theme.FONT_TITLE
 	touchButton.TextScaled = true
 	touchButton.TextColor3 = Color3.new(1, 1, 1)
 	touchButton.Visible = false
 	touchButton.Parent = gui
-	corner(touchButton, UDim.new(1, 0))
+	corner(touchButton, UDim.new(0, Theme.CORNER + 2))
+	Theme.outline(touchButton, nil, 4)
+	Theme.textOutline(touchButton)
+	Theme.pressEffect(touchButton)
 	local buttonPadding = Instance.new("UIPadding")
 	buttonPadding.PaddingLeft = UDim.new(0, 18)
 	buttonPadding.PaddingRight = UDim.new(0, 18)
 	buttonPadding.Parent = touchButton
 
 	-- QTE : en-tête, bulle et cercle de temps
-	local qteHeader = label(gui, "QteHeader", Enum.Font.GothamBlack)
+	local qteHeader = label(gui, "QteHeader", Theme.FONT_TITLE)
 	qteHeader.AnchorPoint = Vector2.new(0.5, 0)
 	qteHeader.Position = UDim2.fromScale(0.5, 0.12)
 	qteHeader.Size = UDim2.new(0.5, 0, 0, 40)
 	qteHeader.TextColor3 = COLOR_QTE
-	qteHeader.TextStrokeTransparency = 0.2
 	qteHeader.Visible = false
 
 	local bubble = Instance.new("TextButton")
 	bubble.Name = "QteBubble"
 	bubble.AnchorPoint = Vector2.new(0.5, 0.5)
 	bubble.Size = UDim2.fromOffset(BUBBLE_SIZE, BUBBLE_SIZE)
-	bubble.BackgroundColor3 = Color3.fromRGB(30, 32, 45)
-	bubble.Font = Enum.Font.GothamBlack
+	bubble.BackgroundColor3 = Theme.COLORS.BG
+	bubble.Font = Theme.FONT_TITLE
 	bubble.TextScaled = true
 	bubble.TextColor3 = Color3.new(1, 1, 1)
 	bubble.AutoButtonColor = false
 	bubble.Visible = false
 	bubble.Parent = gui
-	corner(bubble, UDim.new(1, 0))
+	-- Bulle carrée (voxel) ; le contour prend la couleur du QTE
+	corner(bubble, UDim.new(0, Theme.CORNER + 2))
+	Theme.textOutline(bubble)
 	local bubbleStroke = Instance.new("UIStroke")
 	bubbleStroke.Color = COLOR_QTE
-	bubbleStroke.Thickness = 4
+	bubbleStroke.Thickness = 5
 	bubbleStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	bubbleStroke.LineJoinMode = Enum.LineJoinMode.Miter
 	bubbleStroke.Parent = bubble
 	local bubbleScale = Instance.new("UIScale")
 	bubbleScale.Parent = bubble
@@ -213,39 +238,41 @@ function CaptureGui.mount(playerGui: PlayerGui)
 	bubblePadding.PaddingBottom = UDim.new(0, 20)
 	bubblePadding.Parent = bubble
 
-	-- Cercle qui se referme autour de la bulle : quand il touche la bulle, c'est trop tard.
+	-- Cadre qui se referme autour de la bulle : quand il touche la bulle, c'est trop tard.
 	local ring = Instance.new("Frame")
 	ring.Name = "Ring"
 	ring.AnchorPoint = Vector2.new(0.5, 0.5)
 	ring.BackgroundTransparency = 1
 	ring.Visible = false
 	ring.Parent = gui
-	corner(ring, UDim.new(1, 0))
+	corner(ring, UDim.new(0, Theme.CORNER))
 	local ringStroke = Instance.new("UIStroke")
 	ringStroke.Color = COLOR_QTE
-	ringStroke.Thickness = 3
+	ringStroke.Thickness = 4
+	ringStroke.LineJoinMode = Enum.LineJoinMode.Miter
 	ringStroke.Parent = ring
 
 	-- Bandeau de résultat
-	local banner = label(gui, "ResultBanner", Enum.Font.GothamBlack)
+	local banner = label(gui, "ResultBanner", Theme.FONT_TITLE)
 	banner.AnchorPoint = Vector2.new(0.5, 0.5)
 	banner.Position = UDim2.fromScale(0.5, 0.32)
 	banner.Size = UDim2.new(0.6, 0, 0, 70)
-	banner.TextStrokeTransparency = 0.2
 	banner.Visible = false
 	local bannerScale = Instance.new("UIScale")
 	bannerScale.Parent = banner
 
 	-- Bulle de tutoriel (première capture / premier QTE de la session)
-	local tutorial = label(gui, "Tutorial", Enum.Font.GothamBold)
+	local tutorial = label(gui, "Tutorial", Theme.FONT_BOLD)
 	tutorial.AnchorPoint = Vector2.new(0.5, 1)
 	tutorial.Position = UDim2.new(0.5, 0, 1, -210)
 	tutorial.Size = UDim2.new(0.5, 0, 0, 56)
 	tutorial.BackgroundColor3 = Color3.fromRGB(255, 245, 210)
 	tutorial.BackgroundTransparency = 0.05
 	tutorial.TextColor3 = Color3.fromRGB(40, 35, 20)
+	tutorial.TextStrokeTransparency = 1 -- texte sombre sur fond clair
 	tutorial.Visible = false
-	corner(tutorial, UDim.new(0, 12))
+	corner(tutorial, UDim.new(0, Theme.CORNER))
+	Theme.outline(tutorial)
 	local tutorialPadding = Instance.new("UIPadding")
 	tutorialPadding.PaddingLeft = UDim.new(0, 12)
 	tutorialPadding.PaddingRight = UDim.new(0, 12)
@@ -373,7 +400,7 @@ function CaptureGui.flash(text: string, color: Color3)
 	end
 	local l = flashLabel
 	if l == nil then
-		l = label(e.gui, "Flash", Enum.Font.GothamBlack)
+		l = label(e.gui, "Flash", Theme.FONT_TITLE)
 		assert(l, "Flash label")
 		l.AnchorPoint = Vector2.new(0.5, 0.5)
 		l.Position = UDim2.fromScale(0.5, 0.22)
@@ -439,7 +466,7 @@ function CaptureGui.showPrompt(
 
 	e.bubble.Position = UDim2.fromScale(x, y)
 	e.bubble.Text = keyText
-	e.bubble.BackgroundColor3 = Color3.fromRGB(30, 32, 45)
+	e.bubble.BackgroundColor3 = Theme.COLORS.BG
 	e.bubble.Active = isTouch -- en tactile, on touche la bulle ; au clavier / manette, on presse la touche
 	e.bubble.Visible = true
 	e.bubbleScale.Scale = 0.4

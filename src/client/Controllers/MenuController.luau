@@ -9,12 +9,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local BestiaryPanel = require(script.Parent.Parent.UI.BestiaryPanel)
 local Constants = require(ReplicatedStorage.Shared.Constants)
+local EconomyConfig = require(ReplicatedStorage.Shared.Config.EconomyConfig)
 local GrappleConfig = require(ReplicatedStorage.Shared.Config.GrappleConfig)
 local GrapplesPanel = require(script.Parent.Parent.UI.GrapplesPanel)
 local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
 local RarityConfig = require(ReplicatedStorage.Shared.Config.RarityConfig)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local SoundPlayer = require(script.Parent.Parent.Effects.SoundPlayer)
+local Theme = require(script.Parent.Parent.UI.Theme)
 local Window = require(script.Parent.Parent.UI.Window)
 local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 
@@ -84,17 +86,18 @@ local function rebuildBar()
 	for index, entry in entries do
 		local button = Instance.new("TextButton")
 		button.LayoutOrder = index
-		button.Size = UDim2.fromOffset(118, 44)
-		button.BackgroundColor3 = Color3.fromRGB(28, 30, 46)
-		button.BackgroundTransparency = 0.1
-		button.Font = Enum.Font.GothamBold
-		button.TextSize = 15
-		button.TextColor3 = Color3.new(1, 1, 1)
+		button.Size = UDim2.fromOffset(128, 46)
+		button.BackgroundColor3 = Theme.COLORS.PANEL
+		button.Font = Theme.FONT_BOLD
+		button.TextSize = 17
+		button.TextColor3 = Theme.COLORS.TEXT
 		button.Text = entry.label
 		button.Parent = frame
-		local corner = Instance.new("UICorner")
-		corner.CornerRadius = UDim.new(0, 10)
-		corner.Parent = button
+		Theme.corner(button)
+		Theme.outline(button)
+		Theme.bevel(button)
+		Theme.textOutline(button, 0.3)
+		Theme.pressEffect(button)
 		button.Activated:Connect(function()
 			SoundPlayer.play("UiClick")
 			if Window.isOpen(entry.id) then
@@ -168,6 +171,10 @@ local function onProgressEvent(kind: unknown, a: unknown, b: unknown)
 		local zone = ZoneConfig.get(a)
 		Window.toast(`🔓 {if zone then zone.displayName else a} est débloqué !`, Color3.fromRGB(170, 120, 255), 5)
 		SoundPlayer.play("GachaReveal")
+	elseif kind == "SecretFound" and typeof(a) == "string" and typeof(b) == "number" then
+		local reward = if b > 0 then ` (+{b} {EconomyConfig.CURRENCY_ICON})` else ""
+		Window.toast(`🔍 Zone secrète découverte : {a} !{reward}`, Color3.fromRGB(140, 255, 200), 5)
+		SoundPlayer.play("GachaReveal")
 	elseif kind == "Notice" and typeof(a) == "string" then
 		Window.toast(a, Color3.fromRGB(240, 200, 120))
 	end
@@ -183,13 +190,13 @@ function MenuController.init()
 	-- au centre, endurance) et le coin bas-gauche (joystick tactile).
 	frame.AnchorPoint = Vector2.new(0, 0.5)
 	frame.Position = UDim2.new(0, 16, 0.5, 0)
-	frame.Size = UDim2.fromOffset(118, 0)
+	frame.Size = UDim2.fromOffset(128, 0)
 	frame.AutomaticSize = Enum.AutomaticSize.Y -- s'allonge avec le nombre de menus
 	frame.BackgroundTransparency = 1
 	frame.Parent = screen
 	local layout = Instance.new("UIListLayout")
 	layout.FillDirection = Enum.FillDirection.Vertical
-	layout.Padding = UDim.new(0, 8)
+	layout.Padding = UDim.new(0, 10)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = frame
 	bar = frame

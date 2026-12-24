@@ -120,9 +120,10 @@ Nom de l'expérience / place Roblox actuelle : **Hook Hunters** (placeId 1247727
 ### Choix de conception de l'étape 4 (monstres)
 - **6 monstres originaux** dans la Forêt enchantée (un par rareté, Commun à Mythique ; le Secret viendra plus tard) :
   Mousselin, Glandouille, Lucioline, Champignard, Cerfeuillu, Sylvaure. Tout est dans `MonsterConfig`.
+  *Remplacés le 21/12/2026 par la faune voxel (voir « Faune voxel de la Forêt enchantée ») ; seul Glandouille reste.*
 - **Modèles** (`World/MonsterBuilder`) : un `Root` invisible (hitbox plus grande que le corps pour faciliter la visée,
   `PrimaryPart`, ancré, déplacé par le serveur) + des parts reliées par des `Motor6D` (attribut `Role`).
-  - **Modèles Blender (prioritaires)** : générés par `tools/blender/generate_monsters.py` (lisses et détaillés, **pas de low-poly** : choix du porteur du projet ; environ 2 000 triangles max par morceau ; un objet par
+  - **Modèles Blender (prioritaires)** : générés par `tools/blender/generate_monsters.py` (lisses et détaillés ; environ 2 000 triangles max par morceau ; un objet par
     morceau, marqueurs `MarkerOrigin/Front/Up` pour retrouver repère et échelle après import). Le script écrit aussi
     `World/MonsterModelStyle.luau` (couleur, matériau, rôle d'animation par morceau : ne pas éditer à la main).
   - **Repli** : tant que `ServerStorage.MonsterModels.<Id>` n'existe pas, le modèle en Parts de `MonsterConfig` est utilisé.
@@ -245,13 +246,101 @@ Nom de l'expérience / place Roblox actuelle : **Hook Hunters** (placeId 1247727
   (`UIScale`, entre 70 % et 100 %) ; colonne de menus à hauteur automatique, hors du bas de l'écran (barre d'objets, joystick).
 - **Écran de chargement** (`UI/LoadingScreen`) jusqu'à l'attribut `DataLoaded` (20 s maximum).
 - **Menu « 🧪 Test » (Studio uniquement)** : `DebugCheatsService` + `DebugController` : +1 000 pièces, +1 000 Étoiles,
-  +10 captures, débloquer les zones, tirage gratuit disponible. Ignoré hors de Studio. Attention : avec l'accès aux API,
+  +10 captures, débloquer les zones, tirage gratuit disponible, **faire apparaître le monstre de son choix** (devant
+  le joueur s'il est dans la zone du monstre, sinon au bord de cette zone ; `MonsterService.debugSpawn`). Ignoré hors de Studio. Attention : avec l'accès aux API,
   Studio utilise le vrai DataStore de l'expérience (les bonus sont sauvegardés).
 - **Monstres et décor** : `MonsterService` relève les obstacles du décor (troncs, rochers, cactus, dunes) en cercles au sol ;
   les monstres les contournent (déviation de ±40° à ±120°), n'apparaissent pas et ne se téléportent pas dedans.
 - **Styles Premium rares** (Or royal, Nébuleuse) : traînée lumineuse derrière le projectile (`trail`), purement visuelle.
+- **Refonte visuelle « voxel / arcade »** (choix du porteur du projet le 19/12/2026, à tester) : `UI/Theme` centralise
+  couleurs, polices (`Arcade` = pixel pour titres / nombres / bandeaux, `BuilderSans` grasse pour le texte et les boutons)
+  et aides (`outline`, `bevel` = reflet + rebord en enfants, `paintBlock` = relief par dégradé pour les Frames à liste,
+  `pressEffect`, `shadowFor`). Appliquée à `Window` (fenêtres, cartes à bandeau de rareté, boutons, notifications), barre
+  de menus, pièces, endurance et jauge de capture graduées, QTE carrés, écran de chargement, noms des monstres.
+  `bevel` est incompatible avec un `UIPadding` sur le même objet (les bandes seraient décalées). Le panneau Studio
+  « ⚙ Réglages » garde l'ancien style. Toute nouvelle interface prend ses couleurs et polices dans `Theme`.
 - Reste à faire (étape 10) : importer les sons et renseigner leurs ids (`SoundConfig`), musique, animations du joueur,
   retours visuels après tests dans Studio.
+
+### Modèles 3D des grappins (19/12/2026, d'après la planche « grappins par zone » du porteur du projet) — à tester
+- 3 modèles **arrondis low-poly** (style de la planche, différent du voxel des monstres) : Désert → `Amber`, Forêt → `Vine`,
+  Industriel → `Ember`. Les 4 autres reprennent un de ces modèles recoloré (`World/GrappleModelVariants`, à la main,
+  vérifié au démarrage) : `Starter` et `Frost` = désert (acier, glace), `Astral` = industriel (violet), `Destiny` = forêt (or).
+- Source : `tools/blender/build_grapples.py` (re-exécutable ; rendus, `.blend`, FBX + `grapples.json` dans `assets/grapples/`) :
+  `& "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" --background --factory-startup --python tools\blender\build_grapples.py -- assets\grapples render export save`
+- Un objet par couleur (un matériau par MeshPart), griffes séparées avec origine sur la charnière. Uploadés par Open Cloud sur
+  le compte du porteur (assets Model 135366892088772 / 114553390645097 / 98889755546134) ; ids de mesh dans
+  `assets/grapples/mesh_ids.json`. `tools/blender/make_grapple_model_data.py` génère `World/GrappleModelData.luau`
+  (ne pas éditer ; l'importeur de Studio tourne le FBX de 180° : (x, y, z) -> (-x, y, -z)).
+- `World/GrappleModelBuilder` : `AssetService:CreateMeshPartAsync` (en cache, préchargé au démarrage, quelques secondes),
+  pièces soudées à une poignée invisible, griffes en `Motor6D` (attribut `ClawSide`). `GrappleService` reconstruit l'outil
+  quand `EquippedGrapple` change. Mesh indisponible -> outil par défaut (poignée + boule).
+- Animation client (`Effects/GrappleToolAnimator`, tous les joueurs jusqu'à 120 studs) : respiration des griffes au repos,
+  ouverture au tir, fermeture à l'accroche / au raté, pulsation des pièces Neon.
+- Contour noir des rendus Blender non exporté vers Roblox.
+
+### La Forêt enchantée devient une île flottante (19/12/2026, d'après une image du porteur du projet) — à tester
+- `World/IslandBuilder` (style de décor `Island`, voxel, ~1 350 parts) : colonnes d'herbe / terre / pierre en cône renversé,
+  arbre géant (tronc tordu, racines, porte, branches, feuillages turquoise et violets au dessous lumineux, lanternes
+  suspendues), arches en ruine (dont une lumineuse), piliers, petits arbres, autels-lanternes, champignons lumineux,
+  chemin de dalles, **pont de pierre** vers le camp, trois îlots et deux nappes de brume verte dans le vide.
+- Zone recentrée en `(0, 0.2, -115)`, 130 × 120 (plus de vide autour). **Vide** : le sol de base est découpé en trois
+  dalles dans `default.project.json` (`Baseplate`, `BaseplateWest`, `BaseplateEast`) ; `ZoneConfig.VOID` doit rester
+  identique. `Workspace.FallenPartsDestroyHeight = -300` (−80 avant le 20/12/2026) : tomber dans le vide fait réapparaître au camp.
+- Les anciens arbres et champignons ronds de la forêt sont retirés de `ZoneBuilder` ; les 6 monstres restent (à refaire en voxel).
+
+### Zone industrielle : la Fonderie abandonnée (`RustFoundry`, branche `feature/industrial-zone`) — **retirée pour l'instant** (19/12/2026, nouvelle map) : zone, portail, chemin et 7 monstres supprimés de la config, ainsi que les aides voxel de `MonsterConfig` devenues inutilisées (`vox`, `voxPair`, `voxelModel`… : à récupérer dans l'historique Git, commit 94945c0). Restent dans le repo : `VoxelModels/Lycanforge.luau`, le décor `Industrial` de `ZoneBuilder`, `wolf-golem/`. La section ci-dessous décrit l'état avant retrait.
+- Validée sur proposition le 19/12/2026. Ouest de la forêt, centre `(-175, 0.2, -100)`, 130 × 120 ; déblocage
+  2 000 pièces + 60 captures ; collection 6 000 pièces ; portail du camp à -60° (ouverture de palissade et chemin).
+- Décor `Industrial` (`ZoneBuilder`, voxel) : machines, cheminées (fumée une sur deux), lampadaires, grilles lumineuses,
+  caisses, voie ferrée ; `Machine` / `Chimney` / `Crate` sont des obstacles pour les monstres.
+- **7 monstres voxel en Parts** (premiers du nouveau style) : Boulonnet (Commun), Rouillard (Peu commun), Vapoteur (Rare),
+  Engrenox (Épique), Cheminor (Légendaire), Fulgurouage (Mythique), **Lycanforge (Secret, 0,5 %, compte pour la collection)**.
+- **Lycanforge** = golem-loup de `wolf-golem/wolf_golem.blend` (165 blocs, ~6 studs), exporté par
+  `tools/blender/export_voxel_model.py` vers `src/shared/Config/VoxelModels/Lycanforge.luau` (généré, ne pas éditer) ;
+  converti par `voxelModel()` dans `MonsterConfig` (tête, pattes, bras animés). Régénérer (racine du repo) :
+  `& "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" --background --factory-startup wolf-golem\wolf_golem.blend --python tools\blender\export_voxel_model.py -- src\shared\Config\VoxelModels\Lycanforge.luau Lycanforge WolfGolem 1.2`
+  (le `.blend` lui-même se reconstruit avec `wolf-golem/build_wolf_golem.py`, qui fait aussi les rendus).
+- **Articulations** : `PartDef.pivot` (attribut `Pivot` du Motor6D) = point autour duquel tourne la part pour son rôle ;
+  indispensable en voxel (tous les blocs d'une patte tournent autour de la hanche). Sans pivot : centre de la part.
+- Aperçu `Workspace.WolfGolem_Preview` (posé dans Studio pendant les essais, hors repo) : supprimé de la place le 19/12/2026.
+
+### Faune voxel de la Forêt enchantée (21/12/2026, d'après les planches du porteur du projet) — à tester
+- **Remplace** Mousselin, Lucioline, Champignard, Cerfeuillu et Sylvaure (retirés de `MonsterConfig`, récupérables dans
+  l'historique Git). Glandouille (Peu commun, ancien style) reste en attendant un modèle voxel.
+- Monstres (zone : poids, comportement, style d'animation) : **Falotin** (Commun, 40, `Wander`, `Hop`, ~4 studs),
+  **Rune-Owl** (Rare, 13, `Flee`, `Fly`, ~4,5), **Brier-Boar** (Épique, 7, `Flee`, `Gallop`, ~5,6 × 8),
+  **Elderwood-Stag** (Légendaire, 4, `Blink`, `Gallop`, ~10), **Grimopaille** (Mythique, 1, `Blink`, `Twitch`, ~6,7),
+  **Primordial-Wyrm** (**Secret**, 0,1, `Blink`, `Fly`, ~13 de haut, 18 d'envergure).
+  Noms anglais choisis par le porteur ; « Grimopaille » remplace le nom d'origine (personnages d'une autre franchise).
+- Nouvelle map : Clairière = Falotin (6) ; Ruines = Glandouille + Rune-Owl (5) ; Bois sombre = Brier-Boar + Elderwood-Stag (4) ;
+  Arbre-mère = Grimopaille + Primordial-Wyrm (2 ; le Wyrm y a 9,1 %). Un joueur qui avait déjà reçu la
+  récompense de collection de la forêt ne la reçoit pas une seconde fois (`claimedCollections`).
+- **Sources Blender** : `tools/blender/build_<monstre>.py` (`rune_owl`, `brier_boar`, `elderwood_stag`, `grimopaille`,
+  `primordial_wyrm`, `falotin`), boîte à outils commune `tools/blender/voxel_kit.py` (blocs, groupes = articulations, pixel
+  textures, effets dans une collection `_FX` jamais exportée, 4 animations d'aperçu Move / Idle / Hook / Attack de 48 images ;
+  **image 1 = pose de repos exportée**). Sorties dans `assets/monsters/<monstre>/` (`.blend`, rendus, `anim_sheet.png`).
+  Lancer (racine) : `& "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" --background --factory-startup --python tools\blender\build_rune_owl.py -- --out assets\monsters\rune_owl`
+  (`--norender`, `--noanim` pour aller vite ; Falotin : `--anim` pour la planche).
+- **Export** : `blender ... <monstre>.blend --python tools\blender\export_voxel_model.py -- src\shared\Config\VoxelModels\<Id>.luau <Id> <Collection> <échelle>`
+  puis `stylua src`. Échelles : Falotin 1.8, RuneOwl 1.8, BrierBoar 2.2, ElderwoodStag 1.7, Grimopaille 1.9, PrimordialWyrm 2.4.
+  Chaque bloc porte `surface` (Neon si le matériau émet, Metal, Plastic) et `pivot` (origine de son groupe Blender).
+  Couleur = couleur de base du matériau (la table HEX de l'exporteur ne sert plus qu'à Lycanforge : elle forçait les yeux en
+  rouge, y compris ceux de Falotin avant le 21/12/2026).
+- `MonsterConfig.voxelModel(blocs, rootHeight, rig)` : `rig.roles` (groupe Blender -> rôle), `rig.chain` (rang des segments
+  de queue), `rig.lights` (blocs qui portent une PointLight), `rig.pivotFrom` (groupe qui tourne avec un autre, ex. yeux du hibou).
+- **Animations en jeu** (`MonsterVisualsController`, Motor6D en local) : rôles `headTurn` (tête de hibou par saccades),
+  `wingFoldL/R`, `legFL/FR/BL/BR`, `armL/R`, `tail` (queue articulée : un segment suit les précédents ; attribut `Chain`),
+  `circle` (lucioles, chat fantôme), `pageL/R` (grimoire en orbite) ; styles `Gallop`, `Fly`, `Twitch`. Trois états :
+  marche, **accroché** (`IsHooked` : se penche en arrière, tremble, ailes frénétiques, pattes plantées, queue enroulée, bras qui
+  griffent, grimoire affolé) et **réaction** 1,2 s après une fuite du mini-jeu ou une téléportation (tête levée, ailes / bras
+  déployés, patte qui frappe, coup de queue, lumières ×4, charge en `Gallop`). Les effets de particules des planches
+  (spores, pétales, ondes) ne sont pas reproduits en jeu (simple éclat de la couleur de rareté).
+- Vérifié dans Studio (21/12/2026, MCP, en Play) : chances par île affichées, aucun monstre manquant, aucune erreur ;
+  Grimopaille et Wyrm 100 % des Motor6D animés ; Brier-Boar et Elderwood-Stag visibles et animés, pose d'accroche simulée
+  (attribut posé par le serveur). Non vérifié : Rune-Owl à l'écran, une vraie capture au grappin, la réaction après fuite.
+- Ancien pipeline Falotin (source : `build_falotin.py`, utilise maintenant `voxel_kit` pour ses animations ; anciens rôles
+  `swing` / `blink` inchangés).
 
 ### Lobby de spawn : le camp des chasseurs (hors feuille de route, demandé le 19/12/2026)
 - Choix du porteur du projet : style **camp de chasseurs** ; portails vers les zones, autel d'invocation, tableau des
@@ -270,6 +359,45 @@ Nom de l'expérience / place Roblox actuelle : **Hook Hunters** (placeId 1247727
 - **Tableau des meilleurs du serveur** (`SurfaceGui`) : captures totales et meilleure série, top 5, mis à jour toutes
   les 10 s (noms affichés = `DisplayName`, aucun texte libre).
 
+### Nouvelle map : chantier « Map » (résumé — journal complet dans [`docs/map-log.md`](docs/map-log.md))
+**Lire `docs/map-log.md` avant tout travail sur la map** (coordonnées, hauteurs, versions de place, contenu de chaque
+quartier, ce qui est en réserve) et le compléter à chaque étape (skill `map-building`). Ce résumé ne garde que l'essentiel.
+- **Décisions** : style **voxel** ; construction guidée dans Studio (souvent via le MCP) ; seuls les **décors** sont
+  construits (aucun système de combat, de boss, de boutique ou de mission pendant ce chantier) ; Fonderie retirée ;
+  monstres de la Forêt et du Désert à remplacer par de nouveaux (noms originaux).
+- **La map vit dans le fichier de place** (pas dans Rojo) : sauvegarder souvent ; copies de secours en `.rbxm` dans
+  `assets/map-backups/` (non mappé par Rojo), jamais gardées dans la place (`MapBackups_v123.rbxm` contient les
+  anciennes copies `ServerStorage.MapBackups.*`). Une copie garde ses tags dans l'attribut `_BackupTags`, sans vrais tags.
+- **Bascule** (`World/MapMode`) : si `Workspace.Map` existe au démarrage, l'ancien camp et les anciennes zones ne sont pas
+  construits, seuls les `SpawnLocation` de `Workspace.Map` restent actifs, les dalles `Baseplate*` sont supprimées
+  (vide), et la zone sûre = `LobbyConfig.HUB_AREA`.
+- **État** (21/12/2026, version de place 167 ; gabarits contrôlés et corrigés : comptoirs, porte du Bestiaire, marches) : hub = île flottante refaite en **quartiers** autour de la place
+  centrale (0, 60) (cristal, spawn en (0, 9.15, 110)) : portails (NO), village (NE), arène des boss (O), rue marchande
+  des boutiques (E), administratif (terrasse SE), jardins + Bestiaire (terrasse SO) ; îlot du champ de bataille au nord ;
+  belvédère sur l'îlot est (départ du pont de la Dimension) ; relief en **Smooth Terrain** (vallons, grandes collines,
+  montagnes du bord, colline du sud à gorge et belvédère ; végétation `HillVegetation`), île réduite à X ±300 (promontoires vers les ponts est / ouest), 8 îlots flottants, points d'accroche décoratifs
+  (tag `GrappleAnchor`, lu par aucun code) ; réserve dans `ServerStorage.HubChantier`. 6 îles des mondes
+  (~750 × 750) reliées au hub par des ponts ; **Forêt enchantée** = 4 îles en boucle (Clairière, Ruines, Bois sombre,
+  Arbre-mère avec sous-sol secret). Le porteur autorise à réduire l'île du hub si un quartier reste vide.
+- **Code lié à la nouvelle map** : `ZoneConfig.world` + `World/WorldAreas` (îles d'un monde, rayon marchable mesuré ;
+  monstres par île) ; `LobbyService` : invites « Voyager » / « Retour au hub » (tags `PortalMembrane`,
+  `WorldReturnPortal`, `WorldEntry`), invites `LobbyAction` = `Soon` (« bientôt ») et `Bestiary`, panneaux
+  `LeaderboardPanel` (attribut `Stat`), **sauvetage dans le vide** (sous Y −45 : entrée du dernier monde ou spawn ;
+  `FallenPartsDestroyHeight` = −300) ; `SecretService` (volumes tagués `SecretZone`, `ZoneConfig.world.secrets`) ;
+  `HubDecorController` (décor animé local : `DecorSpin`, `SummonCircle`, `GrappleDisplay`, `EquippedGrappleShowcase`,
+  `DecorPiston`, `UpgradeSparkPoint`, `MarqueeLights`, `StylePreview`, `DecorPulseLight`, `ConfettiZone`, `WavingNpc`,
+  `FireworkLauncher`, `PortalGlowTile`). Repères pour les systèmes futurs : `LaneBase`, `LaneDefenseLine`, `LaneSlot`,
+  `LaneEnemySpawn`, `PortalPad`, `ShopCounter` (+ `ShopId`, `Wing`), `BossSpawnPoint`, `SecretMonsterSpawn`.
+- **Règles de construction** (détail dans la skill `map-building`) :
+  - repères : nord = −Z (regard à l'apparition) ;
+  - **avatar de référence = R15 standard à l'échelle max** (3.82 × 6.34, HipHeight 2.77), jamais celui du porteur ;
+    hauteur libre ≥ 7.5 sur tout passage (jamais < 6.8), largeur ≥ 5 ; tests à pied avec cet avatar
+    (`HumanoidDescription` + parties du corps par défaut, `LoadCharacter` plutôt que téléporter) ;
+  - marches franchissables : 0.6 de haut au plus, 1.5 de profondeur ;
+  - jamais moins de **0,05 stud** entre deux faces parallèles qui se recouvrent ; jamais de poutre au milieu d'une fenêtre ;
+    un parvis ne déborde pas sur une avenue au même niveau ;
+  - `StreamingEnabled` actif ; budgets indicatifs : grand bâtiment ~400 parts, portail ≤ 150, monde ≤ 7 000.
+
 ### Import des modèles Blender dans Studio (porteur du projet)
 1. Régénérer si besoin (racine du repo) :
    `& "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" --background --factory-startup --python tools\blender\generate_monsters.py -- assets\monsters src\server\World\MonsterModelStyle.luau`
@@ -284,7 +412,9 @@ Assets autorisés uniquement : créés par nous et publiés par le compte du por
 dans le Creator Store de Roblox. Pipeline prévu :
 - **Animations de monstres** : procédurales en code (pas d'upload nécessaire).
 - **Animations du joueur** : KeyframeSequence générée, puis publiée par le porteur du projet via l'Animation Editor.
-- **Modèles 3D** : lisses et détaillés (pas de low-poly), générés par script (Blender en Python) ou assemblés en Parts, exportés en `.rbxm` / `.fbx`.
+- **Modèles 3D** : **style voxel** (blocs), choisi par le porteur du projet le 19/12/2026 après comparaison entre les
+  modèles lisses (`tools/blender/`) et le voxel (`wolf-golem/`). Construits en Parts (couleurs nettes, aucun mesh à
+  publier) ; les 6 monstres lisses de la forêt sont à refaire en voxel. Générés par script (Blender en Python) ou assemblés en Parts, exportés en `.rbxm` / `.fbx`.
 - **Effets sonores** : synthétisés par script, puis importés via l'Asset Manager. Musique : Creator Store (licence Roblox).
 - **Images d'interface** : SVG -> PNG générés, importés en Decal / Image.
 
@@ -354,6 +484,7 @@ dev_roblox/
 ├── .vscode/                # Réglages + extensions recommandées (versionnés)
 ├── .mcp.json               # Serveur MCP Roblox Studio (pilotage de Studio par Claude Code)
 ├── .claude/skills/         # Skills Claude Code du projet (voir « Skills Claude Code » ci-dessous)
+├── wolf-golem/             # Modèle voxel de Lycanforge : script Blender, .blend, rendus de contrôle
 ├── assets/sounds/          # Effets sonores générés (.wav), à importer dans Roblox
 ├── assets/monsters/
 │   ├── fbx/                # Modèles générés par Blender, à importer dans Studio
@@ -361,15 +492,25 @@ dev_roblox/
 │   └── models/             # .rbxm sauvés depuis Studio -> ServerStorage.MonsterModels (Rojo)
 ├── tools/
 │   ├── generate_sounds.py  # Synthèse des effets sonores : py tools/generate_sounds.py assets/sounds
-│   └── blender/generate_monsters.py # Modèles lisses des monstres (Blender en ligne de commande)
+│   └── blender/
+│       ├── generate_monsters.py   # Modèles lisses des monstres (ancien style, Blender en ligne de commande)
+│       ├── build_falotin.py       # Falotin (monstre voxel) : modèle, rendus, animation Blender
+│       └── export_voxel_model.py  # Modèle voxel .blend -> module Luau de blocs (Config/VoxelModels)
+├── docs/map-log.md        # Journal détaillé du chantier « Map » (sorti de ce fichier)
 ├── tests/run.luau          # Tests de la logique pure (Lune) : probabilités du gacha, pity, tirage pondéré
 └── src/
     ├── server/                         # -> ServerScriptService.Server
     │   ├── init.server.luau            # Crée les remotes, init()/start() des services
     │   ├── World/
     │   │   ├── LobbyBuilder.luau       # Camp des chasseurs (lobby de spawn) et portails de retour
+│   │   ├── MapMode.luau            # Bascule ancienne map (code) / nouvelle map (Workspace.Map faite à la main)
+    │   │   ├── WorldAreas.luau         # Îles d'un monde de la nouvelle map (lues et mesurées dans Workspace.Map)
+    │   │   ├── GrappleModelBuilder.luau # Modèle 3D du grappin équipé dans l'outil (griffes en Motor6D)
+    │   │   ├── GrappleModelData.luau   # GÉNÉRÉ : meshes, couleurs, positions et charnières des grappins
+    │   │   ├── GrappleModelVariants.luau # Grappins sans modèle propre : modèle de base + couleurs
     │   │   ├── MonsterBuilder.luau     # Construit le Model d'un monstre (modèle Blender importé ou Parts)
     │   │   ├── MonsterModelStyle.luau  # GÉNÉRÉ par le script Blender : couleurs / rôles des morceaux
+    │   │   ├── IslandBuilder.luau      # Île flottante voxel de la Forêt enchantée (sol, arbre géant, ruines, pont)
     │   │   └── ZoneBuilder.luau        # Sol et décor généré d'une zone
     │   └── Services/
     │       ├── SprintService.luau      # Endurance + WalkSpeed (autorité)
@@ -385,6 +526,7 @@ dev_roblox/
     │       ├── PurchaseService.luau    # ProcessReceipt idempotent (achats Robux)
     │       ├── PremiumGachaService.luau # Étoiles, styles cosmétiques, bannière Premium, PolicyService
     │       ├── SettingsService.luau    # Options du joueur (validées, sauvegardées)
+    │       ├── SecretService.luau      # Zones secrètes des mondes (découverte, récompense)
     │       ├── CaptureService.luau     # Simulation serveur du mini-jeu de capture (clics + QTE)
     │       ├── DebugTuningService.luau # Réglage de la difficulté en direct (Studio uniquement)
     │       ├── DebugCheatsService.luau # Menu Test : pièces, Étoiles, captures, zones (Studio uniquement)
@@ -404,13 +546,16 @@ dev_roblox/
     │   │   ├── GrappleController.luau  # Visée (clic / toucher / R2), prédiction, tirs des autres
     │   │   ├── CaptureController.luau  # Entrées du mini-jeu (clics, touches QTE), tutoriel, sons
     │   │   ├── DebugController.luau    # Panneau « Réglages » (Studio uniquement)
-    │   │   └── MonsterVisualsController.luau # Animations procédurales, noms, effet de téléportation
+    │   │   ├── MonsterVisualsController.luau # Animations procédurales, noms, effet de téléportation
+    │   │   └── HubDecorController.luau # Décor animé de la map (rotation, cercle d'invocation, stats, vitrine)
     │   ├── Effects/
     │   │   ├── GrappleVisual.luau      # Projectile, corde, impact, surbrillance, attraction
+    │   │   ├── GrappleToolAnimator.luau # Animation locale des grappins en main (griffes, lueur)
     │   │   ├── SoundPlayer.luau        # Lecture des effets sonores de SoundConfig (volumes du joueur)
     │   │   └── QualityManager.luau     # Effets réduits (mobile), noms des monstres
     │   └── UI/
     │       ├── CoinsHud.luau           # Compteur de pièces + gains animés
+    │       ├── Theme.luau              # Style « voxel / arcade » : couleurs, polices, relief, contours, ombres
     │       ├── Window.luau             # Boîte à outils : fenêtre modale, cartes, boutons, notifications
     │       ├── GrapplesPanel.luau      # Fenêtre Grappins (équiper, améliorer)
     │       ├── BestiaryPanel.luau      # Fenêtre Bestiaire (découvertes, chances d'apparition)
@@ -434,7 +579,8 @@ dev_roblox/
         │   ├── SettingsConfig.luau     # Options du joueur : défauts et validation (module pur, testé)
         │   ├── GrappleConfig.luau      # Stats des grappins, portée, recharge, visuel
         │   ├── CaptureConfig.luau      # Difficulté par rareté, touches du QTE, réseau du mini-jeu
-        │   ├── MonsterConfig.luau      # Monstres : rareté, poids, comportement, modèle en Parts
+        │   ├── MonsterConfig.luau      # Monstres : rareté, poids, comportement, modèle en Parts / voxel
+        │   ├── VoxelModels/            # GÉNÉRÉS par export_voxel_model.py (ex. Lycanforge.luau)
         │   ├── ZoneConfig.luau         # Zones : emplacement, taille, monstres max, décor
         │   ├── RarityConfig.luau       # Raretés : noms, couleurs, ordre
         │   └── SoundConfig.luau        # Ids des effets sonores (à remplir après import)
@@ -459,8 +605,18 @@ dev_roblox/
 | `roblox-audit` | Audit sécurité / monétisation / sauvegarde / API avant publication (rapport d'abord) — tiers, MIT |
 | `roblox-gamepasses` | Developer Products, `ProcessReceipt`, `PolicyService` — tiers, MIT |
 | `roblox-mcp` | Installation et usage du MCP Roblox Studio — tiers, MIT |
+| `map-building` | Chantier Map : construire / corriger des décors dans `Workspace.Map` via le MCP (avatar max, gabarits des objets, marches, écart de 0,05, tags, copie `.rbxm`, relevé des superpositions, test à pied, mise à jour de `docs/map-log.md`) |
+| `roblox-building` | Construire / corriger la map via le MCP : z-fighting, interstices, collisions, assets du Store, éclairage — tiers, MIT |
 
 Skills tiers : source et version dans `.claude/skills/THIRD_PARTY.md` ; en cas de conflit, ce fichier prévaut.
+
+**Plugin `roblox-dev`** (Anthropic Directory, communauté, activé le 21/12/2026 sur le compte claude.ai du porteur du projet) :
+skills Luau qui se déclenchent seuls (`roblox-architecture`, `roblox-security`, `roblox-datastores`, `roblox-performance`,
+`roblox-ui`, `roblox-testing`, `luau-strict-typing`, `new-system`, `review`, `setup`) et agent `roblox-reviewer`.
+**Ce fichier et les skills du projet priment toujours** : architecture (un seul Script / LocalScript, enregistrement
+explicite des modules, remotes déclarés dans `Remotes.luau`), sauvegarde (`DataService` / `SaveLogic`, verrou de session ;
+pas de ProfileService ni d'autre bibliothèque), tests (Lune), conformité du gacha, style d'interface (`UI/Theme`).
+Ne jamais lancer ses commandes `setup` ou `new-system` telles quelles : elles créeraient une autre structure de projet.
 
 `StarterPlayer.EnableMouseLockOption` est à `false` (dans `default.project.json`) : Shift sert au sprint,
 il ne doit pas aussi basculer le Shift Lock.

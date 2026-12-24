@@ -25,3 +25,9 @@ Thumbs.db
 .vscode/*
 !.vscode/settings.json
 !.vscode/extensions.json
+
+# Sauvegardes automatiques de Blender
+*.blend1
+
+# Graphe de connaissances généré par graphify (local, reconstruit à la demande)
+graphify-out/

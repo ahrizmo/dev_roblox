@@ -21,6 +21,12 @@ local LobbyConfig = {
 		{ zoneId = "DesertMystery", angle = 30 },
 	} :: { PortalDef },
 
+	-- Nouvelle map (chantier « Map », construite à la main dans Workspace.Map) : emprise du hub au sol, qui sert
+	-- de zone sûre (spawn, champ de bataille, portails, boutiques, arène des boss : aucun monstre à capturer).
+	-- Île du hub (X ±360, Z -165 à 366) + îlot du champ de bataille (jusqu'à Z -525) + îlot de l'arène des boss
+	-- (jusqu'à X 580), reliés par des ponts (version de place 123).
+	HUB_AREA = table.freeze({ minX = -370, maxX = 585, minZ = -530, maxZ = 375, maxY = 100 }),
+
 	ALTAR_OFFSET = Vector3.new(-17, 0, 6), -- autel d'invocation (gacha)
 	BOARD_OFFSET = Vector3.new(19, 0, 10), -- tableau des meilleurs
 
@@ -34,6 +40,16 @@ local LobbyConfig = {
 function LobbyConfig.isInside(position: Vector3): boolean
 	local flat = Vector3.new(position.X - LobbyConfig.CENTER.X, 0, position.Z - LobbyConfig.CENTER.Z)
 	return flat.Magnitude <= LobbyConfig.RADIUS and position.Y < LobbyConfig.CENTER.Y + 40
+end
+
+-- Vrai si la position est dans l'emprise du hub de la nouvelle map.
+function LobbyConfig.isInsideHub(position: Vector3): boolean
+	local area = LobbyConfig.HUB_AREA
+	return position.X >= area.minX
+		and position.X <= area.maxX
+		and position.Z >= area.minZ
+		and position.Z <= area.maxZ
+		and position.Y < area.maxY
 end
 
 -- Position d'un portail du camp (au sol), d'après son angle.

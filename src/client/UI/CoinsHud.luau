@@ -8,6 +8,7 @@ local TweenService = game:GetService("TweenService")
 
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local EconomyConfig = require(ReplicatedStorage.Shared.Config.EconomyConfig)
+local Theme = require(script.Parent.Theme)
 
 local CoinsHud = {}
 
@@ -33,31 +34,38 @@ function CoinsHud.mount(playerGui: PlayerGui)
 	local frame = Instance.new("Frame")
 	frame.AnchorPoint = Vector2.new(1, 0)
 	frame.Position = UDim2.new(1, -16, 0, 56)
-	frame.Size = UDim2.fromOffset(170, 40)
-	frame.BackgroundColor3 = Color3.fromRGB(20, 22, 32)
-	frame.BackgroundTransparency = 0.25
+	frame.Size = UDim2.fromOffset(180, 44)
 	frame.Parent = screen
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(1, 0)
-	corner.Parent = frame
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = Color3.fromRGB(255, 205, 80)
-	stroke.Thickness = 2
-	stroke.Parent = frame
+	Theme.paintBlock(frame, Theme.COLORS.BG, 44)
+	Theme.corner(frame)
+	Theme.outline(frame)
+
+	-- Case de l'icône, en jaune arcade, à gauche du compteur
+	local iconBox = Instance.new("TextLabel")
+	iconBox.Size = UDim2.new(0, 44, 1, 0)
+	iconBox.BackgroundColor3 = Theme.COLORS.ACCENT
+	iconBox.Font = Theme.FONT_BOLD
+	iconBox.TextSize = 24
+	iconBox.Text = EconomyConfig.CURRENCY_ICON
+	iconBox.Parent = frame
+	Theme.corner(iconBox)
+	Theme.outline(iconBox)
+	Theme.bevel(iconBox)
 
 	local label = Instance.new("TextLabel")
-	label.Size = UDim2.new(1, -20, 1, 0)
-	label.Position = UDim2.fromOffset(10, 0)
+	label.Size = UDim2.new(1, -60, 1, -Theme.LIP)
+	label.Position = UDim2.fromOffset(50, 0)
 	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.GothamBlack
+	label.Font = Theme.FONT_TITLE
 	label.TextScaled = true
-	label.TextColor3 = Color3.fromRGB(255, 225, 120)
+	label.TextColor3 = Theme.COLORS.ACCENT
 	label.TextXAlignment = Enum.TextXAlignment.Right
-	label.Text = `0 {EconomyConfig.CURRENCY_ICON}`
+	label.Text = "0"
 	label.Parent = frame
+	Theme.textOutline(label)
 	local padding = Instance.new("UIPadding")
-	padding.PaddingTop = UDim.new(0, 6)
-	padding.PaddingBottom = UDim.new(0, 6)
+	padding.PaddingTop = UDim.new(0, 8)
+	padding.PaddingBottom = UDim.new(0, 5)
 	padding.Parent = label
 	local scale = Instance.new("UIScale")
 	scale.Parent = frame
@@ -68,7 +76,7 @@ function CoinsHud.mount(playerGui: PlayerGui)
 	counterScale = scale
 
 	displayed.Changed:Connect(function(value: number)
-		label.Text = `{format(value)} {EconomyConfig.CURRENCY_ICON}`
+		label.Text = format(value)
 	end)
 
 	local player = Players.LocalPlayer
@@ -111,10 +119,10 @@ function CoinsHud.popGain(amount: number, reason: string, positive: boolean)
 	pop.Position = UDim2.fromScale(0.5, 0.42)
 	pop.Size = UDim2.new(0.5, 0, 0, 34)
 	pop.BackgroundTransparency = 1
-	pop.Font = Enum.Font.GothamBlack
+	pop.Font = Theme.FONT_BOLD
 	pop.TextScaled = true
-	pop.TextStrokeTransparency = 0.3
-	pop.TextColor3 = if positive then Color3.fromRGB(255, 220, 90) else Color3.fromRGB(240, 120, 110)
+	Theme.textOutline(pop)
+	pop.TextColor3 = if positive then Theme.COLORS.ACCENT else Theme.COLORS.RED
 	pop.Text = `{if positive then "+" else "-"}{format(amount)} {EconomyConfig.CURRENCY_ICON}  {reason}`
 	pop.Parent = screen
 	local info = TweenInfo.new(1.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)

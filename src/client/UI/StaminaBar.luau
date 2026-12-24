@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local SprintConfig = require(ReplicatedStorage.Shared.Config.SprintConfig)
+local Theme = require(script.Parent.Theme)
 
 local COLOR_NORMAL = Color3.fromRGB(90, 200, 255)
 local COLOR_LOW = Color3.fromRGB(255, 170, 60)
@@ -17,6 +18,7 @@ local StaminaBar = {}
 
 local container: CanvasGroup? = nil
 local fill: Frame? = nil
+local outline: UIStroke? = nil
 local hideToken = 0
 local visible = true
 
@@ -27,6 +29,11 @@ local function setVisible(value: boolean)
 	end
 	visible = value
 	TweenService:Create(group, FADE_TWEEN, { GroupTransparency = if value then 0 else 1 }):Play()
+	-- Le contour est dessiné hors du CanvasGroup : GroupTransparency ne le masque pas
+	local stroke = outline
+	if stroke then
+		TweenService:Create(stroke, FADE_TWEEN, { Transparency = if value then 0 else 1 }):Play()
+	end
 end
 
 function StaminaBar.mount(playerGui: PlayerGui)
@@ -43,26 +50,18 @@ function StaminaBar.mount(playerGui: PlayerGui)
 	group.Name = "Container"
 	group.AnchorPoint = Vector2.new(0.5, 1)
 	group.Position = UDim2.new(0.5, 0, 1, -84) -- au-dessus de la barre d'objets de Roblox
-	group.Size = UDim2.new(0.28, 0, 0, 14)
-	group.BackgroundColor3 = Color3.fromRGB(20, 22, 30)
-	group.BackgroundTransparency = 0.35
+	group.Size = UDim2.new(0.28, 0, 0, 18)
+	group.BackgroundColor3 = Theme.COLORS.PANEL_DARK
 	group.BorderSizePixel = 0
 	group.Parent = gui
 
 	local sizeConstraint = Instance.new("UISizeConstraint")
-	sizeConstraint.MinSize = Vector2.new(160, 10)
-	sizeConstraint.MaxSize = Vector2.new(360, 16)
+	sizeConstraint.MinSize = Vector2.new(160, 14)
+	sizeConstraint.MaxSize = Vector2.new(360, 18)
 	sizeConstraint.Parent = group
 
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(1, 0)
-	corner.Parent = group
-
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = Color3.fromRGB(255, 255, 255)
-	stroke.Transparency = 0.7
-	stroke.Thickness = 1.5
-	stroke.Parent = group
+	Theme.corner(group)
+	outline = Theme.outline(group)
 
 	local bar = Instance.new("Frame")
 	bar.Name = "Fill"
@@ -71,14 +70,31 @@ function StaminaBar.mount(playerGui: PlayerGui)
 	bar.BorderSizePixel = 0
 	bar.Parent = group
 
-	local fillCorner = Instance.new("UICorner")
-	fillCorner.CornerRadius = UDim.new(1, 0)
-	fillCorner.Parent = bar
-
+	-- Relief dur du remplissage : reflet en haut, ombre en bas (la couleur reste dans BackgroundColor3)
 	local gradient = Instance.new("UIGradient")
-	gradient.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(200, 200, 200))
+	gradient.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+		ColorSequenceKeypoint.new(0.3, Color3.fromRGB(255, 255, 255)),
+		ColorSequenceKeypoint.new(0.301, Color3.fromRGB(215, 215, 215)),
+		ColorSequenceKeypoint.new(0.75, Color3.fromRGB(215, 215, 215)),
+		ColorSequenceKeypoint.new(0.751, Color3.fromRGB(150, 150, 150)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(150, 150, 150)),
+	})
 	gradient.Rotation = 90
 	gradient.Parent = bar
+
+	-- Graduations : la barre est découpée en blocs (style voxel)
+	for i = 1, 9 do
+		local tick = Instance.new("Frame")
+		tick.BackgroundColor3 = Theme.COLORS.OUTLINE
+		tick.BackgroundTransparency = 0.3
+		tick.BorderSizePixel = 0
+		tick.AnchorPoint = Vector2.new(0.5, 0)
+		tick.Position = UDim2.fromScale(i / 10, 0)
+		tick.Size = UDim2.new(0, 2, 1, 0)
+		tick.ZIndex = 2
+		tick.Parent = group
+	end
 
 	gui.Parent = playerGui
 	container = group

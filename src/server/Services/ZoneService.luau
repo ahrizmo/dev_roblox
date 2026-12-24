@@ -16,6 +16,7 @@ local CurrencyService = require(script.Parent.CurrencyService)
 local DataService = require(script.Parent.DataService)
 local EconomyConfig = require(ReplicatedStorage.Shared.Config.EconomyConfig)
 local LobbyConfig = require(ReplicatedStorage.Shared.Config.LobbyConfig)
+local MapMode = require(script.Parent.Parent.World.MapMode)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local SecurityService = require(script.Parent.SecurityService)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -232,6 +233,11 @@ function ZoneService.start()
 	Players.PlayerRemoving:Connect(function(player)
 		lastNotice[player] = nil
 	end)
+	if MapMode.isNewMap() then
+		-- Nouvelle map : les anciennes zones ne sont pas construites (leur emplacement est pris par le hub),
+		-- donc ni barrière ni contrôle d'accès. Le déblocage (données, panneaux) reste disponible.
+		return
+	end
 	-- Les zones sont construites par MonsterService (ZoneBuilder) : on attend leur dossier pour y poser la barrière.
 	task.spawn(function()
 		local zonesFolder = Workspace:WaitForChild("Zones", 30)

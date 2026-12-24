@@ -84,6 +84,7 @@ local function defaultData(): PlayerData
 		equippedStyle = "",
 		premiumPity = {},
 		processedReceipts = {},
+		secretsFound = {},
 		settings = table.clone(SettingsConfig.DEFAULTS) :: any,
 	}
 end

@@ -1,21 +1,126 @@
 --!strict
--- DebugCheatsService : outils de test, DANS STUDIO UNIQUEMENT (pièces, Étoiles, captures, zones, tirage gratuit).
+-- DebugCheatsService : outils de test, DANS STUDIO UNIQUEMENT (pièces, Étoiles, captures, zones, tirage gratuit,
+-- apparition d'un monstre au choix).
 -- En jeu publié, RunService:IsStudio() est faux : toute demande est ignorée (et le menu n'est pas créé).
 -- Attention : avec « Studio Access to API Services », Studio utilise le VRAI DataStore de l'expérience :
 -- ces bonus sont alors sauvegardés dans ta vraie progression.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
 
 local CurrencyService = require(script.Parent.CurrencyService)
 local DataService = require(script.Parent.DataService)
 local GachaService = require(script.Parent.GachaService)
+local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
+local MonsterService = require(script.Parent.MonsterService)
 local PremiumGachaService = require(script.Parent.PremiumGachaService)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local SecurityService = require(script.Parent.SecurityService)
 local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 local ZoneService = require(script.Parent.ZoneService)
 
 local DebugCheatsService = {}
+
+local AREAS_FOLDER = "_DebugSpawnAreas"
+
+-- Affiche / masque les aires d'apparition des monstres (disques ou rectangles translucides au ras du sol),
+-- visibles par tous les joueurs du test. Aucune collision, ignorées par les raycasts (grappin, ligne de vue).
+local function toggleAreas()
+	local existing = Workspace:FindFirstChild(AREAS_FOLDER)
+	if existing then
+		existing:Destroy()
+		return
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = AREAS_FOLDER
+	for _, area in MonsterService.getAreas() do
+		local part = Instance.new("Part")
+		part.Name = `{area.zoneId}_{area.id}`
+		part.Anchored = true
+		part.CanCollide = false
+		part.CanQuery = false
+		part.CanTouch = false
+		part.CastShadow = false
+		part.Material = Enum.Material.Neon
+		part.Color = Color3.fromRGB(255, 80, 200)
+		part.Transparency = 0.6
+		if area.shape == "Disc" then
+			part.Shape = Enum.PartType.Cylinder
+			part.Size = Vector3.new(0.2, area.radius * 2, area.radius * 2)
+			-- l'axe d'un cylindre est son X local : on le couche pour en faire un disque horizontal
+			part.CFrame = CFrame.new(area.center + Vector3.new(0, 0.15, 0)) * CFrame.Angles(0, 0, math.rad(90))
+		else
+			part.Size = Vector3.new(area.size.X, 0.2, area.size.Y)
+			part.CFrame = CFrame.new(area.center + Vector3.new(0, 0.15, 0))
+		end
+		part.Parent = folder
+	end
+	folder.Parent = Workspace
+end
+
+-- Cherche un point d'arrivée libre sur une aire : sol de l'île (pas le dessus d'une butte ou d'un toit) et place pour
+-- un avatar R15 à l'échelle maximale (4 × 7 × 4). On essaie d'abord à mi-rayon côté hub, puis en tournant autour
+-- du centre à plusieurs distances (le centre d'une île peut être occupé, ex. la butte de l'Arbre-mère).
+local AVATAR_BOX = Vector3.new(4, 7, 4)
+local RADIUS_STEPS = { 0.5, 0.35, 0.65, 0.2, 0.8 }
+local ANGLE_STEPS = 12
+
+local function findLandingSpot(area: { center: Vector3, radius: number, shape: string }, character: Model): Vector3?
+	local rayParams = RaycastParams.new()
+	rayParams.FilterType = Enum.RaycastFilterType.Exclude
+	rayParams.FilterDescendantsInstances = { character }
+	rayParams.RespectCanCollide = true
+	local overlap = OverlapParams.new()
+	overlap.FilterType = Enum.RaycastFilterType.Exclude
+	overlap.FilterDescendantsInstances = { character }
+	overlap.RespectCanCollide = true
+
+	local toHub = Vector3.new(-area.center.X, 0, -area.center.Z)
+	local baseAngle = if toHub.Magnitude > 1 then math.atan2(toHub.Z, toHub.X) else 0
+	local radii = if area.shape == "Disc" then RADIUS_STEPS else { 0 }
+	for _, fraction in radii do
+		for step = 0, ANGLE_STEPS - 1 do
+			-- 0, +30°, -30°, +60°, -60°… : on reste le plus près possible du côté hub
+			local k = math.ceil(step / 2) * (if step % 2 == 1 then 1 else -1)
+			local angle = baseAngle + k * (2 * math.pi / ANGLE_STEPS)
+			local spot = area.center + Vector3.new(math.cos(angle), 0, math.sin(angle)) * area.radius * fraction
+			-- départ à 30 studs au-dessus du sol : le feuillage d'un grand arbre ne cache pas le sol en dessous
+			local hit = Workspace:Raycast(spot + Vector3.new(0, 30, 0), Vector3.new(0, -60, 0), rayParams)
+			if hit and hit.Normal.Y > 0.7 and math.abs(hit.Position.Y - area.center.Y) < 3 then
+				local boxCenter = hit.Position + Vector3.new(0, AVATAR_BOX.Y / 2 + 0.2, 0)
+				if #Workspace:GetPartBoundsInBox(CFrame.new(boxCenter), AVATAR_BOX, overlap) == 0 then
+					return hit.Position
+				end
+			end
+		end
+	end
+	return nil
+end
+
+-- Téléporte le joueur sur une aire (argument « ZoneId/AireId »), sur un point libre trouvé par findLandingSpot.
+local function goToArea(player: Player, key: string): string
+	for _, area in MonsterService.getAreas() do
+		if `{area.zoneId}/{area.id}` == key then
+			local character = player.Character
+			if character == nil then
+				return "personnage introuvable"
+			end
+			local ground = findLandingSpot(area, character)
+			if ground == nil then
+				return `aucun point libre trouvé sur « {area.label} »`
+			end
+			SecurityService.allowTeleport(player)
+			local look = Vector3.new(area.center.X, ground.Y, area.center.Z)
+			if (look - ground).Magnitude < 1 then
+				look = ground + Vector3.new(0, 0, -1)
+			end
+			character:PivotTo(CFrame.lookAt(ground + Vector3.new(0, 4, 0), look + Vector3.new(0, 4, 0)))
+			return `téléporté sur « {area.label} »`
+		end
+	end
+	return `aire « {key} » inconnue (pas encore mesurée ou absente de cette map)`
+end
 
 local ACTIONS: { [string]: (Player) -> () } = {
 	Coins = function(player)
@@ -56,8 +161,26 @@ local ACTIONS: { [string]: (Player) -> () } = {
 	end,
 }
 
-local function onGrant(player: Player, action: unknown)
+local function onGrant(player: Player, action: unknown, argument: unknown)
 	if not RunService:IsStudio() or typeof(action) ~= "string" then
+		return
+	end
+	if action == "SpawnMonster" then
+		local def = if typeof(argument) == "string" and #argument <= 32 then MonsterConfig.get(argument) else nil
+		if def then
+			print(`[DebugCheats] {player.Name} : {MonsterService.debugSpawn(player, def)}`)
+		end
+		return
+	end
+	if action == "ToggleAreas" then
+		toggleAreas()
+		print(`[DebugCheats] {player.Name} : affichage des aires d'apparition`)
+		return
+	end
+	if action == "GoToArea" then
+		if typeof(argument) == "string" and #argument <= 64 then
+			print(`[DebugCheats] {player.Name} : {goToArea(player, argument)}`)
+		end
 		return
 	end
 	local handler = ACTIONS[action]

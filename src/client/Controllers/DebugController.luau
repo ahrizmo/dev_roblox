@@ -7,12 +7,15 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
 
 local CaptureConfig = require(ReplicatedStorage.Shared.Config.CaptureConfig)
 local MenuController = require(script.Parent.MenuController)
+local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
 local RarityConfig = require(ReplicatedStorage.Shared.Config.RarityConfig)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Window = require(script.Parent.Parent.UI.Window)
+local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 
 local DebugController = {}
 
@@ -144,6 +147,7 @@ function DebugController.start()
 		{ "Captures", "+10 captures" },
 		{ "UnlockZones", "Débloquer les zones" },
 		{ "FreeSpin", "Tirage gratuit disponible" },
+		{ "ToggleAreas", "Afficher / masquer les aires des monstres" },
 	}
 	MenuController.addEntry({
 		id = "debug",
@@ -167,6 +171,57 @@ function DebugController.start()
 						debugGrant:FireServer(action[1])
 					end,
 				})
+			end
+
+			-- Nouvelle map : aller directement sur une île d'un monde (nom lu dans la map, sinon l'id de l'île)
+			local worlds = Workspace:FindFirstChild("Map")
+			worlds = worlds and worlds:FindFirstChild("Worlds")
+			if worlds then
+				for _, zone in ZoneConfig.getOrdered() do
+					local world = zone.world
+					local island = if world then worlds:FindFirstChild(world.folder) else nil
+					island = island and island:FindFirstChild("Island")
+					if world == nil or island == nil then
+						continue
+					end
+					Window.label(container, `Aller sur une île : {zone.displayName}`, 16, nil, true)
+					local isleGrid = Window.grid(container, 40)
+					for _, areaDef in world.areas do
+						local isle = island:FindFirstChild("Isle_" .. areaDef.id)
+						local label = isle and isle:GetAttribute("Label")
+						Window.button(isleGrid, {
+							text = if typeof(label) == "string" then label else areaDef.id,
+							enabled = true,
+							color = Color3.fromRGB(90, 160, 110),
+							onClick = function()
+								debugGrant:FireServer("GoToArea", `{zone.id}/{areaDef.id}`)
+							end,
+						})
+					end
+				end
+			end
+
+			-- Faire apparaître un monstre au choix, par zone (couleur = rareté)
+			Window.label(
+				container,
+				"Faire apparaître un monstre : devant toi si tu es dans sa zone, sinon au bord de sa zone (zone à débloquer pour le capturer).",
+				14
+			)
+			for _, zone in ZoneConfig.getOrdered() do
+				Window.label(container, zone.displayName, 16, nil, true)
+				local monsterGrid = Window.grid(container, 40)
+				for _, def in MonsterConfig.getZoneMonsters(zone.id) do
+					local rarity = RarityConfig.get(def.rarity)
+					Window.button(monsterGrid, {
+						text = `{def.displayName} ({rarity.displayName})`,
+						enabled = true,
+						color = rarity.color,
+						onClick = function()
+							debugGrant:FireServer("SpawnMonster", def.id)
+							Window.toast(`Apparition : {def.displayName}`, rarity.color)
+						end,
+					})
+				end
 			end
 		end,
 	})

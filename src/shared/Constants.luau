@@ -13,9 +13,32 @@ local Constants = {
 		MONSTER = "Monster", -- monstre géré par MonsterService (animé par MonsterVisualsController)
 		ZONE_BARRIER = "ZoneBarrier", -- mur d'une zone verrouillée (attribut ZoneId ; rendu traversable localement)
 		LOBBY_PORTAL = "LobbyPortal", -- portail du camp vers une zone (attribut ZoneId ; panneau mis à jour localement)
+		-- Décor de la map faite à la main (Workspace.Map), animé localement par HubDecorController
+		DECOR_SPIN = "DecorSpin", -- Model qui tourne (SpinSpeed °/s) et flotte (BobHeight, BobSpeed) autour de son pivot
+		SUMMON_CIRCLE = "SummonCircle", -- cercle d'invocation : lumière et particules quand on s'en approche (Radius)
+		GRAPPLE_DISPLAY = "GrappleDisplay", -- grappin exposé (attributs DisplayGrapple, DisplayScale) : stats à l'approche
+		EQUIPPED_GRAPPLE_SHOWCASE = "EquippedGrappleShowcase", -- vitrine où le client pose son grappin équipé (Scale)
+		DECOR_PISTON = "DecorPiston", -- Model qui descend et remonte (Stroke, Period) ; FlashTarget s'éclaire au coup
+		UPGRADE_SPARK_POINT = "UpgradeSparkPoint", -- pièce dont le ParticleEmitter crache après une amélioration
+		MARQUEE_LIGHTS = "MarqueeLights", -- Model d'ampoules (attribut Order) qui s'allument en vague (Speed)
+		STYLE_PREVIEW = "StylePreview", -- point de la cabine d'essayage : aperçu local des styles de corde
+		PULSE_LIGHT = "DecorPulseLight", -- pièce dont la lumière pulse (MinBrightness, MaxBrightness, Period)
+		CONFETTI_ZONE = "ConfettiZone", -- volume invisible : entrer dedans lance une gerbe de confettis (Burst)
+		WAVING_NPC = "WavingNpc", -- PNJ en blocs (ArmR / HandR, visage = Decal de Head) qui salue à l'approche
+		FIREWORK_LAUNCHER = "FireworkLauncher", -- pièce d'où partent des feux d'artifice locaux (Interval, Height)
+		-- Dalle du quartier des portails (attribut WorldId) : s'allume quand on est devant l'arche de ce monde
+		PORTAL_GLOW_TILE = "PortalGlowTile",
+		PORTAL_PAD = "PortalPad", -- esplanade devant une arche du hub (enfant de l'arche, qui porte WorldId)
+		-- Panneau de classement de la map (SurfaceGui avec Row1…Row5) ; attribut Stat = "coins", "captures" ou "streak"
+		LEADERBOARD_PANEL = "LeaderboardPanel",
+		-- Repères des mondes posés dans la map (attribut WorldId = ZoneConfig.world.folder) :
+		PORTAL_MEMBRANE = "PortalMembrane", -- surface d'une arche du hub (prompt « Voyager »)
+		WORLD_ENTRY = "WorldEntry", -- dalle d'arrivée d'un monde
+		WORLD_RETURN_PORTAL = "WorldReturnPortal", -- portail de retour au hub, sur le monde
+		SECRET_ZONE = "SecretZone", -- volume invisible d'une zone secrète (attribut SecretId, voir ZoneConfig)
 	}),
 
-	-- Attribut des ProximityPrompt du camp : ce que fait le prompt ("Portal", "Return", "Gacha")
+	-- Attribut des ProximityPrompt du camp : ce que fait le prompt ("Portal", "Return", "Soon", "Gacha", "Bestiary")
 	LOBBY_ACTION = "LobbyAction",
 
 	-- Noms des attributs répliqués sur l'objet Player (écrits uniquement par le serveur).

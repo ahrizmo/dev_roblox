@@ -2,6 +2,7 @@
 -- LobbyController : côté client du camp des chasseurs.
 -- - Panneaux et prompts des portails mis à jour localement (« Voyager » si la zone est débloquée, sinon prix).
 -- - Autel d'invocation : ouvre la fenêtre Invocation (le tirage reste décidé par GachaService).
+-- - Grand livre des Archives (nouvelle map) : ouvre la fenêtre Bestiaire (lecture seule).
 -- - Indicateur « zone sûre » quand le joueur entre dans le camp (attribut InLobby écrit par le serveur).
 
 local CollectionService = game:GetService("CollectionService")
@@ -19,6 +20,12 @@ local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 local LobbyController = {}
 
 local player = Players.LocalPlayer
+
+-- Prompts de la map qui ouvrent seulement une fenêtre (attribut LobbyAction -> id du menu)
+local MENU_ACTIONS: { [string]: string } = {
+	Gacha = "gacha",
+	Bestiary = "bestiary",
+}
 local unlockedZones: { [string]: boolean } = {}
 local lastSafeToast = -math.huge
 
@@ -37,7 +44,8 @@ local function updatePortal(surface: Instance)
 			then `🌀 {zone.displayName}`
 			else `🔒 {zone.displayName}\n{unlock.cost} {EconomyConfig.CURRENCY_ICON} · {unlock.requiredCaptures} captures`
 	end
-	local prompt = surface:FindFirstChildOfClass("ProximityPrompt")
+	-- Prompt sur la surface (camp) ou sur un Attachment de la surface (arches de la nouvelle map)
+	local prompt = surface:FindFirstChildWhichIsA("ProximityPrompt", true)
 	if prompt then
 		prompt.ActionText = if open then "Voyager" else "Débloquer"
 	end
@@ -73,8 +81,10 @@ function LobbyController.start()
 		end
 	end)
 	ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt, who: Player)
-		if who == player and prompt:GetAttribute(Constants.LOBBY_ACTION) == "Gacha" then
-			MenuController.open("gacha")
+		local action = prompt:GetAttribute(Constants.LOBBY_ACTION)
+		local menuId = if typeof(action) == "string" then MENU_ACTIONS[action] else nil
+		if who == player and menuId then
+			MenuController.open(menuId)
 		end
 	end)
 	player:GetAttributeChangedSignal(Constants.ATTRIBUTES.IN_LOBBY):Connect(onSafeChanged)

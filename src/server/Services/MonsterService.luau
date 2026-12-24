@@ -2,6 +2,8 @@
 -- MonsterService : apparition pondérée des monstres par zone, déplacements (IA simple), disparition après capture.
 -- Tout est décidé par le serveur : quel monstre apparaît (WeightedRandom), où, comment il bouge.
 -- Les monstres sont des Models tagués Grabbable (le grappin et la capture les gèrent comme toute cible).
+-- Chaque monstre vit dans une « aire » : le rectangle d'une zone de l'ancienne map, ou une île (disque mesuré
+-- dans la map, World/WorldAreas) d'un monde de la nouvelle map.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -11,20 +13,36 @@ local Workspace = game:GetService("Workspace")
 local CaptureConfig = require(ReplicatedStorage.Shared.Config.CaptureConfig)
 local CaptureService = require(script.Parent.CaptureService)
 local Constants = require(ReplicatedStorage.Shared.Constants)
+local MapMode = require(script.Parent.Parent.World.MapMode)
 local MonsterBuilder = require(script.Parent.Parent.World.MonsterBuilder)
 local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
 local WeightedRandom = require(ReplicatedStorage.Shared.Modules.WeightedRandom)
+local WorldAreas = require(script.Parent.Parent.World.WorldAreas)
 local ZoneBuilder = require(script.Parent.Parent.World.ZoneBuilder)
 local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 
 type MonsterDef = MonsterConfig.MonsterDef
 type ZoneDef = ZoneConfig.ZoneDef
 
+-- Endroit où un groupe de monstres apparaît et se déplace.
+type Area = {
+	zone: ZoneDef,
+	id: string, -- id de la zone (ancienne map) ou de l'île (nouvelle map)
+	label: string,
+	shape: "Rect" | "Disc",
+	center: Vector3, -- y = hauteur du sol
+	halfX: number, -- Rect : demi-largeur utilisable (marge retirée)
+	halfZ: number,
+	radius: number, -- Disc : rayon utilisable (marge retirée)
+	maxMonsters: number,
+	candidates: { MonsterDef },
+}
+
 type Monster = {
 	def: MonsterDef,
-	zone: ZoneDef,
+	area: Area,
 	model: Model,
-	position: Vector3, -- position au sol (y = sol de la zone)
+	position: Vector3, -- position au sol (y = sol de l'aire)
 	yaw: number,
 	target: Vector3?, -- destination de promenade
 	idleUntil: number,
@@ -40,36 +58,83 @@ local monsters: { Monster } = {}
 local byModel: { [Model]: Monster } = {}
 local rng = Random.new()
 local monstersFolder: Folder
+local areas: { Area } = {}
 
 local function weightOf(def: MonsterDef): number
 	return def.spawnWeight
 end
 
-local function clampToZone(zone: ZoneDef, position: Vector3): Vector3
-	local halfX = zone.size.X / 2 - ZONE_MARGIN
-	local halfZ = zone.size.Y / 2 - ZONE_MARGIN
+local function clampToArea(area: Area, position: Vector3): Vector3
+	local center = area.center
+	if area.shape == "Disc" then
+		local offset = Vector3.new(position.X - center.X, 0, position.Z - center.Z)
+		if offset.Magnitude > area.radius then
+			offset = offset.Unit * area.radius
+		end
+		return Vector3.new(center.X + offset.X, center.Y, center.Z + offset.Z)
+	end
 	return Vector3.new(
-		math.clamp(position.X, zone.center.X - halfX, zone.center.X + halfX),
-		zone.center.Y,
-		math.clamp(position.Z, zone.center.Z - halfZ, zone.center.Z + halfZ)
+		math.clamp(position.X, center.X - area.halfX, center.X + area.halfX),
+		center.Y,
+		math.clamp(position.Z, center.Z - area.halfZ, center.Z + area.halfZ)
 	)
+end
+
+local function areaContains(area: Area, position: Vector3): boolean
+	local offset = Vector3.new(position.X - area.center.X, 0, position.Z - area.center.Z)
+	if area.shape == "Disc" then
+		return offset.Magnitude <= area.radius + ZONE_MARGIN and math.abs(position.Y - area.center.Y) < 30
+	end
+	return math.abs(offset.X) <= area.halfX + ZONE_MARGIN and math.abs(offset.Z) <= area.halfZ + ZONE_MARGIN
+end
+
+-- Point tiré uniformément dans l'aire.
+local function randomPointIn(area: Area): Vector3
+	if area.shape == "Disc" then
+		local angle = rng:NextNumber(0, 2 * math.pi)
+		local distance = area.radius * math.sqrt(rng:NextNumber())
+		return area.center + Vector3.new(math.cos(angle), 0, math.sin(angle)) * distance
+	end
+	return area.center + Vector3.new(rng:NextNumber(-1, 1) * area.halfX, 0, rng:NextNumber(-1, 1) * area.halfZ)
 end
 
 local function flat(v: Vector3): Vector3
 	return Vector3.new(v.X, 0, v.Z)
 end
 
--- Obstacles du décor (troncs, rochers, cactus, dunes) vus comme des cercles au sol, par zone.
+-- Obstacles du décor (troncs, rochers, cactus, dunes, machines, cheminées, caisses) vus comme des cercles au sol.
 -- Les monstres les contournent (au lieu de passer à travers) : tests de distance, aucun raycast par frame.
 type Obstacle = { center: Vector3, radius: number }
 local obstacles: { [string]: { Obstacle } } = {}
-local OBSTACLE_NAMES = { Trunk = true, Rock = true, Dune = true, Arm = true }
+local OBSTACLE_NAMES =
+	{ Trunk = true, Rock = true, Dune = true, Arm = true, Machine = true, Chimney = true, Crate = true }
 local STEER_ANGLES = { math.rad(40), math.rad(-40), math.rad(80), math.rad(-80), math.rad(120), math.rad(-120) }
 
-local function collectObstacles(zone: ZoneDef, folder: Instance)
+-- `groundLevels` (nouvelle map) : hauteurs du sol des îles. Une pièce ne compte que si elle dépasse de l'un de ces
+-- sols (les paliers de roche sous les îles s'appellent aussi « Rock » mais sont entièrement sous le sol).
+local function standsOnGround(part: BasePart, groundLevels: { number }?): boolean
+	if groundLevels == nil then
+		return true
+	end
+	local halfHeight = part.ExtentsSize.Y / 2
+	local bottom, top = part.Position.Y - halfHeight, part.Position.Y + halfHeight
+	for _, groundY in groundLevels do
+		if bottom <= groundY + 1 and top >= groundY + 0.5 then
+			return true
+		end
+	end
+	return false
+end
+
+local function collectObstacles(zone: ZoneDef, folder: Instance, groundLevels: { number }?)
 	local list: { Obstacle } = {}
 	for _, part in folder:GetDescendants() do
-		if part:IsA("BasePart") and part.CanCollide and OBSTACLE_NAMES[part.Name] then
+		if
+			part:IsA("BasePart")
+			and part.CanCollide
+			and OBSTACLE_NAMES[part.Name]
+			and standsOnGround(part, groundLevels)
+		then
 			local extents = part.ExtentsSize
 			-- Dune : grosse sphère enfoncée dans le sol, seule une petite calotte dépasse
 			local radius = if part.Name == "Dune" then part.Size.X * 0.27 else math.max(extents.X, extents.Z) / 2
@@ -112,7 +177,7 @@ local function pushOutOfObstacles(zone: ZoneDef, position: Vector3, radius: numb
 			result = Vector3.new(obstacle.center.X, result.Y, obstacle.center.Z) + away * (minDistance + 0.5)
 		end
 	end
-	return clampToZone(zone, result)
+	return result
 end
 
 local function playerPositions(): { Vector3 }
@@ -145,43 +210,21 @@ local function pivotOf(monster: Monster): CFrame
 	return CFrame.new(monster.position + Vector3.new(0, monster.def.rootHeight, 0)) * CFrame.Angles(0, monster.yaw, 0)
 end
 
-local function countInZone(zone: ZoneDef): number
+local function countInArea(area: Area): number
 	local count = 0
 	for _, monster in monsters do
-		if monster.zone == zone then
+		if monster.area == area then
 			count += 1
 		end
 	end
 	return count
 end
 
-local function spawnMonster(zone: ZoneDef, candidates: { MonsterDef }): Monster?
-	local def = WeightedRandom.pick(candidates, weightOf, rng)
-	if def == nil then
-		return nil
-	end
-	-- Point libre, pas trop près d'un joueur (il ne doit pas voir le monstre « apparaître » sous son nez).
-	local positions = playerPositions()
-	local spot: Vector3? = nil
-	for _ = 1, 12 do
-		local candidate = clampToZone(
-			zone,
-			zone.center
-				+ Vector3.new(rng:NextNumber(-0.5, 0.5) * zone.size.X, 0, rng:NextNumber(-0.5, 0.5) * zone.size.Y)
-		)
-		local _, distance = nearestPlayer(candidate, positions)
-		if distance >= zone.minSpawnDistance and not isBlocked(zone, candidate, monsterRadius(def)) then
-			spot = candidate
-			break
-		end
-	end
-	if spot == nil then
-		return nil
-	end
-
+-- Crée un monstre à un point donné de son aire (apparition normale ou menu Test).
+local function createMonster(def: MonsterDef, area: Area, spot: Vector3): Monster
 	local monster: Monster = {
 		def = def,
-		zone = zone,
+		area = area,
 		model = nil :: any,
 		position = spot,
 		yaw = rng:NextNumber(0, 2 * math.pi),
@@ -207,6 +250,29 @@ local function spawnMonster(zone: ZoneDef, candidates: { MonsterDef }): Monster?
 	return monster
 end
 
+local function spawnMonster(area: Area): Monster?
+	local zone = area.zone
+	local def = WeightedRandom.pick(area.candidates, weightOf, rng)
+	if def == nil then
+		return nil
+	end
+	-- Point libre, pas trop près d'un joueur (il ne doit pas voir le monstre « apparaître » sous son nez).
+	local positions = playerPositions()
+	local spot: Vector3? = nil
+	for _ = 1, 12 do
+		local candidate = randomPointIn(area)
+		local _, distance = nearestPlayer(candidate, positions)
+		if distance >= zone.minSpawnDistance and not isBlocked(zone, candidate, monsterRadius(def)) then
+			spot = candidate
+			break
+		end
+	end
+	if spot == nil then
+		return nil
+	end
+	return createMonster(def, area, spot)
+end
+
 local function removeMonster(monster: Monster)
 	byModel[monster.model] = nil
 	local index = table.find(monsters, monster)
@@ -222,8 +288,8 @@ local function pickWanderTarget(monster: Monster): Vector3
 		local angle = rng:NextNumber(0, 2 * math.pi)
 		local distance = rng:NextNumber(MonsterConfig.WANDER_DISTANCE.Min, MonsterConfig.WANDER_DISTANCE.Max)
 		target =
-			clampToZone(monster.zone, monster.position + Vector3.new(math.cos(angle), 0, math.sin(angle)) * distance)
-		if not isBlocked(monster.zone, target, radius) then
+			clampToArea(monster.area, monster.position + Vector3.new(math.cos(angle), 0, math.sin(angle)) * distance)
+		if not isBlocked(monster.area.zone, target, radius) then
 			break
 		end
 	end
@@ -240,10 +306,14 @@ local function blink(monster: Monster, from: Vector3, now: number)
 	if root then
 		monster.model:SetAttribute(Constants.TARGET_ATTRIBUTES.BLINK_FROM, root.Position)
 	end
-	monster.position = pushOutOfObstacles(
-		monster.zone,
-		clampToZone(monster.zone, monster.position + Vector3.new(math.cos(angle), 0, math.sin(angle)) * distance),
-		monsterRadius(monster.def)
+	local area = monster.area
+	monster.position = clampToArea(
+		area,
+		pushOutOfObstacles(
+			area.zone,
+			clampToArea(area, monster.position + Vector3.new(math.cos(angle), 0, math.sin(angle)) * distance),
+			monsterRadius(monster.def)
+		)
 	)
 	monster.yaw = math.atan2(-math.cos(angle), -math.sin(angle)) -- regarde dans la direction de la fuite
 	monster.target = nil
@@ -296,15 +366,16 @@ local function stepMonster(monster: Monster, positions: { Vector3 }, now: number
 	end
 	local unit = direction.Unit
 	local radius = monsterRadius(def)
-	local nextPosition = clampToZone(monster.zone, monster.position + unit * speed * dt)
+	local area = monster.area
+	local nextPosition = clampToArea(area, monster.position + unit * speed * dt)
 	-- (déjà dans un obstacle, ex. décor modifié : on le laisse en sortir librement)
-	if isBlocked(monster.zone, nextPosition, radius) and not isBlocked(monster.zone, monster.position, radius) then
+	if isBlocked(area.zone, nextPosition, radius) and not isBlocked(area.zone, monster.position, radius) then
 		-- Obstacle devant : essayer de le contourner en déviant de plus en plus
 		local found = false
 		for _, angle in STEER_ANGLES do
 			local steered = CFrame.Angles(0, angle, 0):VectorToWorldSpace(unit)
-			local candidate = clampToZone(monster.zone, monster.position + steered * speed * dt)
-			if not isBlocked(monster.zone, candidate, radius) then
+			local candidate = clampToArea(area, monster.position + steered * speed * dt)
+			if not isBlocked(area.zone, candidate, radius) then
 				unit = steered
 				nextPosition = candidate
 				found = true
@@ -346,22 +417,82 @@ local function onCaptured(_player: Player, target: Model, _streak: number)
 	end)
 end
 
-local function runZone(zone: ZoneDef)
-	collectObstacles(zone, ZoneBuilder.build(zone))
-	local candidates = MonsterConfig.getZoneMonsters(zone.id)
+local function logOdds(label: string, candidates: { MonsterDef })
 	local odds = WeightedRandom.odds(candidates, weightOf)
 	local lines = {}
 	for index, def in candidates do
 		table.insert(lines, `{def.displayName} {string.format("%.1f", odds[index] * 100)} %`)
 	end
-	print(`[MonsterService] {zone.displayName} : {table.concat(lines, ", ")}`)
+	print(`[MonsterService] {label} : {if #lines > 0 then table.concat(lines, ", ") else "aucun monstre"}`)
+end
 
+local function runArea(area: Area)
+	logOdds(area.label, area.candidates)
+	if area.maxMonsters <= 0 or #area.candidates == 0 then
+		return
+	end
 	while true do
-		task.wait(zone.spawnInterval)
-		if countInZone(zone) < zone.maxMonsters then
-			spawnMonster(zone, candidates)
+		task.wait(area.zone.spawnInterval)
+		if countInArea(area) < area.maxMonsters then
+			spawnMonster(area)
 		end
 	end
+end
+
+-- Ancienne map : la zone entière (rectangle) est une seule aire, décor construit par ZoneBuilder.
+local function legacyArea(zone: ZoneDef): Area
+	collectObstacles(zone, ZoneBuilder.build(zone))
+	return {
+		zone = zone,
+		id = zone.id,
+		label = zone.displayName,
+		shape = "Rect",
+		center = zone.center,
+		halfX = zone.size.X / 2 - ZONE_MARGIN,
+		halfZ = zone.size.Y / 2 - ZONE_MARGIN,
+		radius = 0,
+		maxMonsters = zone.maxMonsters,
+		candidates = MonsterConfig.getZoneMonsters(zone.id),
+	}
+end
+
+-- Nouvelle map : une aire par île du monde. Les monstres listés doivent exister et appartenir à la zone
+-- (le bestiaire et la récompense de collection se calculent par zone).
+local function worldAreas(zone: ZoneDef): { Area }
+	local result: { Area } = {}
+	for _, island in WorldAreas.get(zone) do
+		local candidates: { MonsterDef } = {}
+		for _, monsterId in island.def.monsters do
+			local def = MonsterConfig.get(monsterId)
+			if def == nil or def.zone ~= zone.id then
+				warn(`[MonsterService] {zone.id}/{island.id} : monstre « {monsterId} » inconnu ou d'une autre zone`)
+			else
+				table.insert(candidates, def)
+			end
+		end
+		local area: Area = {
+			zone = zone,
+			id = island.id,
+			label = `{zone.displayName} / {island.label}`,
+			shape = "Disc",
+			center = island.center,
+			halfX = 0,
+			halfZ = 0,
+			radius = island.radius,
+			maxMonsters = island.def.maxMonsters,
+			candidates = candidates,
+		}
+		table.insert(result, area)
+	end
+	local isleFolder = WorldAreas.getIslandFolder(zone)
+	if isleFolder then
+		local groundLevels = {}
+		for _, area in result do
+			table.insert(groundLevels, area.center.Y)
+		end
+		collectObstacles(zone, isleFolder, groundLevels)
+	end
+	return result
 end
 
 -- Probabilités d'apparition exactes d'une zone (pour le bestiaire, étape 6).
@@ -371,6 +502,68 @@ function MonsterService.getZoneOdds(zoneId: string): { { id: string, chance: num
 	local result = {}
 	for index, def in candidates do
 		table.insert(result, { id = def.id, chance = odds[index] })
+	end
+	return result
+end
+
+-- Aire où vit ce monstre : la première qui le compte parmi ses candidats, sinon la première de sa zone.
+local function areaOf(def: MonsterDef): Area?
+	local fallback: Area? = nil
+	for _, area in areas do
+		if area.zone.id == def.zone then
+			if table.find(area.candidates, def) then
+				return area
+			end
+			fallback = fallback or area
+		end
+	end
+	return fallback
+end
+
+-- Menu Test (Studio) : fait apparaître ce monstre près du joueur, dans son aire (au bord de l'aire si le joueur
+-- est ailleurs). Renvoie un message pour l'Output.
+function MonsterService.debugSpawn(player: Player, def: MonsterDef): string
+	local area = areaOf(def)
+	local character = player.Character
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	if area == nil then
+		return `{def.id} : sa zone n'a aucune île ou aire de monstres dans cette map`
+	end
+	if root == nil or not root:IsA("BasePart") then
+		return `{def.id} : personnage introuvable`
+	end
+	local here = root.Position
+	local inside = areaContains(area, here)
+	local wanted = if inside then here + flat(root.CFrame.LookVector) * 12 else here
+	local spot = clampToArea(area, pushOutOfObstacles(area.zone, clampToArea(area, wanted), monsterRadius(def)))
+	local monster = createMonster(def, area, spot)
+	monster.idleUntil = os.clock() + 3 -- laisse le temps de le viser
+	return if inside then `{def.id} apparu devant le joueur` else `{def.id} apparu au bord de « {area.label} »`
+end
+
+-- Aires actives (menu Test : affichage des zones d'apparition, téléportation sur une île).
+function MonsterService.getAreas(): {
+	{
+		zoneId: string,
+		id: string,
+		label: string,
+		center: Vector3,
+		radius: number,
+		shape: string,
+		size: Vector2,
+	}
+}
+	local result = {}
+	for _, area in areas do
+		table.insert(result, {
+			zoneId = area.zone.id,
+			id = area.id,
+			label = area.label,
+			center = area.center,
+			radius = area.radius,
+			shape = area.shape,
+			size = Vector2.new(area.halfX * 2, area.halfZ * 2),
+		})
 	end
 	return result
 end
@@ -385,9 +578,27 @@ end
 function MonsterService.start()
 	CaptureService.Captured:Connect(onCaptured)
 	RunService.Heartbeat:Connect(onHeartbeat)
-	for _, zone in ZoneConfig.ZONES do
-		task.spawn(runZone, zone)
-	end
+	-- Hors de start() : la mesure des îles attend entre deux îles, les autres services démarrent sans attendre.
+	task.spawn(function()
+		if MapMode.isNewMap() then
+			-- Les anciennes zones occupent l'emplacement du hub : seuls les mondes déjà décrits (ZoneConfig.world)
+			-- ont des monstres, sur leurs îles.
+			for _, zone in ZoneConfig.getOrdered() do
+				if zone.world then
+					for _, area in worldAreas(zone) do
+						table.insert(areas, area)
+					end
+				end
+			end
+		else
+			for _, zone in ZoneConfig.getOrdered() do
+				table.insert(areas, legacyArea(zone))
+			end
+		end
+		for _, area in areas do
+			task.spawn(runArea, area)
+		end
+	end)
 end
 
 return MonsterService
