@@ -72,7 +72,8 @@ export type PlayerData = {
 	baseLevel: number,
 	basePlacements: { [string]: string },
 	monsterLevels: { [string]: number }, -- espèce -> niveau sur le champ de bataille (absent = 1)
-	monsterXp: number, -- réserve d'EXP de monstre, gagnée par les captures, dépensée au mécanicien
+	speciesXp: { [string]: number }, -- espèce -> EXP gagnée dans son niveau en cours (absent = 0)
+	monsterXp: number, -- ancienne réserve commune d'EXP, versée aux monstres posés à la prochaine capture
 	-- Mutations capturées (espèce -> mutation -> nombre) et mutation active choisie (espèce -> mutation)
 	mutations: { [string]: { [string]: number } },
 	activeMutations: { [string]: string },
@@ -90,6 +91,7 @@ export type PlayerData = {
 		sfxVolume: number,
 		effects: string,
 		showNames: boolean,
+		autoRetry: boolean, -- Campagne relancée toute seule après une défaite
 		cameraShake: boolean,
 	},
 }

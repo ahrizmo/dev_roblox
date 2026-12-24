@@ -19,7 +19,7 @@ export type EventName =
 	| "DebugTune" -- client -> serveur, STUDIO UNIQUEMENT : (rarity: string, field: string, value: number)
 	| "CurrencyEvent" -- serveur -> joueur : ("Gained" | "Spent", amount: number, reason: string, total: number)
 	| "ProgressUpdated" -- serveur -> joueur : (section: "Inventory" | "Bestiary" | "Mutations" | "Zones"…, state) état complet
-	| "ProgressEvent" -- serveur -> joueur : (kind: string, ...) notifications (Discovered, Upgraded, ZoneUnlocked…)
+	| "ProgressEvent" -- serveur -> joueur : (kind: string, ...) notifications (Discovered, Upgraded, ZoneUnlocked, Notice : texte, bruitage facultatif…)
 	| "RequestEquipGrapple" -- client -> serveur : (grappleId: string)
 	| "RequestUpgradeGrapple" -- client -> serveur : (grappleId: string)
 	| "RequestGrappleBuy" -- client -> serveur : (grappleId: string) achat en pièces, sans hasard
@@ -44,15 +44,16 @@ export type EventName =
 	| "RequestMissionClaim" -- client -> serveur : (index: number) 1..3 = mission du jour, 0 = bonus des trois
 	| "RequestEventClaim" -- client -> serveur : () prochain palier de l'événement en cours
 	| "RequestBaseUpgrade" -- client -> serveur : () niveau suivant de SA base (le serveur sait laquelle)
+	| "RequestReturnToBase" -- client -> serveur : () téléportation devant SA base (le serveur sait laquelle)
 	| "RequestBaseRelease" -- client -> serveur : () libère SA base (le serveur sait laquelle)
 	| "BaseUpdated" -- serveur -> joueur : (state: BaseState) sa base ; open = ouvrir la fenêtre du mécanicien
 	| "RequestSetMutation" -- client -> serveur : (monsterId: string, mutationId: string) mutation active, "" = aucune
-	| "RequestMonsterUpgrade" -- client -> serveur : (monsterId: string) niveau suivant d'une espèce (au mécanicien)
 
 -- UnreliableRemoteEvents (messages fréquents, perte acceptable : seul le dernier compte)
 export type UnreliableEventName =
 	"CaptureSnapshot" -- serveur -> joueur : (snapshot: CaptureSnapshot)
-	| "BattleShot" -- serveur -> clients : (from: Vector3, to: Vector3, rarity: string) coup d'un monstre posé
+	| "BattleShot" -- serveur -> clients : (from: Vector3, to: Vector3, rarity: string, model: Model?, target: Model?, delay: number)
+-- coup d'un monstre posé ; delay = secondes avant l'impact, moment où le serveur inflige les dégâts
 
 -- Types d'événements envoyés par "GrappleEvent"
 export type GrappleEventKind =
@@ -71,7 +72,8 @@ export type CaptureEventKind =
 	| "QtePerfect" -- () QTE de résistance sans erreur : bonus combo
 	| "FinalFailed" -- () QTE final raté : la jauge retombe
 	| "Ended" -- (result: "Captured" | "Escaped" | "Cancelled", displayName: string, rarity: string, streak: number,
--- perfectStreak: number) perfectStreak = captures parfaites d'affilée, 0 = pas parfaite
+-- perfectStreak: number, weakGrapple: boolean) perfectStreak = captures parfaites d'affilée, 0 = pas parfaite ;
+-- weakGrapple = le monstre s'est échappé à cause d'un grappin trop faible
 
 export type CaptureStartInfo = {
 	displayName: string,
@@ -79,6 +81,7 @@ export type CaptureStartInfo = {
 	gauge: number,
 	maxDuration: number,
 	streak: number, -- captures réussies d'affilée avant celle-ci
+	level: string, -- difficulté affichée (identifiant de CaptureConfig.DIFFICULTY_LEVELS)
 }
 
 export type QtePrompt = {
@@ -90,6 +93,25 @@ export type QtePrompt = {
 	index: number, -- numéro de la touche dans ce QTE (1..count)
 	count: number,
 	final: boolean, -- true = QTE final (jauge pleine)
+}
+
+-- Détail des gains d'une capture ("ProgressEvent", "CaptureGains") : carte affichée par CaptureGainsHud
+export type CaptureGains = {
+	displayName: string,
+	rarity: string,
+	mutation: string, -- "" = aucune
+	coins: number, -- total reçu, bonus compris
+	xp: number,
+	streak: number,
+	perfectStreak: number,
+	newSpecies: boolean, -- première capture de l'espèce
+	newMutation: boolean, -- première fois avec cette mutation
+	firstCoins: number, -- part de `coins` due à la première capture
+	firstXp: number,
+	level: number, -- niveau de l'espèce capturée AVANT ce gain
+	xpBefore: number, -- son EXP dans ce niveau avant ce gain
+	teamXp: number, -- EXP reçue par chaque monstre posé (0 = aucun)
+	levelUps: { { name: string, level: number } }, -- monstres posés qui montent de niveau
 }
 
 -- Boss en cours sur la voie d'un joueur
@@ -114,7 +136,7 @@ export type InfiniteRunState = {
 }
 
 -- État de la voie d'un joueur au champ de bataille ("BattleUpdated"). lane = 0 : le joueur n'a pas de voie.
--- phase : "Setup" (pose des monstres) | "Wave" | "Boss" | "Pause" (campagne) | "Running" (infini)
+-- phase : "Setup" (pose des monstres) | "Wave" | "Pause" (campagne) | "Running" (infini)
 --       | "Destroyed" (base détruite, reconstruction) | "Over" (fin de partie en infini)
 -- État de la base du joueur ("BaseUpdated")
 export type BaseState = {
@@ -125,14 +147,15 @@ export type BaseState = {
 	open: boolean?, -- ouvrir la fenêtre du mécanicien
 	upgraded: boolean?, -- amélioration réussie (annonce)
 	monsters: { MonsterLevelState }?, -- espèces capturées et leur niveau (fenêtre du mécanicien)
-	monsterXp: number?, -- réserve d'EXP de monstre
-	monsterUpgraded: string?, -- espèce qui vient de monter de niveau (annonce)
 }
 
 -- Niveau d'une espèce capturée (fenêtre du mécanicien)
 export type MonsterLevelState = {
 	id: string,
 	level: number,
+	xp: number, -- EXP gagnée dans ce niveau
+	rank: number, -- rang de zone (ZonePower)
+	placed: boolean, -- posé sur la base : reçoit une part de chaque capture
 }
 
 export type BattleState = {
@@ -140,9 +163,11 @@ export type BattleState = {
 	mode: string, -- "" | "Campaign" | "Infinite"
 	phase: string,
 	wave: number, -- campagne : vague en cours (ou à jouer)
-	waveTotal: number, -- campagne : ennemis de la vague (hors boss)
+	waveTotal: number, -- campagne : ennemis de la vague (boss compris)
 	enemiesLeft: number, -- campagne : ennemis de la vague pas encore éliminés ni passés
 	pauseLeft: number, -- campagne : secondes avant la vague suivante
+	autoRetry: boolean, -- campagne : relance automatique après une défaite activée
+	retrying: boolean, -- campagne : la pause en cours suit une défaite (relance automatique)
 	baseHp: number,
 	maxHp: number,
 	boss: BattleBossState?,
@@ -151,6 +176,7 @@ export type BattleState = {
 	unlockedSlots: number, -- socles utilisables (niveau de la base ; 0 = aucune base)
 	owned: { string }, -- espèces capturées, posables
 	levels: { [string]: number }, -- niveau de chaque espèce capturée (absent = 1)
+	collections: { [string]: boolean }, -- collections complètes, par zone (rang des monstres : ZonePower)
 	mutations: { [string]: string }, -- mutation active de chaque espèce (absent = aucune)
 	bestWave: number,
 	campaignBosses: number,
@@ -196,8 +222,8 @@ local EVENT_NAMES: { EventName } = {
 	"RequestEventClaim",
 	"RequestBaseUpgrade",
 	"RequestBaseRelease",
+	"RequestReturnToBase",
 	"BaseUpdated",
-	"RequestMonsterUpgrade",
 	"RequestSetMutation",
 }
 

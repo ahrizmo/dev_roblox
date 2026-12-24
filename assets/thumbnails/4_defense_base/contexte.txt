@@ -1,0 +1,12 @@
+GAME CONTEXT
+Hook Hunters is a Roblox game. The player catches voxel monsters from a distance with a magic grapple: hook the monster, then pull on the rope while it fights back. Caught monsters go into a collection and defend the player's base against waves of enemies. There are six worlds on floating islands. Mood: colorful, epic, fun, for all ages.
+
+HOW TO USE THE ATTACHED IMAGES
+The attached board is a reference sheet, not a layout. Copy the exact shapes, colors and details of the creatures. Do not copy the board's grid, labels, plain green backgrounds or any interface text.
+
+SCENE
+Battle on a straight stone road, seen from a raised three-quarter angle. Two allied monsters, Spore-Fox on the left and Meteor-Hydra on the right, stand on hexagonal stone pedestals beside the road and attack: green glowing spores and fireballs. Red, blue and green slimes and goblin scouts charge down the road toward the viewer. Behind them, much bigger, come the crowned Slime King and the goblin war chief. In the background, the enemies pour out of the open mouth of a huge stone hydra head. Impacts, sparks and dust. The enemies attack the base, never the allied monsters. Keep empty sky at the top for a title.
+
+STYLE
+16:9 image, 1920x1080. Polished 3D Roblox key art, voxel creatures made of small cubes, vibrant saturated colors, strong rim light, glowing accents, cinematic lighting, sharp subject, slightly blurred background, high contrast, readable at small size.
+No text, no logo, no watermark, no interface, no extra limbs, no blood.

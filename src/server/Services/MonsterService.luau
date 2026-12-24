@@ -5,6 +5,7 @@
 -- Chaque monstre vit dans une « aire » : le rectangle d'une zone de l'ancienne map, ou une île (disque mesuré
 -- dans la map, World/WorldAreas) d'un monde de la nouvelle map.
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -22,6 +23,7 @@ local MonsterMeshBuilder = require(script.Parent.Parent.World.MonsterMeshBuilder
 local MutationLogic = require(ReplicatedStorage.Shared.Modules.MutationLogic)
 local SpawnConfig = require(ReplicatedStorage.Shared.Config.SpawnConfig)
 local SpawnLogic = require(ReplicatedStorage.Shared.Modules.SpawnLogic)
+local SpawnShape = require(ReplicatedStorage.Shared.Modules.SpawnShape)
 local SteerLogic = require(ReplicatedStorage.Shared.Modules.SteerLogic)
 local WeightedRandom = require(ReplicatedStorage.Shared.Modules.WeightedRandom)
 local WorldAreas = require(script.Parent.Parent.World.WorldAreas)
@@ -41,6 +43,7 @@ type Area = {
 	halfX: number, -- Rect : demi-largeur utilisable (marge retirée)
 	halfZ: number,
 	radius: number, -- Disc : rayon utilisable (marge retirée)
+	extensions: { SpawnShape.Rect }, -- Disc : rectangles ajoutés (vide le plus souvent)
 	maxMonsters: number,
 	spawnInterval: number, -- secondes entre deux apparitions (pour un joueur, si perPlayer)
 	perPlayer: boolean, -- le délai est divisé par le nombre de joueurs présents dans l'aire
@@ -73,6 +76,7 @@ type Monster = {
 	avoidUntil: number,
 	stuckFor: number, -- s passées à vouloir avancer sans y arriver
 	squeezing: boolean, -- se faufile hors d'un recoin (volume réduit)
+	expiresAt: number, -- disparaît à cet instant (SpawnConfig.lifetimeOf), sauf accroché
 	idleUntil: number,
 	panicUntil: number,
 	nextEscapeAt: number, -- fuites Arc et Blink (EscapeConfig) : pas avant cet instant
@@ -93,6 +97,7 @@ local ARRIVAL_MARGIN = 1.25 -- monsterRadius vaut 80 % de la hitbox : à l'arriv
 local SPAWN_ATTEMPTS = 300 -- élevé (Pyramid-Wyrm au Canyon : ~3 % de points libres) : un échec ferait retirer un autre monstre et fausserait les chances affichées
 local ACTIVE_RADIUS = 220 -- personne à cette distance : le monstre ne bouge pas (rien à voir, calculs évités)
 local ESCAPE_ATTEMPTS = 24
+local VANISH_DELAY = 0.2 -- s entre l'éclat et la suppression du Model
 local STEER_INTERVAL = 0.35 -- s pendant lesquelles un monstre garde son cap
 local AVOID_TIME = 0.8 -- s pendant lesquelles il écarte un cap qui a buté
 local LOOK_TIME = 0.9 -- s de marche regardées devant lui
@@ -120,11 +125,8 @@ end
 local function clampToArea(area: Area, position: Vector3): Vector3
 	local center = area.center
 	if area.shape == "Disc" then
-		local offset = Vector3.new(position.X - center.X, 0, position.Z - center.Z)
-		if offset.Magnitude > area.radius then
-			offset = offset.Unit * area.radius
-		end
-		return Vector3.new(center.X + offset.X, center.Y, center.Z + offset.Z)
+		local x, z = SpawnShape.clamp(area.radius, area.extensions, position.X - center.X, position.Z - center.Z)
+		return Vector3.new(center.X + x, center.Y, center.Z + z)
 	end
 	return Vector3.new(
 		math.clamp(position.X, center.X - area.halfX, center.X + area.halfX),
@@ -136,7 +138,8 @@ end
 local function areaContains(area: Area, position: Vector3): boolean
 	local offset = Vector3.new(position.X - area.center.X, 0, position.Z - area.center.Z)
 	if area.shape == "Disc" then
-		return offset.Magnitude <= area.radius + ZONE_MARGIN and math.abs(position.Y - area.center.Y) < 30
+		return math.abs(position.Y - area.center.Y) < 30
+			and SpawnShape.contains(area.radius, area.extensions, offset.X, offset.Z, ZONE_MARGIN)
 	end
 	return math.abs(offset.X) <= area.halfX + ZONE_MARGIN and math.abs(offset.Z) <= area.halfZ + ZONE_MARGIN
 end
@@ -144,9 +147,10 @@ end
 -- Point tiré uniformément dans l'aire.
 local function randomPointIn(area: Area): Vector3
 	if area.shape == "Disc" then
-		local angle = rng:NextNumber(0, 2 * math.pi)
-		local distance = area.radius * math.sqrt(rng:NextNumber())
-		return area.center + Vector3.new(math.cos(angle), 0, math.sin(angle)) * distance
+		local x, z = SpawnShape.random(area.radius, area.extensions, function()
+			return rng:NextNumber()
+		end)
+		return area.center + Vector3.new(x, 0, z)
 	end
 	return area.center + Vector3.new(rng:NextNumber(-1, 1) * area.halfX, 0, rng:NextNumber(-1, 1) * area.halfZ)
 end
@@ -310,6 +314,7 @@ local function createMonster(def: MonsterDef, area: Area, spot: Vector3, mutatio
 		avoidUntil = 0,
 		stuckFor = 0,
 		squeezing = false,
+		expiresAt = os.clock() + SpawnConfig.lifetimeOf(def.rarity),
 		idleUntil = os.clock() + rng:NextNumber(0.5, 2),
 		panicUntil = 0,
 		nextEscapeAt = 0,
@@ -329,6 +334,7 @@ local function createMonster(def: MonsterDef, area: Area, spot: Vector3, mutatio
 	model:GetAttributeChangedSignal(Constants.TARGET_ATTRIBUTES.IS_HOOKED):Connect(function()
 		if model:GetAttribute(Constants.TARGET_ATTRIBUTES.IS_HOOKED) ~= true and byModel[model] == monster then
 			monster.panicUntil = os.clock() + MonsterConfig.PANIC_DURATION
+			monster.expiresAt = math.max(monster.expiresAt, os.clock() + SpawnConfig.ESCAPE_GRACE)
 			monster.target = nil
 			monster.runStart = nil
 			local escape = EscapeConfig.get(def.id)
@@ -711,6 +717,23 @@ local function onCaptured(_player: Player, target: Model, _streak: number)
 	end)
 end
 
+-- Monstres en fin de vie : retirés du jeu (l'île se repeuple seule), avec un éclat chez les joueurs proches.
+local function expireMonsters()
+	local now = os.clock()
+	for index = #monsters, 1, -1 do
+		local monster = monsters[index]
+		local model = monster.model
+		if now >= monster.expiresAt and model:GetAttribute(Constants.TARGET_ATTRIBUTES.IS_HOOKED) ~= true then
+			removeMonster(monster)
+			CollectionService:RemoveTag(model, Constants.TAGS.GRABBABLE) -- plus accrochable pendant l'éclat
+			model:SetAttribute(Constants.VANISHING, true)
+			task.delay(VANISH_DELAY, function()
+				model:Destroy()
+			end)
+		end
+	end
+end
+
 local function logOdds(area: Area)
 	local odds = WeightedRandom.odds(area.candidates, weightIn(area))
 	local lines = {}
@@ -776,6 +799,7 @@ local function legacyArea(zone: ZoneDef): Area
 		halfX = zone.size.X / 2 - ZONE_MARGIN,
 		halfZ = zone.size.Y / 2 - ZONE_MARGIN,
 		radius = 0,
+		extensions = {},
 		maxMonsters = zone.maxMonsters,
 		spawnInterval = zone.spawnInterval,
 		perPlayer = false,
@@ -806,7 +830,8 @@ local function worldAreas(zone: ZoneDef): { Area }
 			halfX = 0,
 			halfZ = 0,
 			radius = island.radius,
-			maxMonsters = tier.maxMonsters,
+			extensions = island.extensions,
+			maxMonsters = island.def.maxMonsters or tier.maxMonsters,
 			spawnInterval = island.def.spawnInterval or zone.spawnInterval,
 			perPlayer = island.def.spawnInterval ~= nil,
 			requiredWave = if island.def.unlock then island.def.unlock.requiredWave else nil,
@@ -905,6 +930,7 @@ function MonsterService.getAreas(): {
 		radius: number,
 		shape: string,
 		size: Vector2,
+		extensions: { SpawnShape.Rect },
 	}
 }
 	local result = {}
@@ -917,6 +943,7 @@ function MonsterService.getAreas(): {
 			radius = area.radius,
 			shape = area.shape,
 			size = Vector2.new(area.halfX * 2, area.halfZ * 2),
+			extensions = area.extensions,
 		})
 	end
 	return result
@@ -934,6 +961,12 @@ function MonsterService.start()
 	task.spawn(MonsterMeshBuilder.preload)
 	CaptureService.Captured:Connect(onCaptured)
 	RunService.Heartbeat:Connect(onHeartbeat)
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			expireMonsters()
+		end
+	end)
 	-- Hors de start() : la mesure des îles attend entre deux îles, les autres services démarrent sans attendre.
 	task.spawn(function()
 		if MapMode.isNewMap() then

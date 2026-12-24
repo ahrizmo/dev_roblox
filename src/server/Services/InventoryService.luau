@@ -75,7 +75,7 @@ local function onUpgrade(player: Player, grappleId: unknown)
 	end
 	local name = GrappleConfig.GRAPPLES[id].displayName
 	if not CurrencyService.spend(player, cost, `Amélioration : {name}`) then
-		progressEvent:FireClient(player, "Notice", "Pas assez de pièces pour cette amélioration.")
+		progressEvent:FireClient(player, "Notice", "Pas assez de pièces pour cette amélioration.", "Denied")
 		return
 	end
 	owned.level += 1

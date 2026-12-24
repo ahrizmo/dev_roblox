@@ -1,9 +1,13 @@
 --!strict
 -- RewardService : récompense d'une capture réussie (pièces selon la rareté, la zone et la mutation + bonus de série et de capture parfaite), EXP de monstre (rareté et palier de l'île) et statistiques
--- du joueur (captures totales, meilleure série, tutoriel terminé). Le bestiaire est géré par BestiaryService.
+-- du joueur (captures totales, meilleure série, tutoriel terminé).
+-- Le bestiaire et les mutations sont enregistrés ici aussi (BestiaryService, MutationService), avant le calcul : une
+-- première capture d'espèce ou de mutation rapporte un bonus. Le détail des gains est envoyé au joueur (carte à l'écran).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local BaseService = require(script.Parent.BaseService)
+local BestiaryService = require(script.Parent.BestiaryService)
 local CaptureService = require(script.Parent.CaptureService)
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local CurrencyService = require(script.Parent.CurrencyService)
@@ -11,11 +15,14 @@ local DataService = require(script.Parent.DataService)
 local EconomyConfig = require(ReplicatedStorage.Shared.Config.EconomyConfig)
 local MonsterLevelLogic = require(ReplicatedStorage.Shared.Modules.MonsterLevelLogic)
 local MutationLogic = require(ReplicatedStorage.Shared.Modules.MutationLogic)
+local MutationService = require(script.Parent.MutationService)
 local PetService = require(script.Parent.PetService)
-
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 
 local RewardService = {}
+
+local progressEvent: RemoteEvent
 
 local function onCaptured(player: Player, target: Model, streak: number, perfectStreak: number)
 	local data = DataService.get(player)
@@ -26,32 +33,36 @@ local function onCaptured(player: Player, target: Model, streak: number, perfect
 	local name = target:GetAttribute(Constants.TARGET_ATTRIBUTES.DISPLAY_NAME)
 	local zoneId = target:GetAttribute(Constants.TARGET_ATTRIBUTES.ZONE_ID)
 	local rarityId = if typeof(rarity) == "string" then rarity else "Common"
-	local reward = EconomyConfig.getCaptureReward(
-		rarityId,
-		streak,
-		ZoneConfig.getCoinMultiplier(zoneId)
-			* MutationLogic.coinMultiplier(target:GetAttribute(Constants.TARGET_ATTRIBUTES.MUTATION)),
-		perfectStreak
-	)
+	local multiplier = ZoneConfig.getCoinMultiplier(zoneId)
+		* MutationLogic.coinMultiplier(target:GetAttribute(Constants.TARGET_ATTRIBUTES.MUTATION))
+	local reward = EconomyConfig.getCaptureReward(rarityId, streak, multiplier, perfectStreak)
 
-	local xp = MonsterLevelLogic.captureXp(
-		rarityId,
-		target:GetAttribute(Constants.TARGET_ATTRIBUTES.XP_MULTIPLIER),
-		EconomyConfig.getPerfectBonus(perfectStreak)
-	)
+	local xpMultiplier = target:GetAttribute(Constants.TARGET_ATTRIBUTES.XP_MULTIPLIER)
+	local xp = MonsterLevelLogic.captureXp(rarityId, xpMultiplier, EconomyConfig.getPerfectBonus(perfectStreak))
 
 	-- Petit bonus du familier actif (pièces ou EXP), après tous les autres
 	reward = PetService.applyBonus(player, "Coins", reward)
 	xp = PetService.applyBonus(player, "MonsterXp", xp)
 
+	-- Première capture de l'espèce ou de la mutation : part du gain de base en plus
+	local newSpecies = BestiaryService.record(player, target)
+	local newMutation = MutationService.record(player, target)
+	local firstBonus = EconomyConfig.getFirstCaptureBonus(newSpecies, newMutation)
+	local firstCoins = EconomyConfig.getCaptureReward(rarityId, 1, multiplier) * firstBonus
+	local firstXp = MonsterLevelLogic.captureXp(rarityId, xpMultiplier) * firstBonus
+	reward += firstCoins
+	xp += firstXp
+
 	data.totalCaptures += 1
-	data.monsterXp += xp
 	data.bestStreak = math.max(data.bestStreak, streak)
 	if not data.tutorialDone then
 		data.tutorialDone = true
 		player:SetAttribute(Constants.ATTRIBUTES.TUTORIAL_DONE, true)
 	end
 	DataService.markDirty(player)
+	local monsterId = target:GetAttribute(Constants.TARGET_ATTRIBUTES.MONSTER_ID)
+	local grant = BaseService.grantXp(player, if typeof(monsterId) == "string" then monsterId else nil, xp)
+	BestiaryService.refresh(player)
 
 	local label = if typeof(name) == "string" then `Capture : {name}` else "Capture"
 	if streak >= 2 then
@@ -61,10 +72,32 @@ local function onCaptured(player: Player, target: Model, streak: number, perfect
 		label ..= " · parfaite"
 	end
 	label ..= ` · +{xp} EXP`
-	CurrencyService.add(player, reward, label)
+	CurrencyService.add(player, reward, label, true)
+
+	local mutation = target:GetAttribute(Constants.TARGET_ATTRIBUTES.MUTATION)
+	local gains: Remotes.CaptureGains = {
+		displayName = if typeof(name) == "string" then name else "Monstre",
+		rarity = rarityId,
+		mutation = if typeof(mutation) == "string" then mutation else "",
+		coins = reward,
+		xp = xp,
+		streak = streak,
+		perfectStreak = perfectStreak,
+		newSpecies = newSpecies,
+		newMutation = newMutation,
+		firstCoins = firstCoins,
+		firstXp = firstXp,
+		level = grant.level,
+		xpBefore = grant.xpBefore,
+		teamXp = grant.teamXp,
+		levelUps = grant.levelUps,
+	}
+	progressEvent:FireClient(player, "CaptureGains", gains)
 end
 
-function RewardService.init() end
+function RewardService.init()
+	progressEvent = Remotes.getEvent("ProgressEvent")
+end
 
 function RewardService.start()
 	CaptureService.Captured:Connect(onCaptured)

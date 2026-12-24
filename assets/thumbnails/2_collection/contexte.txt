@@ -1,0 +1,12 @@
+GAME CONTEXT
+Hook Hunters is a Roblox game. The player catches voxel monsters from a distance with a magic grapple: hook the monster, then pull on the rope while it fights back. Caught monsters go into a collection and defend the player's base against waves of enemies. There are six worlds on floating islands. Mood: colorful, epic, fun, for all ages.
+
+HOW TO USE THE ATTACHED IMAGES
+The attached board is a reference sheet, not a layout. Copy the exact shapes, colors and details of the creatures. Do not copy the board's grid, labels, plain green backgrounds or any interface text.
+
+SCENE
+Group shot of the five monsters of the board, from left to right and from small to gigantic: Falotin (purple mushroom house), Spore-Fox (orange fox with a mushroom), Elderwood-Stag (forest stag with flowered antlers), Meteor-Hydra (three-headed lava hydra), Galaxy-Dragon (dark dragon with golden antlers and a galaxy on its chest). Behind each one, a glowing aura: grey, green, gold, red, then black and violet. Low camera angle, all looking at the camera, standing on a grassy floating island above bright clouds. Keep empty sky at the top for a title.
+
+STYLE
+16:9 image, 1920x1080. Polished 3D Roblox key art, voxel creatures made of small cubes, vibrant saturated colors, strong rim light, glowing accents, cinematic lighting, sharp subject, slightly blurred background, high contrast, readable at small size.
+No text, no logo, no watermark, no interface, no extra limbs, no blood.

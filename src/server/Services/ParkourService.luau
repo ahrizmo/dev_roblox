@@ -112,7 +112,8 @@ local function complete(player: Player, course: Course)
 		progressEvent:FireClient(
 			player,
 			"Notice",
-			`🏁 Parcours terminé ! Bienvenue : {course.displayName}. Ce monde ouvrira bientôt.`
+			`🏁 Parcours terminé ! Bienvenue : {course.displayName}. Ce monde ouvrira bientôt.`,
+			"ParkourDone"
 		)
 		return
 	end
@@ -127,7 +128,8 @@ local function complete(player: Player, course: Course)
 	progressEvent:FireClient(
 		player,
 		"Notice",
-		`🏁 Parcours terminé ! +{course.reward} pièces · Portail « {course.displayName} » débloqué dans le hub`
+		`🏁 Parcours terminé ! +{course.reward} pièces · Portail « {course.displayName} » débloqué dans le hub`,
+		"ParkourDone"
 	)
 	print(`[ParkourService] {player.Name} a terminé le parcours {course.id}`)
 end
@@ -146,7 +148,8 @@ local function noticeLocked(player: Player, course: Course, position: Vector3)
 	progressEvent:FireClient(
 		player,
 		"Notice",
-		`🔒 Débloque d'abord {name} à son portail : ce parcours ne compte pas encore.`
+		`🔒 Débloque d'abord {name} avec le bouton à l'entrée : ce parcours ne compte pas encore.`,
+		"Denied"
 	)
 end
 
@@ -164,7 +167,12 @@ local function updateRun(player: Player, course: Course, position: Vector3)
 		elseif reached ~= nil and step ~= "Skipped" then
 			runs[player] = { course = course, checkpoint = reached }
 			if step == "Checkpoint" then
-				progressEvent:FireClient(player, "Notice", `🚩 Checkpoint {reached}/{course.finish - 1}`)
+				progressEvent:FireClient(
+					player,
+					"Notice",
+					`🚩 Checkpoint {reached}/{course.finish - 1}`,
+					"Checkpoint"
+				)
 			end
 		end
 		return
@@ -232,6 +240,12 @@ function ParkourService.isPortalOpen(player: Player, zoneId: string): boolean
 	end
 	local data = DataService.get(player)
 	return data ~= nil and data.parkoursDone[zoneId] ~= nil
+end
+
+-- Sol du départ d'un parcours, tourné vers le monde (borne de déblocage), ou nil
+function ParkourService.getStart(zoneId: string): CFrame?
+	local course = courses[zoneId]
+	return if course then course.frame - Vector3.new(0, course.volumes[0].Size.Y / 2, 0) else nil
 end
 
 -- Repère du tutoriel : départ du parcours, tant qu'il n'est ni terminé ni commencé

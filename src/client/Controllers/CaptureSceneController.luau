@@ -5,7 +5,6 @@
 -- Place insuffisante, avatar R6, monstre non prévu ou animation absente : l'affichage habituel est gardé.
 
 local CollectionService = game:GetService("CollectionService")
-local KeyframeSequenceProvider = game:GetService("KeyframeSequenceProvider")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -33,7 +32,6 @@ local CaptureSceneController = {}
 local BIND_NAME = "HookHuntersCaptureScene"
 local CABLE_POINTS = 24
 local CABLE_WIDTH = 0.14
-local STUDIO_FOLDER = "CapturePlayerAnimations"
 local CLIPS: { CaptureMotion.ClipName } =
 	{ "Launch", "Pull_1", "Pull_2", "Pull_3", "Flee", "Struggle", "Power", "Exhausted" }
 -- Orientations essayées (degrés), en partant de la direction du monstre
@@ -97,15 +95,7 @@ local loadedTracks: { [string]: AnimationTrack }? = nil
 -- ===================================================================== animations du joueur
 local function animationId(name: string): string?
 	local id = CaptureSceneConfig.ANIMATIONS[name]
-	if id ~= nil and id ~= "" then
-		return id
-	end
-	local folder = if RunService:IsStudio() then ReplicatedStorage.Shared:FindFirstChild(STUDIO_FOLDER) else nil
-	local sequence = if folder then folder:FindFirstChild(name) else nil
-	if sequence and sequence:IsA("KeyframeSequence") then
-		return KeyframeSequenceProvider:RegisterKeyframeSequence(sequence) :: any
-	end
-	return nil
+	return if id ~= nil and id ~= "" then id else nil
 end
 
 -- Une piste par clip, chargée une fois par personnage. nil si une animation manque.

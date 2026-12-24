@@ -3,11 +3,7 @@
 -- - dialog   : le mécanicien parle, accès aux autres vues ;
 -- - upgrade  : aperçu 3D de la base, niveau, socles débloqués, prix du prochain niveau ;
 -- - levels   : tableau des 8 niveaux ;
--- - training : niveau de chaque espèce capturée (RequestMonsterUpgrade avec le seul identifiant ; EXP, solde et
---   proximité revérifiés par BaseService avec les mêmes règles, MonsterLevelLogic).
--- « Améliorer la base » n'envoie qu'une demande sans argument (RequestBaseUpgrade) : BaseService retrouve la base du
--- joueur, vérifie la proximité du mécanicien et le solde, puis débite les pièces. « Libérer ma base »
--- (RequestBaseRelease, sans argument non plus) rend la base libre : niveau et monstres posés restent sauvegardés.
+-- - training : niveau et EXP de chaque espèce capturée (lecture seule : les niveaux montent seuls avec les captures).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -32,7 +28,6 @@ export type View = "dialog" | "upgrade" | "levels" | "training"
 
 export type Actions = {
 	upgrade: () -> (),
-	upgradeMonster: (monsterId: string) -> (),
 	release: () -> (),
 	confirmingRelease: boolean,
 	show: (view: View) -> (),
@@ -44,7 +39,7 @@ export type Actions = {
 local LINES = {
 	"Salut !\nJe peux améliorer ta base pour que tu puisses placer plus de monstres !",
 	"Tes monstres posés sont invincibles. Seule ta base peut tomber : arrête les boss avant qu'ils ne passent !",
-	"Chaque capture te donne de l'EXP : apporte-la-moi, et j'entraîne le monstre de ton choix !",
+	"Pose tes monstres sur la base : ils gagnent de l'EXP à chacune de tes captures !",
 	"Une même espèce ne se pose qu'une fois par voie. Varie tes captures !",
 }
 
@@ -54,7 +49,7 @@ function BaseUpgradePanel.options(view: View): Window.Options
 	elseif view == "levels" then
 		return { title = "Niveaux de Base", icon = "🏰", size = Vector2.new(560, 600) }
 	elseif view == "training" then
-		return { title = "Entraînement", icon = "💪", iconColor = COLORS.ORANGE, size = Vector2.new(780, 600) }
+		return { title = "Niveaux des monstres", icon = "💪", iconColor = COLORS.ORANGE, size = Vector2.new(780, 600) }
 	end
 	return {
 		title = "Mécanicien",
@@ -183,7 +178,7 @@ local function renderDialog(container: Instance, state: Remotes.BaseState, actio
 			end,
 		},
 		{
-			text = "💪  Entraîner mes monstres",
+			text = "💪  Niveaux de mes monstres",
 			color = COLORS.ORANGE,
 			onClick = function()
 				actions.show("training")
@@ -352,23 +347,20 @@ local function renderLevels(container: Instance, state: Remotes.BaseState, actio
 	}, 40)
 end
 
-local function statsText(rarity: string, level: number): string
-	local stats = BattleLogic.defenderStats(rarity, level)
-	return `{math.floor(stats.damage + 0.5)} dégâts / {string.format("%.2f", stats.cooldown)} s · portée {stats.range}`
+local function statsText(rarity: string, level: number, rank: number): string
+	local stats = BattleLogic.defenderStats(rarity, level, nil, rank)
+	return `{Theme.number(math.floor(stats.damage + 0.5))} dégâts / {string.format("%.2f", stats.cooldown)} s · portée {stats.range}`
 end
 
 -- Vue 4 : une carte par espèce capturée, de la plus rare à la plus commune
-local function renderTraining(container: Instance, state: Remotes.BaseState, coins: number, actions: Actions)
+local function renderTraining(container: Instance, state: Remotes.BaseState, actions: Actions)
 	Window.info(
 		container,
-		"Chaque capture donne de l'EXP : plus le monstre est rare et l'île avancée, plus tu en gagnes."
+		"Les niveaux montent tout seuls : chaque capture donne de l'EXP à l'espèce capturée et aux monstres posés."
 	)
-	local xp = state.monsterXp or 0
-	Window.label(container, `✨ EXP de monstre : {Theme.number(xp)}`, 18, COLORS.GREEN, true)
-	Window.coins(container, coins, 32, "Ton argent :")
 	local monsters = table.clone(state.monsters or {})
 	if #monsters == 0 then
-		Window.label(container, "Capture des monstres pour pouvoir les entraîner.", 16, Window.COLOR_MUTED)
+		Window.label(container, "Capture des monstres pour les faire monter de niveau.", 16, Window.COLOR_MUTED)
 	end
 	table.sort(monsters, function(a, b)
 		local defA, defB = MonsterConfig.get(a.id), MonsterConfig.get(b.id)
@@ -385,7 +377,6 @@ local function renderTraining(container: Instance, state: Remotes.BaseState, coi
 		if def then
 			local rarity = RarityConfig.get(def.rarity)
 			local level = MonsterLevelLogic.clampLevel(entry.level)
-			local cost = MonsterLevelLogic.nextCost(def.rarity, level)
 			local needed = MonsterLevelLogic.nextXp(def.rarity, level)
 			local holder = Instance.new("Frame")
 			holder.BackgroundTransparency = 1
@@ -402,25 +393,25 @@ local function renderTraining(container: Instance, state: Remotes.BaseState, coi
 				COLORS.GREEN,
 				`Niveau {level} / {MonsterLevelConfig.LEVEL_MAX}`
 			)
-			Window.label(card, statsText(def.rarity, level), 13, Window.COLOR_MUTED)
-			if cost == nil or needed == nil then
+			Window.label(card, statsText(def.rarity, level, entry.rank), 13, Window.COLOR_MUTED)
+			if needed == nil then
 				Window.label(card, "🏆 Niveau maximal", 16, COLORS.GREEN, true)
 			else
-				Window.label(card, `EXP : {Theme.number(xp)} / {Theme.number(needed)}`, 13, Window.COLOR_MUTED)
-				Window.label(card, `→ {statsText(def.rarity, level + 1)}`, 13, Color3.fromRGB(130, 235, 110))
-				local check = MonsterLevelLogic.canUpgrade(def.rarity, level, xp, coins)
-				Window.button(card, {
-					text = if check == "xp"
-						then `Il manque {Theme.number(needed - xp)} EXP`
-						elseif check == "coins" then `Il manque {Theme.number(cost - coins)} 💰`
-						else `Entraîner · {Theme.number(cost)} 💰`,
-					enabled = check == "ok",
-					color = COLORS.GREEN,
-					onClick = function()
-						actions.upgradeMonster(entry.id)
-					end,
-				}).Size =
-					UDim2.new(1, 0, 0, 36)
+				Window.progressBar(
+					card,
+					entry.xp / needed,
+					Color3.fromRGB(96, 190, 255),
+					`{Theme.number(entry.xp)} / {Theme.number(needed)} EXP`
+				)
+				Window.label(
+					card,
+					`→ {statsText(def.rarity, level + 1, entry.rank)}`,
+					13,
+					Color3.fromRGB(130, 235, 110)
+				)
+			end
+			if entry.placed then
+				Window.label(card, "🛡 Posé sur ta base", 13, COLORS.GREEN, true)
 			end
 		end
 	end
@@ -450,7 +441,7 @@ function BaseUpgradePanel.render(
 	elseif view == "levels" then
 		renderLevels(container, state, actions)
 	elseif view == "training" then
-		renderTraining(container, state, coins, actions)
+		renderTraining(container, state, actions)
 	else
 		renderDialog(container, state, actions)
 	end

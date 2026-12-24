@@ -1,0 +1,212 @@
+--!strict
+-- AttackConfig : attaque de chaque monstre POSÉ au champ de bataille (module pur, testé). Cibles, dégâts et cadence restent
+-- décidés par le serveur (BattleService, BattleLogic), qui lit ici le temps de vol (strikeTime) et la zone (areaOf).
+-- Une attaque = un mouvement (Modules/AttackMotion) + une frappe + un impact (Effects/AttackFx). La combinaison des trois
+-- est unique par monstre (test Lune). Couleurs : celles de la fuite du monstre (EscapeConfig), sauf `colors`.
+
+export type Move =
+	"Dash" -- fonce sur la cible, tête baissée
+	| "Pounce" -- bondit sur la cible, pattes avant tendues
+	| "Slam" -- saute très haut et l'écrase
+	| "Roll" -- roule en boule jusqu'à elle
+	| "Spin" -- toupie
+	| "Dive" -- s'envole puis plonge
+	| "Burrow" -- s'enfonce dans le sol et ressort sous elle
+	| "Blink" -- disparaît et frappe au contact
+	| "Spit" -- sur place : arme la tête puis crache
+	| "Cast" -- sur place : lévite et lance un sort
+	| "Stomp" -- sur place : se cabre et abat les pattes avant
+	| "Whip" -- sur place : tour complet, coup de queue
+	| "Flap" -- sur place : grand battement d'ailes
+	| "Throw" -- sur place : lance avec les bras
+	| "Roar" -- sur place : rugissement des très grands monstres
+
+export type Strike =
+	"Orb" -- boule qui file droit
+	| "Volley" -- salve de projectiles en éventail
+	| "Lob" -- projectile en cloche
+	| "Beam" -- rayon continu
+	| "Wave" -- éruption qui court au sol jusqu'à la cible
+	| "Bolt" -- éclair qui tombe du ciel
+	| "Blade" -- croissant tournoyant
+	| "Rain" -- pluie de projectiles sur la cible
+	| "Vortex" -- tornade autour de la cible
+	| "Rift" -- anneau qui s'ouvre et crache des éclats
+	| "Claw" -- trois griffures
+	| "Bite" -- mâchoires qui se referment
+	| "Slash" -- grand coup de lame
+	| "Crush" -- choc qui aplatit : débris au ras du sol
+	| "Gore" -- pointes projetées vers l'avant
+	| "Quill" -- piquants dans toutes les directions
+	| "Whirl" -- lames qui tournent autour du monstre
+
+export type Impact =
+	"Burst" -- éclats dans toutes les directions
+	| "Shock" -- anneau au sol
+	| "Spikes" -- pointes qui sortent du sol
+	| "Nova" -- sphère qui gonfle
+	| "Pillar" -- colonne de lumière
+	| "Petals" -- morceaux légers qui montent en flottant
+	| "Splash" -- gerbe qui retombe
+	| "Shatter" -- éclats tranchants
+	| "Smoke" -- bouffées qui gonflent
+
+export type Shape = "Block" | "Ball" | "Wedge"
+
+export type AttackDef = {
+	move: Move,
+	strike: Strike,
+	impact: Impact,
+	shape: Shape, -- forme des morceaux
+	colors: { string }?, -- hexadécimal ; nil = couleurs d'EscapeConfig
+}
+
+local function attack(move: Move, strike: Strike, impact: Impact, shape: Shape, colors: { string }?): AttackDef
+	return { move = move, strike = strike, impact = impact, shape = shape, colors = colors }
+end
+
+local ATTACKS: { [string]: AttackDef } = {
+	-- Forêt enchantée
+	Falotin = attack("Spit", "Lob", "Petals", "Ball"), -- bombe de spores
+	BrambleBunny = attack("Burrow", "Quill", "Spikes", "Wedge", { "6ab84a", "f07ab0", "6a4a30" }), -- ronces du terrier
+	SporeFox = attack("Pounce", "Claw", "Petals", "Block"),
+	SaplingTurtle = attack("Spin", "Whirl", "Splash", "Wedge"),
+	RuneOwl = attack("Flap", "Volley", "Nova", "Block"), -- plumes runiques
+	SylvaStag = attack("Stomp", "Rain", "Petals", "Block"), -- pluie de pétales
+	BrierBoar = attack("Dash", "Gore", "Spikes", "Wedge", { "7ae05a", "6a4a30", "ff5a1e" }),
+	ElderwoodStag = attack("Stomp", "Wave", "Spikes", "Block", { "c8ff6a", "ffd24a", "f8b4d2" }), -- racines
+	Grimopaille = attack("Cast", "Vortex", "Burst", "Wedge", { "1e1a22", "b040ff", "c8a860" }), -- nuée de corbeaux
+	PrimordialWyrm = attack("Roar", "Beam", "Spikes", "Block", { "9aff6a", "60ffc0", "6ab84a" }), -- souffle de sève
+	-- Désert mystérieux
+	DuneScarab = attack("Roll", "Crush", "Splash", "Ball"),
+	SandPuff = attack("Burrow", "Crush", "Splash", "Ball"),
+	CactusPug = attack("Spit", "Volley", "Shatter", "Wedge"), -- salve d'épines
+	SunScarab = attack("Cast", "Orb", "Pillar", "Ball"), -- petit soleil
+	DuneSphinx = attack("Flap", "Beam", "Nova", "Block"),
+	MirageCobra = attack("Whip", "Rift", "Burst", "Wedge"),
+	SarcophagusCobra = attack("Dash", "Bite", "Smoke", "Wedge"),
+	SandstormScorpion = attack("Whip", "Vortex", "Splash", "Block"), -- tornade de sable
+	EclipseJackal = attack("Blink", "Slash", "Nova", "Block"),
+	PyramidWyrm = attack("Burrow", "Bite", "Pillar", "Wedge", { "ffc23a", "e0b676", "35e6bc" }),
+	-- Montagnes glacées
+	SnowSeal = attack("Dash", "Whirl", "Splash", "Ball"), -- glissade sur le ventre
+	FrostPangolin = attack("Roll", "Whirl", "Shatter", "Wedge"),
+	GlacierRam = attack("Dash", "Crush", "Shatter", "Wedge"),
+	FrostYeti = attack("Throw", "Lob", "Shatter", "Ball"), -- rocher de neige
+	StalagmiteBear = attack("Stomp", "Wave", "Shatter", "Wedge"), -- stalagmites
+	SnowballPenguin = attack("Throw", "Orb", "Splash", "Ball"),
+	FrostFox = attack("Pounce", "Slash", "Shatter", "Wedge"),
+	GlacierMammoth = attack("Slam", "Crush", "Spikes", "Wedge"),
+	FrostCorsair = attack("Blink", "Slash", "Smoke", "Block"), -- coup de sabre fantôme
+	AuroraPhoenix = attack("Flap", "Rain", "Pillar", "Block", { "5cf0a4", "a26cf0", "48f4f0" }),
+	-- Volcan maudit
+	EmberSalamander = attack("Spit", "Orb", "Burst", "Ball"),
+	CinderPuff = attack("Roll", "Crush", "Smoke", "Ball"),
+	MagmaToad = attack("Slam", "Crush", "Splash", "Ball"),
+	ObsidianImp = attack("Throw", "Volley", "Burst", "Wedge", { "ff8a3a", "2a2430", "ff5a1e" }),
+	BasaltCrab = attack("Dash", "Claw", "Shock", "Block"),
+	BrimstoneHound = attack("Pounce", "Bite", "Smoke", "Wedge"),
+	MagmaHound = attack("Spit", "Beam", "Smoke", "Ball"), -- souffle de feu
+	CraterGolem = attack("Slam", "Crush", "Shock", "Block"),
+	MeteorHydra = attack("Roar", "Rain", "Shock", "Ball"), -- pluie de météores
+	FrostfireLich = attack("Cast", "Vortex", "Pillar", "Ball"), -- givre et feu mêlés
+	-- Îles célestes
+	CloudLamb = attack("Stomp", "Bolt", "Petals", "Ball", { "ffffff", "ffe48a", "ffd8ec" }),
+	NimbusChirp = attack("Flap", "Orb", "Petals", "Ball"), -- bouffée de vent
+	SunbeamDove = attack("Dive", "Crush", "Pillar", "Block"),
+	GaleGryph = attack("Dive", "Claw", "Burst", "Block"),
+	AetherOwl = attack("Cast", "Lob", "Nova", "Ball"), -- lanterne lancée
+	SkyWyrm = attack("Whip", "Wave", "Petals", "Ball"), -- vague de nuages
+	TempestPegasus = attack("Stomp", "Bolt", "Shock", "Block"),
+	MarbleLion = attack("Pounce", "Claw", "Shock", "Block"),
+	ConstellationSeraph = attack("Cast", "Volley", "Pillar", "Block"), -- étoiles filantes
+	GalaxyDragon = attack("Roar", "Vortex", "Nova", "Ball"), -- galaxie en spirale
+	-- Dimension mystérieuse
+	EchoJelly = attack("Cast", "Bolt", "Nova", "Ball"),
+	VoidLarva = attack("Spit", "Orb", "Splash", "Ball"),
+	WarpAxolotl = attack("Burrow", "Whirl", "Burst", "Ball"),
+	ShardChameleon = attack("Blink", "Quill", "Shatter", "Wedge"),
+	HourglassStag = attack("Stomp", "Rift", "Shock", "Block"),
+	VoidSentinel = attack("Dash", "Crush", "Shock", "Block", { "e07cff", "2a2438", "7440bc" }), -- coups de poing
+	RiftMantis = attack("Throw", "Blade", "Shatter", "Wedge"), -- faux lancée
+	CipherLeviathan = attack("Whip", "Beam", "Shatter", "Block"),
+	VoidSovereign = attack("Cast", "Rift", "Nova", "Ball"),
+	ParadoxWyrm = attack("Roar", "Blade", "Nova", "Block", { "d8a848", "ec78f4", "7440bc" }), -- aiguilles d'horloge
+}
+
+local AttackConfig = {}
+
+AttackConfig.ATTACKS = ATTACKS
+
+-- Durée : une attaque doit être finie avant la suivante (la cadence vient de BattleLogic.defenderStats)
+AttackConfig.COOLDOWN_SHARE = 0.86
+AttackConfig.MAX_DURATION = 0.85 -- s
+-- Taille des effets selon la rareté
+AttackConfig.POWER = table.freeze({
+	Common = 0.8,
+	Uncommon = 0.9,
+	Rare = 1,
+	Epic = 1.15,
+	Legendary = 1.3,
+	Mythic = 1.5,
+	Secret = 1.9,
+} :: { [string]: number })
+
+-- Temps (s) entre le départ de la frappe et l'impact. FLIGHT : projectile, selon la distance, plus un supplément.
+local FLIGHT: { [string]: number } = { Orb = 0, Volley = 0.04, Lob = 0.12, Wave = 0, Blade = 0 }
+local FIXED: { [string]: number } = {
+	Beam = 0.08,
+	Bolt = 0.1,
+	Rain = 0.26,
+	Vortex = 0.16,
+	Rift = 0.2,
+	Claw = 0.05,
+	Bite = 0.1,
+	Slash = 0.05,
+	Crush = 0,
+	Gore = 0.03,
+	Quill = 0,
+	Whirl = 0.08,
+}
+local FLIGHT_SPEED = 130 -- studs / s
+local FLIGHT_MIN, FLIGHT_MAX = 0.1, 0.34 -- s
+
+function AttackConfig.strikeTime(strike: string, distance: number): number
+	local extra = FLIGHT[strike]
+	if extra then
+		return math.clamp(distance / FLIGHT_SPEED, FLIGHT_MIN, FLIGHT_MAX) + extra
+	end
+	return FIXED[strike]
+end
+
+-- Dégâts de zone : rayon (studs) autour du point d'impact, selon la frappe, sinon le mouvement (absent = cible seule).
+-- La cible reçoit le coup entier, les autres ennemis de la zone AREA_SHARE de ce coup.
+AttackConfig.AREA_SHARE = 0.5
+AttackConfig.AREA_STRIKES = table.freeze({
+	Quill = 5,
+	Whirl = 5,
+	Lob = 6,
+	Rift = 6,
+	Wave = 7,
+	Vortex = 7,
+	Rain = 8,
+} :: { [string]: number })
+AttackConfig.AREA_MOVES = table.freeze({ Slam = 7 } :: { [string]: number })
+
+function AttackConfig.areaOf(monsterId: string): number
+	local def = ATTACKS[monsterId]
+	if def == nil then
+		return 0
+	end
+	return math.max(AttackConfig.AREA_STRIKES[def.strike] or 0, AttackConfig.AREA_MOVES[def.move] or 0)
+end
+
+function AttackConfig.get(monsterId: string): AttackDef?
+	return ATTACKS[monsterId]
+end
+
+function AttackConfig.duration(cooldown: number): number
+	return math.min(AttackConfig.MAX_DURATION, cooldown * AttackConfig.COOLDOWN_SHARE)
+end
+
+return table.freeze(AttackConfig)

@@ -19,6 +19,7 @@ local Constants = require(ReplicatedStorage.Shared.Constants)
 local ParkourHazards = require(script.Parent.Parent.Effects.ParkourHazards)
 local ParkourPlatforms = require(script.Parent.Parent.Effects.ParkourPlatforms)
 local QualityManager = require(script.Parent.Parent.Effects.QualityManager)
+local SoundPlayer = require(script.Parent.Parent.Effects.SoundPlayer)
 
 local ParkourController = {}
 
@@ -68,6 +69,7 @@ local function bounce(pad: Pad, cap: BasePart, root: BasePart, humanoid: Humanoi
 		pad.base = pad.model:GetPivot()
 	end
 	pad.squashedAt = os.clock()
+	SoundPlayer.play("MushroomBounce", cap)
 	local spores = cap:FindFirstChildOfClass("ParticleEmitter")
 	if spores then
 		spores:Emit(QualityManager.burstCount(SPORES))
@@ -203,6 +205,7 @@ local function step(deltaTime: number)
 		if slab and tile.base == nil and isStandingOn(slab, feet) then
 			tile.base = tile.model:GetPivot()
 			tile.steppedAt = now
+			SoundPlayer.play("TileCrumble", slab)
 			local dust = slab:FindFirstChildOfClass("ParticleEmitter")
 			if dust then
 				dust:Emit(QualityManager.burstCount(WARNING_DUST))

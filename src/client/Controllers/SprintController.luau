@@ -11,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local SoundPlayer = require(script.Parent.Parent.Effects.SoundPlayer)
 local SprintConfig = require(ReplicatedStorage.Shared.Config.SprintConfig)
 local StaminaBar = require(script.Parent.Parent.UI.StaminaBar)
 
@@ -108,7 +109,12 @@ function SprintController.start()
 	ContextActionService:SetPosition(ACTION_NAME, UDim2.new(1, -170, 1, -90))
 
 	player:GetAttributeChangedSignal(ATTR.STAMINA):Connect(refreshBar)
-	player:GetAttributeChangedSignal(ATTR.IS_EXHAUSTED):Connect(refreshBar)
+	player:GetAttributeChangedSignal(ATTR.IS_EXHAUSTED):Connect(function()
+		refreshBar()
+		if player:GetAttribute(ATTR.IS_EXHAUSTED) == true then
+			SoundPlayer.play("Exhausted")
+		end
+	end)
 	player:GetAttributeChangedSignal(ATTR.IS_SPRINTING):Connect(onSprintingChanged)
 
 	-- À chaque réapparition, le serveur remet l'intention à zéro : on fait de même ici.

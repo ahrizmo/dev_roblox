@@ -6,6 +6,10 @@
 
 -- Nouvelle map : une île d'un monde (modèle Isle_<id> dans Workspace.Map.Worlds.<folder>.Island).
 -- Position et taille sont lues dans la map (server/World/WorldAreas), seuls les monstres sont réglés ici.
+-- Rectangle de sol ajouté au disque d'une île (éperon, terrasse au même niveau). Studs, vus en arrivant du hub, depuis le
+-- centre de l'île : x = vers la droite, z = en s'éloignant du hub. Il doit toucher le disque et s'arrêter à ~4 studs du vide.
+export type AreaExtension = { x: number, z: number, width: number, depth: number }
+
 export type WorldAreaDef = {
 	id: string,
 	displayName: string,
@@ -16,6 +20,8 @@ export type WorldAreaDef = {
 	spawnInterval: number?,
 	-- Vague de Campagne à avoir validée (record bestWave) pour accrocher les monstres de l'île (nil = ouverte). On peut s'y promener avant.
 	unlock: { requiredWave: number }?,
+	extensions: { AreaExtension }?,
+	maxMonsters: number?, -- remplace le maximum du palier (île agrandie) ; les chances d'apparition ne changent pas
 }
 
 -- Zone secrète d'un monde : volume invisible posé dans la map (tag SecretZone, attributs WorldId et SecretId).
@@ -98,7 +104,7 @@ local ZONES: { [string]: ZoneDef } = {
 					id = "MotherTree",
 					displayName = "Île de l'Arbre-mère",
 					tier = "Landmark",
-					unlock = { requiredWave = 20 },
+					unlock = { requiredWave = 10 },
 				},
 			},
 			secrets = {
@@ -125,7 +131,7 @@ local ZONES: { [string]: ZoneDef } = {
 		spawnInterval = 3,
 		minSpawnDistance = 18,
 		order = 2,
-		unlock = { cost = 1500, requiredWave = 15 },
+		unlock = { cost = 1500, requiredWave = 20 },
 		coinMultiplier = 2.5,
 		collectionReward = 3750,
 		-- Nouvelle map : 4 lieux (docs/desert-plan.md). Le tombeau secret reste à brancher.
@@ -138,13 +144,13 @@ local ZONES: { [string]: ZoneDef } = {
 					id = "Canyon",
 					displayName = "Canyon des machines",
 					tier = "Advanced",
-					unlock = { requiredWave = 18 },
+					unlock = { requiredWave = 25 },
 				},
 				{
 					id = "Temple",
 					displayName = "Temple des Obélisques",
 					tier = "Landmark",
-					unlock = { requiredWave = 25 },
+					unlock = { requiredWave = 30 },
 				},
 			},
 			secrets = {
@@ -171,7 +177,7 @@ local ZONES: { [string]: ZoneDef } = {
 		spawnInterval = 3,
 		minSpawnDistance = 18,
 		order = 3,
-		unlock = { cost = 15000, requiredWave = 20 },
+		unlock = { cost = 30000, requiredWave = 40 },
 		coinMultiplier = 5,
 		collectionReward = 7500,
 		world = {
@@ -183,13 +189,16 @@ local ZONES: { [string]: ZoneDef } = {
 					id = "Crevasse",
 					displayName = "Bois de givre",
 					tier = "Advanced",
-					unlock = { requiredWave = 23 },
+					unlock = { requiredWave = 45 },
 				},
 				{
 					id = "Summit",
 					displayName = "Sommet du grand treuil",
 					tier = "Landmark",
-					unlock = { requiredWave = 28 },
+					unlock = { requiredWave = 50 },
+					-- L'éperon rectangulaire au-dessus des grottes, jusqu'au bord côté hub
+					extensions = { { x = 0, z = -172, width = 76, depth = 224 } },
+					maxMonsters = 16, -- 12 pour les autres sommets : sol 1,5 fois plus grand
 				},
 			},
 			secrets = {
@@ -215,7 +224,7 @@ local ZONES: { [string]: ZoneDef } = {
 		spawnInterval = 3,
 		minSpawnDistance = 18,
 		order = 4,
-		unlock = { cost = 40000, requiredWave = 25 },
+		unlock = { cost = 60000, requiredWave = 60 },
 		coinMultiplier = 10,
 		collectionReward = 15000,
 		world = {
@@ -227,13 +236,13 @@ local ZONES: { [string]: ZoneDef } = {
 					id = "Forge",
 					displayName = "Fosse d'obsidienne",
 					tier = "Advanced",
-					unlock = { requiredWave = 28 },
+					unlock = { requiredWave = 65 },
 				},
 				{
 					id = "Crater",
 					displayName = "Trône du volcan",
 					tier = "Landmark",
-					unlock = { requiredWave = 35 },
+					unlock = { requiredWave = 70 },
 				},
 			},
 			secrets = {
@@ -260,7 +269,7 @@ local ZONES: { [string]: ZoneDef } = {
 		spawnInterval = 3,
 		minSpawnDistance = 18,
 		order = 5,
-		unlock = { cost = 100000, requiredWave = 35 },
+		unlock = { cost = 120000, requiredWave = 80 },
 		coinMultiplier = 20,
 		collectionReward = 30000,
 		world = {
@@ -272,13 +281,13 @@ local ZONES: { [string]: ZoneDef } = {
 					id = "Rotundas",
 					displayName = "Rotondes du vent",
 					tier = "Advanced",
-					unlock = { requiredWave = 38 },
+					unlock = { requiredWave = 85 },
 				},
 				{
 					id = "Temple",
 					displayName = "Temple du Soleil",
 					tier = "Landmark",
-					unlock = { requiredWave = 42 },
+					unlock = { requiredWave = 90 },
 				},
 			},
 			secrets = {
@@ -304,7 +313,7 @@ local ZONES: { [string]: ZoneDef } = {
 		spawnInterval = 3,
 		minSpawnDistance = 18,
 		order = 6,
-		unlock = { cost = 250000, requiredWave = 45 },
+		unlock = { cost = 270000, requiredWave = 100 },
 		coinMultiplier = 40,
 		collectionReward = 60000,
 		world = {
@@ -316,13 +325,13 @@ local ZONES: { [string]: ZoneDef } = {
 					id = "Pyramids",
 					displayName = "Pyramides inversées",
 					tier = "Advanced",
-					unlock = { requiredWave = 48 },
+					unlock = { requiredWave = 105 },
 				},
 				{
 					id = "Mirror",
 					displayName = "Parvis du Miroir",
 					tier = "Landmark",
-					unlock = { requiredWave = 52 },
+					unlock = { requiredWave = 110 },
 				},
 			},
 			secrets = {

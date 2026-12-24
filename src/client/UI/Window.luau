@@ -850,11 +850,11 @@ function Window.getScreen(): ScreenGui?
 	return if e then e.gui else nil
 end
 
--- Notification en haut de l'écran pendant `duration` secondes.
-function Window.toast(text: string, color: Color3?, duration: number?)
+-- Notification en haut de l'écran pendant `duration` secondes. Renvoie le bloc affiché (à détruire pour l'écourter).
+function Window.toast(text: string, color: Color3?, duration: number?): TextLabel?
 	local e = elements
 	if e == nil then
-		return
+		return nil
 	end
 	local accent = Theme.readable(color or COLORS.ACCENT)
 	local t = Instance.new("TextLabel")
@@ -884,6 +884,7 @@ function Window.toast(text: string, color: Color3?, duration: number?)
 		fade.Completed:Wait()
 		t:Destroy()
 	end)
+	return t
 end
 
 return Window

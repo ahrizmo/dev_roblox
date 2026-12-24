@@ -35,6 +35,18 @@ local function fmt(value: number): string
 	return text
 end
 
+local COLOR_NEXT = "#82eb6e"
+
+-- « ×1.2 → ×1.28 » : valeur actuelle, puis celle du prochain niveau en vert (rien au niveau maximal ou si non possédé)
+local function nowNext(now: number, after: number?, prefix: string, suffix: string): string
+	local current = `{prefix}{fmt(now)}{suffix}`
+	if after == nil or fmt(after) == fmt(now) then
+		return current
+	end
+	local change = math.round((after / now - 1) * 100)
+	return `{current} <font color="{COLOR_NEXT}">→ {prefix}{fmt(after)}{suffix} ({if change > 0 then "+" else ""}{change} %)</font>`
+end
+
 local function line(parent: Instance, y: number)
 	local separator = Instance.new("Frame")
 	separator.BackgroundColor3 = COLORS.MUTED
@@ -85,10 +97,17 @@ local function renderStats(pane: Frame, id: string, inventory: InventoryState, c
 	rows.Position = UDim2.fromOffset(30, 82)
 	rows.Size = UDim2.new(1, -46, 0, 128)
 	rows.Parent = pane
-	Window.statLine(rows, "💪", "Puissance", `×{fmt(stats.clickPower)}`, 0)
-	Window.statLine(rows, "🎯", "Portée", fmt(stats.range), 32)
-	Window.statLine(rows, "❄", "Recharge", `{fmt(stats.cooldown)} s`, 64)
-	Window.statLine(rows, "⚡", "Fenêtre QTE", `×{fmt(stats.fillSpeed)}`, 96)
+	local cost = GrappleConfig.getUpgradeCost(id, level)
+	local after = if owned and cost then GrappleConfig.getStats(id, level + 1) else nil
+	local values = {
+		{ "💪", "Puissance", nowNext(stats.clickPower, after and after.clickPower, "×", "") },
+		{ "🎯", "Portée", nowNext(stats.range, after and after.range, "", "") },
+		{ "❄", "Recharge", nowNext(stats.cooldown, after and after.cooldown, "", " s") },
+		{ "⚡", "Temps QTE", nowNext(stats.fillSpeed, after and after.fillSpeed, "×", "") },
+	}
+	for index, value in values do
+		Window.statLine(rows, value[1], value[2], value[3], (index - 1) * 32)
+	end
 	line(pane, 214)
 
 	if owned == nil then
@@ -96,19 +115,9 @@ local function renderStats(pane: Frame, id: string, inventory: InventoryState, c
 		centered(pane, "En vente au Magasin de grappins, une fois sa zone débloquée", 15, 256, 40, COLORS.MUTED)
 		return
 	end
-	local cost = GrappleConfig.getUpgradeCost(id, level)
 	local equipped = inventory.equipped == id
 	if cost then
-		local nextStats = GrappleConfig.getStats(id, level + 1)
-		centered(pane, `Prochain niveau : <font color="#ffdc32">Niveau {level + 1}</font>`, 17, 220, 22)
-		centered(
-			pane,
-			`Portée {fmt(nextStats.range)} · Puissance ×{fmt(nextStats.clickPower)} · {fmt(nextStats.cooldown)} s`,
-			13,
-			242,
-			20,
-			Color3.fromRGB(130, 235, 110)
-		)
+		centered(pane, `Prochain niveau : <font color="{COLOR_NEXT}">Niveau {level + 1}</font>`, 18, 226, 26)
 		local price = Window.coins(pane, cost, 42)
 		price.BackgroundTransparency = 1
 		price.AnchorPoint = Vector2.new(0.5, 0)

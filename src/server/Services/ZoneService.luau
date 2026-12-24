@@ -48,7 +48,7 @@ local function notice(player: Player, text: string)
 		return
 	end
 	lastNotice[player] = now
-	progressEvent:FireClient(player, "Notice", text)
+	progressEvent:FireClient(player, "Notice", text, "Denied") -- uniquement des refus
 end
 
 -- Renvoie l'état des zones au joueur (après une modification par un autre service).
@@ -82,7 +82,12 @@ function ZoneService.updateBestWave(player: Player)
 			for _, area in zone.world.areas do
 				local unlock = area.unlock
 				if unlock and previous < unlock.requiredWave and data.bestWave >= unlock.requiredWave then
-					progressEvent:FireClient(player, "Notice", `🔓 {area.displayName} : ses monstres sont à toi !`)
+					progressEvent:FireClient(
+						player,
+						"Notice",
+						`🔓 {area.displayName} : ses monstres sont à toi !`,
+						"Unlock"
+					)
 				end
 			end
 		end

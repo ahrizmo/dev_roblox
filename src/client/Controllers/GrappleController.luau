@@ -1,35 +1,50 @@
 --!strict
 -- GrappleController : visée et tir du grappin quand l'outil est en main, et affichage des tirs
 -- de tous les joueurs à partir des annonces du serveur.
--- PC : clic gauche sur la cible. Mobile / tablette : toucher la cible. Manette : R2 (vise le centre de l'écran).
+-- PC : clic gauche sur la cible. Manette : R2 (vise le centre de l'écran). Mobile / tablette : viseur « Griffes » et bouton
+-- LANCER (UI/TouchReticle), ou toucher la cible, avec une légère assistance (Modules/AimAssist).
 -- Le tir local est affiché tout de suite (prédiction) ; le serveur confirme l'accroche ou le raté.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
+local AimAssist = require(ReplicatedStorage.Shared.Modules.AimAssist)
 local CaptureConfig = require(ReplicatedStorage.Shared.Config.CaptureConfig)
+local CaptureLogic = require(ReplicatedStorage.Shared.Modules.CaptureLogic)
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local GrappleConfig = require(ReplicatedStorage.Shared.Config.GrappleConfig)
 local GrappleHud = require(script.Parent.Parent.UI.GrappleHud)
+local GrappleSlot = require(script.Parent.Parent.UI.GrappleSlot)
 local GrappleToolAnimator = require(script.Parent.Parent.Effects.GrappleToolAnimator)
 local GrappleVisual = require(script.Parent.Parent.Effects.GrappleVisual)
 local PremiumConfig = require(ReplicatedStorage.Shared.Config.PremiumConfig)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local SoundPlayer = require(script.Parent.Parent.Effects.SoundPlayer)
+local TouchReticle = require(script.Parent.Parent.UI.TouchReticle)
+local Window = require(script.Parent.Parent.UI.Window)
 
 type GrappleVisual = GrappleVisual.GrappleVisual
+type TouchAim = { target: Model?, state: TouchReticle.State, lockText: string? }
+
+local LOCKED_TOAST_DELAY = 3 -- secondes entre deux rappels « zone sûre »
 
 local GrappleController = {}
+
+local lastLockedToast = -math.huge
 
 local player = Players.LocalPlayer
 local requestFire: RemoteEvent
 local visuals: { [Player]: GrappleVisual } = {}
 local localBusy = false
 local lastFireTime = -math.huge
+-- Cible du viseur tactile, recherchée toutes les TOUCH_AIM.REFRESH secondes
+local touchAim: TouchAim = { target = nil, state = "Idle", lockText = nil }
+local lastAimSearch = -math.huge
 
 -- Stats du grappin équipé par un joueur (attributs répliqués par le serveur) : portée affichée, couleurs du tir.
 local function getStats(of: Player?): GrappleConfig.GrappleStats
@@ -115,7 +130,131 @@ local function castAimRay(ray: Ray, character: Model): RaycastResult?
 	return Workspace:Raycast(ray.Origin, ray.Direction.Unit * GrappleConfig.MAX_AIM_DISTANCE, params)
 end
 
-local function fireAt(ray: Ray)
+local function isTouch(): boolean
+	return UserInputService.PreferredInput == Enum.PreferredInput.Touch
+end
+
+-- Texte du cadenas si le monstre vit sur une île pas encore ouverte (vague de Campagne), sinon nil.
+local function getLockText(target: Model): string?
+	local required = target:GetAttribute(Constants.TARGET_ATTRIBUTES.REQUIRED_WAVE)
+	if typeof(required) ~= "number" then
+		return nil
+	end
+	local record = player:GetAttribute(Constants.ATTRIBUTES.BEST_WAVE)
+	local bestWave = if typeof(record) == "number" then record else 0
+	return if bestWave < required then `🔒 Vague {required} en Campagne` else nil
+end
+
+-- Difficulté de capture avec le grappin équipé : mêmes formules que CaptureService. Relue à chaque image, donc à jour dès
+-- que la cible, le grappin ou son niveau change.
+local function getCaptureLevel(target: Model): CaptureConfig.DifficultyLevel
+	local rarity = target:GetAttribute(Constants.TARGET_ATTRIBUTES.RARITY)
+	return CaptureLogic.levelFor(
+		CaptureConfig.getBaseDifficulty(if typeof(rarity) == "string" then rarity else "Common"),
+		CaptureLogic.powerAgainst(
+			getStats(),
+			target:GetAttribute(Constants.TARGET_ATTRIBUTES.ZONE_ID),
+			target:GetAttribute(Constants.TARGET_ATTRIBUTES.MONSTER_ID)
+		)
+	)
+end
+
+-- Rien entre `origin` et le centre de la cible (même règle que GrappleService.hasLineOfSight).
+local function isClear(origin: Vector3, target: Model, part: BasePart): boolean
+	local ignore: { Instance } = { target }
+	for _, other in Players:GetPlayers() do
+		if other.Character then
+			table.insert(ignore, other.Character)
+		end
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = ignore
+	return Workspace:Raycast(origin, part.Position - origin, params) == nil
+end
+
+-- Boîte occupée à l'écran par la hitbox, ou nil si elle passe derrière la caméra.
+local function getScreenBox(camera: Camera, part: BasePart, distance: number): AimAssist.Candidate?
+	local left: number, top: number = math.huge, math.huge
+	local right: number, bottom: number = -math.huge, -math.huge
+	local half = part.Size / 2
+	for x = -1, 1, 2 do
+		for y = -1, 1, 2 do
+			for z = -1, 1, 2 do
+				local corner = part.CFrame * Vector3.new(half.X * x, half.Y * y, half.Z * z)
+				local point = camera:WorldToViewportPoint(corner)
+				if point.Z <= 0 then
+					return nil
+				end
+				left = math.min(left, point.X)
+				right = math.max(right, point.X)
+				top = math.min(top, point.Y)
+				bottom = math.max(bottom, point.Y)
+			end
+		end
+	end
+	return { left = left, top = top, right = right, bottom = bottom, distance = distance }
+end
+
+-- Visée tactile autour d'un point de l'écran (pixels du viewport). D'abord le monstre exactement visé, sinon le plus
+-- proche du point parmi ceux que le serveur accepterait : à portée, sans obstacle, libres et accrochables.
+local function findTouchAim(camera: Camera, point: Vector2, character: Model, root: BasePart, current: Model?): TouchAim
+	local origin, range = root.Position, getStats().range
+	local blocked: TouchAim? = nil
+
+	local result = castAimRay(camera:ViewportPointToRay(point.X, point.Y), character)
+	local direct = if result then findGrabbable(result.Instance) else nil
+	local directPart = direct and direct.PrimaryPart
+	if direct and directPart and direct:GetAttribute(Constants.TARGET_ATTRIBUTES.IS_HOOKED) ~= true then
+		local lockText = getLockText(direct)
+		if lockText or (directPart.Position - origin).Magnitude > range then
+			local aim: TouchAim = { target = direct, state = "Blocked", lockText = lockText }
+			blocked = aim
+		elseif isClear(origin, direct, directPart) then
+			return { target = direct, state = "Ready", lockText = nil }
+		end
+	end
+
+	local models: { Model } = {}
+	local candidates: { AimAssist.Candidate } = {}
+	for _, instance in CollectionService:GetTagged(Constants.TAGS.GRABBABLE) do
+		local part = if instance:IsA("Model") then instance.PrimaryPart else nil
+		if part == nil or instance == direct or not instance:IsDescendantOf(Workspace) then
+			continue
+		end
+		local model = instance :: Model
+		local distance = (part.Position - origin).Magnitude
+		if
+			distance > range
+			or model:GetAttribute(Constants.TARGET_ATTRIBUTES.IS_HOOKED) == true
+			or getLockText(model) ~= nil
+		then
+			continue
+		end
+		local box = getScreenBox(camera, part, distance)
+		if box then
+			box.current = model == current
+			table.insert(models, model)
+			table.insert(candidates, box)
+		end
+	end
+
+	local config = GrappleConfig.TOUCH_AIM
+	local view = camera.ViewportSize
+	local radius = math.min(view.X, view.Y) * config.RADIUS
+	for _, index in AimAssist.rank(candidates, point.X, point.Y, radius, config.STICKY) do
+		local model = models[index]
+		local part = model.PrimaryPart
+		-- Visible du personnage (règle du serveur) ET de la caméra (jamais un monstre caché au joueur)
+		if part and isClear(origin, model, part) and isClear(camera.CFrame.Position, model, part) then
+			return { target = model, state = "Ready", lockText = nil }
+		end
+	end
+	return blocked or { target = nil, state = "Idle", lockText = nil }
+end
+
+-- touch : résultat de la visée tactile (nil sur PC et manette : cible exactement sous le rayon).
+local function fireAt(ray: Ray, touch: TouchAim?)
 	local stats = getStats()
 	local root = getRoot()
 	local character = player.Character
@@ -134,7 +273,13 @@ local function fireAt(ray: Ray)
 	-- Prédiction : même règle que le serveur (cible à portée, sinon raté vers le point visé)
 	local origin = root.Position
 	local target = if result then findGrabbable(result.Instance) else nil
+	if touch then
+		target = touch.target
+	end
 	local targetPart = target and target.PrimaryPart
+	if touch and target and targetPart then
+		aimPoint = targetPart.Position
+	end
 	local targetPoint: Vector3
 	if target and targetPart and (targetPart.Position - origin).Magnitude <= stats.range then
 		targetPoint = targetPart.Position
@@ -192,6 +337,9 @@ local function onGrappleEvent(kind: unknown, shooter: unknown, arg1: unknown, ar
 	elseif kind == "Missed" or kind == "Released" or kind == "Rejected" then
 		clearVisual(shooter)
 		if isLocal then
+			if kind == "Missed" then
+				SoundPlayer.play("GrappleMiss")
+			end
 			localBusy = false
 		end
 	end
@@ -220,16 +368,51 @@ end
 
 -- Un simple toucher (pas un glissement de caméra) sur le monde 3D.
 local function onTouchTap(position: Vector2, processedByUI: boolean)
-	if processedByUI or not isToolEquipped() then
+	local character, root, camera = player.Character, getRoot(), Workspace.CurrentCamera
+	if processedByUI or not isToolEquipped() or character == nil or root == nil or camera == nil then
 		return
 	end
-	local camera = Workspace.CurrentCamera
-	if camera then
-		fireAt(camera:ScreenPointToRay(position.X, position.Y))
-	end
+	-- Position déjà en pixels du viewport (barre du haut comprise) : ScreenPointToRay viserait 58 px sous le doigt
+	local aim = findTouchAim(camera, position, character, root, nil)
+	fireAt(camera:ViewportPointToRay(position.X, position.Y), aim)
 end
 
--- Chaque image : surbrillance de la cible survolée (souris uniquement) et barre de recharge.
+local function getReticlePoint(camera: Camera): Vector2
+	local view = camera.ViewportSize
+	return Vector2.new(view.X / 2, view.Y * GrappleConfig.TOUCH_AIM.HEIGHT)
+end
+
+-- Bouton LANCER : tire vers le viseur. La cible est recherchée à nouveau, pour l'instant exact de l'appui.
+local function onFireButton()
+	local character, root, camera = player.Character, getRoot(), Workspace.CurrentCamera
+	if not isToolEquipped() or character == nil or root == nil or camera == nil then
+		return
+	end
+	local point = getReticlePoint(camera)
+	local aim = findTouchAim(camera, point, character, root, touchAim.target)
+	fireAt(camera:ViewportPointToRay(point.X, point.Y), aim)
+end
+
+-- Écran tactile : viseur, surbrillance de la cible et anneau de recharge.
+local function updateTouchHud(camera: Camera, character: Model, root: BasePart, readyRatio: number)
+	local visible = player:GetAttribute(Constants.ATTRIBUTES.IS_CAPTURING) ~= true and not Window.isAnyOpen()
+	TouchReticle.setVisible(visible)
+	GrappleHud.setCooldown(1, nil)
+	TouchReticle.setCooldown(readyRatio)
+	if not visible or localBusy then
+		touchAim = { target = nil, state = "Idle", lockText = nil }
+		lastAimSearch = -math.huge
+	elseif os.clock() - lastAimSearch >= GrappleConfig.TOUCH_AIM.REFRESH then
+		lastAimSearch = os.clock()
+		touchAim = findTouchAim(camera, getReticlePoint(camera), character, root, touchAim.target)
+	end
+	TouchReticle.setState(touchAim.state)
+	local inRange = touchAim.state == "Ready" or touchAim.lockText ~= nil
+	local target = touchAim.target
+	GrappleHud.setAimTarget(target, inRange, touchAim.lockText, if target then getCaptureLevel(target) else nil)
+end
+
+-- Chaque image : surbrillance de la cible survolée (souris) ou visée (tactile), et recharge.
 local function updateHud()
 	local character = player.Character
 	local root = getRoot()
@@ -237,27 +420,31 @@ local function updateHud()
 	if character == nil or root == nil or camera == nil or not isToolEquipped() then
 		GrappleHud.setAimTarget(nil, false)
 		GrappleHud.setCooldown(1, nil)
+		TouchReticle.setVisible(false)
 		return
 	end
 
 	local stats = getStats()
+	local readyRatio = if stats.cooldown > 0 then (os.clock() - lastFireTime) / stats.cooldown else 1
+	if isTouch() then
+		updateTouchHud(camera, character, root, readyRatio)
+		return
+	end
+	TouchReticle.setVisible(false)
 	local usesMouse = UserInputService.MouseEnabled
 	local mouse = if usesMouse then UserInputService:GetMouseLocation() else nil
 
-	-- Pas de survol au tactile ; pas de surbrillance pendant un tir / une capture.
+	-- Pas de surbrillance pendant un tir / une capture.
 	if mouse and not localBusy then
 		local result = castAimRay(camera:ViewportPointToRay(mouse.X, mouse.Y), character)
 		local target = if result then findGrabbable(result.Instance) else nil
 		local part = target and target.PrimaryPart
 		if target and part then
-			local required = target:GetAttribute(Constants.TARGET_ATTRIBUTES.REQUIRED_WAVE)
-			local bestWave = player:GetAttribute(Constants.ATTRIBUTES.BEST_WAVE)
-			local locked = typeof(required) == "number"
-				and (if typeof(bestWave) == "number" then bestWave else 0) < required
 			GrappleHud.setAimTarget(
 				target,
 				(part.Position - root.Position).Magnitude <= stats.range,
-				if locked then `🔒 Vague {required} en Campagne` else nil
+				getLockText(target),
+				getCaptureLevel(target)
 			)
 		else
 			GrappleHud.setAimTarget(nil, false)
@@ -266,8 +453,61 @@ local function updateHud()
 		GrappleHud.setAimTarget(nil, false)
 	end
 
-	local readyRatio = if stats.cooldown > 0 then (os.clock() - lastFireTime) / stats.cooldown else 1
 	GrappleHud.setCooldown(readyRatio, mouse)
+end
+
+-- Case du grappin (UI/GrappleSlot) : la barre d'objets de Roblox est coupée, prendre / ranger l'outil se fait ici.
+local function findTool(container: Instance?): Tool?
+	local tool = container and container:FindFirstChild(GrappleConfig.TOOL_NAME)
+	return if tool and tool:IsA("Tool") then tool else nil
+end
+
+local function toggleTool()
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if humanoid == nil or humanoid.Health <= 0 then
+		return
+	end
+	if findTool(character) then
+		humanoid:UnequipTools()
+		return
+	end
+	local tool = findTool(player:FindFirstChildOfClass("Backpack"))
+	if tool == nil then
+		return
+	end
+	-- Zone sûre : le serveur rangerait l'outil aussitôt
+	if player:GetAttribute(Constants.ATTRIBUTES.IN_LOBBY) == true then
+		if os.clock() - lastLockedToast > LOCKED_TOAST_DELAY then
+			lastLockedToast = os.clock()
+			Window.toast("🔒 Zone sûre : le grappin reste rangé ici")
+		end
+		return
+	end
+	humanoid:EquipTool(tool)
+end
+
+local function onSlotInput(input: InputObject, gameProcessed: boolean)
+	if gameProcessed then
+		return
+	end
+	if input.KeyCode == Enum.KeyCode.One or input.KeyCode == Enum.KeyCode.ButtonL1 then
+		toggleTool()
+	end
+end
+
+local function updateSlot()
+	local id = player:GetAttribute(Constants.ATTRIBUTES.EQUIPPED_GRAPPLE)
+	GrappleSlot.setGrapple(if typeof(id) == "string" then id else GrappleConfig.DEFAULT_GRAPPLE)
+	if findTool(player.Character) then
+		GrappleSlot.setState("Held")
+	elseif findTool(player:FindFirstChildOfClass("Backpack")) == nil then
+		GrappleSlot.setState("Hidden")
+	elseif player:GetAttribute(Constants.ATTRIBUTES.IN_LOBBY) == true then
+		GrappleSlot.setState("Locked")
+	else
+		GrappleSlot.setState("Stored")
+	end
 end
 
 -- Masque ou réaffiche la corde du joueur local (CaptureSceneController dessine la sienne).
@@ -284,14 +524,20 @@ end
 
 function GrappleController.init()
 	requestFire = Remotes.getEvent("RequestGrappleFire")
-	GrappleHud.mount(player:WaitForChild("PlayerGui") :: PlayerGui)
+	local playerGui = player:WaitForChild("PlayerGui") :: PlayerGui
+	GrappleHud.mount(playerGui)
+	TouchReticle.mount(playerGui, onFireButton)
+	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
+	GrappleSlot.mount(playerGui, toggleTool)
 end
 
 function GrappleController.start()
 	Remotes.getEvent("GrappleEvent").OnClientEvent:Connect(onGrappleEvent)
 	UserInputService.InputBegan:Connect(onInputBegan)
 	UserInputService.TouchTapInWorld:Connect(onTouchTap)
+	UserInputService.InputBegan:Connect(onSlotInput)
 	RunService.RenderStepped:Connect(updateHud)
+	RunService.RenderStepped:Connect(updateSlot)
 	GrappleToolAnimator.start()
 
 	player.CharacterAdded:Connect(function()

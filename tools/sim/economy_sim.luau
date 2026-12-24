@@ -112,6 +112,15 @@ for _, playerId in if only then { only } else { "casual", "average", "expert" } 
 			)
 		end
 	end
+	print("  Quêtes : fin de chaque chapitre")
+	for _, chapter in model.GuideConfig.CHAPTERS do
+		local at = run.guideTimes[chapter.first + chapter.count - 1]
+		print(
+			string.format("    %-24s %s", chapter.title, if at then string.format("%5.2f h", at / 3600) else "pas fini")
+		)
+	end
+	local stuck = model.GuideConfig.STEPS[run.state.guide + 1]
+	print(`    Objectif en cours à la fin : {if stuck then stuck.id else "aucun"}`)
 	print("  Sources  : " .. sorted(run.sources))
 	print("  Dépenses : " .. sorted(run.sinks))
 	for hour = 0, hours - 1 do
@@ -119,7 +128,7 @@ for _, playerId in if only then { only } else { "casual", "average", "expert" } 
 		if e and (playerId == "average" or hour % 4 == 0) then
 			print(
 				string.format(
-					"    %2d h : zone %d, vague %2d, base %d, grappin niv. %d, %4d captures, %7.0f pièces, %5.0f / capture, %4d fragments, %6d EXP",
+					"    %2d h : zone %d, vague %2d, base %d, grappin niv. %d, %4d captures, %7.0f pièces, %5.0f / capture, %4d fragments",
 					hour,
 					e.zone,
 					e.best,
@@ -128,8 +137,7 @@ for _, playerId in if only then { only } else { "casual", "average", "expert" } 
 					e.captures,
 					e.coins,
 					e.income,
-					e.fragments,
-					e.xp
+					e.fragments
 				)
 			)
 		end

@@ -31,6 +31,7 @@ local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local SecurityService = require(script.Parent.SecurityService)
 local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 local ZoneService = require(script.Parent.ZoneService)
+local ZoneUnlockButton = require(script.Parent.Parent.World.ZoneUnlockButton)
 
 local SAFE_CHECK_INTERVAL = 0.3
 -- Sous cette hauteur, le joueur est tombé dans le vide : plus bas que tout sol où l'on marche (champ de bataille
@@ -177,11 +178,13 @@ local function travelToZone(player: Player, zoneId: unknown, portal: Instance?)
 		progressEvent:FireClient(
 			player,
 			"Notice",
-			`🔒 Termine le parcours vers {zone.displayName} pour débloquer ce portail.`
+			`🔒 Termine le parcours vers {zone.displayName} pour débloquer ce portail.`,
+			"Denied"
 		)
 		return
 	end
 	teleport(player, arrival, lookAt)
+	progressEvent:FireClient(player, "Traveled")
 end
 
 -- Nouvelle map : retour au spawn du hub depuis un portail de retour (WorldReturnPortal) d'un monde.
@@ -199,6 +202,7 @@ local function returnToHub(player: Player, root: BasePart)
 	end
 	local ground = spawn.Position + Vector3.new(0, spawn.Size.Y / 2, 0)
 	teleport(player, ground, ground + spawn.CFrame.LookVector * 10)
+	progressEvent:FireClient(player, "Traveled")
 end
 
 local function returnToCamp(player: Player)
@@ -227,12 +231,29 @@ local function returnToCamp(player: Player)
 	end
 	local spawnPoint = LobbyConfig.CENTER + LobbyConfig.SPAWN_OFFSET
 	teleport(player, spawnPoint, LobbyConfig.CENTER - Vector3.new(0, 0, LobbyConfig.RADIUS))
+	progressEvent:FireClient(player, "Traveled")
+end
+
+-- Borne à l'entrée d'un parcours : mêmes conditions et même prix que le portail (ZoneService décide)
+local function unlockFromButton(player: Player, prompt: ProximityPrompt)
+	local zoneId = prompt:GetAttribute(Constants.TARGET_ATTRIBUTES.ZONE_ID)
+	local zone = if typeof(zoneId) == "string" then ZoneConfig.get(zoneId) else nil
+	local root = getRoot(player)
+	local button = prompt.Parent
+	if zone == nil or root == nil or button == nil or not button:IsA("BasePart") then
+		return
+	end
+	if (root.Position - button.Position).Magnitude <= PORTAL_REACH then
+		ZoneService.tryUnlock(player, zone)
+	end
 end
 
 local function onPromptTriggered(prompt: ProximityPrompt, player: Player)
 	local action = prompt:GetAttribute(Constants.LOBBY_ACTION)
 	if action == "Portal" then
 		travelToZone(player, prompt:GetAttribute(Constants.TARGET_ATTRIBUTES.ZONE_ID), prompt.Parent)
+	elseif action == "Unlock" then
+		unlockFromButton(player, prompt)
 	elseif action == "Return" then
 		returnToCamp(player)
 	elseif action == "Soon" then
@@ -243,7 +264,7 @@ local function onPromptTriggered(prompt: ProximityPrompt, player: Player)
 		end
 		lastSoonNotice[player] = now
 		local name = prompt.ObjectText
-		progressEvent:FireClient(player, "Notice", `🚧 {name} : bientôt disponible !`)
+		progressEvent:FireClient(player, "Notice", `🚧 {name} : bientôt disponible !`, "Denied")
 	end
 	-- "Gacha", "Bestiary", "Shop" : ouvrent seulement une fenêtre côté client (rien à faire ici)
 end
@@ -262,6 +283,23 @@ end
 
 -- Nouvelle map : invite sur chaque comptoir de boutique (tag ShopCounter). Elle ouvre une fenêtre côté client
 -- (LobbyController) ; tout achat passe ensuite par les remotes vérifiés des services concernés.
+-- Une borne de déblocage devant chaque parcours dont le monde s'achète (la Forêt est ouverte dès le départ)
+local function setupUnlockButtons()
+	local mapFolder = MapMode.getMapFolder()
+	for _, zone in ZoneConfig.getOrdered() do
+		local start = ParkourService.getStart(zone.id)
+		if mapFolder == nil or start == nil or zone.unlock == nil then
+			continue
+		end
+		local model, button = ZoneUnlockButton.build(start, zone.id)
+		model:SetAttribute(Constants.TARGET_ATTRIBUTES.ZONE_ID, zone.id)
+		local prompt = addPrompt(button, "Unlock", "Débloquer", zone.displayName)
+		prompt:SetAttribute(Constants.TARGET_ATTRIBUTES.ZONE_ID, zone.id)
+		model.Parent = mapFolder
+		CollectionService:AddTag(model, Constants.TAGS.ZONE_UNLOCK_BUTTON)
+	end
+end
+
 local function setupShopCounter(counter: Instance)
 	if not counter:IsA("BasePart") or counter:FindFirstChild("ShopPrompt") then
 		return
@@ -541,6 +579,31 @@ local function refreshBoard()
 	end)
 end
 
+-- Repère des quêtes « va dans ce monde » : portail du hub (ou départ du parcours s'il est encore fermé) ; depuis un
+-- autre monde, son portail de retour. nil une fois sur place ou en chemin.
+function LobbyService.getGuidePoint(player: Player, zoneId: string): Vector3?
+	local current = lastWorld[player]
+	if current then
+		if current.id == zoneId then
+			return nil
+		end
+		local back = findWorldMarker(Constants.TAGS.WORLD_RETURN_PORTAL, current)
+		return if back then back.Position else nil
+	end
+	if not ParkourService.isPortalOpen(player, zoneId) then
+		return ParkourService.getGuidePoint(player, zoneId)
+	end
+	if ParkourService.isOnCourse(player) then
+		return nil
+	end
+	for _, membrane in CollectionService:GetTagged(Constants.TAGS.LOBBY_PORTAL) do
+		if membrane:IsA("BasePart") and membrane:GetAttribute(Constants.TARGET_ATTRIBUTES.ZONE_ID) == zoneId then
+			return membrane.Position
+		end
+	end
+	return nil
+end
+
 function LobbyService.init()
 	progressEvent = Remotes.getEvent("ProgressEvent")
 	-- Nouvelle map (Workspace.Map, construite à la main) : l'ancien camp n'est pas construit (même emplacement) ;
@@ -577,6 +640,7 @@ function LobbyService.init()
 end
 
 function LobbyService.start()
+	setupUnlockButtons() -- après ParkourService.init, qui relève les parcours
 	ProximityPromptService.PromptTriggered:Connect(onPromptTriggered)
 	if #worldBounds > 0 then
 		RunService.Heartbeat:Connect(checkVoid)

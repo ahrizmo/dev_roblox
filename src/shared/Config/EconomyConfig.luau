@@ -27,6 +27,11 @@ local EconomyConfig = {
 	PERFECT_BONUS_PER_LEVEL = 0.05,
 	PERFECT_BONUS_MAX = 0.5,
 
+	-- Première capture d'une espèce, ou d'une mutation sur cette espèce : gain de base (pièces et EXP) versé en plus
+	-- autant de fois. Les deux s'additionnent (espèce jamais vue ET mutée).
+	FIRST_SPECIES_BONUS = 1,
+	FIRST_MUTATION_BONUS = 1,
+
 	-- Plafond de sécurité : aucun gain unique ne peut dépasser ce montant (protège contre un bug de config)
 	MAX_SINGLE_GAIN = 1_000_000,
 }
@@ -40,6 +45,12 @@ function EconomyConfig.getPerfectBonus(perfectStreak: number): number
 		EconomyConfig.PERFECT_BONUS_MAX,
 		EconomyConfig.PERFECT_BONUS_BASE + (perfectStreak - 1) * EconomyConfig.PERFECT_BONUS_PER_LEVEL
 	)
+end
+
+-- Part du gain de base versée en plus pour une première capture (0 = rien de nouveau)
+function EconomyConfig.getFirstCaptureBonus(newSpecies: boolean, newMutation: boolean): number
+	return (if newSpecies then EconomyConfig.FIRST_SPECIES_BONUS else 0)
+		+ (if newMutation then EconomyConfig.FIRST_MUTATION_BONUS else 0)
 end
 
 -- Récompense d'une capture (entier). streak = série APRÈS cette capture (1 = première capture d'affilée).

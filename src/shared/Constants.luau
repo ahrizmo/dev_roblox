@@ -47,6 +47,7 @@ local Constants = {
 		SECRET_ZONE = "SecretZone", -- volume invisible d'une zone secrète (attribut SecretId, voir ZoneConfig)
 		-- Parcours entre le hub et un monde (tools/studio/build_parkour.luau) :
 		PARKOUR_CHECKPOINT = "ParkourCheckpoint", -- volume invisible (attributs WorldId, Index : 0 = départ, dernier = arrivée)
+		ZONE_UNLOCK_BUTTON = "ZoneUnlockButton", -- borne de déblocage à l'entrée d'un parcours (attribut ZoneId)
 		PARKOUR_BOUNCE = "ParkourBounce", -- champignon rebondissant (attribut Power), géré par ParkourController
 		PARKOUR_CRUMBLE = "ParkourCrumble", -- dalle qui tombe (attributs Delay, Respawn), gérée par ParkourController
 		PARKOUR_GEYSER = "ParkourGeyser", -- dalle qui lance le joueur par intermittence (attributs Power, Period, Active, Offset)
@@ -64,7 +65,7 @@ local Constants = {
 		BATTLE_DEFENDER = "BattleDefender", -- monstre posé (attributs du monstre + DEFENDER_LEVEL) : fiche au survol
 	}),
 
-	-- Attribut des ProximityPrompt du camp : ce que fait le prompt ("Portal", "Return", "Soon", "Gacha", "Bestiary")
+	-- Attribut des ProximityPrompt du camp : ce que fait le prompt ("Portal", "Unlock", "Return", "Soon", "Gacha", "Bestiary")
 	LOBBY_ACTION = "LobbyAction",
 	-- Attribut des ProximityPrompt du champ de bataille : "Slot" (emplacement) ;
 	-- le prompt porte aussi Lane et Slot
@@ -91,6 +92,8 @@ local Constants = {
 
 	-- Attribut d'un monstre posé (Model tagué BattleDefender) : niveau de l'espèce
 	DEFENDER_LEVEL = "DefenderLevel",
+	VANISHING = "Vanishing", -- monstre sauvage arrivé en fin de vie : éclat côté client, puis supprimé
+	DEFENDER_RANK = "DefenderRank", -- rang de zone (ZonePower) : multiplie ses dégâts
 
 	-- Attributs des ennemis du champ de bataille (Model tagué BattleEnemy), écrits par le serveur
 	ENEMY_ATTRIBUTES = table.freeze({

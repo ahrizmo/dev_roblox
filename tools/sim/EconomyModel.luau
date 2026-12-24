@@ -11,6 +11,8 @@ return function(loadModule, readFile)
 	local BattleRewards = loadModule(Modules .. "BattleRewards.luau")
 	local BattleLogic = loadModule(Modules .. "BattleLogic.luau")
 	local BattleSim = loadModule(Modules .. "BattleSim.luau")
+	local BattleConfig = loadModule(Config .. "BattleConfig.luau")
+	local ZonePower = loadModule(Modules .. "ZonePower.luau")
 	local BattleDifficulty = loadModule(Modules .. "BattleDifficulty.luau")
 	local CaptureConfig = loadModule(Config .. "CaptureConfig.luau")
 	local CaptureLogic = loadModule(Modules .. "CaptureLogic.luau")
@@ -207,8 +209,8 @@ return function(loadModule, readFile)
 		return "Common"
 	end
 
-	local function dps(rarity, level)
-		local stats = BattleLogic.defenderStats(rarity, level)
+	local function dps(rarity, level, rank)
+		local stats = BattleLogic.defenderStats(rarity, level, nil, rank)
 		return stats.damage / stats.cooldown
 	end
 
@@ -225,13 +227,13 @@ return function(loadModule, readFile)
 		local s = {
 			time = ARRIVAL,
 			coins = 0,
-			xp = 0,
 			fragments = 0,
 			captures = 0,
 			streak = 0,
 			perfects = 0,
 			grapple = "Starter",
 			grappleLevel = 1,
+			grappleLevels = { Starter = 1 },
 			base = 1,
 			best = 0,
 			wave = 1,
@@ -258,15 +260,19 @@ return function(loadModule, readFile)
 			sinks[sink] = (sinks[sink] or 0) + cost
 		end
 
+		local claimed = {} -- collections complètes : elles montent le rang des anciens monstres (ZonePower)
+		local function rankOf(m)
+			return ZonePower.rank(m.zone, claimed)
+		end
 		local function lineup()
 			table.sort(s.monsters, function(a, b)
-				return dps(a.rarity, a.level) > dps(b.rarity, b.level)
+				return dps(a.rarity, a.level, rankOf(a)) > dps(b.rarity, b.level, rankOf(b))
 			end)
 			local list, key = {}, ""
 			for i = 1, math.min(s.base, #s.monsters) do
 				local m = s.monsters[i]
-				key ..= `{m.rarity}{m.level},`
-				local stats = BattleLogic.defenderStats(m.rarity, m.level)
+				key ..= `{m.rarity}{m.level}r{rankOf(m)},`
+				local stats = BattleLogic.defenderStats(m.rarity, m.level, nil, rankOf(m))
 				table.insert(list, { damage = stats.damage, range = stats.range, cooldown = stats.cooldown })
 			end
 			return list, key
@@ -276,6 +282,8 @@ return function(loadModule, readFile)
 			return fight(list, key, s.wave)
 		end
 
+		local dailyDone, secretsDone, collected = 0, 0, {}
+		local guideTimes = {} -- heure de fin de chaque objectif guidé
 		local function guideStep()
 			local step = GuideConfig.STEPS[s.guide + 1]
 			while step do
@@ -289,7 +297,32 @@ return function(loadModule, readFile)
 				elseif step.kind == "BaseLevel" then
 					value = s.base
 				elseif step.kind == "Grapple" then
-					value = if s.grapple ~= "Starter" then 1 else 0
+					value = if s.grappleLevels[step.grappleId] then 1 else 0
+				elseif step.kind == "GrappleLevel" then
+					value = s.grappleLevels[step.grappleId] or 0
+					if s.zone > ZoneConfig.get(step.zoneId).order and s.grapple ~= step.grappleId then
+						value = step.target
+					end
+				elseif step.kind == "Zone" or step.kind == "ParkourDone" then
+					value = if s.zone >= ZoneConfig.get(step.zoneId).order then 1 else 0
+				elseif step.kind == "Species" then
+					value = collected[step.zoneId] or 0
+				elseif step.kind == "Rarity" then
+					for _, m in s.monsters do
+						if m.rarity == step.rarity and (step.zoneId == nil or m.zone == step.zoneId) then
+							value += 1
+						end
+					end
+				elseif step.kind == "Secrets" then
+					value = secretsDone
+				elseif step.kind == "Collections" then
+					for _, zone in ZONES do
+						local total = 0
+						for _, amount in species[zone.id] do
+							total += amount
+						end
+						value += if (collected[zone.id] or 0) >= total then 1 else 0
+					end
 				elseif step.kind == "MonsterLevel" then
 					for _, m in s.monsters do
 						value = math.max(value, m.level)
@@ -299,6 +332,7 @@ return function(loadModule, readFile)
 					return
 				end
 				s.guide += 1
+				guideTimes[s.guide] = s.time
 				earn(step.reward, "guide")
 				step = GuideConfig.STEPS[s.guide + 1]
 			end
@@ -317,6 +351,7 @@ return function(loadModule, readFile)
 					else
 						spend(offer.price, "grapples")
 						s.grapple, s.grappleLevel = offer.id, 1
+						s.grappleLevels[offer.id] = 1
 						continue
 					end
 				end
@@ -337,34 +372,17 @@ return function(loadModule, readFile)
 					end
 					continue
 				end
-				-- Meilleur gain de force par pièce : socle ou niveau d'un monstre posé
+				-- Socle suivant de la base (les niveaux des monstres sont gratuits et automatiques)
 				local bestValue, bestCost, action = 0, 0, nil
 				local saving = false
 				if s.base < BaseConfig.MAX_LEVEL and #s.monsters > s.base then
 					lineup()
 					local m = s.monsters[s.base + 1]
 					local cost = BaseConfig.UPGRADE_COST[s.base + 1]
-					bestValue, bestCost = dps(m.rarity, m.level) / cost, cost
+					bestValue, bestCost = dps(m.rarity, m.level, rankOf(m)) / cost, cost
 					action = function()
 						s.base += 1
 						spend(cost, "base")
-					end
-				end
-				lineup()
-				for i = 1, math.min(s.base, #s.monsters) do
-					local m = s.monsters[i]
-					local cost = MonsterLevelLogic.nextCost(m.rarity, m.level)
-					local xp = MonsterLevelLogic.nextXp(m.rarity, m.level)
-					if cost and xp <= s.xp then
-						local value = (dps(m.rarity, m.level + 1) - dps(m.rarity, m.level)) / cost
-						if value > bestValue then
-							bestValue, bestCost = value, cost
-							action = function()
-								m.level += 1
-								s.xp -= xp
-								spend(cost, "monsters")
-							end
-						end
 					end
 				end
 				-- Grappin : un niveau dès qu'il coûte moins de 6 captures
@@ -375,6 +393,7 @@ return function(loadModule, readFile)
 					else
 						spend(upgrade, "grappleLevels")
 						s.grappleLevel += 1
+						s.grappleLevels[s.grapple] = s.grappleLevel
 						continue
 					end
 				end
@@ -396,7 +415,6 @@ return function(loadModule, readFile)
 			return SpawnConfig.TIERS.Beginner
 		end
 
-		local dailyDone, secretsDone, collected = 0, 0, {}
 		local waveEnds, waveWon = nil, false
 		local income = 10
 		while s.time < limit do
@@ -427,8 +445,11 @@ return function(loadModule, readFile)
 				else
 					s.wave = BattleRewards.checkpointWave(s.wave)
 				end
-				-- Après une défaite, il faut revenir appuyer sur « Commencer »
-				local delay = if waveWon then CampaignConfig.PAUSE_BETWEEN_WAVES else 90
+				-- Après une défaite : reconstruction puis relance automatique (bouton « Auto »), ou retour à pied (90 s)
+				local delay = CampaignConfig.PAUSE_BETWEEN_WAVES
+				if not waveWon then
+					delay = if options.autoRetry == false then 90 else delay + BattleConfig.REBUILD_TIME
+				end
 				local result = nextWave()
 				waveEnds, waveWon = waveEnds + delay + result.duration, result.won
 			end
@@ -445,23 +466,41 @@ return function(loadModule, readFile)
 					EconomyConfig.getCaptureReward(target, s.streak, zone.coinMultiplier * mutationFactor, s.perfects)
 				earn(reward, "captures")
 				income += (reward - income) * 0.08
-				s.xp += MonsterLevelLogic.captureXp(
-					target,
-					tier.xpMultiplier,
-					EconomyConfig.getPerfectBonus(s.perfects)
-				)
+				local xp =
+					MonsterLevelLogic.captureXp(target, tier.xpMultiplier, EconomyConfig.getPerfectBonus(s.perfects))
 				local id = `{zone.id}/{target}/{math.floor(rng() * species[zone.id][target])}`
 				if not s.owned[id] then
-					s.owned[id] = true
-					table.insert(s.monsters, { rarity = target, zone = zone.id, level = 1 })
+					local caught = { rarity = target, zone = zone.id, level = 1, xp = 0 }
+					s.owned[id] = caught
+					table.insert(s.monsters, caught)
+					-- Première capture de l'espèce (les mutations nouvelles, plus rares, ne sont pas simulées)
+					local first = EconomyConfig.getFirstCaptureBonus(true, false)
+					earn(EconomyConfig.getCaptureReward(target, 1, zone.coinMultiplier) * first, "captures")
+					xp += MonsterLevelLogic.captureXp(target, tier.xpMultiplier) * first
 					collected[zone.id] = (collected[zone.id] or 0) + 1
 					local total = 0
 					for _, count in species[zone.id] do
 						total += count
 					end
 					if collected[zone.id] == total then
+						claimed[zone.id] = true
 						earn(zone.collectionReward, "unique")
 					end
+				end
+				-- EXP : en entier à l'espèce capturée, puis partagée entre les monstres posés (BaseService.grantXp)
+				local function grant(m, amount)
+					m.level, m.xp = MonsterLevelLogic.addXp(m.rarity, m.level, m.xp, amount)
+				end
+				grant(s.owned[id], xp)
+				lineup()
+				local team = {}
+				for i = 1, math.min(s.base, #s.monsters) do
+					if MonsterLevelLogic.nextXp(s.monsters[i].rarity, s.monsters[i].level) then
+						table.insert(team, s.monsters[i])
+					end
+				end
+				for _, m in team do
+					grant(m, MonsterLevelLogic.teamShare(xp, #team))
 				end
 			else
 				s.streak, s.perfects = 0, 0
@@ -497,7 +536,6 @@ return function(loadModule, readFile)
 					captures = s.captures,
 					grapple = s.grappleLevel,
 					fragments = s.fragments,
-					xp = s.xp,
 				}
 			end
 		end
@@ -508,6 +546,7 @@ return function(loadModule, readFile)
 			sinks = sinks,
 			zoneSources = zoneSources,
 			hours = events,
+			guideTimes = guideTimes,
 			state = s,
 		}
 	end
@@ -530,6 +569,7 @@ return function(loadModule, readFile)
 	return {
 		RARITIES = RARITIES,
 		PLAYERS = PLAYERS,
+		GuideConfig = GuideConfig,
 		ZONES = ZONES,
 		species = species,
 		mutationFactor = mutationFactor,

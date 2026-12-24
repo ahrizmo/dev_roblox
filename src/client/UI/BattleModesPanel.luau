@@ -5,9 +5,12 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local BattleDifficulty = require(ReplicatedStorage.Shared.Modules.BattleDifficulty)
+local CampaignConfig = require(ReplicatedStorage.Shared.Config.CampaignConfig)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Theme = require(script.Parent.Theme)
 local Window = require(script.Parent.Window)
+local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 
 export type Actions = {
 	join: (mode: string) -> (),
@@ -29,6 +32,13 @@ local ART_HEIGHT = 168
 local function timeText(seconds: number): string
 	local s = math.max(0, math.floor(seconds))
 	return string.format("%d min %02d s", s // 60, s % 60)
+end
+
+-- Avancée dans le monde en cours : « Forêt enchantée 7/20 »
+local function progressText(bestWave: number): string
+	local zoneIndex, zoneWave = BattleDifficulty.campaignZone(bestWave + 1)
+	local zone = ZoneConfig.getOrdered()[zoneIndex]
+	return if zone then ` · {zone.displayName} {zoneWave - 1}/{CampaignConfig.WAVES_PER_ZONE}` else ""
 end
 
 type Mode = {
@@ -131,9 +141,9 @@ function BattleModesPanel.render(container: Instance, state: Remotes.BattleState
 			button = Theme.COLORS.GREEN,
 			skyTop = Color3.fromRGB(64, 150, 240),
 			skyBottom = Color3.fromRGB(150, 215, 255),
-			text = "Progresse à travers des vagues de plus en plus difficiles !",
+			text = `{CampaignConfig.WAVES_PER_ZONE} vagues par monde, un boss dans chaque vague !`,
 			recordIcon = "🏆",
-			record = `Meilleure vague : {state.bestWave}`,
+			record = `Meilleure vague : {state.bestWave}{progressText(state.bestWave)}`,
 		},
 		{
 			id = "Infinite",

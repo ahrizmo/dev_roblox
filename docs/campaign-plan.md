@@ -1,5 +1,8 @@
 # Plan de la Campagne : 15 vagues par zone
 
+> **23/12/2026 : le porteur a choisi 20 vagues par zone (120 vagues), codé.** Ouvertures à la 5e et à la 10e vague de chaque zone, boss de zone à
+> la 20e seulement, boss dans la vague. Les numéros ci-dessous (15 par zone) sont à décaler ; les familles des zones 3 à 6 restent à créer.
+
 **Proposé le 23/12/2026, à valider par le porteur. Rien n'est codé.** « Mode histoire » = le mode Campagne actuel.
 Le mode Infini ne change pas.
 

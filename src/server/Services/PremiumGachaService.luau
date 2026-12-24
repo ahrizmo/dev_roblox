@@ -111,7 +111,12 @@ end
 -- avant toute dépense (sinon l'annulation pourrait rendre le solde négatif).
 local function purchasePending(player: Player): boolean
 	if PurchaseService.isPending(player) then
-		progressEvent:FireClient(player, "Notice", "Achat en cours d'enregistrement, réessaie dans un instant.")
+		progressEvent:FireClient(
+			player,
+			"Notice",
+			"Achat en cours d'enregistrement, réessaie dans un instant.",
+			"Denied"
+		)
 		return true
 	end
 	return false
@@ -131,7 +136,8 @@ local function onPull(player: Player, bannerId: unknown, count: unknown)
 		progressEvent:FireClient(
 			player,
 			"Notice",
-			"Les tirages aléatoires payants ne sont pas disponibles pour ton compte. Les styles restent achetables directement."
+			"Les tirages aléatoires payants ne sont pas disponibles pour ton compte. Les styles restent achetables directement.",
+			"Denied"
 		)
 		return
 	end
@@ -141,7 +147,7 @@ local function onPull(player: Player, bannerId: unknown, count: unknown)
 	local pulls = count :: number
 	local price = if pulls == 10 then banner.tenCostStars else banner.costStars
 	if data.stars < price then
-		progressEvent:FireClient(player, "Notice", `Pas assez de {PremiumConfig.CURRENCY_NAME}.`)
+		progressEvent:FireClient(player, "Notice", `Pas assez de {PremiumConfig.CURRENCY_NAME}.`, "Denied")
 		return
 	end
 	data.stars -= price
@@ -172,7 +178,7 @@ local function onBuy(player: Player, styleId: unknown, shownPrice: unknown)
 		return
 	end
 	if not (shownPrice >= price) then -- refuse aussi NaN
-		progressEvent:FireClient(player, "Notice", "L'offre est terminée : le prix a changé.")
+		progressEvent:FireClient(player, "Notice", "L'offre est terminée : le prix a changé.", "Denied")
 		publish(player, data)
 		return
 	end
@@ -180,7 +186,7 @@ local function onBuy(player: Player, styleId: unknown, shownPrice: unknown)
 		return
 	end
 	if data.stars < price then
-		progressEvent:FireClient(player, "Notice", `Pas assez de {PremiumConfig.CURRENCY_NAME}.`)
+		progressEvent:FireClient(player, "Notice", `Pas assez de {PremiumConfig.CURRENCY_NAME}.`, "Denied")
 		return
 	end
 	data.stars -= price
@@ -237,7 +243,7 @@ function PremiumGachaService.start()
 		if data then
 			publish(player, data)
 		end
-		progressEvent:FireClient(player, "Notice", `Merci ! +{product.stars} {PremiumConfig.CURRENCY_ICON}`)
+		progressEvent:FireClient(player, "Notice", `Merci ! +{product.stars} {PremiumConfig.CURRENCY_ICON}`, "Purchase")
 	end)
 	Players.PlayerAdded:Connect(loadPolicy)
 	for _, player in Players:GetPlayers() do

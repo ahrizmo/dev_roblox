@@ -1,12 +1,14 @@
 --!strict
 -- CaptureGui : interface du mini-jeu de capture (construite en code).
--- - Panneau : nom et rareté du monstre, jauge, temps restant, consigne, série en cours.
+-- - Panneau : nom, rareté et difficulté du monstre, jauge, temps restant, consigne, série en cours.
 -- - QTE : bulle avec la touche à presser et un cercle qui se referme ; retour réussi / raté.
 -- - Bouton TIRER (tactile, phase Reel), bandeau de résultat, bulles de tutoriel.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
+local CaptureConfig = require(ReplicatedStorage.Shared.Config.CaptureConfig)
+local DifficultyBadge = require(script.Parent.DifficultyBadge)
 local EconomyConfig = require(ReplicatedStorage.Shared.Config.EconomyConfig)
 local RarityConfig = require(ReplicatedStorage.Shared.Config.RarityConfig)
 local Theme = require(script.Parent.Theme)
@@ -32,6 +34,7 @@ type Elements = {
 	rarityLabel: TextLabel,
 	timerLabel: TextLabel,
 	streakLabel: TextLabel,
+	difficulty: DifficultyBadge.Badge,
 	gaugeFill: Frame,
 	gaugeScale: UIScale,
 	pausedLabel: TextLabel,
@@ -132,6 +135,11 @@ function CaptureGui.mount(playerGui: PlayerGui)
 	streakLabel.Size = UDim2.new(0.35, 0, 0, 16)
 	streakLabel.TextXAlignment = Enum.TextXAlignment.Right
 	streakLabel.TextColor3 = COLOR_QTE
+
+	-- Difficulté : à cheval sur le bord haut du panneau (visible aussi en mode réduit)
+	local difficulty = DifficultyBadge.new(panel, 104, 22, 4)
+	difficulty.frame.AnchorPoint = Vector2.new(0.5, 0.5)
+	difficulty.frame.Position = UDim2.new(0.5, 0, 0, -10) -- annule la marge intérieure
 
 	-- Jauge de capture
 	local gauge = Instance.new("Frame")
@@ -276,6 +284,7 @@ function CaptureGui.mount(playerGui: PlayerGui)
 		rarityLabel = rarityLabel,
 		timerLabel = timerLabel,
 		streakLabel = streakLabel,
+		difficulty = difficulty,
 		gaugeFill = gaugeFill,
 		gaugeScale = gaugeScale,
 		pausedLabel = pausedLabel,
@@ -338,7 +347,7 @@ local function hideQte(e: Elements)
 	end
 end
 
-function CaptureGui.show(displayName: string, rarityId: string, touch: boolean, streak: number)
+function CaptureGui.show(displayName: string, rarityId: string, touch: boolean, streak: number, levelId: string)
 	local e = elements
 	if e == nil then
 		return
@@ -356,6 +365,7 @@ function CaptureGui.show(displayName: string, rarityId: string, touch: boolean, 
 	e.hintLabel.Text = if touch then "Appuie vite sur TIRER !" else "Clique vite pour remplir la jauge !"
 	hideQte(e)
 
+	e.difficulty.set(CaptureConfig.getLevel(levelId), true)
 	e.panel.Visible = true
 	e.panelScale.Scale = 0.6
 	TweenService

@@ -10,8 +10,8 @@
 --   le propriétaire, puis envoie l'état (open = true) ; RequestBaseUpgrade (sans argument) achète le niveau suivant
 --   (propriétaire, proximité du mécanicien, solde vérifiés ici ; pièces débitées par CurrencyService).
 -- - Monstres posés sauvegardés (basePlacements), rétablis par BattleService quand le joueur rejoint un mode.
--- - Niveau des espèces (monsterLevels, 1 à 10) : RequestMonsterUpgrade(monsterId) au mécanicien ; le serveur vérifie
---   propriétaire, proximité, espèce capturée, EXP de monstre et pièces (MonsterLevelLogic), puis débite les deux.
+-- - Niveau des espèces (monsterLevels, 1 à 10) : grantXp, appelé par RewardService à chaque capture. L'EXP va à
+--   l'espèce capturée et aux monstres posés ; les niveaux montent seuls (MonsterLevelLogic), sans aucun remote.
 -- Attributs répliqués sur le Model de la base : OwnerUserId (0 = libre), BaseLevel. Le client s'en sert seulement
 -- pour masquer les invites qui ne sont pas à lui (confort) : toutes les règles sont appliquées ici.
 
@@ -28,16 +28,18 @@ local CurrencyService = require(script.Parent.CurrencyService)
 local DataService = require(script.Parent.DataService)
 local MapMode = require(script.Parent.Parent.World.MapMode)
 local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
+local MonsterLevelConfig = require(ReplicatedStorage.Shared.Config.MonsterLevelConfig)
 local MonsterLevelLogic = require(ReplicatedStorage.Shared.Modules.MonsterLevelLogic)
 local RateLimiter = require(ReplicatedStorage.Shared.Modules.RateLimiter)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Signal = require(ReplicatedStorage.Shared.Modules.Signal)
+local Types = require(ReplicatedStorage.Shared.Types)
+local ZonePower = require(ReplicatedStorage.Shared.Modules.ZonePower)
 
 local MECHANIC_ACTION = "Mechanic" -- attribut BaseAction de l'invite du mécanicien
 local CLAIM_ACTION = "Claim" -- attribut BaseAction de l'invite « Prendre cette base »
 local CLAIM_DISTANCE = 12 -- studs : portée de l'invite d'entrée
 local CLAIM_CHECK_DISTANCE = 20 -- studs : distance revérifiée par le serveur
-local MAX_ID_LENGTH = 32
 local FREE_TEXT = "Libre"
 
 type Base = {
@@ -116,6 +118,19 @@ local function applyVisuals(base: Base)
 	end
 end
 
+-- Espèces posées sur la base (socles débloqués, espèces capturées et connues)
+local function placedSpecies(data: Types.PlayerData): { [string]: boolean }
+	local owned: { [string]: boolean } = {}
+	for monsterId in data.bestiary do
+		owned[monsterId] = MonsterConfig.get(monsterId) ~= nil
+	end
+	local placed: { [string]: boolean } = {}
+	for _, monsterId in BaseLogic.sanitizePlacements(data.basePlacements, data.baseLevel, owned) do
+		placed[monsterId] = true
+	end
+	return placed
+end
+
 -- Espèces capturées (encore présentes dans MonsterConfig) avec leur niveau
 local function monsterLevels(player: Player): { Remotes.MonsterLevelState }
 	local data = DataService.get(player)
@@ -123,21 +138,25 @@ local function monsterLevels(player: Player): { Remotes.MonsterLevelState }
 	if data == nil then
 		return list
 	end
+	local placed = placedSpecies(data)
 	for monsterId in data.bestiary do
-		if MonsterConfig.get(monsterId) then
+		local def = MonsterConfig.get(monsterId)
+		if def then
 			table.insert(list, {
 				id = monsterId,
 				level = MonsterLevelLogic.clampLevel(data.monsterLevels[monsterId]),
+				xp = MonsterLevelLogic.clampProgress(data.speciesXp[monsterId]),
+				rank = ZonePower.rank(def.zone, data.claimedCollections),
+				placed = placed[monsterId] == true,
 			})
 		end
 	end
 	return list
 end
 
-local function sendState(player: Player, flags: { open: boolean?, upgraded: boolean?, monsterUpgraded: string? }?)
+local function sendState(player: Player, flags: { open: boolean?, upgraded: boolean? }?)
 	local base = baseOf[player]
 	local level = levelOf(player)
-	local data = DataService.get(player)
 	local state: Remotes.BaseState = {
 		lane = if base then base.lane else 0,
 		level = level,
@@ -146,14 +165,12 @@ local function sendState(player: Player, flags: { open: boolean?, upgraded: bool
 		open = if flags then flags.open else nil,
 		upgraded = if flags then flags.upgraded else nil,
 		monsters = monsterLevels(player),
-		monsterXp = if data then data.monsterXp else 0,
-		monsterUpgraded = if flags then flags.monsterUpgraded else nil,
 	}
 	baseUpdated:FireClient(player, state)
 end
 
-local function notice(player: Player, text: string)
-	Remotes.getEvent("ProgressEvent"):FireClient(player, "Notice", text)
+local function notice(player: Player, text: string, denied: boolean?)
+	Remotes.getEvent("ProgressEvent"):FireClient(player, "Notice", text, if denied then "Denied" else nil)
 end
 
 local function playerNear(player: Player, part: BasePart?, distance: number): boolean
@@ -174,12 +191,12 @@ local function claim(player: Player, lane: number)
 	local current = baseOf[player]
 	if current then
 		if current ~= base then
-			notice(player, `Tu as déjà la base {current.lane}. Libère-la d'abord auprès de son mécanicien.`)
+			notice(player, `Tu as déjà la base {current.lane}. Libère-la d'abord auprès de son mécanicien.`, true)
 		end
 		return
 	end
 	if base.owner ~= nil then
-		notice(player, `Cette base appartient à {base.owner.DisplayName}.`)
+		notice(player, `Cette base appartient à {base.owner.DisplayName}.`, true)
 		return
 	end
 	if not playerNear(player, base.claimAnchor, CLAIM_CHECK_DISTANCE) then
@@ -215,7 +232,7 @@ local function onUpgrade(player: Player)
 		return
 	end
 	if not playerNear(player, base.mechanic, BaseConfig.MECHANIC_CHECK_DISTANCE) then
-		notice(player, "Parle au mécanicien de ta base pour l'améliorer.")
+		notice(player, "Parle au mécanicien de ta base pour l'améliorer.", true)
 		return
 	end
 	local level = BaseLogic.clampLevel(data.baseLevel)
@@ -233,43 +250,6 @@ local function onUpgrade(player: Player)
 	DataService.markDirty(player)
 	applyVisuals(base)
 	sendState(player, { upgraded = true })
-end
-
--- Niveau suivant d'une espèce : seul l'identifiant vient du client, tout le reste est vérifié ici
-local function onMonsterUpgrade(player: Player, monsterId: unknown)
-	if not limiter:allow(player) or typeof(monsterId) ~= "string" or #monsterId > MAX_ID_LENGTH then
-		return
-	end
-	local base = baseOf[player]
-	local data = DataService.get(player)
-	local def = MonsterConfig.get(monsterId)
-	if base == nil or data == nil or def == nil then
-		return
-	end
-	if not playerNear(player, base.mechanic, BaseConfig.MECHANIC_CHECK_DISTANCE) then
-		notice(player, "Parle au mécanicien de ta base pour entraîner tes monstres.")
-		return
-	end
-	if data.bestiary[monsterId] == nil then
-		return -- espèce jamais capturée
-	end
-	local level = MonsterLevelLogic.clampLevel(data.monsterLevels[monsterId])
-	local cost = MonsterLevelLogic.nextCost(def.rarity, level)
-	local xp = MonsterLevelLogic.nextXp(def.rarity, level)
-	local check = MonsterLevelLogic.canUpgrade(def.rarity, level, data.monsterXp, CurrencyService.getCoins(player))
-	if check ~= "ok" or cost == nil or xp == nil then
-		sendState(player)
-		return
-	end
-	if not CurrencyService.spend(player, cost, "MonsterUpgrade") then
-		sendState(player)
-		return
-	end
-	data.monsterXp -= xp
-	data.monsterLevels[monsterId] = level + 1
-	DataService.markDirty(player)
-	BaseService.MonsterUpgraded:Fire(player, monsterId, level + 1)
-	sendState(player, { monsterUpgraded = monsterId })
 end
 
 local function onRelease(player: Player)
@@ -303,7 +283,8 @@ local function onPrompt(prompt: ProximityPrompt, player: Player)
 			player,
 			if ownerName
 				then `Ce mécanicien travaille pour {ownerName}.`
-				else "Ce mécanicien ne travaille pas pour toi."
+				else "Ce mécanicien ne travaille pas pour toi.",
+			true
 		)
 		return
 	end
@@ -444,6 +425,67 @@ function BaseService.monsterLevel(player: Player, monsterId: string): number
 	return if data then MonsterLevelLogic.clampLevel(data.monsterLevels[monsterId]) else 1
 end
 
+export type XpGrant = {
+	level: number, -- espèce capturée, avant ce gain
+	xpBefore: number,
+	teamXp: number,
+	levelUps: { { name: string, level: number } }, -- monstres posés qui montent de niveau
+}
+
+-- EXP d'une capture : en entier à l'espèce capturée, puis partagée entre les monstres posés sur la base (ceux qui ne
+-- sont pas au niveau maximal). Les niveaux montent tout seuls. Appelé uniquement par le serveur.
+function BaseService.grantXp(player: Player, capturedId: string?, xp: number): XpGrant
+	local result: XpGrant = { level = 1, xpBefore = 0, teamXp = 0, levelUps = {} }
+	local data = DataService.get(player)
+	if data == nil then
+		return result
+	end
+	local function grant(monsterId: string, amount: number): (number, number)
+		local def = MonsterConfig.get(monsterId)
+		local before = MonsterLevelLogic.clampLevel(data.monsterLevels[monsterId])
+		if def == nil then
+			return before, before
+		end
+		local progress = MonsterLevelLogic.clampProgress(data.speciesXp[monsterId])
+		local level, rest = MonsterLevelLogic.addXp(def.rarity, before, progress, amount)
+		data.monsterLevels[monsterId] = level
+		data.speciesXp[monsterId] = rest
+		if level > before then
+			BaseService.MonsterUpgraded:Fire(player, monsterId, level)
+		end
+		return before, level
+	end
+
+	if capturedId and MonsterConfig.get(capturedId) then
+		result.level = MonsterLevelLogic.clampLevel(data.monsterLevels[capturedId])
+		result.xpBefore = MonsterLevelLogic.clampProgress(data.speciesXp[capturedId])
+	end
+	local team = {}
+	for monsterId in placedSpecies(data) do
+		if MonsterLevelLogic.clampLevel(data.monsterLevels[monsterId]) < MonsterLevelConfig.LEVEL_MAX then
+			table.insert(team, monsterId)
+		end
+	end
+	if capturedId then
+		grant(capturedId, xp)
+	end
+	if #team > 0 then
+		result.teamXp = MonsterLevelLogic.teamShare(xp, #team)
+		-- Ancienne réserve commune (avant les niveaux automatiques) : versée une fois, rien n'est perdu
+		local share = result.teamXp + MonsterLevelLogic.teamShare(data.monsterXp, #team)
+		data.monsterXp = 0
+		for _, monsterId in team do
+			local before, after = grant(monsterId, share)
+			local def = MonsterConfig.get(monsterId)
+			if after > before and def then
+				table.insert(result.levelUps, { name = def.displayName, level = after })
+			end
+		end
+	end
+	DataService.markDirty(player)
+	return result
+end
+
 -- Nombre de socles utilisables par le joueur (0 sans base)
 function BaseService.slotsFor(player: Player): number
 	return if baseOf[player] then BaseLogic.slotsFor(levelOf(player)) else 0
@@ -480,7 +522,6 @@ function BaseService.start()
 	-- Remote connecté même sans base : les demandes sont simplement ignorées
 	Remotes.getEvent("RequestBaseUpgrade").OnServerEvent:Connect(onUpgrade)
 	Remotes.getEvent("RequestBaseRelease").OnServerEvent:Connect(onRelease)
-	Remotes.getEvent("RequestMonsterUpgrade").OnServerEvent:Connect(onMonsterUpgrade)
 	if not MapMode.isNewMap() then
 		return
 	end

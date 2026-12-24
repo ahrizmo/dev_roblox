@@ -1072,6 +1072,10 @@ Remplace à terme le camp, l'île flottante et les zones actuelles. Hors des 11 
     intermittentes (décalage inversé), glace qui ne glissait que de 2 studs (3,7 mesurés en marchant), lumière de la Dimension relevée.
     **Robot en Play** : Glace 36 s sans chute, Ciel 66 s et 5 chutes, Dimension 45 s sans chute. Non testé : îles à pied, mobile.
     **Assets des monstres** (compte du porteur) : CloudLamb 123009195644217, EmberSalamander 115167641121056, MagmaToad 122928099642616, ObsidianImp 108905477920729, BasaltCrab 118784626268914, BrimstoneHound 72848614063459, MagmaHound 84887120120992, MeteorHydra 117474720849729, FrostfireLich 92503857748301, CinderPuff 91869576917733, CraterGolem 129312088022028, TempestPegasus 113898172615080, SunbeamDove 106432681998620, MarbleLion 131158169139275, ConstellationSeraph 123401316124686, GalaxyDragon 88745385251039. **Montagnes glacées** (23/12/2026) : SnowballPenguin 103115912596774, FrostFox 117331526756188, GlacierMammoth 113422655786453, FrostCorsair 91445203115692, AuroraPhoenix 86343600719973. **Dimension, Secret** (23/12/2026) : ParadoxWyrm 135261943047835.
+  - **Étang des Jardins d'or (24/12/2026)** — à valider par le porteur : le bassin en étoile (`GardenPool`) devient `GardenPond`,
+    étang aux contours arrondis (45 pièces sans collision, ~31 × 37 : berge, eau claire et profonde, galets, nénuphars), même endroit.
+    Outil : `buildPond` dans `build_upper_worlds.luau`. Attributs `CenterWorld` / `Radius` ajoutés à 4 îlots (Sanctuaire, Derrick,
+    belvédères du Désert et de Glace) pour le ciel et la musique.
 - Explorer : `Workspace.Map` → `Hub`, `BattleArena`, `Bases`, `Portals`, `Shops`, `Worlds`.
   Repères utiles aux systèmes futurs (emplacements, apparitions, lignes de défense) à taguer (`CollectionService`).
 - **La map construite à la main vit dans le fichier de place** (pas dans Rojo) : sauvegarder la place souvent et exporter

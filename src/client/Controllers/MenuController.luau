@@ -21,6 +21,7 @@ local MutationLogic = require(ReplicatedStorage.Shared.Modules.MutationLogic)
 local RarityConfig = require(ReplicatedStorage.Shared.Config.RarityConfig)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local SideMenu = require(script.Parent.Parent.UI.SideMenu)
+local SoundConfig = require(ReplicatedStorage.Shared.Config.SoundConfig)
 local SoundPlayer = require(script.Parent.Parent.Effects.SoundPlayer)
 local Theme = require(script.Parent.Parent.UI.Theme)
 local UpgradesPanel = require(script.Parent.Parent.UI.UpgradesPanel)
@@ -47,6 +48,7 @@ export type MenuEntry = {
 	order: number,
 	render: (container: Instance) -> (),
 	options: (() -> Window.Options)?, -- habillage de la fenêtre (icône, taille…), relu à chaque ouverture
+	action: (() -> ())?, -- bouton sans fenêtre : exécuté au clic à la place de render
 	standalone: boolean?, -- bouton indépendant, hors du menu dépliable (Test)
 	hidden: boolean?, -- fenêtre sans bouton (ouverte par un comptoir de la map)
 }
@@ -84,6 +86,10 @@ function MenuController.open(id: string)
 		if entry.id == id then
 			if FeatureConfig.isWip(id) then
 				Window.toast(`🚧 {entry.title} : en cours de création, bientôt disponible !`, Theme.COLORS.ORANGE)
+				return
+			end
+			if entry.action then
+				entry.action()
 				return
 			end
 			local container = Window.open(entry.id, entry.title, nil, if entry.options then entry.options() else nil)
@@ -190,7 +196,7 @@ local function onProgressEvent(kind: unknown, a: unknown, b: unknown)
 	elseif kind == "CollectionComplete" and typeof(a) == "string" then
 		local zone = ZoneConfig.get(a)
 		Window.toast(
-			`🏆 Collection complète : {if zone then zone.displayName else a} !`,
+			`🏆 Collection complète : {if zone then zone.displayName else a} ! Ses monstres montent en puissance.`,
 			Color3.fromRGB(255, 215, 90),
 			5
 		)
@@ -203,12 +209,12 @@ local function onProgressEvent(kind: unknown, a: unknown, b: unknown)
 		local base = GrappleConfig.GRAPPLES[a]
 		if base then
 			Window.toast(`★ Nouveau grappin : {base.displayName} !`, RarityConfig.get(base.rarity).color, 4)
-			SoundPlayer.play("GachaReveal")
+			SoundPlayer.play("Purchase")
 		end
 	elseif kind == "ZoneUnlocked" and typeof(a) == "string" then
 		local zone = ZoneConfig.get(a)
 		Window.toast(`🔓 {if zone then zone.displayName else a} est débloqué !`, Color3.fromRGB(170, 120, 255), 5)
-		SoundPlayer.play("GachaReveal")
+		SoundPlayer.play("Unlock")
 	elseif kind == "SecretFound" and typeof(a) == "string" and typeof(b) == "number" then
 		local reward = if b > 0 then ` (+{b} {EconomyConfig.CURRENCY_ICON})` else ""
 		Window.toast(`🔍 Zone secrète découverte : {a} !{reward}`, Color3.fromRGB(140, 255, 200), 5)
@@ -219,20 +225,29 @@ local function onProgressEvent(kind: unknown, a: unknown, b: unknown)
 			Color3.fromRGB(140, 220, 255),
 			4
 		)
-		SoundPlayer.play("Upgrade")
+		SoundPlayer.play("QuestDone")
 	elseif kind == "GuideDone" and typeof(a) == "string" and typeof(b) == "number" then
 		local text = if b > 1 then `{b} objectifs accomplis` else `Objectif accompli : {a}`
 		Window.toast(`🎯 {text} !`, Color3.fromRGB(255, 196, 36), 4)
-		SoundPlayer.play("Upgrade")
+		SoundPlayer.play("QuestDone")
+	elseif kind == "GuideChapter" and typeof(a) == "string" then
+		Window.toast(`📖 Chapitre terminé : {a} !`, Color3.fromRGB(255, 220, 110), 6)
+		SoundPlayer.play("GachaReveal")
 	elseif kind == "EventTier" and typeof(a) == "string" then
 		Window.toast(
 			`🎉 {a} : palier atteint ! Récompense au Pavillon des événements.`,
 			Color3.fromRGB(255, 160, 220),
 			4
 		)
-		SoundPlayer.play("Upgrade")
+		SoundPlayer.play("QuestDone")
 	elseif kind == "Notice" and typeof(a) == "string" then
 		Window.toast(a, Color3.fromRGB(240, 200, 120))
+		-- Bruitage facultatif choisi par le serveur (refus, checkpoint, achat…)
+		if typeof(b) == "string" and (SoundConfig.SOUNDS :: { [string]: SoundConfig.SoundDef })[b] then
+			SoundPlayer.play(b :: SoundConfig.SoundName)
+		end
+	elseif kind == "Traveled" then
+		SoundPlayer.play("PortalTravel")
 	end
 end
 

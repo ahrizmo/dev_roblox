@@ -1,13 +1,13 @@
 --!nocheck
--- Époques de la Campagne (slimes 1 à 14, gobelins 15 à 30) : PV restants de la base par composition et par vague.
---   lune run tools/sim/opening_sim [première vague] [dernière vague]   (1 à 18 par défaut)
+-- Époques de la Campagne (slimes 1 à 20, gobelins 21 à 40) : PV restants de la base par composition et par vague.
+--   lune run tools/sim/opening_sim [première vague] [dernière vague]   (1 à 20 par défaut)
 -- S'appuie sur src/shared/Modules/BattleSim.luau (mêmes règles que le serveur). Graine fixe : résultats reproductibles.
 
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 local process = require("@lune/process")
 
-local FIRST, LAST = tonumber(process.args[1]) or 1, tonumber(process.args[2]) or 18
+local FIRST, LAST = tonumber(process.args[1]) or 1, tonumber(process.args[2]) or 20
 
 local cache = {}
 local function loadModule(path: string)

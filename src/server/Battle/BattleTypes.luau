@@ -1,6 +1,7 @@
 --!strict
 -- Types serveur du champ de bataille (voie, ennemi, partie infinie), partagés par BattleService et Battle/*.
 
+local AttackShots = require(game:GetService("ReplicatedStorage").Shared.Modules.AttackShots)
 local BattleDifficulty = require(game:GetService("ReplicatedStorage").Shared.Modules.BattleDifficulty)
 local EnemyAbilities = require(game:GetService("ReplicatedStorage").Shared.Modules.EnemyAbilities)
 local MutationLogic = require(game:GetService("ReplicatedStorage").Shared.Modules.MutationLogic)
@@ -10,6 +11,7 @@ export type Slot = {
 	monsterId: string, -- "" = libre
 	model: Model?,
 	rarity: string,
+	rank: number, -- rang de zone (ZonePower)
 	level: number, -- niveau de l'espèce (MonsterLevelConfig), mis à jour quand le joueur l'améliore
 	mutation: string, -- mutation active de l'espèce ("" = aucune), mise à jour quand le joueur en change
 	cooldown: number, -- secondes avant le prochain coup
@@ -59,16 +61,18 @@ export type Lane = {
 	owner: Player?,
 	mode: string, -- "" | "Campaign" | "Infinite"
 	phase: string, -- voir Remotes.BattleState
-	phaseTimer: number, -- minuterie de la phase (pause, arrivée du boss, reconstruction)
+	phaseTimer: number, -- minuterie de la phase (pause, reconstruction)
 	baseHp: number,
 	poison: EnemyAbilities.Poison, -- poison en cours sur la base (slimes toxiques)
 	enemies: { Enemy },
+	shots: { AttackShots.Shot }, -- coups des monstres posés encore en vol
 	spawnTimer: number,
 	-- Campagne
 	wave: number,
 	queue: { BattleDifficulty.EnemySpec },
 	waveTotal: number,
 	boss: Enemy?,
+	retrying: boolean, -- la pause en cours suit une défaite (relance automatique)
 	-- Infini
 	run: InfiniteRun?,
 	-- Suivi

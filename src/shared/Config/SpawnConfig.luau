@@ -65,4 +65,17 @@ local TIERS: { [string]: TierDef } = {
 	},
 }
 
-return table.freeze({ TIERS = table.freeze(TIERS) })
+-- Un monstre sauvage disparaît au bout de ce temps (s), puis l'île en tire un nouveau. Jamais pendant une capture.
+local LIFETIME = 180
+local RARE_LIFETIME = 300 -- plus rares : le temps d'aller les chercher
+local RARE_RARITIES: { [string]: boolean } = { Legendary = true, Mythic = true, Secret = true }
+
+return table.freeze({
+	TIERS = table.freeze(TIERS),
+	LIFETIME = LIFETIME,
+	RARE_LIFETIME = RARE_LIFETIME,
+	ESCAPE_GRACE = 30, -- s laissées au moins après une capture ratée, pour retenter sa chance
+	lifetimeOf = function(rarity: string): number
+		return if RARE_RARITIES[rarity] then RARE_LIFETIME else LIFETIME
+	end,
+})

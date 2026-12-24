@@ -77,6 +77,9 @@ local BattleLogic = loadModule("src/shared/Modules/BattleLogic.luau")
 local BattleDifficulty = loadModule("src/shared/Modules/BattleDifficulty.luau")
 local BattleRewards = loadModule("src/shared/Modules/BattleRewards.luau")
 local EscapeConfig = loadModule("src/shared/Config/EscapeConfig.luau")
+local AttackConfig = loadModule("src/shared/Config/AttackConfig.luau")
+local AttackMotion = loadModule("src/shared/Modules/AttackMotion.luau")
+local AttackShots = loadModule("src/shared/Modules/AttackShots.luau")
 local EscapeLogic = loadModule("src/shared/Modules/EscapeLogic.luau")
 local EnemyAbilities = loadModule("src/shared/Modules/EnemyAbilities.luau")
 local FeatureConfig = loadModule("src/shared/Config/FeatureConfig.luau")
@@ -92,6 +95,8 @@ local ParkourLogic = loadModule("src/shared/Modules/ParkourLogic.luau")
 local TailMotion = loadModule("src/shared/Modules/TailMotion.luau")
 local MonsterGait = loadModule("src/shared/Modules/MonsterGait.luau")
 local SteerLogic = loadModule("src/shared/Modules/SteerLogic.luau")
+local SpawnShape = loadModule("src/shared/Modules/SpawnShape.luau")
+local ZoneConfig = loadModule("src/shared/Config/ZoneConfig.luau")
 
 local failures = 0
 local passed = 0
@@ -618,15 +623,28 @@ test("campagne : vagues plus nombreuses (plafonnées), boss toujours présent et
 	local previousCount = 0
 	for wave = 1, 150 do
 		local list = BattleDifficulty.campaignWave(wave, rng)
-		assert(#list == BattleDifficulty.campaignCount(wave), `taille vague {wave}`)
-		assert(#list >= previousCount and #list <= CampaignConfig.COUNT_MAX, `nombre vague {wave}`)
+		assert(#list == BattleDifficulty.campaignCount(wave) + 1, `taille vague {wave}`)
+		assert(#list >= previousCount and #list <= CampaignConfig.COUNT_MAX + 1, `nombre vague {wave}`)
 		previousCount = #list
-		for _, spec in list do
-			assert(not spec.boss, "boss dans la vague")
+		local bossAt = 0
+		for index, spec in list do
+			if spec.boss then
+				assert(bossAt == 0, `deux boss vague {wave}`)
+				bossAt = index
+			end
 		end
+		assert(bossAt > 1 and bossAt < #list, `boss de la vague {wave} : avec les ennemis, ni premier ni dernier`)
 		local boss = BattleDifficulty.campaignBoss(wave)
 		assert(boss.boss and boss.family ~= "" and boss.damage >= BattleConfig.BASE_HP, `boss vague {wave}`)
-		assert(boss.hp > BattleDifficulty.baseStats(wave).hp, `boss vague {wave} trop faible`)
+		for _, entry in BattleDifficulty.campaignKindWeights(wave) do
+			if wave >= entry.from then
+				local enemy = BattleDifficulty.enemy(entry.kind, BattleDifficulty.campaignStrength(wave))
+				assert(
+					boss.hp > enemy.hp * 1.25,
+					`boss vague {wave} ({boss.hp} PV) face à {entry.kind} ({enemy.hp} PV)`
+				)
+			end
+		end
 		local interval = BattleDifficulty.campaignSpawnInterval(wave)
 		assert(interval >= CampaignConfig.SPAWN_INTERVAL_MIN, "intervalle")
 	end
@@ -706,6 +724,14 @@ test("captures : pièces entières, croissantes avec la rareté, multipliées pa
 	end
 	assert(EconomyConfig.getCaptureReward("Common", 3, 2.5) % 1 == 0, "récompense non entière")
 end)
+test("première capture : espèce et mutation s'additionnent, rien quand tout est déjà connu", function()
+	local EconomyConfig = loadModule("src/shared/Config/EconomyConfig.luau")
+	local bonus = EconomyConfig.getFirstCaptureBonus
+	assert(bonus(false, false) == 0, "rien de nouveau")
+	assert(bonus(true, false) > 0 and bonus(false, true) > 0, "espèce ou mutation seule")
+	assert(bonus(true, true) == bonus(true, false) + bonus(false, true), "les deux")
+	assert(bonus(true, true) % 1 == 0, "gain non entier")
+end)
 test("capture parfaite : bonus croissant, plafonné, ajouté au bonus de série", function()
 	local MonsterLevelLogic = loadModule("src/shared/Modules/MonsterLevelLogic.luau")
 	local EconomyConfig = loadModule("src/shared/Config/EconomyConfig.luau")
@@ -760,7 +786,7 @@ test("boss : familles valides, capacités connues, identifiants uniques", functi
 		assert(BossConfig.get(family.id) == family, "get")
 	end
 end)
-test("époques : slimes jusqu'à la vague 14, gobelins de 15 à 30, puis les types habituels", function()
+test("époques : slimes jusqu'à la vague 20, gobelins de 21 à 40, puis les types habituels", function()
 	local CampaignConfig = loadModule("src/shared/Config/CampaignConfig.luau")
 	local rng = rngFn(21)
 	local expected = 1
@@ -779,23 +805,50 @@ test("époques : slimes jusqu'à la vague 14, gobelins de 15 à 30, puis les typ
 		end
 		for wave = era.first, era.last do
 			for _, spec in BattleDifficulty.campaignWave(wave, rng) do
-				assert(kinds[spec.kind], `{spec.kind} à la vague {wave}`)
+				assert(spec.boss or kinds[spec.kind], `{spec.kind} à la vague {wave}`)
 			end
 			assert(bosses[BattleDifficulty.campaignBoss(wave).family], `boss de la vague {wave}`)
 		end
 	end
-	assert(expected == 31, "les gobelins vont jusqu'à la vague 30")
-	local function boss(wave: number): string
-		return BattleDifficulty.campaignBoss(wave).family
+	assert(expected == 41, "les gobelins vont jusqu'à la vague 40")
+	-- Boss final de chaque monde : jamais vu avant sa dernière vague
+	for last, final in { [20] = "TitanSlimeKing", [40] = "GoblinWarChief" } do
+		for wave = 1, last do
+			assert(
+				(BattleDifficulty.campaignBoss(wave).family == final) == (wave == last),
+				`{final} à la vague {wave}`
+			)
+		end
 	end
-	assert(boss(10) == "TitanSlimeKing" and boss(14) == "TitanSlimeKing", "Roi des slimes de 10 à 14")
-	assert(boss(15) == "GoblinWarChief" and boss(16) ~= "GoblinWarChief", "Chef de guerre à la vague 15")
-	assert(boss(25) == "GoblinWarChief" and boss(30) == "GoblinWarChief", "Chef de guerre pour la fin")
-	assert(boss(31) == "Verdhydre", "rotation habituelle après la vague 30")
-	for _, spec in BattleDifficulty.campaignWave(31, rng) do
-		assert(BattleConfig.ENEMY_KINDS[spec.kind].model == nil, "slime ou gobelin après la vague 30")
+	for _, spec in BattleDifficulty.campaignWave(41, rng) do
+		assert(spec.boss or BattleConfig.ENEMY_KINDS[spec.kind].model == nil, "slime ou gobelin après la vague 40")
 	end
-	assert(BattleDifficulty.campaignNewKind(2) == nil and BattleDifficulty.campaignNewKind(31) == nil, "annonce")
+	assert(BattleDifficulty.campaignNewKind(2) == nil and BattleDifficulty.campaignNewKind(41) == nil, "annonce")
+end)
+test("campagne : 20 vagues par monde, force toujours croissante, îles spéciales à la moitié", function()
+	local CampaignConfig = loadModule("src/shared/Config/CampaignConfig.luau")
+	local size = CampaignConfig.WAVES_PER_ZONE
+	assert(size == 20, "vagues par monde")
+	local previous = 0
+	for wave = 1, 200 do
+		local strength = BattleDifficulty.campaignStrength(wave)
+		assert(strength > previous, `force de la vague {wave}`)
+		previous = strength
+		local zone, inZone = BattleDifficulty.campaignZone(wave)
+		assert((zone - 1) * size + inZone == wave and inZone >= 1 and inZone <= size, `zone de la vague {wave}`)
+	end
+	-- ZoneConfig utilise Vector3 (API Roblox) : lu comme du texte
+	local text = fs.readFile("src/shared/Config/ZoneConfig.luau")
+	local order = { "EnchantedForest", "DesertMystery", "FrozenMountains", "Volcano", "SkyIslands", "MysteryDimension" }
+	for rank, id in order do
+		local zone = text:match(`\n\t{id} = \{(.-)\n\t\},\n`)
+		assert(zone, `zone {id} introuvable`)
+		local gate = (rank - 1) * size
+		if rank > 1 then
+			assert(zone:find(`requiredWave = {gate}[^%d]`), `{id} : ouverture à la vague {gate}`)
+		end
+		assert(zone:find(`requiredWave = {gate + size // 2}[^%d]`), `{id} : île spéciale à la vague {gate + 10}`)
+	end
 end)
 test("slimes et gobelins : une capacité différente chacun, sbires et modèles existants", function()
 	local BossConfig = loadModule("src/shared/Config/BossConfig.luau")
@@ -883,7 +936,7 @@ end)
 test("Bombe : explosions en chaîne, jamais les boss ni au-delà du rayon", function()
 	local first, second, scout, far =
 		unit("GoblinBomber", 50), unit("GoblinBomber", 58), unit("GoblinScout", 66), unit("GoblinScout", 90)
-	local bossSpec = BattleDifficulty.campaignBoss(15)
+	local bossSpec = BattleDifficulty.campaignBoss(40)
 	local boss =
 		{ spec = bossSpec, hp = 1, maxHp = bossSpec.hp, progress = 50, alive = true, abilityLeft = 0, blocks = 0 }
 	first.alive, second.hp, scout.hp = false, 1, 1
@@ -896,7 +949,7 @@ end)
 test("Transe et appel aux armes : accélèrent les autres à portée, sans cumul, jamais un boss", function()
 	local scout, shaman, other, far =
 		unit("GoblinScout", 50), unit("GoblinShaman", 55), unit("GoblinShaman", 45), unit("GoblinScout", 90)
-	local spec = BattleDifficulty.campaignBoss(15)
+	local spec = BattleDifficulty.campaignBoss(40)
 	local chief =
 		{ spec = spec, hp = spec.hp, maxHp = spec.hp, progress = 52, alive = true, abilityLeft = 0, blocks = 0 }
 	local all = { scout, shaman, other, far, chief }
@@ -956,7 +1009,7 @@ test("Onde de vie : soigne les proches sans dépasser le maximum, jamais les bos
 	assert(hurt.hp > 1 and scratched.hp == scratched.maxHp and far.hp == 1 and boss.hp == 1, "PV")
 end)
 test("Cour royale : sujets fragiles, absorption plafonnée aux PV max", function()
-	local spec = BattleDifficulty.campaignBoss(10)
+	local spec = BattleDifficulty.campaignBoss(20)
 	local king = { spec = spec, hp = spec.hp / 2, maxHp = spec.hp, progress = 10, alive = true, abilityLeft = 0 }
 	local ability = EnemyAbilities.of(spec)
 	local courtier = EnemyAbilities.courtier(king, ability)
@@ -1181,31 +1234,36 @@ test("défenseurs : niveau 1 = stats de base, croissants par niveau, niveaux inv
 		assert(BattleLogic.defenderStats(rarity, -4) == base, `sous 1 {rarity}`)
 	end
 end)
-test("niveaux des espèces : EXP et prix croissants, conditions exactes", function()
+test("niveaux des espèces : EXP croissante, montée automatique exacte", function()
 	local previousGain = 0
 	for _, rarity in LEVEL_RARITIES do
 		local gain = MonsterLevelLogic.captureXp(rarity, 1)
 		assert(gain > previousGain, `une rareté plus haute doit rapporter plus d'EXP ({rarity})`)
 		previousGain = gain
-		local previousCost, previousXp = 0, 0
+		local previousXp = 0
 		for level = 1, MonsterLevelConfig.LEVEL_MAX - 1 do
-			local cost = MonsterLevelLogic.nextCost(rarity, level) :: number
 			local xp = MonsterLevelLogic.nextXp(rarity, level) :: number
-			assert(cost > previousCost and cost == math.floor(cost), `prix {rarity} {level}`)
 			assert(xp > previousXp and xp == math.floor(xp), `EXP {rarity} {level}`)
-			previousCost, previousXp = cost, xp
+			previousXp = xp
 		end
-		assert(MonsterLevelLogic.nextCost(rarity, MonsterLevelConfig.LEVEL_MAX) == nil, `max {rarity}`)
 		assert(MonsterLevelLogic.nextXp(rarity, MonsterLevelConfig.LEVEL_MAX) == nil, `EXP max {rarity}`)
 	end
 	assert(MonsterLevelLogic.captureXp("Common", nil) == MonsterLevelLogic.captureXp("Common", 1), "sans palier")
 	assert(MonsterLevelLogic.captureXp("Common", -2) == MonsterLevelLogic.captureXp("Common", 1), "palier négatif")
-	local cost = MonsterLevelLogic.nextCost("Common", 1) :: number
 	local need = MonsterLevelLogic.nextXp("Common", 1) :: number
-	assert(MonsterLevelLogic.canUpgrade("Common", 1, need - 1, 1e9) == "xp", "EXP insuffisante")
-	assert(MonsterLevelLogic.canUpgrade("Common", 1, need, cost - 1) == "coins", "solde insuffisant")
-	assert(MonsterLevelLogic.canUpgrade("Common", 1, need, cost) == "ok", "exact refusé")
-	assert(MonsterLevelLogic.canUpgrade("Common", MonsterLevelConfig.LEVEL_MAX, 1e9, 1e9) == "max", "max")
+	local level, rest = MonsterLevelLogic.addXp("Common", 1, 0, need - 1)
+	assert(level == 1 and rest == need - 1, "niveau monté trop tôt")
+	level, rest = MonsterLevelLogic.addXp("Common", 1, need - 1, 1)
+	assert(level == 2 and rest == 0, "EXP exacte refusée")
+	level, rest = MonsterLevelLogic.addXp("Common", 1, 0, need + (MonsterLevelLogic.nextXp("Common", 2) :: number) + 5)
+	assert(level == 3 and rest == 5, "plusieurs niveaux d'un coup")
+	level, rest = MonsterLevelLogic.addXp("Common", 1, 0, 1e9)
+	assert(level == MonsterLevelConfig.LEVEL_MAX and rest == 0, "niveau maximal")
+	level, rest = MonsterLevelLogic.addXp("Common", 4, 7, -50)
+	assert(level == 4 and rest == 7, "EXP négative")
+	assert(MonsterLevelLogic.teamShare(100, 4) == 25 and MonsterLevelLogic.teamShare(3, 8) == 1, "partage")
+	assert(MonsterLevelLogic.teamShare(100, 0) == 0 and MonsterLevelLogic.teamShare(0, 3) == 0, "partage vide")
+	assert(MonsterLevelLogic.clampProgress(0 / 0) == 0 and MonsterLevelLogic.clampProgress("9") == 0, "EXP corrompue")
 	assert(MonsterLevelLogic.clampLevel(0 / 0) == 1 and MonsterLevelLogic.clampLevel("3") == 1, "corrompu")
 	assert(MonsterLevelLogic.clampLevel(42) == MonsterLevelConfig.LEVEL_MAX, "borne haute")
 end)
@@ -1266,18 +1324,68 @@ end
 local FOREST = { "Secret", "Mythic", "Legendary", "Epic", "Rare", "Uncommon", "Common" }
 local BALANCE_TARGETS = {
 	{ name = "1 Commun niv. 1", rarities = { "Common" }, level = 1, min = 3, max = 6 },
-	{ name = "C+PC+R niv. 3", rarities = { "Rare", "Uncommon", "Common" }, level = 3, min = 8, max = 13 },
-	{ name = "Forêt niv. 5", rarities = FOREST, level = 5, min = 27, max = 34 },
-	{ name = "Forêt niv. 10", rarities = FOREST, level = 10, min = 55, max = 66 },
+	{ name = "C+PC+R niv. 3", rarities = { "Rare", "Uncommon", "Common" }, level = 3, min = 10, max = 16 },
+	-- Au-delà de la vague 20, les PV suivent la puissance des zones : la Forêt seule ne suffit plus
+	{ name = "Forêt niv. 5", rarities = FOREST, level = 5, min = 38, max = 50 },
+	{ name = "Forêt niv. 10", rarities = FOREST, level = 10, min = 52, max = 66 },
+	{ name = "rang 3 niv. 5", rarities = FOREST, level = 5, rank = 3, min = 60, max = 76 },
+	{ name = "rang 6 niv. 5", rarities = FOREST, level = 5, rank = 6, min = 96, max = 112 },
+	{ name = "rang 6 niv. 10", rarities = FOREST, level = 10, rank = 6, min = 117, max = 135 },
 }
 test("équilibrage : vague atteinte par composition dans les objectifs", function()
 	for _, target in BALANCE_TARGETS do
-		local defenders = BattleSim.defendersFor(target.rarities, target.level)
+		local defenders = BattleSim.defendersFor(target.rarities, target.level, nil, nil, target.rank)
 		local result = BattleSim.campaign(defenders, simRng(12345), target.max + 5)
 		assert(
 			result.maxWave >= target.min and result.maxWave <= target.max,
 			`{target.name} : vague {result.maxWave} (objectif {target.min}..{target.max})`
 		)
+	end
+end)
+local ZonePower = loadModule("src/shared/Modules/ZonePower.luau")
+local PowerZones = loadModule("src/shared/Config/ZoneConfig.luau").getOrdered()
+test("puissance par zone : rang de la zone, collections complètes en chaîne", function()
+	assert(#PowerZones == BattleConfig.ZONE_POWER_RANKS, "un rang par zone")
+	local first, second, third = PowerZones[1].id, PowerZones[2].id, PowerZones[3].id
+	for index, zone in PowerZones do
+		assert(ZonePower.rank(zone.id) == index and ZonePower.rank(zone.id, {}) == index, `rang {zone.id}`)
+	end
+	assert(ZonePower.rank(first, { [first] = true }) == 2, "Forêt complète")
+	assert(ZonePower.rank(first, { [second] = true }) == 1, "la collection d'une autre zone ne suffit pas")
+	assert(ZonePower.rank(first, { [first] = true, [third] = true }) == 2, "chaîne interrompue")
+	local all = {}
+	for _, zone in PowerZones do
+		all[zone.id] = true
+	end
+	assert(ZonePower.rank(first, all) == #PowerZones and ZonePower.rank(third, all) == #PowerZones, "tout complet")
+	assert(ZonePower.rank("Inconnue", all) == 1, "zone inconnue")
+end)
+test("puissance par zone : dégâts seulement, PV des ennemis à la même échelle", function()
+	local base = BattleLogic.defenderStats("Rare", 4)
+	for rank = 1, BattleConfig.ZONE_POWER_RANKS do
+		local stats = BattleLogic.defenderStats("Rare", 4, nil, rank)
+		near(stats.damage, base.damage * BattleConfig.ZONE_POWER ^ (rank - 1), 1e-6, `dégâts rang {rank}`)
+		assert(stats.range == base.range and stats.cooldown == base.cooldown, `portée et cadence {rank}`)
+	end
+	assert(BattleLogic.zoneMultiplier(nil) == 1 and BattleLogic.zoneMultiplier(0 / 0) == 1, "rang invalide")
+	assert(BattleLogic.zoneMultiplier(99) == BattleLogic.zoneMultiplier(BattleConfig.ZONE_POWER_RANKS), "rang borné")
+	for index = 1, BattleConfig.ZONE_POWER_RANKS do
+		local factor = BattleDifficulty.zoneFactor(BattleDifficulty.campaignStrength(index * 20))
+		near(factor, BattleConfig.ZONE_POWER ^ (index - 1), 1e-6, `fin de la zone {index}`)
+	end
+	local previous = 0
+	for wave = 1, 200 do
+		local factor = BattleDifficulty.zoneFactor(BattleDifficulty.campaignStrength(wave))
+		assert(factor >= previous and factor <= BattleConfig.ZONE_POWER ^ 5 + 1e-6, `vague {wave}`)
+		previous = factor
+	end
+end)
+test("monstres sauvages : durée de vie, plus longue pour les plus rares", function()
+	for _, rarity in { "Common", "Uncommon", "Rare", "Epic" } do
+		assert(SpawnConfig.lifetimeOf(rarity) == 180, rarity)
+	end
+	for _, rarity in { "Legendary", "Mythic", "Secret" } do
+		assert(SpawnConfig.lifetimeOf(rarity) == 300, rarity)
 	end
 end)
 test("équilibrage : simulation déterministe, niveaux utiles", function()
@@ -1359,11 +1467,16 @@ test("mutations : stats, taille et effets des coups", function()
 	assert(math.abs(burned - 10 * MutationConfig.BURN_SHARE) < 1e-6, `brûlure {burned}`)
 end)
 test("mutations : utiles au combat sans casser la progression", function()
-	local normal = BattleSim.campaign(BattleSim.defendersFor(FOREST, 5), simRng(12345), 80).maxWave
+	-- Comparées en force : une vague de Campagne vaut moins qu'un point de force
+	local strength = BattleDifficulty.campaignStrength
+	local normal = BattleSim.campaign(BattleSim.defendersFor(FOREST, 5), simRng(12345), 150).maxWave
 	for _, def in MutationConfig.MUTATIONS do
-		local mutated = BattleSim.campaign(BattleSim.defendersFor(FOREST, 5, def.id), simRng(12345), 80).maxWave
+		local mutated = BattleSim.campaign(BattleSim.defendersFor(FOREST, 5, def.id), simRng(12345), 150).maxWave
 		print(`   équipe entière {def.id} : vague {mutated} (normale {normal})`)
-		assert(mutated >= normal and mutated <= normal + 20, `{def.id} : vague {mutated} (normale {normal})`)
+		assert(
+			mutated >= normal and strength(mutated) <= strength(normal) + 20,
+			`{def.id} : vague {mutated} (normale {normal})`
+		)
 	end
 end)
 
@@ -1433,9 +1546,9 @@ test("zones hautes : chacune ouverte au prix du plan, avec le grappin vendu au m
 	local text = fs.readFile("src/shared/Config/ZoneConfig.luau")
 	local Store = loadModule("src/shared/Config/GrappleStoreConfig.luau")
 	local plan = {
-		FrozenMountains = { "cost = 15000, requiredWave = 20", "coinMultiplier = 5,", "Frost" },
-		SkyIslands = { "cost = 100000, requiredWave = 35", "coinMultiplier = 20,", "Astral" },
-		MysteryDimension = { "cost = 250000, requiredWave = 45", "coinMultiplier = 40,", "Destiny" },
+		FrozenMountains = { "cost = 30000, requiredWave = 40", "coinMultiplier = 5,", "Frost" },
+		SkyIslands = { "cost = 120000, requiredWave = 80", "coinMultiplier = 20,", "Astral" },
+		MysteryDimension = { "cost = 270000, requiredWave = 100", "coinMultiplier = 40,", "Destiny" },
 	}
 	for id, expected in plan do
 		local zone = text:match(`\n\t{id} = \{(.-)\n\t\},\n`)
@@ -1462,10 +1575,10 @@ test("Volcan : ouverture et gains du plan de progression, zone vendue par le mag
 	local text = fs.readFile("src/shared/Config/ZoneConfig.luau")
 	local volcano = text:match("\n\tVolcano = {(.-)\n\t},\n")
 	assert(volcano, "zone Volcano introuvable")
-	assert(volcano:find("cost = 40000, requiredWave = 25", 1, true), "ouverture")
+	assert(volcano:find("cost = 60000, requiredWave = 60", 1, true), "ouverture")
 	assert(volcano:find("coinMultiplier = 10,", 1, true), "multiplicateur")
 	local offer = loadModule("src/shared/Config/GrappleStoreConfig.luau").getOffer("Ember")
-	assert(offer.zone == "Volcano" and offer.price == 40000, "grappin de la zone")
+	assert(offer.zone == "Volcano" and offer.price == 60000, "grappin de la zone")
 end)
 
 test("magasin de grappins : un par zone, prix croissants", function()
@@ -1493,6 +1606,43 @@ test("capture : le grappin de la zone vaut celui de référence, l'ancien est tr
 		assert(math.abs(own[field] - value) < 1e-9 and math.abs(home[field] - value) < 1e-9, field)
 		assert(old[field] < value, `ancien grappin : {field}`)
 	end
+end)
+
+test("indicateur de difficulté : exemples attendus, améliorations, résistance d'une espèce", function()
+	local CaptureConfig = loadModule("src/shared/Config/CaptureConfig.luau")
+	local CaptureLogic = loadModule("src/shared/Modules/CaptureLogic.luau")
+	local GrappleConfig = loadModule("src/shared/Config/GrappleConfig.luau")
+	local function level(rarity, grapple, grappleLevel, zone)
+		local power = CaptureLogic.powerAgainst(GrappleConfig.getStats(grapple, grappleLevel), zone, "Falotin")
+		return CaptureLogic.levelFor(CaptureConfig.DIFFICULTIES[rarity], power).id
+	end
+	assert(level("Common", "Starter", 1) == "Easy")
+	assert(level("Rare", "Starter", 1) == "Hard")
+	assert(level("Legendary", "Starter", 1) == "Extreme")
+	assert(level("Rare", "Vine", 1) == "Medium" and level("Rare", "Vine", 5) == "Easy")
+	-- Même grappin, zone plus avancée : plus difficile ; grappin de la zone : comme en Forêt
+	assert(
+		level("Rare", "Vine", 1, "DesertMystery") == "Extreme" or level("Rare", "Vine", 1, "DesertMystery") == "Hard"
+	)
+	assert(level("Rare", "Amber", 1, "DesertMystery") == "Medium")
+
+	local last = 0
+	for _, entry in CaptureConfig.DIFFICULTY_LEVELS do
+		assert(entry.maxEffort > last, `ordre : {entry.id}`)
+		assert(CaptureConfig.getLevel(entry.id) == entry)
+		last = entry.maxEffort
+	end
+	assert(last == math.huge and CaptureConfig.getLevel(nil) == nil)
+	for id, value in CaptureConfig.MONSTER_RESISTANCE do
+		assert(value > 0 and CaptureSceneConfig.MONSTERS[id], `résistance : {id}`)
+	end
+
+	-- Message après une fuite : grappin trop faible ET joueur actif
+	local extreme, easy = CaptureConfig.getLevel("Extreme"), CaptureConfig.getLevel("Easy")
+	assert(CaptureLogic.isGrappleToBlame(extreme, 20, 5) and CaptureLogic.isGrappleToBlame(extreme, 1, 1.2))
+	assert(not CaptureLogic.isGrappleToBlame(extreme, 0, 1.2), "aucun clic")
+	assert(not CaptureLogic.isGrappleToBlame(extreme, 3, 10), "joueur presque inactif")
+	assert(not CaptureLogic.isGrappleToBlame(easy, 20, 5), "grappin adapté")
 end)
 
 test("familiers : liste cohérente, petits bonus, gain entier", function()
@@ -1608,6 +1758,128 @@ test("fuites : chaque monstre a la sienne, et aucune pour un monstre inconnu", f
 	end
 end)
 
+test("attaques : chaque monstre a la sienne, unique, avec des couleurs", function()
+	local ids = monsterFleeSpeeds()
+	local seen = {}
+	for id in ids do
+		local def = AttackConfig.get(id)
+		assert(def, `{id} : aucune attaque`)
+		local key = `{def.move} {def.strike} {def.impact}`
+		assert(seen[key] == nil, `{id} : même attaque que {seen[key]} ({key})`)
+		seen[key] = id
+		assert(AttackMotion.MOVES[def.move], `{id} : mouvement {def.move}`)
+		for _, hex in def.colors or EscapeConfig.get(id).colors do
+			assert(#hex == 6 and tonumber(hex, 16), `{id} : couleur {hex}`)
+		end
+	end
+	for id in AttackConfig.ATTACKS do
+		assert(ids[id], `{id} : monstre inconnu`)
+	end
+end)
+
+test("attaques : départ et retour au repos, contact au bon moment, finies avant la suivante", function()
+	local channels = {
+		"travel",
+		"lift",
+		"pitch",
+		"yaw",
+		"roll",
+		"head",
+		"front",
+		"back",
+		"arm",
+		"armOut",
+		"wing",
+		"tailYaw",
+		"tailPitch",
+	}
+	for move, def in AttackMotion.MOVES do
+		for _, name in channels do
+			local channel = def[name]
+			if channel then
+				for i = 3, #channel, 2 do
+					assert(channel[i] > channel[i - 2], `{move}.{name} : instants dans le désordre`)
+				end
+				local last = channel[#channel]
+				local turns = last / (2 * math.pi)
+				assert(channel[1] == 0 and channel[2] == 0 and channel[#channel - 1] == 1, `{move}.{name} : bornes`)
+				assert(math.abs(turns - math.round(turns)) < 1e-9, `{move}.{name} : ne revient pas au repos`)
+			end
+		end
+		local reach = AttackMotion.body(move, def.release).travel
+		assert(if def.melee then reach > 0.9 else math.abs(reach) < 0.15, `{move} : contact à {reach}`)
+	end
+	for rarity in BattleConfig.DEFENDERS do
+		assert(AttackConfig.POWER[rarity], rarity)
+		for level = 1, BattleConfig.DEFENDER_LEVEL.LEVEL_MAX do
+			local cooldown = BattleLogic.defenderStats(rarity, level).cooldown
+			local duration = AttackConfig.duration(cooldown)
+			assert(duration < cooldown and duration > 0.35, `{rarity} {level} : {duration} s`)
+		end
+	end
+end)
+
+-- Ennemi minimal pour les tirs en vol
+local function shotUnit(progress: number, hp: number)
+	local spec = { kind = "Normal", hp = hp, speed = 5, damage = 1, armor = 0, size = 3, boss = false, family = "" }
+	return { spec = spec, hp = hp, maxHp = hp, progress = progress, alive = true, abilityLeft = 0, blocks = 0 }
+end
+
+test("tirs en vol : dégâts à l'impact seulement, sur l'ennemi visé même s'il a avancé", function()
+	local target, other = shotUnit(50, 100), shotUnit(52, 100)
+	local units, shots = { target, other }, {}
+	AttackShots.launch(shots, target, units, 10, "", 0, 0.4)
+	local function hit(unit, _, damage)
+		unit.hp -= damage
+	end
+	AttackShots.step(shots, units, 0.3, hit)
+	assert(target.hp == 100 and #shots == 1, "dégâts avant l'impact")
+	target.progress = 60 -- l'autre ennemi est maintenant plus près du point visé au départ
+	AttackShots.step(shots, units, 0.2, hit)
+	assert(target.hp == 90 and other.hp == 100 and #shots == 0, "mauvaise cible")
+end)
+
+test("tirs en vol : zone = coup entier sur la cible, part réduite autour, rien au-delà", function()
+	local target, near, far = shotUnit(50, 100), shotUnit(56, 100), shotUnit(57, 100)
+	local units, shots = { target, near, far }, {}
+	local function hit(unit, _, damage)
+		unit.hp -= damage
+	end
+	AttackShots.launch(shots, target, units, 10, "", 6, 0.1)
+	AttackShots.step(shots, units, 0.1, hit)
+	assert(target.hp == 90 and near.hp == 100 - 10 * AttackConfig.AREA_SHARE and far.hp == 100)
+	-- cible éliminée avant l'impact : la zone éclate quand même
+	AttackShots.launch(shots, target, units, 10, "", 6, 0.1)
+	target.alive = false
+	near.hp = 100
+	AttackShots.step(shots, units, 0.1, hit)
+	assert(target.hp == 90 and near.hp == 100 - 10 * AttackConfig.AREA_SHARE)
+end)
+
+test("tirs en vol : une cible condamnée n'attire plus de coups", function()
+	local target = shotUnit(50, 15)
+	local units, shots = { target }, {}
+	assert(not AttackShots.isDoomed(shots, target))
+	AttackShots.launch(shots, target, units, 10, "", 0, 0.5)
+	assert(not AttackShots.isDoomed(shots, target))
+	AttackShots.launch(shots, target, units, 10, "", 0, 0.5)
+	assert(AttackShots.isDoomed(shots, target))
+end)
+
+test("tirs en vol : chaque monstre touche vite ; seuls certains font des dégâts de zone", function()
+	local areas, total = 0, 0
+	for id, def in AttackConfig.ATTACKS do
+		total += 1
+		areas += if AttackConfig.areaOf(id) > 0 then 1 else 0
+		assert(AttackConfig.strikeTime(def.strike, 40), `{id} : durée de {def.strike}`)
+		for _, stats in BattleConfig.DEFENDERS do
+			local delay = AttackShots.impactDelay(id, stats.cooldown, stats.range)
+			assert(delay > 0.1 and delay < 0.9, `{id} : impact après {delay} s`)
+		end
+	end
+	assert(areas >= 15 and areas <= total / 2, `{areas} monstres de zone sur {total}`)
+end)
+
 test("démarches : arrêtées = immobiles, en marche = visibles et continues", function()
 	local roles = { "head", "legFL", "legBR", "hoverL", "hoverR", "scytheL", "armR", "wingFoldR" }
 	local function values(gait: string, phase: number, weight: number): { number }
@@ -1695,6 +1967,12 @@ local function guideFacts(overrides)
 		baseLevel = 1,
 		monsterLevel = 1,
 		grapples = { Starter = { level = 1 } },
+		zones = { EnchantedForest = true },
+		parkours = {},
+		species = {},
+		rarities = {},
+		secrets = 0,
+		collections = 0,
 	}
 	for key, value in overrides or {} do
 		facts[key] = value
@@ -1716,8 +1994,84 @@ test("tutoriel guidé : objectifs valides, vagues égales à celles de ZoneConfi
 	end
 	local zones = fs.readFile("src/shared/Config/ZoneConfig.luau")
 	local desert = tonumber(zones:match("cost = 1500, requiredWave = (%d+)"))
-	assert(desert == 15 and GuideConfig.ZONE_WAVES.DESERT == desert, "vague du Désert")
-	assert(GuideConfig.STEPS[#GuideConfig.STEPS].target == desert, "dernier objectif")
+	assert(desert == 20 and GuideConfig.ZONE_WAVES.DESERT == desert, "vague du Désert")
+	local tutorial = GuideConfig.CHAPTERS[1]
+	assert(
+		tutorial.count == 13,
+		"objectif ajouté ou retiré : les joueurs plus avancés seraient décalés (guideStep)"
+	)
+	assert(GuideConfig.STEPS[tutorial.count].target == desert, "dernier objectif du tutoriel")
+end)
+
+test("quêtes : un chapitre par monde, à la suite, réalisables et à l'échelle", function()
+	local ZoneConfig = loadModule("src/shared/Config/ZoneConfig.luau")
+	local BaseConfig = loadModule("src/shared/Config/BaseConfig.luau")
+	local species = require("../tools/sim/EconomyModel")(loadModule, fs.readFile).species
+	local zones = ZoneConfig.getOrdered()
+	assert(#GuideConfig.CHAPTERS == #zones + 1, "tutoriel, cinq mondes, épilogue")
+	local nextFirst = 1
+	for index, chapter in GuideConfig.CHAPTERS do
+		assert(chapter.first == nextFirst and chapter.count > 0, chapter.title)
+		nextFirst += chapter.count
+		local zone, following = zones[index], zones[index + 1]
+		local wave, total = 0, 0
+		for i = chapter.first, chapter.first + chapter.count - 1 do
+			local step = GuideConfig.STEPS[i]
+			local number, found, rank = GuideLogic.chapter(i - 1)
+			assert(number == index and found == chapter and rank == i - chapter.first + 1, step.id)
+			assert(step.reward % 1 == 0, `{step.id} : prime non entière`)
+			total += step.reward
+			if index > 1 and zone then
+				assert(step.zoneId == zone.id, step.id)
+				local present, count = species[zone.id], 0
+				for _, amount in present do
+					count += amount
+				end
+				assert(step.kind ~= "Species" or step.target <= count, step.id)
+				assert(step.kind ~= "Rarity" or present[step.rarity], step.id)
+			end
+			assert(step.kind ~= "BaseLevel" or step.target <= BaseConfig.MAX_LEVEL, step.id)
+			assert(step.kind ~= "Secrets" and step.kind ~= "Collections" or step.target <= #zones, step.id)
+			if step.kind == "Wave" then
+				assert(step.target > wave, `{step.id} : vagues dans le désordre`)
+				wave = step.target
+			end
+		end
+		if zone and following then
+			assert(wave == following.unlock.requiredWave, `{chapter.title} : ne mène pas au monde suivant`)
+		end
+		if index > 1 and zone then
+			assert(total == 1500 * zone.coinMultiplier, `{chapter.title} : {total} pièces`)
+		end
+	end
+	assert(nextFirst == #GuideConfig.STEPS + 1 and GuideLogic.chapter(#GuideConfig.STEPS) == nil)
+end)
+
+test("quêtes : fin de chapitre annoncée, vieux grappin jamais exigé", function()
+	local desert = GuideConfig.CHAPTERS[2]
+	local facts = guideFacts({ zones = { DesertMystery = true }, parkours = { DesertMystery = 1 } })
+	local result = GuideLogic.advance(desert.first - 1, facts)
+	assert(result.done == desert.first + 1 and result.chapter == nil, "déblocage et parcours")
+	-- Dernier objectif du chapitre
+	local last = GuideLogic.advance(desert.first + desert.count - 2, guideFacts({ bestWave = 40 }))
+	assert(last.chapter == desert and last.done == desert.first + desert.count - 1)
+	for _, step in GuideConfig.STEPS do
+		if step.id == "DesertMystery_GrappleLevel" then
+			local function progress(grapples)
+				return GuideLogic.progress(step, guideFacts({ grapples = grapples }))
+			end
+			assert(progress({ Amber = { level = 2 } }) == 2)
+			assert(progress({ Vine = { level = 10 } }) == 0, "grappin d'un monde précédent")
+			assert(progress({ Frost = { level = 1 } }) == step.target, "grappin d'un monde suivant")
+		end
+	end
+	-- Une rareté se compte par monde, ou partout
+	for _, step in GuideConfig.STEPS do
+		if step.kind == "Rarity" then
+			local key = if step.zoneId then `{step.zoneId}/{step.rarity}` else step.rarity
+			assert(GuideLogic.progress(step, guideFacts({ rarities = { [key] = 2 } })) == step.target, step.id)
+		end
+	end
 end)
 
 test("tutoriel guidé : dans l'ordre, primes versées une fois, joueur avancé rattrapé", function()
@@ -1730,8 +2084,16 @@ test("tutoriel guidé : dans l'ordre, primes versées une fois, joueur avancé r
 	-- Un objectif acquis le reste (base libérée ensuite)
 	assert(GuideLogic.advance(3, guideFacts({ captures = 5 })).done == 3)
 	local total = 0
+	local zones, parkours, species, rarities, grapples = {}, {}, {}, { Secret = 1 }, { Vine = { level = 1 } }
 	for _, step in GuideConfig.STEPS do
 		total += step.reward
+		if step.zoneId then
+			zones[step.zoneId], parkours[step.zoneId], species[step.zoneId] = true, 1, 10
+			rarities[`{step.zoneId}/Legendary`] = 1
+		end
+		if step.grappleId then
+			grapples[step.grappleId] = { level = 10 }
+		end
 	end
 	local veteran = GuideLogic.advance(
 		0,
@@ -1739,10 +2101,16 @@ test("tutoriel guidé : dans l'ordre, primes versées une fois, joueur avancé r
 			captures = 99,
 			hasBase = true,
 			placed = 3,
-			bestWave = 20,
-			baseLevel = 4,
+			bestWave = 120,
+			baseLevel = 8,
 			monsterLevel = 3,
-			grapples = { Vine = { level = 1 } },
+			grapples = grapples,
+			zones = zones,
+			parkours = parkours,
+			species = species,
+			rarities = rarities,
+			secrets = 6,
+			collections = 6,
 		})
 	)
 	assert(veteran.done == #GuideConfig.STEPS and veteran.reward == total)
@@ -1900,6 +2268,10 @@ test("scène de capture : animations et monstres déclarés existent", function(
 		local source = fs.readFile(`src/client/Effects/CaptureMotion/Clips/{clip}.luau`)
 		local name = source:match('player = "([%w_]+)"')
 		assert(name and CaptureSceneConfig.ANIMATIONS[name] ~= nil, `animation non déclarée : {clip}`)
+		assert(
+			string.match(CaptureSceneConfig.ANIMATIONS[name], "^rbxassetid://%d+$"),
+			`animation non publiée : {name} (la scène serait absente du jeu publié)`
+		)
 		count += 1
 	end
 	assert(count == 8)
@@ -1937,6 +2309,38 @@ end)
 
 print("\nÉconomie")
 local economy = require("../tools/sim/EconomyModel")(loadModule, fs.readFile)
+
+test("indicateur de difficulté : fidèle aux chances réelles simulées", function()
+	local CaptureConfig = loadModule("src/shared/Config/CaptureConfig.luau")
+	local CaptureLogic = loadModule("src/shared/Modules/CaptureLogic.luau")
+	local GrappleConfig = loadModule("src/shared/Config/GrappleConfig.luau")
+	-- Facile et Moyen : même un joueur occasionnel réussit ; Difficile : le joueur moyen réussit presque toujours, pas
+	-- l'occasionnel ; Extrême : le joueur moyen échoue souvent
+	local casualHardFails = false
+	-- Peu de combinaisons (la simulation est lente) ; elles couvrent tous les efforts, de 0,03 à 1,65
+	for _, zone in { "EnchantedForest" } do
+		for _, grapple in { "Starter", "Vine", "Amber" } do
+			for _, level in { 1, 5, 10 } do
+				local power = CaptureLogic.powerAgainst(GrappleConfig.getStats(grapple, level), zone)
+				for _, rarity in economy.RARITIES do
+					local id = CaptureLogic.levelFor(CaptureConfig.DIFFICULTIES[rarity], power).id
+					local casual = economy.captureOdds(rarity, grapple, level, zone, "casual").chance
+					local average = economy.captureOdds(rarity, grapple, level, zone, "average").chance
+					local what = `{rarity}, {grapple} niv. {level}, {zone} : {id}, {casual} / {average}`
+					if id == "Easy" or id == "Medium" then
+						assert(casual >= 0.9, what)
+					elseif id == "Hard" then
+						assert(average >= 0.75, what)
+						casualHardFails = casualHardFails or casual < 0.5
+					else
+						assert(average <= 0.75, what)
+					end
+				end
+			end
+		end
+	end
+	assert(casualHardFails)
+end)
 local EconomyZones = economy.ZONES
 local EconomyStore = loadModule("src/shared/Config/GrappleStoreConfig.luau")
 
@@ -1998,6 +2402,176 @@ test("économie : partie simulée dans les objectifs (joueur moyen, 8 h)", funct
 			total += coins
 		end
 		assert(bag.captures / total > 0.5, `{zone.id} : les captures ne sont plus la première source de pièces`)
+	end
+end)
+
+test("aire de monstres : disque + rectangle tourné, bords et tirage uniforme", function()
+	local angle = math.rad(30)
+	local ux, uz = math.cos(angle), math.sin(angle)
+	-- centre à 40 du disque dans le sens de la profondeur : les deux formes se chevauchent
+	local rect = { x = -uz * 40, z = ux * 40, ux = ux, uz = uz, halfWidth = 10, halfDepth = 30 }
+	local rects = { rect }
+	local function point(along: number, across: number): (number, number)
+		return rect.x + along * ux - across * uz, rect.z + along * uz + across * ux
+	end
+	local x, z = point(9, 29)
+	assert(SpawnShape.contains(20, rects, x, z, 0), "coin du rectangle")
+	assert(not SpawnShape.contains(20, {}, x, z, 0), "sans rectangle : hors du disque")
+	x, z = point(12, 29)
+	assert(not SpawnShape.contains(20, rects, x, z, 0) and SpawnShape.contains(20, rects, x, z, 3), "marge")
+	-- Point dehors : ramené au bord le plus proche ; dedans : inchangé
+	local cx, cz = SpawnShape.clamp(20, rects, x, z)
+	local ex, ez = point(10, 29)
+	near(cx, ex, 1e-6, "clamp x")
+	near(cz, ez, 1e-6, "clamp z")
+	cx, cz = SpawnShape.clamp(20, {}, 0, 50)
+	near(cz, 20, 1e-6, "disque seul")
+	cx, cz = SpawnShape.clamp(20, rects, 3, 4)
+	assert(cx == 3 and cz == 4, "un point dedans ne bouge pas")
+	-- Tirage : jamais dehors, même densité dans le disque et dans le rectangle seul
+	local state = 12345
+	local function nextNumber(): number
+		state = state * 16807 % 2147483647
+		return state / 2147483647
+	end
+	local core, tip, draws = 0, 0, 100000
+	for _ = 1, draws do
+		local px, pz = SpawnShape.random(20, rects, nextNumber)
+		assert(SpawnShape.contains(20, rects, px, pz, 1e-6), "point tiré dehors")
+		if px * px + pz * pz <= 400 then
+			core += 1
+		else
+			local across = (pz - rect.z) * ux - (px - rect.x) * uz
+			tip += if across > 0 then 1 else 0 -- moitié extérieure, sans chevauchement : 20 × 30
+		end
+	end
+	near(tip / core, 600 / (math.pi * 400), 0.02, "densité")
+end)
+
+test("extensions des îles : elles touchent le disque de l'île (à 60 studs au plus du centre)", function()
+	for _, zone in ZoneConfig.getOrdered() do
+		for _, area in if zone.world then zone.world.areas else {} do
+			for _, extension in area.extensions or {} do
+				assert(extension.width > 0 and extension.depth > 0, area.id)
+				local gapX = math.max(0, math.abs(extension.x) - extension.width / 2)
+				local gapZ = math.max(0, math.abs(extension.z) - extension.depth / 2)
+				assert(math.sqrt(gapX ^ 2 + gapZ ^ 2) <= 60.5, `{zone.id}/{area.id} : extension détachée`)
+			end
+		end
+	end
+end)
+
+print("Visée tactile du grappin")
+test("assistance : proche du viseur seulement, le plus près d'abord", function()
+	local AimAssist = loadModule("src/shared/Modules/AimAssist.luau")
+	local function box(x, y, distance, current)
+		return { left = x - 10, right = x + 10, top = y - 10, bottom = y + 10, distance = distance, current = current }
+	end
+	local function best(list)
+		return AimAssist.rank(list, 100, 100, 40, 1.3)[1]
+	end
+	near(AimAssist.gap(box(140, 100, 1), 100, 100), 30, 1e-9, "écart au bord")
+	assert(AimAssist.gap(box(105, 95, 1), 100, 100) == 0, "dans la boîte")
+	assert(best({}) == nil, "aucun monstre")
+	assert(best({ box(151, 100, 5) }) == nil, "hors du cercle")
+	assert(best({ box(150, 100, 5) }) == 1, "au bord du cercle")
+	assert(best({ box(145, 100, 5), box(120, 100, 50) }) == 2, "le plus près du viseur")
+	assert(best({ box(100, 100, 50), box(104, 100, 20) }) == 2, "à égalité, le plus près du joueur")
+end)
+test("assistance : la cible actuelle est gardée un peu plus longtemps, pas indéfiniment", function()
+	local AimAssist = loadModule("src/shared/Modules/AimAssist.luau")
+	local function box(x, current)
+		return { left = x, right = x + 10, top = 90, bottom = 110, distance = 10, current = current }
+	end
+	local function best(list)
+		return AimAssist.rank(list, 100, 100, 40, 1.3)[1]
+	end
+	assert(best({ box(124), box(126, true) }) == 2, "pas d'hésitation entre deux monstres")
+	assert(best({ box(110), box(126, true) }) == 1, "un monstre nettement plus proche l'emporte")
+	assert(best({ box(150, true) }) == 1 and best({ box(150) }) == nil, "rayon élargi pour la cible actuelle")
+	assert(best({ box(153, true) }) == nil, "puis relâchée")
+end)
+
+print("Ciel et musique")
+test("emprise d'un monde : ses îles et tout ce qu'il y a entre elles", function()
+	local WorldShape = loadModule("src/shared/Modules/WorldShape.luau")
+	-- Montagnes glacées : positions relevées dans la place
+	local ice = {
+		{ x = -929, z = 352, radius = 78 },
+		{ x = -1075, z = 536, radius = 72 },
+		{ x = -1129, z = 229, radius = 72 },
+		{ x = -1334, z = 424, radius = 92 },
+	}
+	assert(WorldShape.contains(ice, -929, 352, 0), "centre d'une île")
+	assert(WorldShape.contains(ice, -1128, 388, 0), "milieu des escaliers")
+	assert(WorldShape.contains(ice, -1106, 384, 0), "grotte du Cœur gelé")
+	assert(not WorldShape.contains(ice, 0, 60, 80), "hub")
+	assert(not WorldShape.contains(ice, -539, 284, 80), "milieu du parcours")
+	-- Une seule île, puis aucune
+	local one = { { x = 0, z = 0, radius = 10 } }
+	assert(WorldShape.contains(one, 12, 0, 3) and not WorldShape.contains(one, 12, 0, 1), "marge")
+	assert(not WorldShape.contains({}, 0, 0, 80), "monde sans île")
+end)
+test("une musique par zone : le hub et chaque monde ont la leur", function()
+	local MUSIC = loadModule("src/shared/Config/SoundConfig.luau").MUSIC
+	local expected = { Hub = true }
+	for _, zone in ZoneConfig.ZONES do
+		if zone.world then
+			expected[zone.world.folder] = true
+		end
+	end
+	local seen = {}
+	for theme in expected do
+		local def = MUSIC.THEMES[theme]
+		assert(def, `zone sans musique : {theme}`)
+		assert(def.id:match("^rbxassetid://%d+$"), `id invalide : {theme}`)
+		assert(def.volume > 0 and def.volume <= 1, `volume : {theme}`)
+		assert(not seen[def.id], `musique déjà prise : {theme}`)
+		seen[def.id] = true
+	end
+	for theme in MUSIC.THEMES do
+		assert(expected[theme], `musique sans zone : {theme}`)
+	end
+end)
+test("musiques de combat : une par situation, différentes de celles des zones", function()
+	local MUSIC = loadModule("src/shared/Config/SoundConfig.luau").MUSIC
+	local seen = {}
+	for _, def in MUSIC.THEMES do
+		seen[def.id] = true
+	end
+	for theme, def in MUSIC.BATTLE do
+		assert(MUSIC.THEMES[theme] == nil, `même clé qu'une zone : {theme}`)
+		assert(def.id:match("^rbxassetid://%d+$") and not seen[def.id], `id : {theme}`)
+		assert(def.volume > 0 and def.volume <= 1, `volume : {theme}`)
+		seen[def.id] = true
+	end
+	assert(MUSIC.captureVolume > 0 and MUSIC.captureVolume < 1, "baisse en capture")
+	for _, phase in { "Wave", "Running", "Pause" } do
+		for _, boss in { true, false } do
+			assert(MUSIC.BATTLE[BattleLogic.musicFor(phase, boss, 1, 1)], `phase sans musique : {phase}`)
+		end
+	end
+	local musicFor = BattleLogic.musicFor
+	assert(musicFor("Running", true, 0, 0) == "Boss" and musicFor("Running", false, 0, 0) == "Wave", "Infini")
+	assert(musicFor("Wave", true, 7, 5) == "Wave" and musicFor("Wave", true, 7, 1) == "Boss", "boss resté seul")
+	assert(musicFor("Wave", true, 20, 9) == "Boss" and musicFor("Wave", true, 40, 9) == "Boss", "fin de zone")
+	assert(musicFor("Wave", true, 7, 4, "Boss") == "Boss", "sbires : la musique du boss reste")
+	assert(musicFor("Wave", false, 7, 1, "Boss") == "Wave", "boss vaincu avant les autres")
+	for _, phase in { "", "Setup", "Over", "Destroyed" } do
+		assert(musicFor(phase, false, 1, 0) == nil, `musique hors combat : {phase}`)
+	end
+end)
+test("bruitages : id valide, volume et réglages dans les bornes", function()
+	local SOUNDS = loadModule("src/shared/Config/SoundConfig.luau").SOUNDS
+	for name, def in SOUNDS do
+		assert(def.id:match("^rbxassetid://%d+$"), `id invalide : {name}`)
+		assert(def.volume > 0 and def.volume <= 10, `volume : {name}`)
+		assert(def.pitch == nil or (def.pitch > 0 and def.pitch < 0.5), `hauteur : {name}`)
+		assert(def.start == nil or (def.start > 0 and def.start < 5), `début : {name}`)
+	end
+	-- Un nom inconnu envoyé par le serveur avec un message serait ignoré sans erreur
+	for _, name in { "Denied", "Unlock", "Checkpoint", "ParkourDone", "Purchase" } do
+		assert(SOUNDS[name], `bruitage de message absent : {name}`)
 	end
 end)
 

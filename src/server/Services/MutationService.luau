@@ -8,7 +8,6 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local CaptureService = require(script.Parent.CaptureService)
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local DataService = require(script.Parent.DataService)
 local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
@@ -55,15 +54,16 @@ function MutationService.activeAll(player: Player): { [string]: string }
 	return result
 end
 
-local function onCaptured(player: Player, target: Model, _streak: number)
+-- Enregistre la mutation d'un monstre capturé (appelé par RewardService). Renvoie vrai si elle est nouvelle sur cette espèce.
+function MutationService.record(player: Player, target: Model): boolean
 	local data = DataService.get(player)
 	local monsterId = target:GetAttribute(Constants.TARGET_ATTRIBUTES.MONSTER_ID)
 	local mutation = target:GetAttribute(Constants.TARGET_ATTRIBUTES.MUTATION)
 	if data == nil or typeof(monsterId) ~= "string" or typeof(mutation) ~= "string" then
-		return
+		return false
 	end
 	if MonsterConfig.get(monsterId) == nil or MutationLogic.get(mutation) == nil then
-		return -- monstre normal
+		return false -- monstre normal
 	end
 	local isNew, first = MutationLogic.record(data.mutations, monsterId, mutation)
 	if first then
@@ -77,6 +77,7 @@ local function onCaptured(player: Player, target: Model, _streak: number)
 	if first then
 		MutationService.ActiveChanged:Fire(player, monsterId)
 	end
+	return isNew
 end
 
 local function onSetMutation(player: Player, monsterId: unknown, mutation: unknown)
@@ -126,7 +127,6 @@ function MutationService.init()
 end
 
 function MutationService.start()
-	CaptureService.Captured:Connect(onCaptured)
 	Remotes.getEvent("RequestSetMutation").OnServerEvent:Connect(onSetMutation)
 	DataService.onLoaded(publish)
 	Players.PlayerRemoving:Connect(function(player)

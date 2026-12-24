@@ -1,5 +1,5 @@
 --!strict
--- GuideService : tutoriel guidé. Une fois par seconde, le serveur compare le profil de chaque joueur à l'objectif en
+-- GuideService : tutoriel guidé puis quêtes de progression. Une fois par seconde, le serveur compare le profil de chaque joueur à l'objectif en
 -- cours (GuideLogic), verse la prime des objectifs remplis et envoie l'état à afficher. Aucun remote client : rien à
 -- demander, donc rien à falsifier.
 
@@ -13,6 +13,8 @@ local CurrencyService = require(script.Parent.CurrencyService)
 local DataService = require(script.Parent.DataService)
 local GuideConfig = require(ReplicatedStorage.Shared.Config.GuideConfig)
 local GuideLogic = require(ReplicatedStorage.Shared.Modules.GuideLogic)
+local LobbyService = require(script.Parent.LobbyService)
+local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
 local ParkourService = require(script.Parent.ParkourService)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -25,10 +27,32 @@ local progressEvent: RemoteEvent
 -- Dernier état envoyé : on n'envoie que les changements
 local sent: { [Player]: { done: number, progress: number, place: Vector3? } } = {}
 
+local function count(map: { [any]: any }): number
+	local total = 0
+	for _, value in map do
+		total += if value then 1 else 0
+	end
+	return total
+end
+
 local function factsOf(player: Player, data: Types.PlayerData): GuideLogic.Facts
-	local placed = 0
-	for _ in data.basePlacements do
-		placed += 1
+	local species: { [string]: number } = {}
+	local rarities: { [string]: number } = {}
+	for id in data.bestiary do
+		local def = MonsterConfig.get(id) -- nil : espèce retirée du jeu, ignorée
+		if def then
+			species[def.zone] = (species[def.zone] or 0) + 1
+			for _, key in { def.rarity, `{def.zone}/{def.rarity}` } do
+				rarities[key] = (rarities[key] or 0) + 1
+			end
+		end
+	end
+	local secrets, collections = 0, 0
+	for id, zone in ZoneConfig.ZONES do
+		collections += if data.claimedCollections[id] then 1 else 0
+		for _, secret in if zone.world then zone.world.secrets else {} do
+			secrets += if data.secretsFound[secret.id] then 1 else 0
+		end
 	end
 	local monsterLevel = 1
 	for _, level in data.monsterLevels do
@@ -37,17 +61,23 @@ local function factsOf(player: Player, data: Types.PlayerData): GuideLogic.Facts
 	return {
 		captures = data.totalCaptures,
 		hasBase = BaseService.laneOf(player) ~= nil,
-		placed = placed,
+		placed = count(data.basePlacements),
 		bestWave = data.bestWave,
 		baseLevel = data.baseLevel,
 		monsterLevel = monsterLevel,
 		grapples = data.grapples,
+		zones = data.unlockedZones,
+		parkours = data.parkoursDone,
+		species = species,
+		rarities = rarities,
+		secrets = secrets,
+		collections = collections,
 	}
 end
 
-local function storePosition(): Vector3?
+local function counterPosition(shopId: string): Vector3?
 	for _, counter in CollectionService:GetTagged(Constants.TAGS.SHOP_COUNTER) do
-		if counter:IsA("BasePart") and counter:GetAttribute("ShopId") == "GrappleStore" then
+		if counter:IsA("BasePart") and counter:GetAttribute("ShopId") == shopId then
 			return counter.Position
 		end
 	end
@@ -55,13 +85,17 @@ local function storePosition(): Vector3?
 end
 
 -- Où le repère doit envoyer le joueur (nil = pas de repère)
-local function placeOf(player: Player, place: GuideConfig.Place?): Vector3?
+local function placeOf(player: Player, step: GuideConfig.StepDef): Vector3?
+	local place = step.place
+	local zoneId = step.zoneId or ZoneConfig.DEFAULT_ZONE
 	if place == "Parkour" then
-		return ParkourService.getGuidePoint(player, ZoneConfig.DEFAULT_ZONE)
+		return ParkourService.getGuidePoint(player, zoneId)
+	elseif place == "World" then
+		return LobbyService.getGuidePoint(player, zoneId)
 	elseif place == "Base" then
 		return BaseService.getGuidePoint(player)
-	elseif place == "GrappleStore" then
-		return storePosition()
+	elseif place == "GrappleStore" or place == "Upgrades" then
+		return counterPosition(place)
 	end
 	return nil
 end
@@ -78,10 +112,13 @@ local function update(player: Player)
 		DataService.markDirty(player)
 		CurrencyService.add(player, result.reward, "Objectif accompli")
 		progressEvent:FireClient(player, "GuideDone", result.completed[#result.completed].title, #result.completed)
+		if result.chapter then
+			progressEvent:FireClient(player, "GuideChapter", result.chapter.title)
+		end
 	end
 	local step = GuideLogic.current(result.done)
 	local progress = if step then GuideLogic.progress(step, facts) else 0
-	local place = if step then placeOf(player, step.place) else nil
+	local place = if step then placeOf(player, step) else nil
 	local last = sent[player]
 	if last == nil or last.done ~= result.done or last.progress ~= progress or last.place ~= place then
 		sent[player] = { done = result.done, progress = progress, place = place }

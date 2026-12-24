@@ -1,15 +1,19 @@
 --!strict
 -- BestiaryPanel : contenu de la fenêtre « Bestiaire » (monstres découverts par zone, captures, chances d'apparition).
--- Filtres par rareté, grille de vignettes 3D à gauche, fiche du monstre choisi à droite (sur son socle).
+-- Classé par zone (un onglet chacune, ou toutes à la suite), filtres par rareté, niveau de chaque monstre capturé.
+-- Grille de vignettes 3D à gauche, fiche du monstre choisi à droite (sur son socle).
 -- Mutations : cases des mutations capturées (cliquer = activer / désactiver), chances et bonus exacts en bas.
 -- Les chances affichées sont calculées par la MÊME fonction que le serveur (SpawnLogic.odds par île, MutationLogic.odds).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local BattleConfig = require(ReplicatedStorage.Shared.Config.BattleConfig)
 local BattleLogic = require(ReplicatedStorage.Shared.Modules.BattleLogic)
 local EconomyConfig = require(ReplicatedStorage.Shared.Config.EconomyConfig)
 local ModelPreview = require(script.Parent.ModelPreview)
 local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
+local MonsterLevelConfig = require(ReplicatedStorage.Shared.Config.MonsterLevelConfig)
+local MonsterLevelLogic = require(ReplicatedStorage.Shared.Modules.MonsterLevelLogic)
 local MutationConfig = require(ReplicatedStorage.Shared.Config.MutationConfig)
 local MutationFx = require(script.Parent.Parent.Effects.MutationFx)
 local MutationLogic = require(ReplicatedStorage.Shared.Modules.MutationLogic)
@@ -20,10 +24,13 @@ local Theme = require(script.Parent.Theme)
 local WeightedRandom = require(ReplicatedStorage.Shared.Modules.WeightedRandom)
 local Window = require(script.Parent.Window)
 local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
+local ZonePower = require(ReplicatedStorage.Shared.Modules.ZonePower)
 
 export type BestiaryState = {
 	entries: { [string]: { count: number, firstCapturedAt: number } },
 	claimed: { [string]: boolean },
+	levels: { [string]: number }?, -- niveau des espèces (absente = niveau 1)
+	xp: { [string]: number }?, -- EXP gagnée dans le niveau en cours (absente = 0)
 }
 
 export type MutationState = {
@@ -32,7 +39,7 @@ export type MutationState = {
 }
 
 type SetMutation = (monsterId: string, mutation: string) -> ()
-type Listed = { def: MonsterConfig.MonsterDef, oddsMin: number, oddsMax: number, zoneName: string }
+type Listed = { def: MonsterConfig.MonsterDef, oddsMin: number, oddsMax: number, zone: ZoneConfig.ZoneDef }
 
 local COLORS = Theme.COLORS
 local MAIN_HEIGHT = 400
@@ -41,9 +48,15 @@ local CHIP_SIZE = Vector2.new(58, 32)
 
 -- Choix du joueur, gardés tant que le jeu est ouvert
 local filter = "" -- "" = toutes les raretés
+local zoneFilter: string? = nil -- "" = toutes les zones ; nil = pas encore choisi (première zone)
 local selectedId: string? = nil
 
 local BestiaryPanel = {}
+
+local function levelOf(bestiary: BestiaryState, monsterId: string): number
+	local levels = bestiary.levels
+	return MonsterLevelLogic.clampLevel(if levels then levels[monsterId] else 1)
+end
 
 local function weightOf(def: MonsterConfig.MonsterDef): number
 	return def.spawnWeight
@@ -144,7 +157,16 @@ local function renderRules(container: Instance)
 	)
 end
 
-local function renderFilters(container: Instance, refresh: () -> ())
+type Tab = { id: string, text: string }
+
+-- Rangée d'onglets de même largeur
+local function renderTabs(
+	container: Instance,
+	tabs: { Tab },
+	selected: string,
+	color: Color3,
+	choose: (id: string) -> ()
+)
 	local row = Window.row(container, 40)
 	local list = Instance.new("UIListLayout")
 	list.FillDirection = Enum.FillDirection.Horizontal
@@ -153,23 +175,17 @@ local function renderFilters(container: Instance, refresh: () -> ())
 	list.Padding = UDim.new(0, 7)
 	list.SortOrder = Enum.SortOrder.LayoutOrder
 	list.Parent = row
-	local ids: { string } = { "" }
-	for _, id in RarityConfig.MONSTER_RARITIES do
-		table.insert(ids, id)
-	end
-	for index, id in ids do
-		local active = filter == id
+	for index, info in tabs do
 		local tab = Window.button(row, {
-			text = if id == "" then "Tous" else RarityConfig.get(id).displayName,
+			text = info.text,
 			enabled = true,
-			color = if active then COLORS.BLUE else COLORS.PANEL,
+			color = if info.id == selected then color else COLORS.PANEL,
 			onClick = function()
-				filter = id
-				refresh()
+				choose(info.id)
 			end,
 		})
 		tab.LayoutOrder = index
-		tab.Size = UDim2.new(1 / #ids, -8, 0, 36)
+		tab.Size = UDim2.new(1 / #tabs, -8, 0, 36)
 		tab.TextSize = 16
 		tab.TextScaled = true
 		local limit = Instance.new("UITextSizeConstraint")
@@ -178,7 +194,7 @@ local function renderFilters(container: Instance, refresh: () -> ())
 	end
 end
 
-local function renderTile(grid: Instance, item: Listed, order: number, found: boolean, refresh: () -> ())
+local function renderTile(grid: Instance, item: Listed, order: number, level: number?, refresh: () -> ())
 	local rarity = RarityConfig.get(item.def.rarity)
 	local color = Theme.readable(rarity.color)
 	local tile = Instance.new("TextButton")
@@ -196,7 +212,7 @@ local function renderTile(grid: Instance, item: Listed, order: number, found: bo
 	art.Position = UDim2.fromOffset(3, 3)
 	art.Size = UDim2.new(1, -6, 1, -30)
 	art.Parent = tile
-	ModelPreview.monster(art, item.def.id, not found)
+	ModelPreview.monster(art, item.def.id, level == nil)
 	local strip = Instance.new("TextLabel")
 	strip.AnchorPoint = Vector2.new(0, 1)
 	strip.Position = UDim2.fromScale(0, 1)
@@ -209,6 +225,21 @@ local function renderTile(grid: Instance, item: Listed, order: number, found: bo
 	strip.Parent = tile
 	Theme.corner(strip, 10)
 	Theme.stroke(strip, 1.5)
+	if level then
+		local tag = Instance.new("TextLabel")
+		tag.Name = "Level"
+		tag.Position = UDim2.fromOffset(4, 4)
+		tag.Size = UDim2.fromOffset(50, 20)
+		tag.BackgroundColor3 = COLORS.PANEL_DARK
+		tag.BackgroundTransparency = 0.2
+		tag.Font = Theme.FONT_BOLD
+		tag.TextSize = 14
+		tag.TextColor3 = if level >= MonsterLevelConfig.LEVEL_MAX then COLORS.GOLD else COLORS.TEXT
+		tag.Text = `Niv. {level}`
+		tag.ZIndex = 4
+		tag.Parent = tile
+		Theme.corner(tag, 7)
+	end
 	tile.Activated:Connect(function()
 		selectedId = item.def.id
 		refresh()
@@ -259,14 +290,21 @@ local function renderDetail(
 	local entry = bestiary.entries[def.id]
 	local rarity = RarityConfig.get(def.rarity)
 	local color = Theme.readable(rarity.color)
+	local level = levelOf(bestiary, def.id)
 	local art = Instance.new("Frame")
 	art.BackgroundTransparency = 1
 	art.Position = UDim2.fromOffset(6, 40)
-	art.Size = UDim2.new(0.5, -6, 0, 240)
+	art.Size = UDim2.new(0.5, -6, 0, 214)
 	art.Parent = pane
 	ModelPreview.monster(art, def.id, entry == nil, color)
 
-	local name = Window.label(pane, if entry then def.displayName else "???", 25, nil, true)
+	local name = Window.label(
+		pane,
+		if entry then `{def.displayName}  <font color="#ffdc32" size="19">Niveau {level}</font>` else "???",
+		25,
+		nil,
+		true
+	)
 	name.Font = Theme.FONT_TITLE
 	name.TextXAlignment = Enum.TextXAlignment.Center
 	name.Position = UDim2.fromOffset(8, 8)
@@ -278,13 +316,14 @@ local function renderDetail(
 	right.Size = UDim2.new(0.5, -12, 0, 230)
 	right.Parent = pane
 	Window.badge(right, rarity.displayName, rarity.color)
-	-- Statistiques au champ de bataille (niveau 1, avec la mutation active)
+	-- Statistiques au champ de bataille (niveau actuel, avec la mutation active)
 	local active = MutationLogic.active(mutations.owned, mutations.active, def.id)
-	local stats = BattleLogic.defenderStats(def.rarity, 1, active)
+	local rank = ZonePower.rank(def.zone, bestiary.claimed)
+	local stats = BattleLogic.defenderStats(def.rarity, level, active, rank)
 	local function known(text: string): string
 		return if entry then text else "?"
 	end
-	Window.statLine(right, "⚔", "Dégâts", known(tostring(math.floor(stats.damage + 0.5))), 42)
+	Window.statLine(right, "⚔", "Dégâts", known(Theme.number(math.floor(stats.damage + 0.5))), 42)
 	Window.statLine(right, "⚡", "Cadence", known(string.format("%.2f s", stats.cooldown)), 76)
 	Window.statLine(right, "🎯", "Portée", known(tostring(stats.range)), 110)
 	Window.statLine(
@@ -296,12 +335,27 @@ local function renderDetail(
 			else `{percentValue(item.oddsMin)}–{percent(item.oddsMax)}`,
 		144
 	)
-	Window.statLine(right, "🎁", "Captures", `<font color="#ffdc32">{if entry then entry.count else 0}</font>`, 184)
+	Window.statLine(right, "🎁", "Captures", `<font color="#ffdc32">{if entry then entry.count else 0}</font>`, 178)
 
 	if entry then
+		-- Prochain niveau : monte tout seul avec l'EXP des captures
+		local needed = MonsterLevelLogic.nextXp(def.rarity, level)
+		local nextText = "🏆 Niveau maximal"
+		if needed then
+			local xp = MonsterLevelLogic.clampProgress(if bestiary.xp then bestiary.xp[def.id] else 0)
+			local after = BattleLogic.defenderStats(def.rarity, level + 1, active, rank)
+			nextText =
+				`<font color="#82eb6e">Niveau {level + 1} : {Theme.number(math.floor(after.damage + 0.5))} dégâts</font> · {Theme.number(
+					xp
+				)} / {Theme.number(needed)} EXP`
+		end
+		local upgrade = Window.label(pane, nextText, 15, nil, true)
+		upgrade.TextXAlignment = Enum.TextXAlignment.Center
+		upgrade.Position = UDim2.fromOffset(8, 260)
+		upgrade.Size = UDim2.new(1, -16, 0, 22)
 		renderChips(pane, def.id, mutations, setMutation, 288)
 	else
-		local hint = Window.label(pane, `À capturer : {item.zoneName}`, 16, Window.COLOR_MUTED)
+		local hint = Window.label(pane, `À capturer : {item.zone.displayName}`, 16, Window.COLOR_MUTED)
 		hint.TextXAlignment = Enum.TextXAlignment.Center
 		hint.Position = UDim2.fromOffset(14, 300)
 		hint.Size = UDim2.new(1, -28, 0, 40)
@@ -319,6 +373,7 @@ function BestiaryPanel.render(
 	-- Monstres du plus commun au plus rare, zone par zone, avec leur chance d'apparition exacte
 	local listed: { Listed } = {}
 	local zones: { { title: string, detail: string } } = {}
+	local zoneTabs: { Tab } = { { id = "", text = "Toutes" } }
 	for _, zone in ZoneConfig.getOrdered() do
 		local monsters = MonsterConfig.getZoneMonsters(zone.id)
 		local ranges = oddsRange(zone, monsters)
@@ -332,13 +387,23 @@ function BestiaryPanel.render(
 				def = def,
 				oddsMin = ranges[index].min,
 				oddsMax = ranges[index].max,
-				zoneName = zone.displayName,
+				zone = zone,
 			})
 		end
+		if #monsters > 0 then
+			table.insert(zoneTabs, { id = zone.id, text = `{zone.displayName} {found}/{#monsters}` })
+			zoneFilter = zoneFilter or zone.id
+		end
 		local isOpen = zone.unlock == nil or unlocked[zone.id] == true
+		local power = BattleLogic.zoneMultiplier(ZonePower.rank(zone.id, bestiary.claimed))
 		local reward = if bestiary.claimed[zone.id]
-			then "Collection reçue ✓"
+			then `Collection reçue ✓ · puissance ×{power}`
 			else `Collection complète : +{Theme.number(zone.collectionReward)} {EconomyConfig.CURRENCY_ICON}`
+				.. (
+					if zone.order < #ZoneConfig.getOrdered()
+						then ` et ses monstres ×{BattleConfig.ZONE_POWER} plus forts`
+						else ""
+				)
 		table.insert(zones, {
 			title = `{zone.displayName}{if isOpen then "" else " 🔒"}`,
 			detail = if #monsters == 0
@@ -347,12 +412,24 @@ function BestiaryPanel.render(
 		})
 	end
 
-	renderFilters(container, refresh)
+	local zoneId = zoneFilter or ""
+	renderTabs(container, zoneTabs, zoneId, COLORS.PURPLE, function(id)
+		zoneFilter = id
+		refresh()
+	end)
+	local rarityTabs: { Tab } = { { id = "", text = "Tous" } }
+	for _, id in RarityConfig.MONSTER_RARITIES do
+		table.insert(rarityTabs, { id = id, text = RarityConfig.get(id).displayName })
+	end
+	renderTabs(container, rarityTabs, filter, COLORS.BLUE, function(id)
+		filter = id
+		refresh()
+	end)
 
 	local shown: { Listed } = {}
 	local chosen: Listed? = nil
 	for _, item in listed do
-		if filter == "" or item.def.rarity == filter then
+		if (filter == "" or item.def.rarity == filter) and (zoneId == "" or item.zone.id == zoneId) then
 			table.insert(shown, item)
 			if item.def.id == selectedId then
 				chosen = item
@@ -379,21 +456,44 @@ function BestiaryPanel.render(
 	scroll.CanvasSize = UDim2.new()
 	scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	scroll.Parent = left
-	local layout = Instance.new("UIGridLayout")
-	layout.CellSize = UDim2.fromOffset(TILE_SIZE.X, TILE_SIZE.Y)
-	layout.CellPadding = UDim2.fromOffset(8, 8)
-	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Parent = scroll
+	local sections = Instance.new("UIListLayout")
+	sections.Padding = UDim.new(0, 8)
+	sections.SortOrder = Enum.SortOrder.LayoutOrder
+	sections.Parent = scroll
 	local padding = Instance.new("UIPadding")
 	padding.PaddingTop = UDim.new(0, 4)
 	padding.PaddingBottom = UDim.new(0, 4)
 	padding.Parent = scroll
+	-- Une grille par zone, sous son nom quand plusieurs zones se suivent (la liste est déjà rangée par zone)
+	local grid: Frame? = nil
+	local gridZone = ""
 	for order, item in shown do
-		renderTile(scroll, item, order, bestiary.entries[item.def.id] ~= nil, refresh)
+		if grid == nil or item.zone.id ~= gridZone then
+			gridZone = item.zone.id
+			if zoneId == "" then
+				local heading = Window.label(scroll, item.zone.displayName, 17, COLORS.ACCENT, true)
+				heading.TextXAlignment = Enum.TextXAlignment.Center
+				heading.LayoutOrder = order * 2 - 1
+			end
+			local created = Instance.new("Frame")
+			created.BackgroundTransparency = 1
+			created.Size = UDim2.fromScale(1, 0)
+			created.AutomaticSize = Enum.AutomaticSize.Y
+			created.LayoutOrder = order * 2
+			created.Parent = scroll
+			local layout = Instance.new("UIGridLayout")
+			layout.CellSize = UDim2.fromOffset(TILE_SIZE.X, TILE_SIZE.Y)
+			layout.CellPadding = UDim2.fromOffset(8, 8)
+			layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+			layout.SortOrder = Enum.SortOrder.LayoutOrder
+			layout.Parent = created
+			grid = created
+		end
+		local known = bestiary.entries[item.def.id] ~= nil
+		renderTile(grid :: Frame, item, order, if known then levelOf(bestiary, item.def.id) else nil, refresh)
 	end
 	if #shown == 0 then
-		Window.label(left, "Aucun monstre connu de cette rareté.", 16, Window.COLOR_MUTED).Position =
+		Window.label(left, "Aucun monstre de cette rareté dans cette zone.", 16, Window.COLOR_MUTED).Position =
 			UDim2.fromOffset(16, 16)
 	end
 	local tip = Window.info(left, "Découvre tous les monstres que tu as capturés !")
