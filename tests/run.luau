@@ -1768,6 +1768,29 @@ test("monstres exclusifs : le meilleur monstre capturé sert de référence, jam
 	end
 	assert(DailyRewardConfig.MONSTER_POWER > 1 and DailyRewardConfig.MONSTER_POWER < PaidMonsterConfig.POWER, "ordre")
 end)
+test("menu admin : réservé aux comptes de la liste, demandes truquées refusées", function()
+	local Rules = loadModule("src/server/AdminRules.luau")
+	local EconomyConfig = loadModule("src/shared/Config/EconomyConfig.luau")
+	local admin, other = Rules.USER_IDS[1], 12345
+	assert(
+		Rules.isAdmin(admin) and not Rules.isAdmin(other) and not Rules.isAdmin(0) and not Rules.isAdmin(-1),
+		"accès"
+	)
+	assert(Rules.MAX_COINS <= EconomyConfig.MAX_SINGLE_GAIN, "don refusé par CurrencyService")
+	assert(Rules.parse("Coins", other, 500).amount == 500 and Rules.parse("Stars", admin, 10).kind == "Stars", "dons")
+	for _, value in { 0, -5, 1.5, 0 / 0, math.huge, "500", Rules.MAX_COINS + 1 } do
+		assert(Rules.parse("Coins", other, value) == nil, `montant accepté : {value}`)
+	end
+	assert(Rules.parse("Coins", other, nil) == nil and Rules.parse("Coins", "x", 5) == nil, "types")
+	assert(Rules.parse("Stars", other, Rules.MAX_STARS + 1) == nil, "trop d'Étoiles")
+	assert(Rules.parse("Kick", other) and Rules.parse("Kick", admin) == nil, "un admin n'est pas expulsé")
+	assert(Rules.parse("Ban", other, -1) and Rules.parse("Ban", other, 0) == nil, "durée de ban")
+	assert(Rules.parse("Ban", admin, 1) == nil and Rules.parse("Reset", admin), "ban d'un admin, sa remise à zéro")
+	assert(Rules.parse("Message", nil, "  Hello \n you ").text == "Hello you", "message")
+	assert(Rules.parse("Message", nil, "  ") == nil and Rules.parse("Message", nil, 5) == nil, "message vide")
+	assert(Rules.parse("Message", nil, string.rep("a", Rules.MAX_MESSAGE + 1)) == nil, "message trop long")
+	assert(Rules.parse("Autre", other, 1) == nil and Rules.parse(nil, other, 1) == nil, "action inconnue")
+end)
 test("cadeau de remerciement : une seule fois, et jamais promis en échange d'un like", function()
 	local ThanksConfig = loadModule("src/shared/Config/ThanksConfig.luau")
 	local goal = ThanksConfig.CAPTURES
@@ -4202,6 +4225,32 @@ test("sauvegarde : revenir aussitôt sur le même serveur garde tout et n'expuls
 	assert(server.data.get(second).coins == 500, `pièces perdues : {server.data.get(second).coins}`)
 	realTask.wait(0.1) -- l'ancien départ a largement fini
 	assert(server.data.saveNow(second) and second.kicked == nil, "le verrou est resté au joueur revenu")
+end)
+
+test("sauvegarde : remise à zéro enregistrée, partie en cours comprise, reçus Robux gardés", function()
+	local server, realTask = fakeServer()
+	server.data.beforeRelease(function(player)
+		server.data.get(player).coins += 50 -- gains d'une partie terminée au dernier moment
+	end)
+	local first = server.join()
+	assert(not server.data.reset(first), "profil pas encore chargé")
+	assert(server.waitFor(function()
+		return server.data.get(first) ~= nil
+	end))
+	local data = server.data.get(first)
+	data.coins, data.stars, data.pets.Sprig = 500, 80, 1
+	data.processedReceipts.achat = 1
+	realTask.spawn(server.data.saveNow, first) -- une sauvegarde de l'ancien profil est en vol
+	assert(server.data.reset(first))
+	assert(server.data.get(first) == data and data.coins == 0, "même table, vidée après la partie en cours")
+	server.leave(first)
+	local second = server.join()
+	assert(server.waitFor(function()
+		return server.data.get(second) ~= nil
+	end))
+	local after = server.data.get(second)
+	assert(after.stars == 0 and next(after.pets) == nil and after.coins <= 50, "progression effacée")
+	assert(after.processedReceipts.achat == 1, "un achat déjà livré ne doit pas l'être deux fois")
 end)
 
 test("sauvegarde : parti pendant son chargement, le joueur peut revenir", function()

@@ -199,7 +199,7 @@ Nom de l'expérience / place Roblox actuelle : **Hook Hunters** (placeId 1247727
   capture d'affilée, plafonné à +50 %). `CurrencyService.add / spend` : appelés uniquement par des services serveur
   (aucun remote client), montants entiers bornés. Solde répliqué : attribut `Coins` + `leaderstats` (liste des joueurs).
 - `RewardService` : écoute `CaptureService.Captured` -> pièces, captures totales, meilleure série, tutoriel terminé.
-- **Sauvegarde** (`DataService`, DataStore `PlayerData_v1`, clé `u_<UserId>`) : chargement en 3 essais, champs manquants
+- **Sauvegarde** (`DataService`, DataStore `PlayerData_v2`, clé `u_<UserId>`) : chargement en 3 essais, champs manquants
   complétés (`reconcile`), sauvegarde toutes les 120 s si modifié, à la déconnexion et à l'arrêt (`BindToClose`, 25 s max).
   Échec de chargement en jeu publié -> expulsion avec message (jamais d'écrasement par un profil vide). Studio sans accès
   aux API -> données temporaires non sauvegardées (activer *Game Settings > Security > Studio Access to API Services*).
@@ -271,7 +271,9 @@ Nom de l'expérience / place Roblox actuelle : **Hook Hunters** (placeId 1247727
 
 ### Choix de conception de l'étape 9 (sauvegarde complète, sécurité)
 - **Format** : `{ schema = 2, data = PlayerData, session = { id, placeId, lockedAt } }` dans le même DataStore
-  (`PlayerData_v1`, clé `u_<UserId>`). L'ancien format (PlayerData brut) est converti au chargement, sans perte.
+  (`PlayerData_v2`, clé `u_<UserId>`). L'ancien format (PlayerData brut) est converti au chargement, sans perte.
+- **Remise à zéro de tous les joueurs** (27/12/2026, demande du porteur) : sauvegardes et classements passés de `_v1` à `_v2`. Les données `_v1` ne sont ni lues ni
+  supprimées : remettre `_v1` dans `DataService` et `LeaderboardConfig` les rend. Effective à la publication, une fois tous les serveurs redémarrés. **Pas testée en jeu publié.**
 - **Verrou de session** : le chargement prend le verrou dans la même `UpdateAsync` (identifiant unique par serveur,
   `HttpService:GenerateGUID`). Profil tenu par un autre serveur : 6 essais espacés de 5 s (le temps qu'il le libère),
   puis expulsion avec message. Verrou non renouvelé depuis 5 min (serveur planté, dernière sauvegarde ratée) : repris. Chaque écriture vérifie
@@ -742,7 +744,7 @@ boss passe ; campagne reprise à la vague sauvegardée ; plus d'invite « Défen
 
 ### Classements mondiaux, corde du Chaos, effet de palier (27/12/2026, demande du porteur) — testés en Play (place d'essai sans la map, 1 joueur, MCP, PC), **à valider par le porteur**
 - **Classements mondiaux** pour les quatre panneaux et le podium (remplace « joueurs présents sur le serveur ») : `LeaderboardService`, `LeaderboardConfig`, `Modules/LeaderboardLogic` (purs, testés).
-  Un OrderedDataStore par statistique (`WorldTop_<stat>_v1`, clé = UserId), écrit à l'arrivée, toutes les 2 min et au départ, lu toutes les 2 min ; un joueur présent est toujours à jour. Aucun remote.
+  Un OrderedDataStore par statistique (`WorldTop_<stat>_v2`, clé = UserId), écrit à l'arrivée, toutes les 2 min et au départ, lu toutes les 2 min ; un joueur présent est toujours à jour. Aucun remote.
   - **Studio lit mais n'écrit jamais** (gains du menu Test). Mais un profil gonflé dans Studio est classé dès qu'il joue au jeu publié : mettre son UserId dans `HIDDEN_USERS`.
   - Seuls les joueurs venus depuis cette version sont classés. Noms lus avant l'affichage (`GetUserInfosByUserIdsAsync`).
 - **Corde « Chaos Thread »** (`Chaos`, Divin, mouvement `Chaos`, six couleurs) : offerte en atteignant le **niveau 140** de l'Infini (`Style.earnedLevel`, `PremiumGachaService.reachLevel`). Pas 150 : la meilleure
@@ -1584,6 +1586,16 @@ reproduction → tests ; **attendre la validation à chaque étape**. Remplace l
 - Vérifié : refus avant 10 captures, clic réel (+25), 21 demandes de plus sans second versement, croix, masquage en capture (attribut posé à la main). Non testé : apparition après
   une vraie 10e capture, combat, téléphone, sauvegarde réelle.
 
+### Menu admin (27/12/2026, demande du porteur) — testé en Play (1 joueur, MCP, PC), **à valider par le porteur**
+- Bouton « Admin » du HUD, actif aussi en jeu publié, visible des seuls comptes de `AdminRules.USER_IDS` (le jeu appartient à un groupe : aucun admin automatique). En français.
+  Choix d'un joueur du serveur, puis : pièces, Étoiles, remise à zéro, expulsion, ban (1 jour, 7 jours, à vie), message à ce serveur. Second clic demandé pour les actions graves.
+- `AdminService` revérifie le compte à CHAQUE demande (`RequestAdminAction`) ; `src/server/AdminRules` (pur, testé, jamais envoyé aux clients) valide tout. Un admin ne peut être ni expulsé
+  ni banni. Chaque action est écrite dans l'Output du serveur.
+- Remise à zéro : `DataService.reset` vide la même table, garde les reçus Robux, puis le joueur est expulsé ; refusée pendant un achat. Irréversible.
+- Message : filtré par Roblox (`TextService`), un par minute (règle de Roblox), `ProgressEvent "Announcement"`. Ban : `Players:BanAsync`, comptes secondaires compris ; se lève dans le Creator Dashboard.
+- Vérifié : compte hors liste (ni menu, ni effet), dons exacts, montants faux refusés, message et délai, remise à zéro par deux clics ; sauvegarde vide au retour (test Lune, faux DataStore).
+  Non testé : expulsion et ban d'un autre joueur, jeu publié, téléphone.
+
 ### Quêtes bloquées sur « Loading quests… » (corrigé le 27/12/2026, signalé par le porteur) — testé en Play (1 joueur, MCP, PC), **à valider par le porteur dans le jeu publié**
 - **Cause** : les messages d'un `RemoteEvent` arrivés avant le démarrage du client vont tous au **premier** script connecté. Neuf contrôleurs écoutaient
   `ProgressUpdated` : si le profil était chargé avant le client, `MenuController` recevait tout et les autres rien.
@@ -1891,6 +1903,7 @@ dev_roblox/
 └── src/
     ├── server/                         # -> ServerScriptService.Server
     │   ├── init.server.luau            # Crée les remotes, init()/start() des services
+    │   ├── AdminRules.luau             # Comptes admin et validation des demandes (pur, testé)
     │   ├── Battle/                     # Champ de bataille : EnemyRuntime, CampaignMode, InfiniteMode, BattleNet, BattleTypes
     │   ├── World/
     │   │   ├── LobbyBuilder.luau       # Camp des chasseurs (lobby de spawn) et portails de retour
@@ -1942,6 +1955,7 @@ dev_roblox/
     │       ├── MissionService.luau     # Missions du jour et de la semaine
     │       ├── DailyRewardService.luau # Calendrier de connexion (7 jours)
     │       ├── ThanksService.luau      # Cadeau de remerciement, une seule fois
+    │       ├── AdminService.luau       # Menu admin : dons, remise à zéro, sanctions, message (comptes d'AdminRules)
     │       ├── AchievementService.luau # Succès permanents payés en Étoiles
     │       ├── QuestClaimService.luau  # Bouton « Claim all » de la fenêtre Quêtes
     │       ├── BaseService.luau        # Bases individuelles : attribution, propriétaire, mécanicien, niveaux
@@ -1968,6 +1982,7 @@ dev_roblox/
     │   │   ├── GuideController.luau    # Tutoriel guidé : carte et repère
     │   │   ├── MissionsController.luau # Bouton et fenêtre Quêtes
     │   │   ├── ThanksController.luau   # Cadeau de remerciement : affiché dans un moment calme
+    │   │   ├── AdminController.luau    # Bouton et fenêtre Admin, si le serveur l'annonce
     │   │   ├── SettingsController.luau # Menu Options (volumes, effets, noms)
     │   │   ├── SprintController.luau   # Entrées (Shift / bouton tactile / L3), FOV
     │   │   ├── GrappleController.luau  # Visée (clic / toucher / R2), prédiction, tirs des autres
@@ -2040,6 +2055,7 @@ dev_roblox/
     │       ├── GuidePanel.luau         # Carte de l'objectif en cours et repère flottant
     │       ├── MissionsPanel.luau      # Fenêtre Quêtes (connexion, jour, semaine, succès)
     │       ├── ThanksPopup.luau        # Petite carte du cadeau de remerciement
+    │       ├── AdminPanel.luau         # Fenêtre du menu admin
     │       ├── BattleModesPanel.luau  # Fenêtre « Combat » : choix Campagne / Infini
     │       ├── MonsterCard.luau        # Fiche de stats qui suit le curseur
     │       ├── BattleHud.luau          # Bandeau Campagne / Infini, barre du boss, annonces, résultats, choix du monstre

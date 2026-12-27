@@ -45,6 +45,7 @@ register("HubDecorController", require(script.Controllers.HubDecorController))
 register("ParkourController", require(script.Controllers.ParkourController))
 register("PromptController", require(script.Controllers.PromptController))
 register("SkyController", require(script.Controllers.SkyController))
+register("AdminController", require(script.Controllers.AdminController))
 register("ThanksController", require(script.Controllers.ThanksController))
 register("DebugController", require(script.Controllers.DebugController)) -- actif dans Studio uniquement
 

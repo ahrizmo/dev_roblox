@@ -28,7 +28,8 @@ local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 
 type PlayerData = Types.PlayerData
 
-local STORE_NAME = "PlayerData_v1" -- même nom qu'avant : les profils existants sont convertis, pas perdus
+-- Remise à zéro de tous les joueurs le 27/12/2026 (demande du porteur) : les anciens profils restent dans PlayerData_v1.
+local STORE_NAME = "PlayerData_v2"
 local DATA_VERSION = 1
 local LOAD_ATTEMPTS = 6 -- essais de prise du verrou (un autre serveur peut être en train de libérer le profil)
 local LOCK_RETRY_DELAY = 5
@@ -374,6 +375,25 @@ end
 function DataService.saveNow(player: Player): boolean
 	local profile = profiles[player]
 	return profile ~= nil and saveProfile(player, profile)
+end
+
+-- Remet un profil à zéro (AdminService, qui expulse ensuite le joueur : son départ l'enregistre). La même table est
+-- vidée puis remplie : aucun service ne garde l'ancienne. Les reçus Robux restent, sinon un achat déjà livré le serait deux fois.
+function DataService.reset(player: Player): boolean
+	local profile = profiles[player]
+	if profile == nil then
+		return false
+	end
+	runReleaseCallbacks(player) -- partie en cours terminée d'abord : ses gains sont effacés aussi
+	local data = profile.data :: any
+	local receipts = data.processedReceipts
+	table.clear(data)
+	for key, value in defaultData() :: any do
+		data[key] = value
+	end
+	data.processedReceipts = receipts
+	profile.dirty = true
+	return true
 end
 
 -- Vrai si le profil peut être sauvegardé (faux en Studio sans accès aux API, DataStore indisponible, verrou perdu).

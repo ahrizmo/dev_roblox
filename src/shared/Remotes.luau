@@ -47,6 +47,7 @@ export type EventName =
 	| "RequestDailyReward" -- client -> serveur : (aucun argument) récompense de connexion du jour
 	| "RequestAchievementClaim" -- client -> serveur : (achievementId: string) prochain palier d'un succès
 	| "RequestClaimAllQuests" -- client -> serveur : (aucun argument) toutes les récompenses de la fenêtre Quêtes
+	| "RequestAdminAction" -- client -> serveur : (kind: string, targetUserId: number?, value: number | string?) admins seulement (AdminRules)
 	| "RequestThanksGift" -- client -> serveur : (aucun argument) cadeau de remerciement, une seule fois
 	| "RequestBaseUpgrade" -- client -> serveur : () niveau suivant de SA base (le serveur sait laquelle)
 	| "RequestReturnToBase" -- client -> serveur : () téléportation devant SA base (le serveur sait laquelle)
@@ -248,6 +249,7 @@ local EVENT_NAMES: { EventName } = {
 	"RequestAchievementClaim",
 	"RequestClaimAllQuests",
 	"RequestThanksGift",
+	"RequestAdminAction",
 	"RequestBaseUpgrade",
 	"RequestBaseRelease",
 	"RequestReturnToBase",
