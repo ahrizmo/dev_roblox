@@ -3984,6 +3984,254 @@ test("écran de chargement : chaque asset une fois, 100 % seulement à la fin", 
 	assert(Preload.percent(0, 200) == 0 and Preload.percent(1999, 2000) == 99 and Preload.percent(5, 5) == 100)
 end)
 
+print("Sécurité du déplacement et fin de session")
+
+local MoveGuard = loadModule("src/shared/Modules/MoveGuard.luau")
+local SessionGate = loadModule("src/shared/Modules/SessionGate.luau")
+
+local function at(x: number, z: number, y: number?)
+	return { x = x, y = y or 0, z = z }
+end
+
+test("déplacement : après un voyage du serveur, impossible d'aller ailleurs", function()
+	local track = MoveGuard.new(0)
+	MoveGuard.step(track, at(0, 0), 50, 0.5)
+	MoveGuard.expect(track, at(1000, 0, 7))
+	assert(MoveGuard.step(track, at(5000, 0), 50, 1) == nil, "une seule mesure fautive : tolérée (latence)")
+	local back = MoveGuard.step(track, at(5000, 0), 50, 1.5)
+	assert(back and back.x == 1000 and back.y == 7, "ramené à la destination du voyage")
+	assert(MoveGuard.step(track, at(1010, 0), 50, 2) == nil and track.strikes == 0, "arrivée normale")
+end)
+
+test("déplacement : un nouveau personnage part d'un point d'apparition", function()
+	local track = MoveGuard.new(0)
+	assert(MoveGuard.step(track, at(20, 10), 50, 0.5, at(0, 0)) == nil and track.valid.x == 20)
+	MoveGuard.forget(track)
+	assert(MoveGuard.step(track, at(3000, 0), 50, 1, at(0, 0)) == nil)
+	local back = MoveGuard.step(track, at(3000, 0), 50, 1.5)
+	assert(back and back.x == 0, "ramené au point d'apparition")
+	MoveGuard.forget(track)
+	assert(MoveGuard.step(track, at(3000, 0), 50, 2, nil) == nil and track.valid.x == 3000, "map sans apparition")
+end)
+
+test("déplacement : course, chute et pic de latence isolé jamais corrigés", function()
+	local track = MoveGuard.new(0)
+	for i = 0, 20 do
+		assert(MoveGuard.step(track, at(i * 13, 0, -i * 100), 51.6, 0.5 * (i + 1)) == nil)
+	end
+	assert(MoveGuard.step(track, at(300, 0), 51.6, 11) == nil, "pic")
+	assert(MoveGuard.step(track, at(270, 0), 51.6, 11.5) == nil and track.strikes == 0, "retour à la normale")
+end)
+
+test("session : un seul passage par joueur, rendu par son propriétaire seulement", function()
+	local gate = SessionGate.new()
+	assert(SessionGate.acquire(gate, 1, "ancien") and SessionGate.acquire(gate, 1, "ancien"))
+	assert(not SessionGate.acquire(gate, 1, "nouveau") and SessionGate.acquire(gate, 2, "autre"))
+	SessionGate.release(gate, 1, "nouveau")
+	assert(not SessionGate.acquire(gate, 1, "nouveau"), "rendu par un autre : ignoré")
+	SessionGate.release(gate, 1, "ancien")
+	assert(SessionGate.acquire(gate, 1, "nouveau"))
+end)
+
+-- Vrai DataService sur un faux DataStore lent. Le temps y passe 100 fois plus vite.
+local function fakeServer()
+	local realTask = require("@lune/task")
+	local SPEED = 100
+	local server = { saved = {}, latency = 1, closing = nil }
+	local listeners = { PlayerAdded = {}, PlayerRemoving = {} }
+	local function event(name: string)
+		return {
+			Connect = function(_, callback)
+				table.insert(listeners[name], callback)
+			end,
+		}
+	end
+	local function copy(value)
+		if type(value) ~= "table" then
+			return value
+		end
+		local result = {}
+		for key, item in value do
+			result[key] = copy(item)
+		end
+		return result
+	end
+	local fakeTask = {
+		-- Comme dans Roblox : une erreur arrête ce fil seulement
+		spawn = function(callback, ...)
+			realTask.spawn(pcall, callback, ...)
+		end,
+		wait = function(seconds: number)
+			if seconds >= 100 then
+				coroutine.yield() -- sauvegarde régulière : jamais pendant le test
+			end
+			return realTask.wait(seconds / SPEED)
+		end,
+	}
+	local store = {}
+	function store.UpdateAsync(_, key: string, transform)
+		fakeTask.wait(server.latency)
+		local result = transform(copy(server.saved[key]))
+		if result ~= nil then
+			server.saved[key] = copy(result)
+		end
+		return result
+	end
+	local services = {
+		DataStoreService = {
+			GetDataStore = function()
+				return store
+			end,
+			GetRequestBudgetForRequestType = function()
+				return 10
+			end,
+		},
+		HttpService = {
+			GenerateGUID = function()
+				return "serveur"
+			end,
+		},
+		Players = {
+			PlayerAdded = event("PlayerAdded"),
+			PlayerRemoving = event("PlayerRemoving"),
+			GetPlayers = function()
+				return {}
+			end,
+		},
+		ReplicatedStorage = {
+			Shared = {
+				Constants = { ATTRIBUTES = {} },
+				Types = {},
+				Config = {
+					GrappleConfig = { DEFAULT_GRAPPLE = "Starter" },
+					SettingsConfig = SettingsConfig,
+					ZoneConfig = { DEFAULT_ZONE = "Forest" },
+				},
+				Modules = {
+					SaveLogic = SaveLogic,
+					SessionGate = SessionGate,
+					Signal = {
+						new = function()
+							return { Fire = function() end, Connect = function() end }
+						end,
+					},
+				},
+			},
+		},
+		RunService = {
+			IsStudio = function()
+				return false
+			end,
+		},
+	}
+	local env = setmetatable({
+		task = fakeTask,
+		os = {
+			clock = function()
+				return os.clock() * SPEED
+			end,
+			time = os.time,
+		},
+		Enum = anything,
+		warn = function() end,
+		require = function(module)
+			return module
+		end,
+		game = {
+			PlaceId = 1,
+			GetService = function(_, name)
+				return services[name]
+			end,
+			BindToClose = function(_, callback)
+				server.closing = callback
+			end,
+		},
+	}, { __index = getfenv and getfenv() or _G })
+	local source = fs.readFile("src/server/Services/DataService.luau")
+	server.data = luau.load(source, { debugName = "DataService", environment = env })()
+	server.data.init()
+	server.data.start()
+	function server.join(): any
+		local player = { UserId = 7, Name = "Test", Parent = true, kicked = nil }
+		function player.SetAttribute() end
+		function player.Kick(_, message)
+			player.kicked = message
+		end
+		for _, callback in listeners.PlayerAdded do
+			realTask.spawn(callback, player)
+		end
+		return player
+	end
+	function server.leave(player)
+		player.Parent = nil
+		for _, callback in listeners.PlayerRemoving do
+			realTask.spawn(callback, player)
+		end
+	end
+	function server.waitFor(condition: () -> boolean)
+		local deadline = os.clock() + 3
+		while not condition() and os.clock() < deadline do
+			realTask.wait(0.005)
+		end
+		return condition()
+	end
+	return server, realTask
+end
+
+test("sauvegarde : revenir aussitôt sur le même serveur garde tout et n'expulse pas", function()
+	local server, realTask = fakeServer()
+	local first = server.join()
+	assert(server.waitFor(function()
+		return server.data.get(first) ~= nil
+	end))
+	realTask.spawn(server.data.saveNow, first) -- une sauvegarde est en cours au moment du départ
+	server.data.get(first).coins = 500
+	server.leave(first)
+	local second = server.join()
+	assert(server.waitFor(function()
+		return server.data.get(second) ~= nil
+	end))
+	assert(server.data.get(second).coins == 500, `pièces perdues : {server.data.get(second).coins}`)
+	realTask.wait(0.1) -- l'ancien départ a largement fini
+	assert(server.data.saveNow(second) and second.kicked == nil, "le verrou est resté au joueur revenu")
+end)
+
+test("sauvegarde : parti pendant son chargement, le joueur peut revenir", function()
+	local server = fakeServer()
+	local first = server.join()
+	server.leave(first)
+	local second = server.join()
+	assert(server.waitFor(function()
+		return server.data.get(second) ~= nil
+	end))
+	assert(server.data.saveNow(second) and second.kicked == nil)
+end)
+
+test("sauvegarde : arrêt du serveur et départ terminent la partie avant la dernière écriture", function()
+	for _, shutdown in { true, false } do
+		local server = fakeServer()
+		server.data.beforeRelease(function()
+			error("un service en panne ne bloque pas les autres")
+		end)
+		server.data.beforeRelease(function(player)
+			server.data.get(player).infinite.bestLevel = 42
+		end)
+		local player = server.join()
+		assert(server.waitFor(function()
+			return server.data.get(player) ~= nil
+		end))
+		if shutdown then
+			server.closing()
+		else
+			server.leave(player)
+		end
+		assert(server.waitFor(function()
+			return server.saved.u_7.session == nil
+		end))
+		assert(server.saved.u_7.data.infinite.bestLevel == 42, `arrêt : {shutdown}`)
+	end
+end)
+
 print(`\n{passed} réussis, {failures} échoués`)
 if failures > 0 then
 	process.exit(1)

@@ -143,7 +143,7 @@ local function goToArea(player: Player, key: string): string
 			if ground == nil then
 				return `aucun point libre trouvé sur « {area.label} »`
 			end
-			SecurityService.allowTeleport(player)
+			SecurityService.allowTeleport(player, ground)
 			local look = Vector3.new(area.center.X, ground.Y, area.center.Z)
 			if (look - ground).Magnitude < 1 then
 				look = ground + Vector3.new(0, 0, -1)

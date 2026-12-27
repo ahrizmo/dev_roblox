@@ -289,6 +289,14 @@ Nom de l'expérience / place Roblox actuelle : **Hook Hunters** (placeId 1247727
   serveur appellent `allowTeleport`). Panneau de déblocage : distance revérifiée côté serveur. Identifiants reçus des
   clients bornés à 32 caractères. Audit de tous les handlers : types, valeurs, droits, débit.
 
+- **Trois corrections après l'audit** (27/12/2026) — tests Lune OK, **pas encore testées en Play** :
+  - **Téléportation** : `SecurityService.allowTeleport(joueur, destination)` ; la position suivante doit être proche de la destination, et un nouveau personnage près d'un
+    `SpawnLocation` actif (60 studs). Avant, un tricheur pouvait aller n'importe où juste après le bouton Hub ou une réapparition. Règles : `Modules/MoveGuard` (pur, testé).
+    Toute téléportation du serveur doit donner sa vraie destination, sinon le joueur est ramené en arrière.
+  - **Retour rapide sur le même serveur** : `Modules/SessionGate` (pur, testé) ; le nouveau chargement attend la fin de la dernière sauvegarde (60 s au plus, puis expulsion avec message).
+  - **Départ et arrêt du serveur** : `DataService.beforeRelease(callback)`, appelé juste avant la dernière sauvegarde, sans attente possible. `BattleService` y termine la partie en cours.
+  - Le test charge le vrai `DataService` avec un faux DataStore (`fakeServer` dans `tests/run.luau`).
+
 ### Choix de conception de l'étape 10 (finitions, mobile) — première partie
 - **Options** (menu « ⚙ Options », `SettingsController`, `UI/SettingsPanel`) : volume musique et effets (pas de 10 %), tremblement de caméra,
   effets visuels Auto / Complets / Réduits, noms des monstres. Appliquées tout de suite côté client, validées et
@@ -2109,6 +2117,8 @@ dev_roblox/
             ├── StarFarm.luau           # Étoiles des captures, 50 par heure au plus (pur, testé)
             ├── EggGauge.luau           # Jauge d'œuf remplie par les captures (pur, testé)
             ├── SaveLogic.luau          # Règles de sauvegarde : format, verrou, migrations (pur, testé)
+            ├── SessionGate.luau        # Un seul passage par joueur dans ce serveur : retour rapide (pur, testé)
+            ├── MoveGuard.luau          # Règles du garde-fou de déplacement (pur, testé)
             ├── ReceiptLedger.luau      # Reçus Robux en cours de traitement (pur, testé)
             ├── BaseLogic.luau          # Règles des bases : socles débloqués, coût, poses sauvegardées (pur, testé)
             ├── ParkourTiming.luau      # Cycle des geysers et rideaux de lave (pur, testé)

@@ -250,7 +250,7 @@ local function pushOut(root: BasePart, zone: ZoneDef)
 	local character = root.Parent
 	local player = if character and character:IsA("Model") then Players:GetPlayerFromCharacter(character) else nil
 	if player then
-		SecurityService.allowTeleport(player)
+		SecurityService.allowTeleport(player, target)
 	end
 	root.AssemblyLinearVelocity = Vector3.zero
 	root.CFrame = CFrame.new(target + Vector3.new(0, 2, 0)) * root.CFrame.Rotation

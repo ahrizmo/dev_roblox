@@ -264,7 +264,7 @@ local function teleport(player: Player, cframe: CFrame)
 	if character == nil or getRoot(player) == nil then
 		return
 	end
-	SecurityService.allowTeleport(player)
+	SecurityService.allowTeleport(player, cframe.Position)
 	local root = getRoot(player)
 	if root then
 		root.AssemblyLinearVelocity = Vector3.zero -- une chute en cours ne continue pas à l'arrivée
@@ -882,6 +882,10 @@ function BattleService.start()
 	end)
 	DataService.onLoaded(function(player)
 		sendState(player, nil) -- espèces posables et records, pour l'interface
+	end)
+	-- Départ ou arrêt du serveur : la partie en cours est terminée (records, pièces en attente) AVANT la dernière sauvegarde
+	DataService.beforeRelease(function(player)
+		release(player)
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		release(player)
