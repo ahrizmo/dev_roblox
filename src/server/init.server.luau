@@ -55,6 +55,7 @@ register("MissionService", require(script.Services.MissionService))
 register("DailyRewardService", require(script.Services.DailyRewardService)) -- après BattleService et PremiumGachaService
 register("AchievementService", require(script.Services.AchievementService))
 register("QuestClaimService", require(script.Services.QuestClaimService)) -- après les trois services de quêtes
+register("ThanksService", require(script.Services.ThanksService)) -- après PremiumGachaService (Étoiles)
 register("GuideService", require(script.Services.GuideService)) -- après les services dont il lit l'état
 register("SettingsService", require(script.Services.SettingsService))
 register("DebugCheatsService", require(script.Services.DebugCheatsService))

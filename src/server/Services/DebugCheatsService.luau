@@ -36,6 +36,7 @@ local PremiumGachaService = require(script.Parent.PremiumGachaService)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local SecurityService = require(script.Parent.SecurityService)
 local SkinConfig = require(ReplicatedStorage.Shared.Config.SkinConfig)
+local ThanksService = require(script.Parent.ThanksService)
 local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 local ZoneService = require(script.Parent.ZoneService)
 
@@ -328,6 +329,8 @@ local ACTIONS: { [string]: (Player) -> () } = {
 	Missions = MissionService.debugFill,
 	-- Calendrier de connexion : la récompense suivante est prête
 	DailyReward = DailyRewardService.debugNextDay,
+	-- Cadeau de remerciement : le pop-up revient
+	Thanks = ThanksService.debugReset,
 	-- Un ami simulé de plus (0 à 4) : bonus de capture
 	Friends = FriendService.debugCycle,
 	-- Game Passes simulés : activer / couper

@@ -1768,6 +1768,14 @@ test("monstres exclusifs : le meilleur monstre capturé sert de référence, jam
 	end
 	assert(DailyRewardConfig.MONSTER_POWER > 1 and DailyRewardConfig.MONSTER_POWER < PaidMonsterConfig.POWER, "ordre")
 end)
+test("cadeau de remerciement : une seule fois, et jamais promis en échange d'un like", function()
+	local ThanksConfig = loadModule("src/shared/Config/ThanksConfig.luau")
+	local goal = ThanksConfig.CAPTURES
+	assert(not ThanksConfig.isReady(goal - 1, false), "trop tôt")
+	assert(ThanksConfig.isReady(goal, false) and ThanksConfig.isReady(goal + 500, false), "ancien joueur compris")
+	assert(not ThanksConfig.isReady(goal, true), "déjà reçu")
+	assert(ThanksConfig.STARS > 0 and ThanksConfig.STARS <= 50 and ThanksConfig.STARS % 1 == 0, "montant")
+end)
 test("succès : paliers croissants et atteignables, total d'Étoiles borné", function()
 	local total = 0
 	for _, def in AchievementConfig.ACHIEVEMENTS do

@@ -167,6 +167,7 @@ function DebugController.start()
 		{ "GuideNext", "Quête suivante (sans la prime)" },
 		{ "Missions", "Accomplir les missions (jour et semaine)" },
 		{ "DailyReward", "Récompense de connexion suivante" },
+		{ "Thanks", "Cadeau de remerciement (pop-up)" },
 		{ "Bestiary", "Bestiaire complet (champ de bataille)" },
 		{ "SpeciesCaptures", "+10 captures de chaque espèce" },
 		{ "MonsterXp", "+1 niveau à tous mes monstres" },

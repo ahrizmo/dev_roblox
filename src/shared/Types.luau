@@ -92,6 +92,7 @@ export type PlayerData = {
 	missions: { day: number, list: { { id: string, progress: number, claimed: boolean } }, bonusClaimed: boolean },
 	weeklyMissions: { day: number, list: { { id: string, progress: number, claimed: boolean } }, bonusClaimed: boolean },
 	dailyReward: { claimed: number, day: number }, -- calendrier de connexion : récompenses reçues, dernier jour UTC réclamé
+	thanksGift: boolean, -- cadeau de remerciement déjà reçu (ThanksService)
 	achievements: { [string]: number }, -- succès (AchievementConfig) -> paliers déjà réclamés
 	-- Étape 10 : réglages (SettingsConfig.Settings)
 	settings: {

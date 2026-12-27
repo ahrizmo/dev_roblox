@@ -1573,6 +1573,17 @@ reproduction → tests ; **attendre la validation à chaque étape**. Remplace l
   `EventService`, `EventConfig`, `EventLogic` et le remote `RequestEventClaim` supprimés. Champ `event` retiré du profil, sans migration : une ancienne
   sauvegarde le garde, ignoré, et les paliers non réclamés sont perdus.
 
+### Cadeau de remerciement et invitation à liker (27/12/2026, demande du porteur) — testé en Play (1 joueur, MCP, PC), **à valider par le porteur**
+- Roblox n'offre aucun moyen de savoir qui a mis un like. Choix du porteur : 25 Étoiles offertes à **tout le monde**, une seule fois, après 10 captures ; la petite carte
+  en bas de l'écran invite à liker **sans condition**. Ne jamais écrire « like pour recevoir » (des développeurs disent que Roblox l'interdit ; aucun texte officiel trouvé).
+- `ThanksConfig` (pur, testé), `ThanksService`, `RequestThanksGift` sans argument, champ `thanksGift` (sans migration). Client : `ThanksController`, `UI/ThanksPopup`.
+- Discret : après 6 s sans capture, fenêtre, ouverture d'œuf ni combat ; s'efface seul après 25 s. Fermé ou ignoré, il revient à la session suivante.
+- Accepter le cadeau ouvre la fenêtre **favoris** de Roblox (`AvatarEditorService:PromptSetFavorite`, demande du porteur). La réponse n'est pas lue : les Étoiles sont acquises dans tous les cas.
+  Rien d'équivalent pour le like. Vérifié en Play : fenêtre ouverte avec le nom du jeu (invisible sur `screen_capture`, lue dans `CoreGui`). Non testé : réponse Oui / Non, joueur qui a déjà le jeu en favori, téléphone.
+- Menu Test : « Cadeau de remerciement (pop-up) ».
+- Vérifié : refus avant 10 captures, clic réel (+25), 21 demandes de plus sans second versement, croix, masquage en capture (attribut posé à la main). Non testé : apparition après
+  une vraie 10e capture, combat, téléphone, sauvegarde réelle.
+
 ### Quêtes bloquées sur « Loading quests… » (corrigé le 27/12/2026, signalé par le porteur) — testé en Play (1 joueur, MCP, PC), **à valider par le porteur dans le jeu publié**
 - **Cause** : les messages d'un `RemoteEvent` arrivés avant le démarrage du client vont tous au **premier** script connecté. Neuf contrôleurs écoutaient
   `ProgressUpdated` : si le profil était chargé avant le client, `MenuController` recevait tout et les autres rien.
@@ -1930,6 +1941,7 @@ dev_roblox/
     │       ├── GuideService.luau       # Tutoriel guidé : objectifs, primes, repère
     │       ├── MissionService.luau     # Missions du jour et de la semaine
     │       ├── DailyRewardService.luau # Calendrier de connexion (7 jours)
+    │       ├── ThanksService.luau      # Cadeau de remerciement, une seule fois
     │       ├── AchievementService.luau # Succès permanents payés en Étoiles
     │       ├── QuestClaimService.luau  # Bouton « Claim all » de la fenêtre Quêtes
     │       ├── BaseService.luau        # Bases individuelles : attribution, propriétaire, mécanicien, niveaux
@@ -1955,6 +1967,7 @@ dev_roblox/
     │   │   ├── ShopController.luau     # Menu Boutique (Premium) + fenêtre Boutique cosmétique
     │   │   ├── GuideController.luau    # Tutoriel guidé : carte et repère
     │   │   ├── MissionsController.luau # Bouton et fenêtre Quêtes
+    │   │   ├── ThanksController.luau   # Cadeau de remerciement : affiché dans un moment calme
     │   │   ├── SettingsController.luau # Menu Options (volumes, effets, noms)
     │   │   ├── SprintController.luau   # Entrées (Shift / bouton tactile / L3), FOV
     │   │   ├── GrappleController.luau  # Visée (clic / toucher / R2), prédiction, tirs des autres
@@ -2026,6 +2039,7 @@ dev_roblox/
     │       ├── UpgradesPanel.luau      # Fenêtre Atelier (niveau actuel -> suivant)
     │       ├── GuidePanel.luau         # Carte de l'objectif en cours et repère flottant
     │       ├── MissionsPanel.luau      # Fenêtre Quêtes (connexion, jour, semaine, succès)
+    │       ├── ThanksPopup.luau        # Petite carte du cadeau de remerciement
     │       ├── BattleModesPanel.luau  # Fenêtre « Combat » : choix Campagne / Infini
     │       ├── MonsterCard.luau        # Fiche de stats qui suit le curseur
     │       ├── BattleHud.luau          # Bandeau Campagne / Infini, barre du boss, annonces, résultats, choix du monstre
@@ -2073,6 +2087,7 @@ dev_roblox/
         │   ├── GuideConfig.luau        # Tutoriel guidé et quêtes par monde : objectifs, chapitres, primes (testé)
         │   ├── MissionConfig.luau      # Missions du jour et de la semaine : liste, récompenses, coffres (pur, testé)
         │   ├── DailyRewardConfig.luau  # Calendrier de connexion : récompenses, monstre final (pur, testé)
+        │   ├── ThanksConfig.luau       # Cadeau de remerciement : captures, Étoiles (pur, testé)
         │   ├── AchievementConfig.luau  # Succès : paliers et Étoiles (pur, testé)
         │   ├── PremiumConfig.luau      # Produits Robux, styles cosmétiques, bannière Premium (module pur, testé)
         │   ├── PassConfig.luau         # Game Passes x2 pièces et x2 EXP (pur, testé)

@@ -126,6 +126,7 @@ local function defaultData(): PlayerData
 		missions = { day = 0, list = {}, bonusClaimed = false },
 		weeklyMissions = { day = 0, list = {}, bonusClaimed = false },
 		dailyReward = { claimed = 0, day = 0 },
+		thanksGift = false,
 		achievements = {},
 		settings = table.clone(SettingsConfig.DEFAULTS) :: any,
 	}
