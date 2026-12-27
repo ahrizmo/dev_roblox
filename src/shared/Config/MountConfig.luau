@@ -1,7 +1,7 @@
 --!strict
 -- Montures (ReplicatedStorage.Shared.Config.MountConfig) : créatures à chevaucher pour se déplacer plus vite.
 -- Module PUR (aucune API Roblox, couleur en {r, g, b}), testé par la CI.
--- Obtenues par l'Invocation (GachaConfig, « Œuf de monture ») ou contre des fragments. Vitesse seulement : aucun effet sur
+-- Obtenues par l'Invocation (GachaConfig, « Œuf de monture »). Vitesse seulement : aucun effet sur
 -- les captures ni le combat. Pas d'endurance consommée ; mise de côté pendant une capture et sur les parcours.
 -- Modèle 3D : ReplicatedStorage.MountModels.<id> (Model avec PrimaryPart, face vers -Z, dos à ~2,1 studs du sol :
 -- le joueur reste debout, à cheval dessus ; taille adaptée à ses jambes) s'il existe, sinon une monture en blocs de couleur.
@@ -20,50 +20,50 @@ export type MountDef = {
 local MOUNTS: { [string]: MountDef } = {
 	Mossback = {
 		id = "Mossback",
-		displayName = "Moussabot",
+		displayName = "Mossback",
 		rarity = "Uncommon",
 		speed = 28,
-		icon = "🐗",
+		icon = ":boar:",
 		color = { 110, 160, 80 },
 	},
 	Rillrunner = {
 		id = "Rillrunner",
-		displayName = "Filderive",
+		displayName = "Rillrunner",
 		rarity = "Rare",
 		speed = 29,
-		icon = "🦌",
+		icon = ":stag:",
 		color = { 80, 160, 230 },
 	},
 	Duskhorn = {
 		id = "Duskhorn",
-		displayName = "Cornebrume",
+		displayName = "Duskhorn",
 		rarity = "Epic",
 		speed = 30,
-		icon = "🐏",
+		icon = ":ram:",
 		color = { 150, 100, 220 },
 	},
 	Goldmane = {
 		id = "Goldmane",
-		displayName = "Crinodor",
+		displayName = "Goldmane",
 		rarity = "Legendary",
 		speed = 32,
-		icon = "🦁",
+		icon = ":lion:",
 		color = { 245, 180, 60 },
 	},
 	Embermare = {
 		id = "Embermare",
-		displayName = "Braisabot",
+		displayName = "Embermare",
 		rarity = "Mythic",
 		speed = 34,
-		icon = "🐎",
+		icon = ":horse:",
 		color = { 235, 80, 90 },
 	},
 	Starstrider = {
 		id = "Starstrider",
-		displayName = "Astrocorne",
+		displayName = "Starstrider",
 		rarity = "Divine",
 		speed = 36,
-		icon = "🦄",
+		icon = ":unicorn:",
 		color = { 255, 240, 180 },
 	},
 }

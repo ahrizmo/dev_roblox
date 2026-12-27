@@ -62,7 +62,7 @@ local function onState(newState: unknown)
 	end
 	if data.upgraded == true then
 		SoundPlayer.play("BaseUpgrade")
-		Window.toast(`🔧 Base améliorée : niveau {state.level} !`, Color3.fromRGB(120, 230, 140), 4)
+		Window.toast(`:wrench: Base upgraded: level {state.level}!`, Color3.fromRGB(120, 230, 140), 4)
 	end
 	if data.open == true then
 		view = "dialog" -- le joueur vient de parler au mécanicien
@@ -81,7 +81,7 @@ function BaseController.start()
 	MenuController.addEntry({
 		id = WINDOW_ID,
 		label = "Base",
-		title = "Mécanicien de la base",
+		title = "Base Mechanic",
 		order = 55,
 		hidden = true,
 		options = function()
@@ -123,8 +123,8 @@ function BaseController.start()
 	local returnRequest = Remotes.getEvent("RequestReturnToBase")
 	MenuController.addEntry({
 		id = "returnToBase",
-		label = "🏠 Base",
-		title = "Retour à la base",
+		label = ":home: Base",
+		title = "Return to base",
 		order = 98,
 		standalone = true,
 		render = function() end,

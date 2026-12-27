@@ -7,7 +7,7 @@ local RunService = game:GetService("RunService")
 
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local GuidePanel = require(script.Parent.Parent.UI.GuidePanel)
-local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local ProgressFeed = require(script.Parent.Parent.ProgressFeed)
 
 local GuideController = {}
 
@@ -17,14 +17,19 @@ end
 
 function GuideController.start()
 	local player = Players.LocalPlayer
-	Remotes.getEvent("ProgressUpdated").OnClientEvent:Connect(function(section: unknown, payload: unknown)
+	ProgressFeed.connect(function(section: unknown, payload: unknown)
 		if section ~= "Guide" or typeof(payload) ~= "table" then
 			return
 		end
 		local state = payload :: any
 		if typeof(state.done) == "number" and typeof(state.progress) == "number" then
 			local place = if typeof(state.place) == "Vector3" then state.place else nil
-			GuidePanel.show(state.done, state.progress, place)
+			GuidePanel.show(
+				state.done,
+				state.progress,
+				place,
+				if typeof(state.side) == "string" then state.side else nil
+			)
 		end
 	end)
 	local function sync()

@@ -29,8 +29,8 @@ Le joueur simulé ne se promène pas et n'hésite jamais : un vrai joueur sera p
 Règles à garder :
 - un monde paie environ deux fois plus que le précédent ; son grappin coûte le prix de son ouverture (Forêt : 500) ;
 - parcours, secret et collection = montant de la Forêt (150 / 500 / 1 500) × multiplicateur du monde ;
-- missions et paliers d'événement × multiplicateur du monde le plus avancé débloqué (`ZoneConfig.getRewardScale`) ;
-- les captures restent la première source de pièces ; les œufs ne sont jamais un raccourci (fragments) vers un grappin.
+- missions : Étoiles seulement depuis le 27/12/2026, donc aucune pièce ;
+- les captures restent la première source de pièces ; les œufs ne sont jamais un raccourci vers un grappin.
 
 Îles de la Forêt : Bois sombre à la vague 5, Arbre-mère à la vague 10 (record de Campagne ; depuis le 22/12/2026, avant :
 captures totales). Zones 3 à 6 : vagues proposées (objectif de la zone précédente), codées le 23/12/2026,

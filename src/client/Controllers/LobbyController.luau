@@ -16,6 +16,8 @@ local Constants = require(ReplicatedStorage.Shared.Constants)
 local EconomyConfig = require(ReplicatedStorage.Shared.Config.EconomyConfig)
 local LobbyConfig = require(ReplicatedStorage.Shared.Config.LobbyConfig)
 local MenuController = require(script.Parent.MenuController)
+local MissionsController = require(script.Parent.MissionsController)
+local ProgressFeed = require(script.Parent.Parent.ProgressFeed)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Theme = require(script.Parent.Parent.UI.Theme)
 local Window = require(script.Parent.Parent.UI.Window)
@@ -46,18 +48,15 @@ local function updatePortal(surface: Instance)
 	local label = sign and sign:FindFirstChildOfClass("TextLabel")
 	if label then
 		label.Text = if open or unlock == nil
-			then `🌀 {zone.displayName}`
-			else `🔒 {zone.displayName}\n{unlock.cost} {EconomyConfig.CURRENCY_ICON} · vague {unlock.requiredWave} en Campagne`
+			then `:portal: {zone.displayName}`
+			else `:lock: {zone.displayName}\n{unlock.cost} {EconomyConfig.CURRENCY_ICON} · Campaign wave {unlock.requiredWave}`
 	end
 	-- Prompt sur la surface (camp) ou sur un Attachment de la surface (arches de la nouvelle map)
 	local prompt = surface:FindFirstChildWhichIsA("ProximityPrompt", true)
 	if prompt then
 		-- Monde relié par un parcours : portail fermé tant qu'il n'a pas été terminé (revérifié par LobbyService)
 		local needsParkour = zone.world ~= nil and zone.world.parkour ~= nil and parkoursDone[zone.id] == nil
-		prompt.ActionText = if not open
-			then "Débloquer"
-			elseif needsParkour then "🔒 Termine le parcours"
-			else "Voyager"
+		prompt.ActionText = if not open then "Unlock" elseif needsParkour then "Finish the parkour" else "Travel"
 	end
 end
 
@@ -79,8 +78,8 @@ local function updateUnlockButton(model: Instance)
 		elseif waveReady then Color3.fromRGB(255, 196, 36)
 		else Color3.fromRGB(230, 50, 50)
 	label.Text = if open
-		then `✅ {zone.displayName}\nMonde ouvert : bonne route !`
-		else `🔒 {zone.displayName}\n{Theme.number(zone.unlock.cost)} {EconomyConfig.CURRENCY_ICON} · vague {math.min(
+		then `:check: {zone.displayName}\nWorld open: safe travels!`
+		else `:lock: {zone.displayName}\n{Theme.number(zone.unlock.cost)} {EconomyConfig.CURRENCY_ICON} · wave {math.min(
 			bestWave,
 			zone.unlock.requiredWave
 		)}/{zone.unlock.requiredWave}`
@@ -106,7 +105,7 @@ local function onSafeChanged()
 	local now = os.clock()
 	if now - lastSafeToast > 30 then -- pas de notification à chaque aller-retour
 		lastSafeToast = now
-		Window.toast("🏕 Camp des chasseurs : zone sûre, grappin rangé", Color3.fromRGB(255, 210, 140), 3)
+		Window.toast(":tent: Hunters' camp: safe zone, grapple put away", Color3.fromRGB(255, 210, 140), 3)
 	end
 end
 
@@ -117,7 +116,20 @@ function LobbyController.start()
 	CollectionService:GetInstanceAddedSignal(Constants.TAGS.ZONE_UNLOCK_BUTTON):Connect(updateUnlockButton)
 	player:GetAttributeChangedSignal(Constants.ATTRIBUTES.BEST_WAVE):Connect(updateAllPortals)
 	updateAllPortals()
-	Remotes.getEvent("ProgressUpdated").OnClientEvent:Connect(function(section: unknown, state: unknown)
+	-- Bouton du HUD : retour au spawn du hub, de partout (le serveur vérifie tout)
+	local hubRequest = Remotes.getEvent("RequestReturnToHub")
+	MenuController.addEntry({
+		id = "returnToHub",
+		label = ":portal: Hub",
+		title = "Return to hub",
+		order = 97, -- à gauche de « Base »
+		standalone = true,
+		render = function() end,
+		action = function()
+			hubRequest:FireServer()
+		end,
+	})
+	ProgressFeed.connect(function(section: unknown, state: unknown)
 		if section == "Zones" and typeof(state) == "table" then
 			local unlocked = (state :: any).unlocked
 			unlockedZones = if typeof(unlocked) == "table" then unlocked else {}
@@ -133,6 +145,9 @@ function LobbyController.start()
 			-- Comptoir de boutique : fenêtre de la boutique (ShopId, Wing copiés sur l'invite par LobbyService)
 			local info = LobbyConfig.getShopCounter(prompt:GetAttribute("ShopId"), prompt:GetAttribute("Wing"))
 			menuId = if info then info.menu else nil
+			if who == player and prompt:GetAttribute("Wing") == "Login" then
+				MissionsController.showLogin() -- podium du 7e jour : la fenêtre Quêtes s'ouvre sur le calendrier
+			end
 		end
 		if who == player and menuId then
 			MenuController.open(menuId)

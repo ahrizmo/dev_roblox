@@ -9,23 +9,16 @@ export type Offer = {
 	zone: string, -- identifiant de ZoneConfig (zone pas encore créée = pas encore en vente)
 	zoneName: string, -- nom affiché, y compris tant que la zone n'existe pas
 	price: number, -- pièces
-	fragments: number, -- ou ce prix en fragments
 }
 
 -- Dans l'ordre des zones (docs/progression-plan.md). Prix = ouverture de la zone (500 pour la Forêt, gratuite).
 local OFFERS: { Offer } = {
-	{ id = "Vine", zone = "EnchantedForest", zoneName = "Forêt enchantée", price = 500, fragments = 50 },
-	{ id = "Amber", zone = "DesertMystery", zoneName = "Désert mystérieux", price = 1500, fragments = 120 },
-	{ id = "Frost", zone = "FrozenMountains", zoneName = "Montagnes glacées", price = 30000, fragments = 600 },
-	{ id = "Ember", zone = "Volcano", zoneName = "Volcan", price = 60000, fragments = 1050 },
-	{ id = "Astral", zone = "SkyIslands", zoneName = "Îles célestes", price = 120000, fragments = 1920 },
-	{
-		id = "Destiny",
-		zone = "MysteryDimension",
-		zoneName = "Dimension mystérieuse",
-		price = 270000,
-		fragments = 4320,
-	},
+	{ id = "Vine", zone = "EnchantedForest", zoneName = "Enchanted Forest", price = 500 },
+	{ id = "Amber", zone = "DesertMystery", zoneName = "Mysterious Desert", price = 1500 },
+	{ id = "Frost", zone = "FrozenMountains", zoneName = "Frozen Mountains", price = 30000 },
+	{ id = "Ember", zone = "Volcano", zoneName = "Volcano", price = 60000 },
+	{ id = "Astral", zone = "SkyIslands", zoneName = "Sky Islands", price = 120000 },
+	{ id = "Destiny", zone = "MysteryDimension", zoneName = "Mystery Dimension", price = 270000 },
 }
 
 local GrappleStoreConfig = {

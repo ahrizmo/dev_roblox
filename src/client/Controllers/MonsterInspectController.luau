@@ -16,11 +16,13 @@ local BattleConfig = require(ReplicatedStorage.Shared.Config.BattleConfig)
 local BattleLogic = require(ReplicatedStorage.Shared.Modules.BattleLogic)
 local BossConfig = require(ReplicatedStorage.Shared.Config.BossConfig)
 local Constants = require(ReplicatedStorage.Shared.Constants)
+local ExclusiveMonsterConfig = require(ReplicatedStorage.Shared.Config.ExclusiveMonsterConfig)
 local MonsterCard = require(script.Parent.Parent.UI.MonsterCard)
 local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
 local MutationLogic = require(ReplicatedStorage.Shared.Modules.MutationLogic)
 local RarityConfig = require(ReplicatedStorage.Shared.Config.RarityConfig)
 local RayBox = require(ReplicatedStorage.Shared.Modules.RayBox)
+local ShortNumber = require(ReplicatedStorage.Shared.Modules.ShortNumber)
 
 local ATTRIBUTES = Constants.ENEMY_ATTRIBUTES
 local MAX_DISTANCE = 300
@@ -45,6 +47,9 @@ local function numberOf(model: Model, name: string): number
 end
 
 local function decimal(value: number): string
+	if value >= 1000 then
+		return ShortNumber.format(value)
+	end
 	return (string.gsub(string.format("%.1f", value), "%.0$", ""))
 end
 
@@ -60,17 +65,18 @@ local function enemyContent(model: Model): MonsterCard.Content?
 	end
 	local ability = if family then family.ability else kind.ability
 	local damage = numberOf(model, ATTRIBUTES.DAMAGE)
+	local champion = model:GetAttribute(ATTRIBUTES.CHAMPION) == true
 	return {
 		title = if family then family.displayName else kind.displayName,
-		subtitle = if family then "👑 Boss ennemi" else "Ennemi",
+		subtitle = if family then ":crown: Enemy boss" elseif champion then ":star: Champion" else "Enemy",
 		color = if family then BOSS_COLOR else ENEMY_COLOR,
 		hp = { current = numberOf(model, ATTRIBUTES.HP), max = numberOf(model, ATTRIBUTES.MAX_HP) },
 		rows = {
-			{ label = "👟 Vitesse", value = decimal(numberOf(model, ATTRIBUTES.SPEED)) },
-			{ label = "🛡 Résistance", value = `{math.floor(numberOf(model, ATTRIBUTES.ARMOR) * 100 + 0.5)} %` },
-			{ label = "🏰 Dégâts à la base", value = if family then "Destruction" else tostring(damage) },
+			{ label = ":boot: Speed", value = decimal(numberOf(model, ATTRIBUTES.SPEED)) },
+			{ label = ":shield: Armor", value = `{math.floor(numberOf(model, ATTRIBUTES.ARMOR) * 100 + 0.5)}%` },
+			{ label = ":castle: Base damage", value = if family then "Destruction" else tostring(damage) },
 		},
-		note = if ability then `✨ {ability.text}` else "",
+		note = if ability then `:sparkle: {ability.text}` else "",
 	}
 end
 
@@ -86,25 +92,35 @@ local function defenderContent(model: Model): MonsterCard.Content?
 	local info = MutationLogic.get(mutation)
 	local stats = BattleLogic.defenderStats(def.rarity, level, if info then info.id else "", rank)
 	local rarity = RarityConfig.get(def.rarity)
+	local power = ExclusiveMonsterConfig.POWER[def.id]
+	if power then
+		stats = {
+			damage = numberOf(model, Constants.DEFENDER_STATS.DAMAGE),
+			range = numberOf(model, Constants.DEFENDER_STATS.RANGE),
+			cooldown = math.max(0.01, numberOf(model, Constants.DEFENDER_STATS.COOLDOWN)),
+		}
+	end
 	local area = AttackConfig.areaOf(def.id)
 	return {
 		title = def.displayName .. (if info then ` {info.displayName}` else ""),
-		subtitle = `{rarity.displayName} · niveau {level} · puissance ×{BattleLogic.zoneMultiplier(rank)}`,
+		subtitle = if power
+			then `{rarity.displayName} · {power * 100}% of its owner's best monster`
+			else `{rarity.displayName} · level {level} · power ×{BattleLogic.zoneMultiplier(rank)}`,
 		color = rarity.color,
 		hp = nil,
 		rows = {
-			{ label = "⚔ Dégâts", value = decimal(stats.damage) },
-			{ label = "⏱ Recharge", value = `{string.format("%.2f", stats.cooldown)} s` },
-			{ label = "💥 Dégâts / s", value = decimal(stats.damage / stats.cooldown) },
-			{ label = "🎯 Portée", value = decimal(stats.range) },
+			{ label = ":swords: Damage", value = decimal(stats.damage) },
+			{ label = ":clock: Cooldown", value = `{string.format("%.2f", stats.cooldown)}s` },
+			{ label = ":blast: Damage / s", value = decimal(stats.damage / stats.cooldown) },
+			{ label = ":target: Range", value = decimal(stats.range) },
 			{
-				label = "🌀 Dégâts de zone",
+				label = ":portal: Area damage",
 				value = if area > 0
-					then `{math.floor(AttackConfig.AREA_SHARE * 100 + 0.5)} % à {area} studs`
-					else "Non",
+					then `{math.floor(AttackConfig.AREA_SHARE * 100 + 0.5)}% within {area} studs`
+					else "No",
 			},
 		},
-		note = if info then `{info.icon} Mutation : {info.effectText}` else "",
+		note = if info then `{info.icon} Mutation: {info.effectText}` else "",
 	}
 end
 

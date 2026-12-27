@@ -29,11 +29,14 @@ register("SecurityService", require(script.Services.SecurityService))
 register("InventoryService", require(script.Services.InventoryService))
 register("ZoneService", require(script.Services.ZoneService))
 register("ParkourService", require(script.Services.ParkourService))
+register("LeaderboardService", require(script.Services.LeaderboardService))
 register("LobbyService", require(script.Services.LobbyService))
 register("SprintService", require(script.Services.SprintService))
 register("DebugTuningService", require(script.Services.DebugTuningService))
 register("CaptureService", require(script.Services.CaptureService))
 register("GrappleService", require(script.Services.GrappleService))
+register("FriendService", require(script.Services.FriendService))
+register("PassService", require(script.Services.PassService))
 register("RewardService", require(script.Services.RewardService))
 register("BestiaryService", require(script.Services.BestiaryService))
 register("MutationService", require(script.Services.MutationService))
@@ -46,12 +49,17 @@ register("GrappleStoreService", require(script.Services.GrappleStoreService))
 register("GachaService", require(script.Services.GachaService))
 register("PurchaseService", require(script.Services.PurchaseService))
 register("PremiumGachaService", require(script.Services.PremiumGachaService))
+register("SkinService", require(script.Services.SkinService)) -- après PremiumGachaService (solde d'Étoiles)
+register("PaidMonsterService", require(script.Services.PaidMonsterService)) -- après BattleService et PremiumGachaService
 register("MissionService", require(script.Services.MissionService))
-register("EventService", require(script.Services.EventService))
+register("DailyRewardService", require(script.Services.DailyRewardService)) -- après BattleService et PremiumGachaService
+register("AchievementService", require(script.Services.AchievementService))
+register("QuestClaimService", require(script.Services.QuestClaimService)) -- après les trois services de quêtes
 register("GuideService", require(script.Services.GuideService)) -- après les services dont il lit l'état
 register("SettingsService", require(script.Services.SettingsService))
 register("DebugCheatsService", require(script.Services.DebugCheatsService))
 register("MonsterService", require(script.Services.MonsterService))
+register("PetSenseService", require(script.Services.PetSenseService)) -- lit MonsterService, SecretService, BattleService
 register("TestTargetService", require(script.Services.TestTargetService))
 
 for _, name in order do
@@ -60,5 +68,7 @@ end
 for _, name in order do
 	task.spawn(services[name].start)
 end
+-- Toutes les publications de modèles 3D sont lancées : les écrans de chargement attendent leur fin
+require(script.World.ModelPublisher).seal()
 
 print(`[Server] {#order} service(s) démarré(s)`)

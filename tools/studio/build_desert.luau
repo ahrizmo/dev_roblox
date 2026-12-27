@@ -19,10 +19,10 @@ local BRIDGE_CUT = 240 -- multiple de 40 : le motif des lanternes du pont se rac
 
 type Isle = { id: string, label: string, tier: string, x: number, z: number, r: number, y: number, group: string }
 local ISLES: { Isle } = {
-	{ id = "Oasis", label = "Oasis du grappin", tier = "Beginner", x = 0, z = 165, r = 130, y = 12.2, group = "Main" },
+	{ id = "Oasis", label = "Grapple Oasis", tier = "Beginner", x = 0, z = 165, r = 130, y = 12.2, group = "Main" },
 	{
 		id = "Windmills",
-		label = "Champ des éoliennes",
+		label = "Windmill Field",
 		tier = "Intermediate",
 		x = -185,
 		z = 340,
@@ -32,7 +32,7 @@ local ISLES: { Isle } = {
 	},
 	{
 		id = "Canyon",
-		label = "Canyon des machines",
+		label = "Machine Canyon",
 		tier = "Advanced",
 		x = 340,
 		z = 185,
@@ -42,7 +42,7 @@ local ISLES: { Isle } = {
 	},
 	{
 		id = "Temple",
-		label = "Temple des Obélisques",
+		label = "Temple of Obelisks",
 		tier = "Landmark",
 		x = 90,
 		z = 495,

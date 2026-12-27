@@ -19,32 +19,37 @@ export type EventName =
 	| "DebugTune" -- client -> serveur, STUDIO UNIQUEMENT : (rarity: string, field: string, value: number)
 	| "CurrencyEvent" -- serveur -> joueur : ("Gained" | "Spent", amount: number, reason: string, total: number)
 	| "ProgressUpdated" -- serveur -> joueur : (section: "Inventory" | "Bestiary" | "Mutations" | "Zones"…, state) état complet
-	| "ProgressEvent" -- serveur -> joueur : (kind: string, ...) notifications (Discovered, Upgraded, ZoneUnlocked, Notice : texte, bruitage facultatif…)
+	| "ProgressEvent" -- serveur -> joueur : (kind: string, ...) notifications (Discovered, Upgraded, ZoneUnlocked, SecretSpawned, Notice : texte, bruitage facultatif…)
 	| "RequestEquipGrapple" -- client -> serveur : (grappleId: string)
 	| "RequestUpgradeGrapple" -- client -> serveur : (grappleId: string)
 	| "RequestGrappleBuy" -- client -> serveur : (grappleId: string) achat en pièces, sans hasard
-	| "RequestGachaPull" -- client -> serveur : (bannerId: string, count: 1 | 10, free: boolean)
-	| "RequestFragmentExchange" -- client -> serveur : (grappleId: string) grappin contre des fragments
-	| "RequestSummonExchange" -- client -> serveur : (id: string) familier ou monture contre des fragments
+	| "RequestGachaPull" -- client -> serveur : (bannerId: string, count: 1 | 10, payment: "Egg" | "Stars")
 	| "RequestEquipPet" -- client -> serveur : (petId: string) "" = ranger le familier
+	| "PetSense" -- serveur -> joueur : (signal: PetSignal?) cible signalée par le familier actif, nil = plus rien
 	| "RequestEquipMount" -- client -> serveur : (mountId: string) "" = aucune monture
 	| "RequestRide" -- client -> serveur : (wants: boolean) monter / descendre
-	| "GachaResult" -- serveur -> joueur : (results: { { id: string, isNew: boolean, fragments: number } })
-	| "RequestPremiumPull" -- client -> serveur : (bannerId: string, count: 1 | 10) payé en Étoiles
+	| "GachaResult" -- serveur -> joueur : (results: { { id: string, isNew: boolean, bond: number } })
+	| "RequestPremiumPull" -- client -> serveur : (bannerId: string, prix affiché: number) coffre payé en Étoiles
 	| "RequestStyleBuy" -- client -> serveur : (styleId: string, price: number affiché) achat direct, sans hasard
 	| "RequestEquipStyle" -- client -> serveur : (styleId: string) "" = aucun style
-	| "PremiumResult" -- serveur -> joueur : (results: { { id: string, isNew: boolean, refund: number } })
+	| "RequestSkinBuy" -- client -> serveur : (skinId: string, price: number affiché) achat direct, sans hasard
+	| "RequestMonsterBuy" -- client -> serveur : (monsterId: string, price: number affiché) monstre payant, sans hasard
+	| "RequestEquipSkin" -- client -> serveur : (skinId: string) "" = modèle du grappin
+	| "PremiumResult" -- serveur -> joueur : (results: { { id: string } }) toujours nouveaux
 	| "RequestSaveSetting" -- client -> serveur : (key: string, value: number | string | boolean)
 	| "DebugGrant" -- client -> serveur, STUDIO UNIQUEMENT : (action: string, argument: string?) outils de test
 	| "RequestBattleAction" -- client -> serveur : ("Place", slot, monsterId) | ("Remove", slot) | ("Start") | ("Next")
-	-- | ("Restart") | ("Leave") | ("Join", "Campaign" | "Infinite")
+	-- | ("Restart") | ("Leave") | ("BestTeam") | ("Join", "Campaign" | "Infinite")
 	| "BattleUpdated" -- serveur -> joueur : (state: BattleState) état complet de sa voie
 	| "BattleEvent" -- serveur -> joueur(s) : (kind: string, ...) annonces (BossIncoming, BossSpawned, WaveCleared,
-	-- BossDefeated, Defeat, RunOver) ; "BaseDestroyed" / "BaseRebuilt" (laneIndex) à tous les clients
-	| "RequestMissionClaim" -- client -> serveur : (index: number) 1..3 = mission du jour, 0 = bonus des trois
-	| "RequestEventClaim" -- client -> serveur : () prochain palier de l'événement en cours
+	-- BossDefeated, Defeat, RunOver, CampaignComplete) ; "BaseDestroyed" / "BaseRebuilt" (laneIndex) à tous les clients
+	| "RequestMissionClaim" -- client -> serveur : (period: "Daily" | "Weekly", index: number) 1..5 = mission, 0 = coffre
+	| "RequestDailyReward" -- client -> serveur : (aucun argument) récompense de connexion du jour
+	| "RequestAchievementClaim" -- client -> serveur : (achievementId: string) prochain palier d'un succès
+	| "RequestClaimAllQuests" -- client -> serveur : (aucun argument) toutes les récompenses de la fenêtre Quêtes
 	| "RequestBaseUpgrade" -- client -> serveur : () niveau suivant de SA base (le serveur sait laquelle)
 	| "RequestReturnToBase" -- client -> serveur : () téléportation devant SA base (le serveur sait laquelle)
+	| "RequestReturnToHub" -- client -> serveur : () téléportation au spawn du hub
 	| "RequestBaseRelease" -- client -> serveur : () libère SA base (le serveur sait laquelle)
 	| "BaseUpdated" -- serveur -> joueur : (state: BaseState) sa base ; open = ouvrir la fenêtre du mécanicien
 	| "RequestSetMutation" -- client -> serveur : (monsterId: string, mutationId: string) mutation active, "" = aucune
@@ -52,7 +57,7 @@ export type EventName =
 -- UnreliableRemoteEvents (messages fréquents, perte acceptable : seul le dernier compte)
 export type UnreliableEventName =
 	"CaptureSnapshot" -- serveur -> joueur : (snapshot: CaptureSnapshot)
-	| "BattleShot" -- serveur -> clients : (from: Vector3, to: Vector3, rarity: string, model: Model?, target: Model?, delay: number)
+	| "BattleShot" -- serveur -> clients : (from: Vector3, to: Vector3, rarity: string, model: Model?, target: Model?, delay: number, combo: number?, beat: number?)
 -- coup d'un monstre posé ; delay = secondes avant l'impact, moment où le serveur inflige les dégâts
 
 -- Types d'événements envoyés par "GrappleEvent"
@@ -104,6 +109,9 @@ export type CaptureGains = {
 	xp: number,
 	streak: number,
 	perfectStreak: number,
+	friendBonus: number, -- bonus des amis présents (0,1 = +10 %), 0 = aucun
+	coinBoost: number, -- Game Pass x2 pièces : 2, sinon 1
+	xpBoost: number, -- Game Pass x2 EXP : 2, sinon 1
 	newSpecies: boolean, -- première capture de l'espèce
 	newMutation: boolean, -- première fois avec cette mutation
 	firstCoins: number, -- part de `coins` due à la première capture
@@ -112,6 +120,10 @@ export type CaptureGains = {
 	xpBefore: number, -- son EXP dans ce niveau avant ce gain
 	teamXp: number, -- EXP reçue par chaque monstre posé (0 = aucun)
 	levelUps: { { name: string, level: number } }, -- monstres posés qui montent de niveau
+	eggGauge: number, -- jauge d'œuf après ce gain
+	eggsWon: number, -- œufs gratuits gagnés avec cette capture
+	starsWon: number, -- Étoiles gagnées avec cette capture (StarFarm)
+	nextStarIn: number, -- s avant qu'une capture en rapporte de nouveau
 }
 
 -- Boss en cours sur la voie d'un joueur
@@ -129,8 +141,7 @@ export type InfiniteRunState = {
 	kills: number,
 	bosses: number,
 	coins: number, -- pièces gagnées pendant la partie
-	fragments: number,
-	level: number, -- niveau de difficulté (0..LEVEL_MAX)
+	level: number, -- niveau de difficulté (1 = vague 1 de la Campagne)
 	nextBossIn: number, -- secondes avant le prochain boss
 	idle: boolean, -- gains réduits (inactif trop longtemps)
 }
@@ -143,7 +154,7 @@ export type BaseState = {
 	lane: number, -- 0 = aucune base (toutes prises, ou ancienne map)
 	level: number,
 	maxLevel: number,
-	nextCost: number?, -- nil au niveau maximal
+	nextCost: number?, -- nil au niveau maximal, ou si la Campagne offre le niveau suivant
 	open: boolean?, -- ouvrir la fenêtre du mécanicien
 	upgraded: boolean?, -- amélioration réussie (annonce)
 	monsters: { MonsterLevelState }?, -- espèces capturées et leur niveau (fenêtre du mécanicien)
@@ -154,6 +165,7 @@ export type MonsterLevelState = {
 	id: string,
 	level: number,
 	xp: number, -- EXP gagnée dans ce niveau
+	mutation: string, -- mutation active ("" = aucune), comptée dans les dégâts affichés
 	rank: number, -- rang de zone (ZonePower)
 	placed: boolean, -- posé sur la base : reçoit une part de chaque capture
 }
@@ -170,7 +182,7 @@ export type BattleState = {
 	retrying: boolean, -- campagne : la pause en cours suit une défaite (relance automatique)
 	baseHp: number,
 	maxHp: number,
-	boss: BattleBossState?,
+	bosses: { BattleBossState }, -- boss en vie (deux au plus : duo du Chaos)
 	run: InfiniteRunState?,
 	slots: { string }, -- espèce posée par emplacement ("" = libre)
 	unlockedSlots: number, -- socles utilisables (niveau de la base ; 0 = aucune base)
@@ -180,7 +192,17 @@ export type BattleState = {
 	mutations: { [string]: string }, -- mutation active de chaque espèce (absent = aucune)
 	bestWave: number,
 	campaignBosses: number,
-	infiniteBest: { time: number, kills: number, bosses: number },
+	infiniteBest: { time: number, kills: number, bosses: number, level: number, starMilestones: number },
+	startLevel: number?, -- infini, avant de commencer : niveau de départ de l'équipe posée
+}
+
+-- Cible du familier : la map est chargée par morceaux, le client ne connaît pas toujours le monstre
+export type PetSignal = {
+	id: number, -- change à chaque nouvelle cible
+	position: Vector3,
+	icon: string,
+	rarity: string, -- "" pour un lieu secret
+	mutation: string, -- "" = aucune
 }
 
 export type CaptureSnapshot = {
@@ -203,15 +225,17 @@ local EVENT_NAMES: { EventName } = {
 	"RequestUpgradeGrapple",
 	"RequestGrappleBuy",
 	"RequestGachaPull",
-	"RequestFragmentExchange",
-	"RequestSummonExchange",
 	"RequestEquipPet",
+	"PetSense",
 	"RequestEquipMount",
 	"RequestRide",
 	"GachaResult",
 	"RequestPremiumPull",
 	"RequestStyleBuy",
 	"RequestEquipStyle",
+	"RequestSkinBuy",
+	"RequestMonsterBuy",
+	"RequestEquipSkin",
 	"PremiumResult",
 	"RequestSaveSetting",
 	"DebugGrant",
@@ -219,10 +243,13 @@ local EVENT_NAMES: { EventName } = {
 	"BattleUpdated",
 	"BattleEvent",
 	"RequestMissionClaim",
-	"RequestEventClaim",
+	"RequestDailyReward",
+	"RequestAchievementClaim",
+	"RequestClaimAllQuests",
 	"RequestBaseUpgrade",
 	"RequestBaseRelease",
 	"RequestReturnToBase",
+	"RequestReturnToHub",
 	"BaseUpdated",
 	"RequestSetMutation",
 }

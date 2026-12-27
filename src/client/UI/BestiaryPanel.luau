@@ -1,6 +1,6 @@
 --!strict
 -- BestiaryPanel : contenu de la fenêtre « Bestiaire » (monstres découverts par zone, captures, chances d'apparition).
--- Classé par zone (un onglet chacune, ou toutes à la suite), filtres par rareté, niveau de chaque monstre capturé.
+-- Classé par zone (un onglet chacune, ou toutes à la suite) ou par puissance (bouton de tri), filtres par rareté, niveau de chaque monstre capturé.
 -- Grille de vignettes 3D à gauche, fiche du monstre choisi à droite (sur son socle).
 -- Mutations : cases des mutations capturées (cliquer = activer / désactiver), chances et bonus exacts en bas.
 -- Les chances affichées sont calculées par la MÊME fonction que le serveur (SpawnLogic.odds par île, MutationLogic.odds).
@@ -17,6 +17,7 @@ local MonsterLevelLogic = require(ReplicatedStorage.Shared.Modules.MonsterLevelL
 local MutationConfig = require(ReplicatedStorage.Shared.Config.MutationConfig)
 local MutationFx = require(script.Parent.Parent.Effects.MutationFx)
 local MutationLogic = require(ReplicatedStorage.Shared.Modules.MutationLogic)
+local PremiumConfig = require(ReplicatedStorage.Shared.Config.PremiumConfig)
 local RarityConfig = require(ReplicatedStorage.Shared.Config.RarityConfig)
 local SpawnConfig = require(ReplicatedStorage.Shared.Config.SpawnConfig)
 local SpawnLogic = require(ReplicatedStorage.Shared.Modules.SpawnLogic)
@@ -50,12 +51,20 @@ local CHIP_SIZE = Vector2.new(58, 32)
 local filter = "" -- "" = toutes les raretés
 local zoneFilter: string? = nil -- "" = toutes les zones ; nil = pas encore choisi (première zone)
 local selectedId: string? = nil
+local sortByPower = false -- faux = par zone puis rareté
 
 local BestiaryPanel = {}
 
 local function levelOf(bestiary: BestiaryState, monsterId: string): number
 	local levels = bestiary.levels
 	return MonsterLevelLogic.clampLevel(if levels then levels[monsterId] else 1)
+end
+
+-- Dégâts par seconde au champ de bataille : niveau, mutation active et rang de zone compris
+local function powerOf(def: MonsterConfig.MonsterDef, bestiary: BestiaryState, mutations: MutationState): number
+	local active = MutationLogic.active(mutations.owned, mutations.active, def.id)
+	local rank = ZonePower.rank(def.zone, bestiary.claimed)
+	return BattleLogic.power(BattleLogic.defenderStats(def.rarity, levelOf(bestiary, def.id), active, rank))
 end
 
 local function weightOf(def: MonsterConfig.MonsterDef): number
@@ -69,7 +78,7 @@ local function percentValue(chance: number): string
 end
 
 local function percent(chance: number): string
-	return `{percentValue(chance)} %`
+	return `{percentValue(chance)}%`
 end
 
 -- Chance la plus basse et la plus haute d'un monstre selon l'île (identiques sans île : une seule aire)
@@ -105,7 +114,7 @@ local function renderIslands(container: Instance)
 		if world == nil or #world.areas == 0 or #monsters == 0 then
 			continue
 		end
-		Window.section(container, `Chances par île : {zone.displayName}`)
+		Window.section(container, `Chances by island: {zone.displayName}`)
 		for _, area in world.areas do
 			local tier = SpawnConfig.TIERS[area.tier]
 			local odds = SpawnLogic.odds(monsters :: any, tier)
@@ -125,7 +134,7 @@ local function renderIslands(container: Instance)
 					)
 				end
 			end
-			local lock = if area.unlock then ` · 🔒 vague {area.unlock.requiredWave} en Campagne` else ""
+			local lock = if area.unlock then ` · :lock: Campaign wave {area.unlock.requiredWave}` else ""
 			Window.label(
 				container,
 				`<font color="#ffffff">{area.displayName}</font> · EXP ×{tier.xpMultiplier}{lock}\n{table.concat(
@@ -142,18 +151,18 @@ end
 -- Règles des mutations : chance exacte, bonus de pièces, effet au combat
 local function renderRules(container: Instance)
 	local odds = MutationLogic.odds()
-	Window.section(container, "Mutations (tirées à l'apparition de chaque monstre)")
+	Window.section(container, "Mutations (rolled when each monster spawns)")
 	for _, def in MutationConfig.MUTATIONS do
 		Window.label(
 			container,
-			`{def.icon} {def.displayName} : {string.format("%.1f", odds[def.id] * 100)} % · pièces ×{def.coinMultiplier} · au combat : {def.effectText}`,
+			`{def.icon} {def.displayName}: {string.format("%.1f", odds[def.id] * 100)}% · Coins ×{def.coinMultiplier} · in battle: {def.effectText}`,
 			14,
 			MutationFx.color(def.id)
 		)
 	end
 	Window.info(
 		container,
-		"Une mutation capturée reste à toi. Touche une case pour l'activer sur ton monstre du champ de bataille."
+		"A captured mutation is yours to keep. Tap a tile to activate it on your battlefield monster."
 	)
 end
 
@@ -194,7 +203,15 @@ local function renderTabs(
 	end
 end
 
-local function renderTile(grid: Instance, item: Listed, order: number, level: number?, refresh: () -> ())
+-- caption : texte du bandeau (la rareté si absent)
+local function renderTile(
+	grid: Instance,
+	item: Listed,
+	order: number,
+	level: number?,
+	caption: string?,
+	refresh: () -> ()
+)
 	local rarity = RarityConfig.get(item.def.rarity)
 	local color = Theme.readable(rarity.color)
 	local tile = Instance.new("TextButton")
@@ -221,7 +238,7 @@ local function renderTile(grid: Instance, item: Listed, order: number, level: nu
 	strip.Font = Theme.FONT_BOLD
 	strip.TextSize = 15
 	strip.TextColor3 = COLORS.TEXT
-	strip.Text = rarity.displayName
+	strip.Text = caption or rarity.displayName
 	strip.Parent = tile
 	Theme.corner(strip, 10)
 	Theme.stroke(strip, 1.5)
@@ -235,7 +252,7 @@ local function renderTile(grid: Instance, item: Listed, order: number, level: nu
 		tag.Font = Theme.FONT_BOLD
 		tag.TextSize = 14
 		tag.TextColor3 = if level >= MonsterLevelConfig.LEVEL_MAX then COLORS.GOLD else COLORS.TEXT
-		tag.Text = `Niv. {level}`
+		tag.Text = `Lv. {level}`
 		tag.ZIndex = 4
 		tag.Parent = tile
 		Theme.corner(tag, 7)
@@ -250,7 +267,7 @@ local function renderChips(pane: Instance, monsterId: string, state: MutationSta
 	local active = MutationLogic.active(state.owned, state.active, monsterId)
 	local activeDef = MutationLogic.get(active)
 	local title =
-		Window.label(pane, `Mutation active : {if activeDef then activeDef.displayName else "aucune"}`, 14, nil, true)
+		Window.label(pane, `Active mutation: {if activeDef then activeDef.displayName else "none"}`, 14, nil, true)
 	title.Position = UDim2.fromOffset(14, y)
 	title.Size = UDim2.new(1, -28, 0, 20)
 	local row = Instance.new("Frame")
@@ -267,7 +284,7 @@ local function renderChips(pane: Instance, monsterId: string, state: MutationSta
 		local owned = MutationLogic.owns(state.owned, monsterId, def.id)
 		local isActive = def.id == active
 		local chip = Window.button(row, {
-			text = if owned then `{def.icon}{if isActive then " ✓" else ""}` else "?",
+			text = if owned then `{def.icon}{if isActive then " :check:" else ""}` else "?",
 			enabled = owned,
 			color = Theme.darken(MutationFx.color(def.id), if isActive then 0.1 else 0.5),
 			onClick = function()
@@ -300,7 +317,7 @@ local function renderDetail(
 
 	local name = Window.label(
 		pane,
-		if entry then `{def.displayName}  <font color="#ffdc32" size="19">Niveau {level}</font>` else "???",
+		if entry then `{def.displayName}  <font color="#ffdc32" size="19">Level {level}</font>` else "???",
 		25,
 		nil,
 		true
@@ -323,29 +340,29 @@ local function renderDetail(
 	local function known(text: string): string
 		return if entry then text else "?"
 	end
-	Window.statLine(right, "⚔", "Dégâts", known(Theme.number(math.floor(stats.damage + 0.5))), 42)
-	Window.statLine(right, "⚡", "Cadence", known(string.format("%.2f s", stats.cooldown)), 76)
-	Window.statLine(right, "🎯", "Portée", known(tostring(stats.range)), 110)
+	Window.statLine(right, ":swords:", "Damage", known(Theme.number(math.floor(stats.damage + 0.5))), 42)
+	Window.statLine(right, ":bolt:", "Fire rate", known(string.format("%.2fs", stats.cooldown)), 76)
+	Window.statLine(right, ":target:", "Range", known(tostring(stats.range)), 110)
 	Window.statLine(
 		right,
-		"🌍",
+		":globe:",
 		"Chance",
 		if item.oddsMin == item.oddsMax
 			then percent(item.oddsMax)
 			else `{percentValue(item.oddsMin)}–{percent(item.oddsMax)}`,
 		144
 	)
-	Window.statLine(right, "🎁", "Captures", `<font color="#ffdc32">{if entry then entry.count else 0}</font>`, 178)
+	Window.statLine(right, ":gift:", "Captures", `<font color="#ffdc32">{if entry then entry.count else 0}</font>`, 178)
 
 	if entry then
 		-- Prochain niveau : monte tout seul avec l'EXP des captures
 		local needed = MonsterLevelLogic.nextXp(def.rarity, level)
-		local nextText = "🏆 Niveau maximal"
+		local nextText = ":trophy: Max level"
 		if needed then
 			local xp = MonsterLevelLogic.clampProgress(if bestiary.xp then bestiary.xp[def.id] else 0)
 			local after = BattleLogic.defenderStats(def.rarity, level + 1, active, rank)
 			nextText =
-				`<font color="#82eb6e">Niveau {level + 1} : {Theme.number(math.floor(after.damage + 0.5))} dégâts</font> · {Theme.number(
+				`<font color="#82eb6e">Level {level + 1}: {Theme.number(math.floor(after.damage + 0.5))} damage</font> · {Theme.number(
 					xp
 				)} / {Theme.number(needed)} EXP`
 		end
@@ -355,7 +372,7 @@ local function renderDetail(
 		upgrade.Size = UDim2.new(1, -16, 0, 22)
 		renderChips(pane, def.id, mutations, setMutation, 288)
 	else
-		local hint = Window.label(pane, `À capturer : {item.zone.displayName}`, 16, Window.COLOR_MUTED)
+		local hint = Window.label(pane, `Capture it in: {item.zone.displayName}`, 16, Window.COLOR_MUTED)
 		hint.TextXAlignment = Enum.TextXAlignment.Center
 		hint.Position = UDim2.fromOffset(14, 300)
 		hint.Size = UDim2.new(1, -28, 0, 40)
@@ -373,7 +390,7 @@ function BestiaryPanel.render(
 	-- Monstres du plus commun au plus rare, zone par zone, avec leur chance d'apparition exacte
 	local listed: { Listed } = {}
 	local zones: { { title: string, detail: string } } = {}
-	local zoneTabs: { Tab } = { { id = "", text = "Toutes" } }
+	local zoneTabs: { Tab } = { { id = "", text = "All" } }
 	for _, zone in ZoneConfig.getOrdered() do
 		local monsters = MonsterConfig.getZoneMonsters(zone.id)
 		local ranges = oddsRange(zone, monsters)
@@ -396,19 +413,19 @@ function BestiaryPanel.render(
 		end
 		local isOpen = zone.unlock == nil or unlocked[zone.id] == true
 		local power = BattleLogic.zoneMultiplier(ZonePower.rank(zone.id, bestiary.claimed))
+		local rope = PremiumConfig.styleForZone(zone.id)
 		local reward = if bestiary.claimed[zone.id]
-			then `Collection reçue ✓ · puissance ×{power}`
-			else `Collection complète : +{Theme.number(zone.collectionReward)} {EconomyConfig.CURRENCY_ICON}`
-				.. (
-					if zone.order < #ZoneConfig.getOrdered()
-						then ` et ses monstres ×{BattleConfig.ZONE_POWER} plus forts`
-						else ""
-				)
+			then `Collection claimed :check: · power ×{power}`
+			else `Full collection: +{Theme.number(zone.collectionReward)} {EconomyConfig.CURRENCY_ICON}`
+				.. (if zone.order < #ZoneConfig.getOrdered()
+					then ` and its monsters ×{BattleConfig.ZONE_POWER} stronger`
+					else "")
+				.. (if rope then ` + "{rope.displayName}" rope` else "")
 		table.insert(zones, {
-			title = `{zone.displayName}{if isOpen then "" else " 🔒"}`,
+			title = `{zone.displayName}{if isOpen then "" else " :lock:"}`,
 			detail = if #monsters == 0
-				then "monstres à venir"
-				else `{found}/{#monsters} découverts · {mutationsFound}/{#monsters * #MutationConfig.MUTATIONS} mutations · {reward}`,
+				then "monsters coming soon"
+				else `{found}/{#monsters} discovered · {mutationsFound}/{#monsters * #MutationConfig.MUTATIONS} mutations · {reward}`,
 		})
 	end
 
@@ -417,7 +434,7 @@ function BestiaryPanel.render(
 		zoneFilter = id
 		refresh()
 	end)
-	local rarityTabs: { Tab } = { { id = "", text = "Tous" } }
+	local rarityTabs: { Tab } = { { id = "", text = "All" } }
 	for _, id in RarityConfig.MONSTER_RARITIES do
 		table.insert(rarityTabs, { id = id, text = RarityConfig.get(id).displayName })
 	end
@@ -434,6 +451,23 @@ function BestiaryPanel.render(
 			if item.def.id == selectedId then
 				chosen = item
 			end
+		end
+	end
+	-- Tri par puissance : monstres capturés d'abord, du plus fort au plus faible ; les inconnus gardent leur ordre
+	local powers: { [string]: number } = {}
+	if sortByPower then
+		local ids: { string }, byId: { [string]: Listed } = {}, {}
+		for _, item in shown do
+			local id = item.def.id
+			table.insert(ids, id)
+			byId[id] = item
+			if bestiary.entries[id] then
+				powers[id] = powerOf(item.def, bestiary, mutations)
+			end
+		end
+		table.clear(shown)
+		for _, id in BattleLogic.sortByPower(ids, powers) do
+			table.insert(shown, byId[id])
 		end
 	end
 	if chosen == nil then
@@ -464,13 +498,14 @@ function BestiaryPanel.render(
 	padding.PaddingTop = UDim.new(0, 4)
 	padding.PaddingBottom = UDim.new(0, 4)
 	padding.Parent = scroll
-	-- Une grille par zone, sous son nom quand plusieurs zones se suivent (la liste est déjà rangée par zone)
+	-- Une grille par zone, sous son nom quand plusieurs zones se suivent (la liste est déjà rangée par zone) ; une seule
+	-- grille, zones mélangées, si le tri est par puissance
 	local grid: Frame? = nil
 	local gridZone = ""
 	for order, item in shown do
-		if grid == nil or item.zone.id ~= gridZone then
+		if grid == nil or (item.zone.id ~= gridZone and not sortByPower) then
 			gridZone = item.zone.id
-			if zoneId == "" then
+			if zoneId == "" and not sortByPower then
 				local heading = Window.label(scroll, item.zone.displayName, 17, COLORS.ACCENT, true)
 				heading.TextXAlignment = Enum.TextXAlignment.Center
 				heading.LayoutOrder = order * 2 - 1
@@ -490,15 +525,32 @@ function BestiaryPanel.render(
 			grid = created
 		end
 		local known = bestiary.entries[item.def.id] ~= nil
-		renderTile(grid :: Frame, item, order, if known then levelOf(bestiary, item.def.id) else nil, refresh)
+		local power = powers[item.def.id]
+		renderTile(
+			grid :: Frame,
+			item,
+			order,
+			if known then levelOf(bestiary, item.def.id) else nil,
+			if power then `:swords: {Theme.number(math.floor(power + 0.5))} / s` else nil,
+			refresh
+		)
 	end
 	if #shown == 0 then
-		Window.label(left, "Aucun monstre de cette rareté dans cette zone.", 16, Window.COLOR_MUTED).Position =
+		Window.label(left, "No monster of this rarity in this world.", 16, Window.COLOR_MUTED).Position =
 			UDim2.fromOffset(16, 16)
 	end
-	local tip = Window.info(left, "Découvre tous les monstres que tu as capturés !")
-	tip.Position = UDim2.new(0, 8, 1, -42)
-	tip.Size = UDim2.new(1, -16, 0, 30)
+	local sort = Window.button(left, {
+		text = if sortByPower then ":sort: Sort: power (damage / s)" else ":sort: Sort: rarity",
+		enabled = true,
+		color = COLORS.BLUE,
+		onClick = function()
+			sortByPower = not sortByPower
+			refresh()
+		end,
+	})
+	sort.Position = UDim2.new(0, 10, 1, -44)
+	sort.Size = UDim2.new(1, -20, 0, 36)
+	sort.TextSize = 16
 
 	if chosen then
 		renderDetail(right, chosen, bestiary, mutations, setMutation)
@@ -507,7 +559,7 @@ function BestiaryPanel.render(
 	Window.section(container, "Collections")
 	for _, zone in zones do
 		local label =
-			Window.label(container, `<font color="#ffffff">{zone.title}</font> : {zone.detail}`, 15, Window.COLOR_MUTED)
+			Window.label(container, `<font color="#ffffff">{zone.title}</font>: {zone.detail}`, 15, Window.COLOR_MUTED)
 		label.TextXAlignment = Enum.TextXAlignment.Center
 	end
 	renderIslands(container)

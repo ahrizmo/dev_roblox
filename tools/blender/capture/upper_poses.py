@@ -118,21 +118,24 @@ def track(z, y, low, high):
 
 
 # =================================================================== FROSTFIRE-LICH : moitié givre, moitié flamme
+LICH = 1.25  # agrandi de 25 % (25/12/2026) : déplacements et cotes en studs
+
+
 def lich(armL, armR, head=(0, 0, 0), cape=0, staff=0, torso=0):
     """Bras : (tangage, ouverture) ; tangage < 0 = levé vers l'avant. Le bâton suit la main gauche."""
     return dict(ArmL=(armL[0], -armL[1], 0), ArmR=(armR[0], armR[1], 0), Head=head, Cape=(cape, 0, 0), Loin=(-cape * 0.4, 0, 0), Staff=(staff, 0, 0))
 
 
-add("FrostfireLich", "frostfire_lich", {"Torso": None, "Head": "Torso", "Cape": "Torso", "Loin": "Torso", "ArmL": "Torso", "ArmR": "Torso", "Staff": "ArmL"}, ("Torso", (0, -5.4, 12.5)), (0, -6.5, 18.5),
+add("FrostfireLich", "frostfire_lich", {"Torso": None, "Head": "Torso", "Cape": "Torso", "Loin": "Torso", "ArmL": "Torso", "ArmR": "Torso", "Staff": "ArmL"}, ("Torso", (0, -5.4 * LICH, 12.5 * LICH)), (0, -6.5 * LICH, 18.5 * LICH),
     dict(rot=(-4, 0, 0), Head=(8, 0, 0)),
     turned(story(guard=lich((-16, 2), (-26, -4), (10, 0, -6), 8, 8), open_=lich((-34, 22), (-40, 30), (-8, 0, 6), -14, 16), left=lich((-46, -6), (-10, 12), (8, 6, -10), 8, 40), right=lich((-6, 10), (-66, -14), (8, -6, 10), 8, 4),
                  up=lich((-74, 10), (-84, 16), (-14, 0, 0), -16, 50), slam=lich((-22, 0), (-20, -6), (16, 0, 0), 22, 16), reach=lich((-36, -4), (-48, 0), (-14, 0, 6), 26, 22), limp=lich((-10, 0), (-6, -4), (22, 6, 0), -4, -2),
-                 k=2.6, lift=2.2, roll=0.75, drop=-2.4, legs=True), 0.35),
+                 k=2.6 * LICH, lift=2.2 * LICH, roll=0.75, drop=-2.4 * LICH, legs=True), 0.35),
     giant_effects([("dust", 15, None, "PAWS", 3.4), ("quake", 15, None, "MFEET", 0.6), ("roar", 30, None, "MHEAD", 0.8), ("quake", 53, None, "MFRONT", 1.3), ("dust", 53, None, "PAWS", 3.6)],
                   [("roar", 39, None, "MHEAD", 1.2), ("quake", 49, None, "MFRONT", 0.9)]),
     legs=("LegL", "LegR"), osc={"Head": (1.5, 0, 1.5, 1, 0.4), "Cape": (4, 1.5, 0, 1, 0.9), "Loin": (3, 0, 0, 1, 1.4), "ArmL": (2, 0, 0, 1, 0), "ArmR": (3, 0, 0, 1, 1.6)},
-    drag={"Head": (0.3, 0), "Cape": (0.8, 0.12), "Loin": (0.7, 0.1), "ArmR": (0.3, 0.05)}, hinge=(0, 0.6, 7.0), ground=("Disc",), spin={"Disc": 24}, distance=25.0, feet=[(-4, -4, 0), (4, -4, 0), (-4, 3, 0), (4, 3, 0)],
-    cam=track(11.5, 25, 8.5, 15.0))
+    drag={"Head": (0.3, 0), "Cape": (0.8, 0.12), "Loin": (0.7, 0.1), "ArmR": (0.3, 0.05)}, hinge=(0, 0.6 * LICH, 7.0 * LICH), ground=("Disc",), spin={"Disc": 24}, distance=25.0 * LICH, feet=[(x * LICH, y * LICH, 0) for x, y in ((-4, -4), (4, -4), (-4, 3), (4, 3))],
+    cam=track(11.5 * LICH, 25 * LICH, 8.5 * LICH, 15.0 * LICH))
 
 
 # =================================================================== GALAXY-DRAGON : dragon-galaxie

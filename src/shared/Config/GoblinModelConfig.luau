@@ -513,4 +513,32 @@ pair({ 0.23, 0.08, 0.31 }, { 0.15, 0.04, -0.03 }, STEEL)
 pair({ 0.06, 0.04, 0.05 }, { 0.2, 0.03, -0.19 }, STEEL_LIGHT)
 finish("GoblinWarChief", "March", "ff4a14")
 
+-- ===== Voleur doré (mode Infini) : le coureur en or, un gros sac de pièces sur le dos =====
+local GILDED: { [string]: string } = {
+	["b53032"] = "ffd23c",
+	["a32a2c"] = "f0b428",
+	["8c2024"] = "d18f1c",
+	["76191e"] = "b87a18",
+	["6b2320"] = "7a4a18",
+	["c3c8ce"] = "ffe68c",
+	["e6eaee"] = "fff6c8",
+}
+for _, part in MODELS.GoblinRunner.parts do
+	local copy = table.clone(part)
+	copy.color = GILDED[part.color] or part.color
+	-- Le sac et ses pièces suivent le corps : ajoutés plus bas, sans membre
+	limb(copy.limb, if copy.limb then (MODELS.GoblinRunner.pivots :: any)[copy.limb] else nil)
+	add(copy.size, copy.offset, copy.color, { neon = copy.neon, alpha = copy.alpha, rot = copy.rot })
+end
+limb(nil)
+add({ 0.36, 0.34, 0.26 }, { 0, 0.58, 0.24 }, "9a6a3a")
+add({ 0.3, 0.42, 0.22 }, { 0, 0.58, 0.24 }, "8a5c30")
+add({ 0.3, 0.3, 0.32 }, { 0, 0.57, 0.24 }, "a87644")
+add({ 0.16, 0.06, 0.14 }, { 0, 0.8, 0.24 }, "ffd23c")
+add({ 0.22, 0.06, 0.2 }, { 0, 0.85, 0.24 }, "9a6a3a")
+add({ 0.12, 0.05, 0.1 }, { 0.03, 0.89, 0.24 }, "ffe14a", { neon = true })
+add({ 0.13, 0.13, 0.02 }, { 0, 0.57, 0.405 }, "ffd23c", { neon = true, rot = { 0, 0, 45 } })
+pair({ 0.03, 0.26, 0.03 }, { 0.09, 0.6, -0.1 }, "7a4a18", { rot = { 0, 0, -10 } })
+finish("GoblinThief", "Sprint", "ffd23c")
+
 return table.freeze({ MODELS = table.freeze(MODELS) })

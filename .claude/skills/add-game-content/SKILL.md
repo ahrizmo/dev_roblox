@@ -48,13 +48,9 @@ Règles communes (voir `CLAUDE.md`, section 1) :
    projectileSpeed, cooldown, ropeStrength, pullPower, clickPower, fillSpeed, ropeColor, projectileColor)`.
    Rester cohérent avec la progression des grappins voisins ; les améliorations passent par
    `GrappleConfig.getStats(id, niveau)` (seule formule, ne pas la dupliquer).
-2. **Bannière** : pour qu'il soit obtenable, l'ajouter dans `GachaConfig.BANNERS.<bannière>.items` avec `rarity`
-   identique à `GrappleConfig` (sinon le garde-fou de démarrage de `GachaService` refuse). Changer les poids =
-   suivre le skill **`rng-odds-change`** (probabilités, pity, tests).
-3. **Fragments** (`GachaConfig`) : `DUPLICATE_FRAGMENTS` est indexé par **rareté** (déjà rempli) ;
-   `FRAGMENT_PRICES` est indexé par **id de grappin** : y ajouter le nouveau grappin pour qu'il soit échangeable
-   (alternative sans hasard).
-4. Les **styles de corde Premium** (`PremiumConfig`) sont cosmétiques : ne jamais leur donner d'effet sur les stats.
+2. **Magasin** : pour qu'il soit obtenable, l'ajouter dans `GrappleStoreConfig.OFFERS` (un par zone, prix en pièces,
+   dans l'ordre des zones). Les grappins ne s'obtiennent plus par l'Invocation et les fragments n'existent plus.
+3. Les **styles de corde Premium** (`PremiumConfig`) sont cosmétiques : ne jamais leur donner d'effet sur les stats.
 
 ## Ajouter une zone
 

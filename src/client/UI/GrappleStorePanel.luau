@@ -1,7 +1,7 @@
 --!strict
 -- GrappleStorePanel : fenêtre du Magasin de grappins (comptoir de la rue marchande).
--- Catalogue de tous les grappins (un par zone) : stats, zone, équiper (si possédé), achat en pièces ou en fragments
--- (achat direct, sans hasard). Aucun achat ici n'est aléatoire.
+-- Catalogue de tous les grappins (un par zone) : stats, zone, équiper (si possédé), achat en pièces
+-- (achat direct, sans hasard).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -16,7 +16,6 @@ local Window = require(script.Parent.Window)
 export type Actions = {
 	equip: (string) -> (),
 	buy: (string) -> (),
-	exchange: (string) -> (),
 	isZoneOpen: (string) -> boolean, -- zone du grappin existante et débloquée
 }
 
@@ -41,9 +40,9 @@ function GrappleStorePanel.render(
 	end
 	Window.info(
 		container,
-		`Collection : <b>{owned}/{#GrappleConfig.GRAPPLE_ORDER}</b> · Fragments : <b>{inventory.fragments}</b> · Un grappin par zone : les monstres d'une zone résistent aux grappins des zones précédentes.`
+		`Collection: <b>{owned}/{#GrappleConfig.GRAPPLE_ORDER}</b> · One grapple per world: a world's monsters resist the grapples of earlier worlds.`
 	)
-	Window.coins(container, coins, 32, "Ton argent :")
+	Window.coins(container, coins, 32, "Your money:")
 
 	local grid = Window.grid(container, CARD_HEIGHT)
 	for order, id in GrappleConfig.GRAPPLE_ORDER do
@@ -58,37 +57,31 @@ function GrappleStorePanel.render(
 		holder.Parent = grid
 		local card = Window.card(holder, rarity.color, CARD_HEIGHT, ownedEntry == nil)
 		card.Size = UDim2.fromScale(1, 1)
-		ModelPreview.grappleThumb(holder, id, 66, 30)
+		ModelPreview.grappleThumbLate(holder, id, 66, 30)
 
-		Window.label(card, `{base.displayName}{if ownedEntry then " ✓" else ""}`, 17, Window.COLOR_TEXT, true)
+		Window.label(card, `{base.displayName}{if ownedEntry then " :check:" else ""}`, 17, Window.COLOR_TEXT, true)
+		Window.label(card, `{rarity.displayName}{if ownedEntry then ` · Lv. {level}` else ""}`, 14, rarity.color, true)
+		Window.label(card, `Range {fmt(stats.range)} · Speed {fmt(stats.projectileSpeed)}`, 13, Window.COLOR_MUTED)
 		Window.label(
 			card,
-			`{rarity.displayName}{if ownedEntry then ` · niv. {level}` else ""}`,
-			14,
-			rarity.color,
-			true
-		)
-		Window.label(card, `Portée {fmt(stats.range)} · Vitesse {fmt(stats.projectileSpeed)}`, 13, Window.COLOR_MUTED)
-		Window.label(
-			card,
-			`Recharge {fmt(stats.cooldown)} s · Corde ×{fmt(stats.ropeStrength)}`,
+			`Cooldown {fmt(stats.cooldown)}s · Rope ×{fmt(stats.ropeStrength)}`,
 			13,
 			Window.COLOR_MUTED
 		)
 		Window.label(
 			card,
-			`Clic ×{fmt(stats.clickPower)} · QTE ×{fmt(stats.fillSpeed)} · Attr. ×{fmt(stats.pullPower)}`,
+			`Click ×{fmt(stats.clickPower)} · QTE ×{fmt(stats.fillSpeed)} · Pull ×{fmt(stats.pullPower)}`,
 			13,
 			Window.COLOR_MUTED
 		)
 
 		local offer = GrappleStoreConfig.getOffer(id)
-		Window.label(card, if offer then offer.zoneName else "Grappin de départ", 13, Theme.COLORS.ACCENT)
+		Window.label(card, if offer then offer.zoneName else "Starter grapple", 13, Theme.COLORS.ACCENT)
 
 		if ownedEntry then
 			local equipped = inventory.equipped == id
 			Window.button(card, {
-				text = if equipped then "Équipé ✓" else "Équiper",
+				text = if equipped then "Equipped :check:" else "Equip",
 				enabled = not equipped,
 				color = Theme.COLORS.GREEN,
 				onClick = function()
@@ -96,22 +89,14 @@ function GrappleStorePanel.render(
 				end,
 			})
 		elseif offer and not actions.isZoneOpen(id) then
-			Window.button(card, { text = "🔒 Zone à débloquer", enabled = false, onClick = function() end })
+			Window.button(card, { text = ":lock: World locked", enabled = false, onClick = function() end })
 		elseif offer then
 			Window.button(card, {
-				text = `Acheter · {Theme.number(offer.price)} pièces`,
+				text = `Buy · {Theme.number(offer.price)} Coins`,
 				enabled = coins >= offer.price,
 				color = Theme.COLORS.GREEN,
 				onClick = function()
 					actions.buy(id)
-				end,
-			})
-			Window.button(card, {
-				text = `Échanger · {offer.fragments} fragments`,
-				enabled = inventory.fragments >= offer.fragments,
-				color = Theme.COLORS.PURPLE,
-				onClick = function()
-					actions.exchange(id)
 				end,
 			})
 		end

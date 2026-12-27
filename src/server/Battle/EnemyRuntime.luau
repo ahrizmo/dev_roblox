@@ -21,6 +21,7 @@ local Constants = require(ReplicatedStorage.Shared.Constants)
 local EnemyAbilities = require(ReplicatedStorage.Shared.Modules.EnemyAbilities)
 local EnemyModelBuilder = require(script.Parent.Parent.World.EnemyModelBuilder)
 local MutationLogic = require(ReplicatedStorage.Shared.Modules.MutationLogic)
+local ShortNumber = require(ReplicatedStorage.Shared.Modules.ShortNumber)
 
 type Lane = BattleTypes.Lane
 type Enemy = BattleTypes.Enemy
@@ -65,6 +66,7 @@ local function makeLabel(parent: BasePart, height: number, boss: boolean): TextL
 	label.TextScaled = true
 	label.TextColor3 = Color3.new(1, 1, 1)
 	label.TextStrokeTransparency = 0.3
+	CollectionService:AddTag(label, Constants.TAGS.ICON_TEXT)
 	label.Parent = billboard
 	billboard.Parent = parent
 	return label
@@ -76,14 +78,14 @@ local function frameAt(lane: Lane, progress: number, size: number): CFrame
 end
 
 local function labelText(enemy: Enemy): string
-	local hp = math.max(0, math.ceil(enemy.hp))
-	local marks = (if enemy.status.slowLeft > 0 then " ❄" else "")
-		.. (if enemy.status.burnLeft > 0 then " 🔥" else "")
+	local hp = ShortNumber.format(math.max(0, math.ceil(enemy.hp)))
+	local marks = (if enemy.status.slowLeft > 0 then " :snow:" else "")
+		.. (if enemy.status.burnLeft > 0 then " :fire:" else "")
 	if enemy.spec.boss then
 		local family = BossConfig.get(enemy.spec.family)
-		return `{if family then family.displayName else "Boss"}\n❤ {hp}{marks}`
+		return `{if family then family.displayName else "Boss"}\n:heart: {hp}{marks}`
 	end
-	return `❤ {hp}{marks}`
+	return `{if enemy.spec.champion then ":star:" else ":heart:"} {hp}{marks}`
 end
 
 -- PV affichés au-dessus de l'ennemi et dans sa fiche (survol)
@@ -141,6 +143,7 @@ function EnemyRuntime.spawn(lane: Lane, spec: BattleDifficulty.EnemySpec, progre
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	model:SetAttribute(ATTRIBUTES.KIND, if spec.boss then spec.family else spec.kind)
 	model:SetAttribute(ATTRIBUTES.SIZE, spec.size)
+	model:SetAttribute(ATTRIBUTES.CHAMPION, spec.champion)
 	model:SetAttribute(ATTRIBUTES.MAX_HP, spec.hp)
 	model:SetAttribute(ATTRIBUTES.SPEED, spec.speed)
 	model:SetAttribute(ATTRIBUTES.ARMOR, spec.armor)
@@ -161,6 +164,7 @@ function EnemyRuntime.spawn(lane: Lane, spec: BattleDifficulty.EnemySpec, progre
 		abilityTimer = 0,
 		abilityLeft = 0,
 		blocks = EnemyAbilities.shieldHits(spec),
+		charges = EnemyAbilities.charges(spec),
 		frenzied = false,
 		status = MutationLogic.newStatus(),
 		court = {},
@@ -170,8 +174,8 @@ function EnemyRuntime.spawn(lane: Lane, spec: BattleDifficulty.EnemySpec, progre
 	if ability then
 		enemy.abilityTimer = ability.every
 	end
-	if enemy.blocks > 0 then
-		model:SetAttribute(ATTRIBUTES.ABILITY_ACTIVE, true) -- bouclier levé
+	if enemy.blocks > 0 or EnemyAbilities.isShelled(enemy :: any) then
+		model:SetAttribute(ATTRIBUTES.ABILITY_ACTIVE, true) -- bouclier levé, coque entière
 	end
 	showHp(enemy)
 	model.Parent = folder or Workspace
@@ -179,9 +183,22 @@ function EnemyRuntime.spawn(lane: Lane, spec: BattleDifficulty.EnemySpec, progre
 	return enemy
 end
 
+-- Modèle à membres articulés (joints « Joint_<membre> » de EnemyModelBuilder)
+local function hasLimbs(enemy: Enemy): boolean
+	for _, child in enemy.root:GetChildren() do
+		if string.sub(child.Name, 1, 6) == "Joint_" then
+			return true
+		end
+	end
+	return false
+end
+
 -- Capacité à durée qui commence ou finit : attribut pour les effets du client + aspect du corps
 local function setActive(enemy: Enemy, kind: string, active: boolean)
 	enemy.model:SetAttribute(ATTRIBUTES.ABILITY_ACTIVE, active)
+	if hasLimbs(enemy) then
+		return -- modèle à membres : tout l'effet est dessiné par le client
+	end
 	if kind == "Armor" then
 		enemy.body.Material = if active then Enum.Material.ForceField else Enum.Material.SmoothPlastic
 	elseif kind == "Phase" then
@@ -202,10 +219,24 @@ local function pulse(enemy: Enemy)
 	enemy.model:SetAttribute(ATTRIBUTES.PULSE, enemy.pulses)
 end
 
--- Boss protégé par sa capacité (armure ou brume) : affiché dans l'interface
+-- Montre au client une capacité à usage unique qui vient de se déclencher (EnemyAbilities.afterHurt)
+local function showReaction(enemy: Enemy)
+	local ability = EnemyAbilities.of(enemy.spec)
+	if ability and enemy.charges == 0 and not enemy.frenzied and EnemyAbilities.isOneShot(ability) then
+		enemy.frenzied = true
+		setActive(enemy, ability.kind, true)
+		pulse(enemy)
+	end
+end
+
+-- Boss protégé par sa capacité (armure, brume, relevée) : affiché dans l'interface
 function EnemyRuntime.isShielded(enemy: Enemy): boolean
 	local kind = EnemyAbilities.activeKind(enemy :: any)
-	return kind == "Armor" or kind == "Phase" or enemy.blocks > 0
+	return kind == "Armor"
+		or kind == "Phase"
+		or kind == "Revive"
+		or enemy.blocks > 0
+		or EnemyAbilities.isShelled(enemy :: any)
 end
 
 -- Fin de la cour royale : le roi absorbe les sujets encore en vie et regagne des PV
@@ -256,8 +287,15 @@ local function stepAbility(lane: Lane, enemy: Enemy, dt: number)
 		end
 		return
 	end
+	if ability.kind == "Shell" then
+		if not enemy.frenzied and not EnemyAbilities.isShelled(enemy :: any) then
+			enemy.frenzied = true
+			setActive(enemy, ability.kind, false) -- la coque éclate
+		end
+		return
+	end
 	if ability.every <= 0 then
-		return -- capacité passive (Split, Guard, Poison, Block, Explode, Haste)
+		return -- capacité passive (Split, Guard, Poison, Block, Explode, Haste) ou à usage unique
 	end
 	enemy.abilityTimer -= dt
 	if enemy.abilityTimer > 0 then
@@ -273,14 +311,14 @@ local function stepAbility(lane: Lane, enemy: Enemy, dt: number)
 		end
 		return
 	end
-	if ability.kind == "Summon" or ability.kind == "Court" or ability.kind == "Rally" then
+	if EnemyAbilities.isCall(ability) then
 		for i = 1, ability.count do
 			if #lane.enemies >= BattleConfig.MAX_ENEMIES_PER_LANE then
 				break
 			end
 			local spec = if ability.kind == "Court"
 				then EnemyAbilities.courtier(enemy :: any, ability)
-				else EnemyAbilities.minion(ability, enemy.minionWave)
+				else EnemyAbilities.minion(ability, enemy.minionWave, enemy.spec.hpScale)
 			-- Sbires légèrement en avant, en file
 			local minion = EnemyRuntime.spawn(lane, spec, EnemyAbilities.minionProgress(enemy :: any, i, lane.length))
 			if ability.kind == "Court" then
@@ -289,7 +327,7 @@ local function stepAbility(lane: Lane, enemy: Enemy, dt: number)
 		end
 		pulse(enemy)
 	end
-	if ability.duration > 0 then
+	if ability.duration > 0 and not EnemyAbilities.isOneShot(ability) then
 		enemy.abilityLeft = ability.duration
 		setActive(enemy, ability.kind, true)
 	end
@@ -357,10 +395,10 @@ function EnemyRuntime.stepStatus(lane: Lane, dt: number): { Enemy }
 		local status = enemy.status
 		if enemy.alive and (status.slowLeft > 0 or status.burnLeft > 0) then
 			enemy.hp -= MutationLogic.stepStatus(status, dt)
-			if enemy.hp <= 0 then
-				enemy.alive = false
+			if EnemyAbilities.afterHurt(enemy :: any) then
 				table.insert(killed, enemy)
 			else
+				showReaction(enemy)
 				showHp(enemy)
 			end
 		end
@@ -385,10 +423,10 @@ function EnemyRuntime.hit(lane: Lane, enemy: Enemy, damage: number, mutation: st
 	end
 	enemy.hp -= dealt
 	MutationLogic.applyHit(enemy.status, mutation, dealt)
-	if enemy.hp <= 0 then
-		enemy.alive = false
+	if EnemyAbilities.afterHurt(enemy :: any) then
 		return true
 	end
+	showReaction(enemy)
 	showHp(enemy)
 	return false
 end
@@ -398,6 +436,7 @@ function EnemyRuntime.detonate(lane: Lane, killed: { Enemy })
 	if EnemyAbilities.detonate(killed :: any, lane.enemies :: any) then
 		for _, enemy in lane.enemies do
 			if enemy.alive then
+				showReaction(enemy)
 				showHp(enemy)
 			end
 		end

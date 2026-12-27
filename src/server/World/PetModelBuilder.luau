@@ -7,6 +7,7 @@
 local AssetService = game:GetService("AssetService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local ModelPublisher = require(script.Parent.ModelPublisher)
 local PetConfig = require(ReplicatedStorage.Shared.Config.PetConfig)
 local PetMeshData = require(script.Parent.PetMeshData)
 
@@ -87,7 +88,9 @@ function PetModelBuilder.publishAll()
 	folder.Parent = ReplicatedStorage
 	for petId, meshes in PetMeshData do
 		if PetConfig.PETS[petId] then
-			task.spawn(publish, petId, meshes, folder)
+			ModelPublisher.run(function()
+				publish(petId, meshes, folder)
+			end)
 		else
 			warn(`[PetModelBuilder] Familier inconnu : {petId}`)
 		end

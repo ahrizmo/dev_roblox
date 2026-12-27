@@ -73,6 +73,7 @@ local function addSign(part: BasePart, name: string, text: string, height: numbe
 	label.TextColor3 = color or Color3.new(1, 1, 1)
 	label.TextStrokeTransparency = 0.3
 	label.Text = text
+	CollectionService:AddTag(label, Constants.TAGS.ICON_TEXT)
 	label.Parent = gui
 	return label
 end
@@ -443,9 +444,9 @@ end
 function LobbyBuilder.portalText(zone: ZoneConfig.ZoneDef, unlocked: boolean): string
 	local unlock = zone.unlock
 	if unlock == nil or unlocked then
-		return `🌀 {zone.displayName}`
+		return `:portal: {zone.displayName}`
 	end
-	return `🔒 {zone.displayName}\n{unlock.cost} {EconomyConfig.CURRENCY_ICON} · vague {unlock.requiredWave} en Campagne`
+	return `:lock: {zone.displayName}\n{unlock.cost} {EconomyConfig.CURRENCY_ICON} · Campaign wave {unlock.requiredWave}`
 end
 
 local function buildPortals(parent: Instance)
@@ -463,7 +464,7 @@ local function buildPortals(parent: Instance)
 			surface:SetAttribute(Constants.TARGET_ATTRIBUTES.ZONE_ID, zone.id)
 			CollectionService:AddTag(surface, Constants.TAGS.LOBBY_PORTAL)
 			addSign(surface, "PortalSign", LobbyBuilder.portalText(zone, false), 9.5) -- au-dessus du linteau
-			local prompt = addPrompt(surface, "Portal", "Voyager", zone.displayName)
+			local prompt = addPrompt(surface, "Portal", "Travel", zone.displayName)
 			prompt:SetAttribute(Constants.TARGET_ATTRIBUTES.ZONE_ID, zone.id)
 		end
 	end
@@ -473,8 +474,8 @@ local function buildReturnPortals(parent: Instance)
 	for _, zone in ZoneConfig.ZONES do
 		local arrival, position = LobbyConfig.getZoneEntry(zone)
 		local surface = buildArch(parent, `Return_{zone.id}`, position, arrival, Color3.fromRGB(255, 200, 120), 0.8)
-		addSign(surface, "ReturnSign", "🏕 Retour au camp", 8) -- au-dessus du linteau
-		addPrompt(surface, "Return", "Retour au camp", zone.displayName)
+		addSign(surface, "ReturnSign", ":tent: Back to camp", 8) -- au-dessus du linteau
+		addPrompt(surface, "Return", "Back to camp", zone.displayName)
 	end
 end
 
@@ -518,8 +519,8 @@ local function buildAltar(parent: Instance)
 	sparkles.Speed = NumberRange.new(0.5, 2)
 	sparkles.SpreadAngle = Vector2.new(180, 180)
 	sparkles.Parent = crystal
-	addSign(crystal, "AltarSign", "✨ Invocation", 3)
-	addPrompt(crystal, "Gacha", "Invoquer", "Autel d'invocation")
+	addSign(crystal, "AltarSign", ":sparkle: Summon", 3)
+	addPrompt(crystal, "Gacha", "Summon", "Summoning Altar")
 	altar.Parent = parent
 end
 
@@ -554,7 +555,8 @@ local function buildBoard(parent: Instance): Leaderboard
 	title.Font = Enum.Font.GothamBlack
 	title.TextScaled = true
 	title.TextColor3 = Color3.fromRGB(255, 225, 140)
-	title.Text = "🏆 Meilleurs chasseurs du serveur"
+	title.Text = ":trophy: Top hunters on this server"
+	CollectionService:AddTag(title, Constants.TAGS.ICON_TEXT)
 	title.Parent = gui
 
 	local function column(index: number, heading: string): TextLabel
@@ -585,7 +587,7 @@ local function buildBoard(parent: Instance): Leaderboard
 		return list
 	end
 
-	local result = { captures = column(1, "Captures"), streak = column(2, "Meilleure série") }
+	local result = { captures = column(1, "Captures"), streak = column(2, "Best Streak") }
 	board.Parent = parent
 	return result
 end

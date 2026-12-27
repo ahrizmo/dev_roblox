@@ -95,20 +95,20 @@ local DIFFICULTIES: { [string]: Difficulty } = {
 	Secret = difficulty(0.3, 2, 5, 0.62, 0.26, 0.02, 4, 7, 1, 30),
 }
 
--- Touches du QTE. Index 1..4 ; le serveur tire un index, le client affiche la touche de l'appareil.
+-- Touches du QTE. Index 1..4 ; le serveur tire un index, le client affiche la touche de l'appareil. Au clavier, un
+-- KeyCode est une position QWERTY : la lettre affichée suit le clavier du joueur (client, UI/KeyLabel).
 -- Manette : pas de A (saut) ; sur mobile / à la souris, on touche / clique la bulle.
 export type QteKey = {
 	keyboard: Enum.KeyCode,
 	gamepad: Enum.KeyCode,
-	label: string, -- texte affiché au clavier
 	gamepadLabel: string,
 }
 
 local QTE_KEYS: { QteKey } = {
-	{ keyboard = Enum.KeyCode.Q, gamepad = Enum.KeyCode.ButtonX, label = "Q", gamepadLabel = "X" },
-	{ keyboard = Enum.KeyCode.E, gamepad = Enum.KeyCode.ButtonY, label = "E", gamepadLabel = "Y" },
-	{ keyboard = Enum.KeyCode.R, gamepad = Enum.KeyCode.ButtonB, label = "R", gamepadLabel = "B" },
-	{ keyboard = Enum.KeyCode.F, gamepad = Enum.KeyCode.ButtonR1, label = "F", gamepadLabel = "R1" },
+	{ keyboard = Enum.KeyCode.Q, gamepad = Enum.KeyCode.ButtonX, gamepadLabel = "X" },
+	{ keyboard = Enum.KeyCode.E, gamepad = Enum.KeyCode.ButtonY, gamepadLabel = "Y" },
+	{ keyboard = Enum.KeyCode.R, gamepad = Enum.KeyCode.ButtonB, gamepadLabel = "B" },
+	{ keyboard = Enum.KeyCode.F, gamepad = Enum.KeyCode.ButtonR1, gamepadLabel = "R1" },
 }
 
 -- Difficulté propre à une espèce (identifiant de MonsterConfig), en plus de sa rareté ; absente = 1.
@@ -120,6 +120,7 @@ local MONSTER_RESISTANCE: { [string]: number } = {}
 -- Niveau affiché au joueur (jamais de pourcentage), selon l'effort demandé par le monstre : vitesse à laquelle il vide
 -- la jauge ÷ gain maximal du grappin (CaptureLogic.effort). 1 = impossible de gagner du terrain en cliquant.
 -- Un niveau s'applique jusqu'à son maxEffort compris. La CI compare ces niveaux aux chances réelles simulées.
+-- IMPOSSIBLE est à part : il remplace EXTRÊME quand même un joueur parfait échoue (CaptureLogic.isPossible).
 export type DifficultyLevel = {
 	id: string,
 	label: string,
@@ -131,38 +132,47 @@ export type DifficultyLevel = {
 local DIFFICULTY_LEVELS: { DifficultyLevel } = {
 	{
 		id = "Easy",
-		label = "FACILE",
+		label = "EASY",
 		color = Color3.fromRGB(96, 224, 96),
 		maxEffort = 0.25,
 		grappleTooWeak = false,
 	},
 	{
 		id = "Medium",
-		label = "MOYEN",
+		label = "MEDIUM",
 		color = Color3.fromRGB(255, 222, 64),
 		maxEffort = 0.43,
 		grappleTooWeak = false,
 	},
 	{
 		id = "Hard",
-		label = "DIFFICILE",
+		label = "HARD",
 		color = Color3.fromRGB(255, 150, 40),
 		maxEffort = 0.75,
 		grappleTooWeak = true,
 	},
 	{
 		id = "Extreme",
-		label = "EXTRÊME",
+		label = "EXTREME",
 		color = Color3.fromRGB(255, 82, 76),
 		maxEffort = math.huge,
 		grappleTooWeak = true,
 	},
 }
 
+local IMPOSSIBLE_LEVEL: DifficultyLevel = {
+	id = "Impossible",
+	label = "IMPOSSIBLE",
+	color = Color3.fromRGB(190, 92, 255),
+	maxEffort = math.huge,
+	grappleTooWeak = true,
+}
+
 local CaptureConfig = {
 	DIFFICULTIES = table.freeze(DIFFICULTIES),
 	MONSTER_RESISTANCE = table.freeze(MONSTER_RESISTANCE),
 	DIFFICULTY_LEVELS = table.freeze(DIFFICULTY_LEVELS),
+	IMPOSSIBLE_LEVEL = IMPOSSIBLE_LEVEL,
 	-- Message « grappin pas assez puissant » : seulement si le joueur a vraiment essayé (sinon la fuite vient de lui)
 	WEAK_GRAPPLE_MIN_CLICKS = 2, -- clics comptés par seconde de phase Reel
 	WEAK_GRAPPLE_GRACE = 1, -- s laissées pour réagir avant de compter
@@ -191,13 +201,16 @@ local CaptureConfig = {
 	TEST_TARGET_RESPAWN_TIME = 4, -- réapparition des mannequins de test
 }
 
+table.freeze(IMPOSSIBLE_LEVEL)
+local IMPOSSIBLE_ID: string = IMPOSSIBLE_LEVEL.id
+
 function CaptureConfig.getLevel(id: unknown): DifficultyLevel?
 	for _, level in DIFFICULTY_LEVELS do
 		if level.id == id then
 			return level
 		end
 	end
-	return nil
+	return if id == IMPOSSIBLE_ID then IMPOSSIBLE_LEVEL :: any else nil
 end
 
 function CaptureConfig.getBaseDifficulty(rarity: string): Difficulty

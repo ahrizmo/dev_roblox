@@ -21,6 +21,8 @@ local MonsterBuilder = require(script.Parent.Parent.World.MonsterBuilder)
 local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
 local MonsterMeshBuilder = require(script.Parent.Parent.World.MonsterMeshBuilder)
 local MutationLogic = require(ReplicatedStorage.Shared.Modules.MutationLogic)
+local NexusFxBuilder = require(script.Parent.Parent.World.NexusFxBuilder)
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local SpawnConfig = require(ReplicatedStorage.Shared.Config.SpawnConfig)
 local SpawnLogic = require(ReplicatedStorage.Shared.Modules.SpawnLogic)
 local SpawnShape = require(ReplicatedStorage.Shared.Modules.SpawnShape)
@@ -29,6 +31,7 @@ local WeightedRandom = require(ReplicatedStorage.Shared.Modules.WeightedRandom)
 local WorldAreas = require(script.Parent.Parent.World.WorldAreas)
 local ZoneBuilder = require(script.Parent.Parent.World.ZoneBuilder)
 local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
+local ZoneService = require(script.Parent.ZoneService)
 
 type MonsterDef = MonsterConfig.MonsterDef
 type ZoneDef = ZoneConfig.ZoneDef
@@ -69,6 +72,8 @@ type Monster = {
 	yaw: number,
 	target: Vector3?, -- destination de promenade
 	targetUntil: number, -- pas atteinte à cet instant : il en choisit une autre
+	distance: number, -- au joueur le plus proche, à la dernière mise à jour
+	pending: number, -- s écoulées depuis cette mise à jour (SLOW_DISTANCE)
 	alert: boolean, -- un joueur l'inquiète (marge de sortie : SteerLogic.isAlert)
 	heading: number?, -- cap suivi (rad, plan du sol), gardé jusqu'à steerAt
 	steerAt: number,
@@ -96,6 +101,8 @@ local CLEARANCE_RATIO = 0.1 -- un géant enjambe plus : le décor plus bas que 1
 local ARRIVAL_MARGIN = 1.25 -- monsterRadius vaut 80 % de la hitbox : à l'arrivée, on exige la place entière
 local SPAWN_ATTEMPTS = 300 -- élevé (Pyramid-Wyrm au Canyon : ~3 % de points libres) : un échec ferait retirer un autre monstre et fausserait les chances affichées
 local ACTIVE_RADIUS = 220 -- personne à cette distance : le monstre ne bouge pas (rien à voir, calculs évités)
+local SLOW_DISTANCE = 100 -- studs : au-delà, un monstre tranquille n'est déplacé que toutes les SLOW_INTERVAL s
+local SLOW_INTERVAL = 1 / 20
 local ESCAPE_ATTEMPTS = 24
 local VANISH_DELAY = 0.2 -- s entre l'éclat et la suppression du Model
 local STEER_INTERVAL = 0.35 -- s pendant lesquelles un monstre garde son cap
@@ -295,6 +302,23 @@ local function countInArea(area: Area): number
 	return count
 end
 
+-- Prévient les joueurs qu'un monstre Secret vient d'apparaître : seulement ceux qui peuvent l'accrocher (monde débloqué,
+-- vague de l'île validée), les autres n'en feraient rien.
+local function announceSecret(monster: Monster, mutation: string?)
+	if monster.def.rarity ~= "Secret" then
+		return
+	end
+	local event = Remotes.getEvent("ProgressEvent")
+	for _, player in Players:GetPlayers() do
+		if
+			ZoneService.isUnlocked(player, monster.area.zone.id)
+			and ZoneService.hasClearedWave(player, monster.area.requiredWave)
+		then
+			event:FireClient(player, "SecretSpawned", monster.def.id, monster.area.label, mutation or "")
+		end
+	end
+end
+
 -- Crée un monstre à un point donné de son aire (apparition normale ou menu Test).
 -- La mutation est tirée par l'appelant (serveur), avant de choisir le point : un géant demande plus de place.
 local function createMonster(def: MonsterDef, area: Area, spot: Vector3, mutation: string?): Monster
@@ -315,6 +339,8 @@ local function createMonster(def: MonsterDef, area: Area, spot: Vector3, mutatio
 		stuckFor = 0,
 		squeezing = false,
 		expiresAt = os.clock() + SpawnConfig.lifetimeOf(def.rarity),
+		distance = 0,
+		pending = rng:NextNumber(0, SLOW_INTERVAL), -- pas tous à la même image
 		idleUntil = os.clock() + rng:NextNumber(0.5, 2),
 		panicUntil = 0,
 		nextEscapeAt = 0,
@@ -345,6 +371,7 @@ local function createMonster(def: MonsterDef, area: Area, spot: Vector3, mutatio
 	model.Parent = monstersFolder
 	table.insert(monsters, monster)
 	byModel[model] = monster
+	announceSecret(monster, mutation)
 	return monster
 end
 
@@ -555,6 +582,7 @@ local function stepMonster(monster: Monster, positions: { Vector3 }, now: number
 	end
 	local def = monster.def
 	local player, distance = nearestPlayer(monster.position, positions)
+	monster.distance = distance
 	if distance > ACTIVE_RADIUS then
 		setEscapePose(monster, nil)
 		return false
@@ -699,7 +727,14 @@ local function onHeartbeat(dt: number)
 	local positions = playerPositions()
 	local now = os.clock()
 	for _, monster in monsters do
-		if stepMonster(monster, positions, now, dt) then
+		monster.pending += dt
+		local calm = monster.arc == nil and not monster.alert and monster.panicUntil <= now
+		if calm and monster.distance > SLOW_DISTANCE and monster.pending < SLOW_INTERVAL then
+			continue
+		end
+		local elapsed = monster.pending
+		monster.pending = 0
+		if stepMonster(monster, positions, now, elapsed) then
 			monster.model:PivotTo(pivotOf(monster))
 		end
 	end
@@ -845,7 +880,10 @@ local function worldAreas(zone: ZoneDef): { Area }
 	if isleFolder then
 		local decor = OverlapParams.new()
 		decor.FilterType = Enum.RaycastFilterType.Include
-		decor.FilterDescendantsInstances = { isleFolder }
+		-- Décor animé : rangé à part de l'île (tools/studio/apply_slim), mais toujours solide
+		local world = isleFolder.Parent
+		local live = world and world:FindFirstChild("Live")
+		decor.FilterDescendantsInstances = if live then { isleFolder, live } else { isleFolder }
 		decor.RespectCanCollide = true
 		decor.MaxParts = 1 -- on veut seulement savoir s'il y a quelque chose
 		local ground = RaycastParams.new()
@@ -920,6 +958,22 @@ function MonsterService.debugSpawn(player: Player, def: MonsterDef, mutation: st
 	return if inside then `{def.id} apparu devant le joueur` else `{def.id} apparu au bord de « {area.label} »`
 end
 
+-- Monstres présents en ce moment, en lecture seule (flair des familiers).
+export type Present = { model: Model, position: Vector3, def: MonsterDef, requiredWave: number? }
+
+function MonsterService.getPresent(): { Present }
+	local result: { Present } = {}
+	for _, monster in monsters do
+		table.insert(result, {
+			model = monster.model,
+			position = monster.position,
+			def = monster.def,
+			requiredWave = monster.area.requiredWave,
+		})
+	end
+	return result
+end
+
 -- Aires actives (menu Test : affichage des zones d'apparition, téléportation sur une île).
 function MonsterService.getAreas(): {
 	{
@@ -959,6 +1013,7 @@ end
 function MonsterService.start()
 	-- Maillages texturés : quelques secondes, attendues avant la première apparition (voir plus bas).
 	task.spawn(MonsterMeshBuilder.preload)
+	NexusFxBuilder.preload()
 	CaptureService.Captured:Connect(onCaptured)
 	RunService.Heartbeat:Connect(onHeartbeat)
 	task.spawn(function()

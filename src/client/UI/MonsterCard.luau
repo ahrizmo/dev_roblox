@@ -2,8 +2,10 @@
 -- MonsterCard : petite fiche de stats qui suit le curseur (monstres posés et ennemis du champ de bataille).
 -- Purement visuel : le contenu est préparé par MonsterInspectController.
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
+local ShortNumber = require(ReplicatedStorage.Shared.Modules.ShortNumber)
 local Theme = require(script.Parent.Theme)
 
 export type Content = {
@@ -116,7 +118,11 @@ function MonsterCard.show(content: Content)
 	hpBar.frame.Visible = content.hp ~= nil
 	if content.hp then
 		local hp = content.hp
-		Theme.setBar(hpBar, hp.current / math.max(1, hp.max), `{Theme.number(hp.current)} / {Theme.number(hp.max)} PV`)
+		Theme.setBar(
+			hpBar,
+			hp.current / math.max(1, hp.max),
+			`{ShortNumber.format(hp.current)} / {ShortNumber.format(hp.max)} HP`
+		)
 	end
 	for i, row in rows do
 		local data = content.rows[i]

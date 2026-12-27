@@ -14,6 +14,7 @@ local ModelPreview = require(script.Parent.ModelPreview)
 local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
 local MonsterLevelConfig = require(ReplicatedStorage.Shared.Config.MonsterLevelConfig)
 local MonsterLevelLogic = require(ReplicatedStorage.Shared.Modules.MonsterLevelLogic)
+local MutationLogic = require(ReplicatedStorage.Shared.Modules.MutationLogic)
 local RarityConfig = require(ReplicatedStorage.Shared.Config.RarityConfig)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Theme = require(script.Parent.Theme)
@@ -37,23 +38,28 @@ export type Actions = {
 
 -- Répliques du bouton « Parler » (conseils vrais, tirés des règles du jeu)
 local LINES = {
-	"Salut !\nJe peux améliorer ta base pour que tu puisses placer plus de monstres !",
-	"Tes monstres posés sont invincibles. Seule ta base peut tomber : arrête les boss avant qu'ils ne passent !",
-	"Pose tes monstres sur la base : ils gagnent de l'EXP à chacune de tes captures !",
-	"Une même espèce ne se pose qu'une fois par voie. Varie tes captures !",
+	"Hi there!\nI can upgrade your base so you can place more monsters!",
+	"Your placed monsters are invincible. Only your base can fall: stop the bosses before they get through!",
+	"Place your monsters on your base: they gain EXP every time you capture something!",
+	"Each species can only be placed once per lane. Mix up your captures!",
 }
 
 function BaseUpgradePanel.options(view: View): Window.Options
 	if view == "upgrade" then
-		return { title = "Amélioration de Base", icon = "🔧", size = Vector2.new(740, 590) }
+		return { title = "Base Upgrade", icon = ":wrench:", size = Vector2.new(740, 590) }
 	elseif view == "levels" then
-		return { title = "Niveaux de Base", icon = "🏰", size = Vector2.new(560, 600) }
+		return { title = "Base Levels", icon = ":castle:", size = Vector2.new(560, 600) }
 	elseif view == "training" then
-		return { title = "Niveaux des monstres", icon = "💪", iconColor = COLORS.ORANGE, size = Vector2.new(780, 600) }
+		return {
+			title = "Monster Levels",
+			icon = ":power:",
+			iconColor = COLORS.ORANGE,
+			size = Vector2.new(780, 600),
+		}
 	end
 	return {
-		title = "Mécanicien",
-		icon = "⚙",
+		title = "Mechanic",
+		icon = ":gear:",
 		iconColor = Color3.fromRGB(150, 108, 40),
 		size = Vector2.new(700, 470),
 	}
@@ -98,7 +104,7 @@ local function dots(parent: Instance, unlocked: number, total: number, size: num
 		Theme.outline(dot, nil, 1.5)
 		Theme.bevel(dot)
 		if locks and not open then
-			local lock = Theme.icon(dot, "🔒", math.floor(size * 0.8))
+			local lock = Theme.icon(dot, ":lock:", math.floor(size * 0.8))
 			lock.AnchorPoint = Vector2.new(0.5, 0.5)
 			lock.Position = UDim2.fromScale(0.5, 0.5)
 			lock.ZIndex = 2
@@ -110,7 +116,7 @@ end
 local function renderNoBase(container: Instance)
 	Window.info(
 		container,
-		"Tu n'as pas encore de base. Va sous l'arche d'une base libre (enseigne « Libre ») et prends-la."
+		'You don\'t have a base yet. Go under the arch of a free base (its sign says "Free") and claim it.'
 	)
 end
 
@@ -134,7 +140,7 @@ local function renderDialog(container: Instance, state: Remotes.BaseState, actio
 		center + Vector3.new(3.2, 1.6, -11),
 		center + Vector3.new(0, 0.1, 0),
 		36,
-		"🔧"
+		":wrench:"
 	)
 
 	local right = Instance.new("Frame")
@@ -171,22 +177,22 @@ local function renderDialog(container: Instance, state: Remotes.BaseState, actio
 
 	local buttons: { { text: string, color: Color3, onClick: () -> () } } = {
 		{
-			text = "🔧  Voir les améliorations",
+			text = ":wrench:  View upgrades",
 			color = COLORS.BLUE,
 			onClick = function()
 				actions.show("upgrade")
 			end,
 		},
 		{
-			text = "💪  Niveaux de mes monstres",
+			text = ":power:  My monsters' levels",
 			color = COLORS.ORANGE,
 			onClick = function()
 				actions.show("training")
 			end,
 		},
-		{ text = "💬  Parler", color = COLORS.GREY, onClick = actions.talk },
+		{ text = ":chat:  Talk", color = COLORS.GREY, onClick = actions.talk },
 		{
-			text = if actions.confirmingRelease then "Confirmer : libérer ma base" else "Libérer ma base",
+			text = if actions.confirmingRelease then "Confirm: release my base" else "Release my base",
 			color = COLORS.RED,
 			onClick = actions.release,
 		},
@@ -218,7 +224,14 @@ local function renderUpgrade(container: Instance, state: Remotes.BaseState, coin
 	local anchor = core and core:FindFirstChild("PromptAnchor", true)
 	-- Le mécanicien est à u = -19, z = -255 du centre de sa parcelle (tools/studio/build_base.luau)
 	local origin = if anchor and anchor:IsA("BasePart") then anchor.Position + Vector3.new(19, 0, 0) else Vector3.zero
-	ModelPreview.create(left, base, origin + Vector3.new(46, 66, -124), origin + Vector3.new(0, -4, -30), 42, "🏰")
+	ModelPreview.create(
+		left,
+		base,
+		origin + Vector3.new(46, 66, -124),
+		origin + Vector3.new(0, -4, -30),
+		42,
+		":castle:"
+	)
 
 	local divider = Instance.new("Frame")
 	divider.BackgroundColor3 = COLORS.MUTED
@@ -236,9 +249,9 @@ local function renderUpgrade(container: Instance, state: Remotes.BaseState, coin
 	local function ratio(value: number): string
 		return `<font color="#ffdc32">{value}</font> / {state.maxLevel}`
 	end
-	centered(right, "Niveau actuel", 18, 2, 24)
+	centered(right, "Current level", 18, 2, 24)
 	centered(right, ratio(state.level), 32, 26, 38).Font = Theme.FONT_TITLE
-	centered(right, "Socles débloqués", 18, 72, 24, COLORS.MUTED)
+	centered(right, "Unlocked slots", 18, 72, 24, COLORS.MUTED)
 	centered(right, ratio(state.level), 32, 96, 38).Font = Theme.FONT_TITLE
 	local dotRow = dots(right, state.level, state.maxLevel, 24, true)
 	dotRow.AnchorPoint = Vector2.new(0.5, 0)
@@ -252,19 +265,29 @@ local function renderUpgrade(container: Instance, state: Remotes.BaseState, coin
 	separator.Parent = right
 
 	local cost = state.nextCost
-	if cost == nil then
-		centered(right, "🏆", 54, 200, 64)
-		centered(right, "Ta base est au niveau maximal. Bravo !", 19, 270, 50, COLORS.GREEN)
+	if cost == nil and state.level < state.maxLevel then
+		centered(right, ":swords:", 54, 200, 64)
+		centered(
+			right,
+			`Clear Campaign wave {BaseConfig.FREE_WAVE}: slot {BaseConfig.FREE_LEVEL} opens for free!`,
+			19,
+			270,
+			50,
+			COLORS.GREEN
+		)
+	elseif cost == nil then
+		centered(right, ":trophy:", 54, 200, 64)
+		centered(right, "Your base is at max level. Well done!", 19, 270, 50, COLORS.GREEN)
 	else
 		local nextLevel = state.level + 1
-		centered(right, `Prochain niveau : <font color="#ffdc32">Niveau {nextLevel}</font>`, 18, 190, 24)
-		centered(right, `+1 socle · {BaseConfig.LEVEL_DECOR[nextLevel] or ""}`, 14, 214, 36)
+		centered(right, `Next level: <font color="#ffdc32">Level {nextLevel}</font>`, 18, 190, 24)
+		centered(right, `+1 slot · {BaseConfig.LEVEL_DECOR[nextLevel] or ""}`, 14, 214, 36)
 		local price = Window.coins(right, cost, 48)
 		price.AnchorPoint = Vector2.new(0.5, 0)
 		price.Position = UDim2.new(0.5, 0, 0, 240)
 		local affordable = coins >= cost
 		local button = Window.button(right, {
-			text = if affordable then "Améliorer la base" else `Il manque {Theme.number(cost - coins)} pièces`,
+			text = if affordable then "Upgrade base" else `{Theme.number(cost - coins)} Coins short`,
 			enabled = affordable,
 			color = COLORS.GREEN,
 			onClick = actions.upgrade,
@@ -274,14 +297,11 @@ local function renderUpgrade(container: Instance, state: Remotes.BaseState, coin
 		button.TextSize = 22
 	end
 
-	Window.info(
-		container,
-		"Améliore ta base pour placer plus de monstres ! Payé uniquement en pièces gagnées en jeu."
-	)
-	Window.coins(container, coins, 32, "Ton argent :")
+	Window.info(container, "Upgrade your base to place more monsters! Paid only with Coins earned in game.")
+	Window.coins(container, coins, 32, "Your money:")
 	Window.buttonRow(container, {
 		{
-			text = "‹ Retour",
+			text = "‹ Back",
 			enabled = true,
 			color = COLORS.GREY,
 			onClick = function()
@@ -289,7 +309,7 @@ local function renderUpgrade(container: Instance, state: Remotes.BaseState, coin
 			end,
 		},
 		{
-			text = "Voir les 8 niveaux",
+			text = "See all 8 levels",
 			enabled = true,
 			onClick = function()
 				actions.show("levels")
@@ -310,7 +330,7 @@ local function renderLevels(container: Instance, state: Remotes.BaseState, actio
 		row.Parent = container
 		Theme.corner(row, 8)
 		Theme.outline(row, if current then COLORS.GREEN else Color3.fromRGB(62, 84, 146), if current then 2 else 1.5)
-		local name = Window.label(row, `Niveau {level}`, 17, nil, true)
+		local name = Window.label(row, `Level {level}`, 17, nil, true)
 		name.Position = UDim2.fromOffset(14, 0)
 		name.Size = UDim2.new(0, 90, 1, 0)
 		local dotRow = dots(row, if level <= state.level then level else 0, level, 18, false)
@@ -324,10 +344,11 @@ local function renderLevels(container: Instance, state: Remotes.BaseState, actio
 			price.AnchorPoint = Vector2.new(1, 0.5)
 			price.Position = UDim2.new(1, -2, 0.5, 0)
 		else
-			local text = if not current
-				then "✓ Débloqué"
-				elseif level == state.maxLevel then "✓ Actuel (max)"
-				else "✓ Actuel"
+			local text = if level > state.level
+				then `Free: wave {BaseConfig.FREE_WAVE}`
+				elseif not current then ":check: Unlocked"
+				elseif level == state.maxLevel then ":check: Current (max)"
+				else ":check: Current"
 			local status = Window.label(row, text, 17, Color3.fromRGB(110, 235, 60), true)
 			status.AnchorPoint = Vector2.new(1, 0)
 			status.Position = UDim2.new(1, -14, 0, 0)
@@ -337,7 +358,7 @@ local function renderLevels(container: Instance, state: Remotes.BaseState, actio
 	end
 	Window.buttonRow(container, {
 		{
-			text = "‹ Retour",
+			text = "‹ Back",
 			enabled = true,
 			color = COLORS.GREY,
 			onClick = function()
@@ -347,20 +368,21 @@ local function renderLevels(container: Instance, state: Remotes.BaseState, actio
 	}, 40)
 end
 
-local function statsText(rarity: string, level: number, rank: number): string
-	local stats = BattleLogic.defenderStats(rarity, level, nil, rank)
-	return `{Theme.number(math.floor(stats.damage + 0.5))} dégâts / {string.format("%.2f", stats.cooldown)} s · portée {stats.range}`
+-- Mêmes stats qu'au champ de bataille : mutation active et rang de zone compris
+local function statsText(rarity: string, level: number, entry: Remotes.MonsterLevelState): string
+	local stats = BattleLogic.defenderStats(rarity, level, entry.mutation, entry.rank)
+	return `{Theme.number(math.floor(stats.damage + 0.5))} damage / {string.format("%.2f", stats.cooldown)}s · range {stats.range}`
 end
 
 -- Vue 4 : une carte par espèce capturée, de la plus rare à la plus commune
 local function renderTraining(container: Instance, state: Remotes.BaseState, actions: Actions)
 	Window.info(
 		container,
-		"Les niveaux montent tout seuls : chaque capture donne de l'EXP à l'espèce capturée et aux monstres posés."
+		"Levels go up on their own: every capture gives EXP to the captured species and to your placed monsters."
 	)
 	local monsters = table.clone(state.monsters or {})
 	if #monsters == 0 then
-		Window.label(container, "Capture des monstres pour les faire monter de niveau.", 16, Window.COLOR_MUTED)
+		Window.label(container, "Capture monsters to level them up.", 16, Window.COLOR_MUTED)
 	end
 	table.sort(monsters, function(a, b)
 		local defA, defB = MonsterConfig.get(a.id), MonsterConfig.get(b.id)
@@ -386,16 +408,18 @@ local function renderTraining(container: Instance, state: Remotes.BaseState, act
 			card.Size = UDim2.fromScale(1, 1)
 			ModelPreview.monsterThumb(holder, def.id, 54)
 			Window.label(card, def.displayName, 18, nil, true)
-			Window.label(card, rarity.displayName, 14, rarity.color, true)
+			local mutation = MutationLogic.get(entry.mutation)
+			local suffix = if mutation then ` · {mutation.icon} {mutation.displayName}` else ""
+			Window.label(card, rarity.displayName .. suffix, 14, rarity.color, true)
 			Window.progressBar(
 				card,
 				level / MonsterLevelConfig.LEVEL_MAX,
 				COLORS.GREEN,
-				`Niveau {level} / {MonsterLevelConfig.LEVEL_MAX}`
+				`Level {level} / {MonsterLevelConfig.LEVEL_MAX}`
 			)
-			Window.label(card, statsText(def.rarity, level, entry.rank), 13, Window.COLOR_MUTED)
+			Window.label(card, statsText(def.rarity, level, entry), 13, Window.COLOR_MUTED)
 			if needed == nil then
-				Window.label(card, "🏆 Niveau maximal", 16, COLORS.GREEN, true)
+				Window.label(card, ":trophy: Max level", 16, COLORS.GREEN, true)
 			else
 				Window.progressBar(
 					card,
@@ -403,21 +427,16 @@ local function renderTraining(container: Instance, state: Remotes.BaseState, act
 					Color3.fromRGB(96, 190, 255),
 					`{Theme.number(entry.xp)} / {Theme.number(needed)} EXP`
 				)
-				Window.label(
-					card,
-					`→ {statsText(def.rarity, level + 1, entry.rank)}`,
-					13,
-					Color3.fromRGB(130, 235, 110)
-				)
+				Window.label(card, `→ {statsText(def.rarity, level + 1, entry)}`, 13, Color3.fromRGB(130, 235, 110))
 			end
 			if entry.placed then
-				Window.label(card, "🛡 Posé sur ta base", 13, COLORS.GREEN, true)
+				Window.label(card, ":shield: Placed on your base", 13, COLORS.GREEN, true)
 			end
 		end
 	end
 	Window.buttonRow(container, {
 		{
-			text = "‹ Retour",
+			text = "‹ Back",
 			enabled = true,
 			color = COLORS.GREY,
 			onClick = function()

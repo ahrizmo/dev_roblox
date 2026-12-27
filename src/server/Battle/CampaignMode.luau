@@ -2,6 +2,7 @@
 -- CampaignMode : mode Campagne du champ de bataille.
 -- Setup (pose) -> « Commencer » -> Wave (ennemis un par un, le boss au milieu d'eux) -> plus personne sur la voie =
 -- vague validée (récompenses, vague sauvegardée) -> Pause -> vague suivante.
+-- Vague CampaignConfig.LAST_WAVE validée = Campagne terminée : retour à la préparation, les dernières vagues se rejouent.
 -- Un boss qui passe détruit la base : impossible d'avancer sans le vaincre. Base détruite -> reconstruction -> reprise au
 -- dernier palier de vagues franchi, tout de suite si « Auto » est activé, BattleRewards.checkpointWave (monstres capturés, inventaire et récompenses déjà gagnées conservés ; meilleure vague gardée).
 
@@ -14,8 +15,10 @@ local BattleRewards = require(ReplicatedStorage.Shared.Modules.BattleRewards)
 local BattleTypes = require(script.Parent.BattleTypes)
 local BossConfig = require(ReplicatedStorage.Shared.Config.BossConfig)
 local CampaignConfig = require(ReplicatedStorage.Shared.Config.CampaignConfig)
+local CampaignEnding = require(ReplicatedStorage.Shared.Modules.CampaignEnding)
 local DataService = require(script.Parent.Parent.Services.DataService)
 local EnemyRuntime = require(script.Parent.EnemyRuntime)
+local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
 
 type Lane = BattleTypes.Lane
 type Enemy = BattleTypes.Enemy
@@ -29,7 +32,7 @@ end
 
 local function savedWave(player: Player): number
 	local data = DataService.get(player)
-	return if data then math.max(1, math.floor(data.campaign.wave)) else 1
+	return if data then BattleRewards.playableWave(data.campaign.wave) else 1
 end
 
 local function startWave(lane: Lane, player: Player)
@@ -47,7 +50,7 @@ local function startWave(lane: Lane, player: Player)
 	local def = if newKind then BattleConfig.ENEMY_KINDS[newKind] else nil
 	if def then
 		local ability = def.ability
-		BattleNet.notice(player, `🆕 {def.displayName}{if ability then ` — {ability.text}` else ""}`)
+		BattleNet.notice(player, `:sparkle: {def.displayName}{if ability then ` — {ability.text}` else ""}`)
 	end
 end
 
@@ -70,6 +73,18 @@ local function countLeft(lane: Lane): number
 	return alive + #lane.queue
 end
 
+-- Écran de fin de la Campagne : bilan lu dans le profil (aussi appelé par le menu Test, sans récompense)
+function CampaignMode.sendEnding(player: Player, reward: number, first: boolean)
+	local data = DataService.get(player)
+	if data then
+		local species: { string } = {}
+		for _, def in MonsterConfig.MONSTERS do
+			table.insert(species, def.id)
+		end
+		BattleNet.event(player, "CampaignComplete", CampaignEnding.summary(data, species, reward, first))
+	end
+end
+
 -- Vague validée : récompenses du boss, vague suivante sauvegardée
 local function clearWave(lane: Lane, player: Player)
 	local data = DataService.get(player)
@@ -79,29 +94,36 @@ local function clearWave(lane: Lane, player: Player)
 	lane.boss = nil
 	EnemyRuntime.clear(lane)
 	local family = BattleDifficulty.campaignBoss(lane.wave).family
-	local reward = BattleRewards.campaignBoss(lane.wave, family, data.campaign.milestonesPaid, roll)
-	local coins, fragments = BattleNet.grant(player, reward.coins, reward.fragments, `Vague {lane.wave} validée`)
+	local reward = BattleRewards.campaignBoss(lane.wave, family, data.campaign.milestonesPaid)
+	local coins = BattleNet.grant(player, reward.coins, `Wave {lane.wave} cleared`)
 	data.campaign.bossesDefeated += 1
 	data.campaign.coinsEarned += coins
-	data.campaign.fragmentsEarned += fragments
 	if reward.milestone > 0 then
 		data.campaign.milestonesPaid = reward.milestone
 	end
-	if lane.wave > data.bestWave then
+	local first = lane.wave > data.bestWave
+	if first then
 		data.bestWave = lane.wave
 	end
 	data.campaign.wave = lane.wave + 1
 	DataService.markDirty(player)
-	BattleNet.event(player, "WaveCleared", lane.wave, coins, fragments, reward.rare, reward.milestone)
+	BattleNet.event(player, "WaveCleared", lane.wave, coins, reward.milestone)
 	BattleNet.WaveCleared:Fire(player, lane.wave)
-	lane.phase = "Pause"
-	lane.phaseTimer = CampaignConfig.PAUSE_BETWEEN_WAVES
+	if lane.wave >= CampaignConfig.LAST_WAVE then
+		CampaignMode.sendEnding(player, coins, first)
+		lane.wave = savedWave(player)
+		lane.phase = "Setup"
+		lane.baseHp = BattleConfig.BASE_HP
+	else
+		lane.phase = "Pause"
+		lane.phaseTimer = CampaignConfig.PAUSE_BETWEEN_WAVES
+	end
 	lane.dirty = true
 end
 
 function CampaignMode.begin(lane: Lane, player: Player)
 	startWave(lane, player)
-	BattleNet.notice(player, `⚔ Campagne : vague {lane.wave} !`)
+	BattleNet.notice(player, `:swords: Campaign: wave {lane.wave}!`)
 end
 
 function CampaignMode.step(lane: Lane, player: Player, dt: number)
@@ -180,9 +202,9 @@ function CampaignMode.onRebuilt(lane: Lane, player: Player)
 			lane.retrying = true
 			return
 		end
-		BattleNet.notice(player, "🔁 Relance automatique arrêtée : tu es inactif depuis longtemps.")
+		BattleNet.notice(player, ":auto: Auto retry stopped: you've been inactive for a long time.")
 	end
-	BattleNet.notice(player, `🏰 Base reconstruite. La campagne reprend à la vague {lane.wave} quand tu es prêt.`)
+	BattleNet.notice(player, `:castle: Base rebuilt. The campaign resumes at wave {lane.wave} whenever you're ready.`)
 end
 
 -- « Auto » coupé pendant le compte à rebours d'une relance : retour à la préparation

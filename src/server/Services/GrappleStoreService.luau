@@ -1,5 +1,5 @@
 --!strict
--- GrappleStoreService : achat des grappins en pièces ou en fragments (Magasin de grappins), un par zone, sans hasard.
+-- GrappleStoreService : achat des grappins en pièces (Magasin de grappins), un par zone, sans hasard.
 -- Le client n'envoie que l'identifiant voulu ; le serveur vérifie zone débloquée, possession et solde.
 
 local Players = game:GetService("Players")
@@ -24,18 +24,17 @@ local progressEvent: RemoteEvent
 local function checkZone(player: Player, offer: GrappleStoreConfig.Offer): boolean
 	-- isUnlocked répond « vrai » pour une zone inconnue : vérifier d'abord qu'elle existe
 	if ZoneConfig.get(offer.zone) == nil then
-		progressEvent:FireClient(player, "Notice", `{offer.zoneName} : zone bientôt disponible.`, "Denied")
+		progressEvent:FireClient(player, "Notice", `{offer.zoneName}: world coming soon.`, "Denied")
 		return false
 	end
 	if not ZoneService.isUnlocked(player, offer.zone) then
-		progressEvent:FireClient(player, "Notice", `Débloque d'abord la zone {offer.zoneName}.`, "Denied")
+		progressEvent:FireClient(player, "Notice", `Unlock {offer.zoneName} first.`, "Denied")
 		return false
 	end
 	return true
 end
 
--- Achat en pièces, ou contre des fragments (useFragments)
-local function purchase(player: Player, grappleId: unknown, useFragments: boolean)
+local function onBuy(player: Player, grappleId: unknown)
 	if not limiter:allow(player) or typeof(grappleId) ~= "string" or #grappleId > 32 then
 		return
 	end
@@ -45,25 +44,17 @@ local function purchase(player: Player, grappleId: unknown, useFragments: boolea
 		return
 	end
 	if data.grapples[grappleId] then
-		progressEvent:FireClient(player, "Notice", "Tu possèdes déjà ce grappin.", "Denied")
+		progressEvent:FireClient(player, "Notice", "You already own this grapple.", "Denied")
 		return
 	end
 	if not checkZone(player, offer) then
 		return
 	end
-	local paid = if useFragments
-		then InventoryService.spendFragments(player, offer.fragments)
-		else CurrencyService.spend(player, offer.price, `Achat : {GrappleConfig.GRAPPLES[grappleId].displayName}`)
-	if not paid then
-		progressEvent:FireClient(
-			player,
-			"Notice",
-			`Pas assez de {if useFragments then "fragments" else "pièces"}.`,
-			"Denied"
-		)
+	if not CurrencyService.spend(player, offer.price, `Purchase: {GrappleConfig.GRAPPLES[grappleId].displayName}`) then
+		progressEvent:FireClient(player, "Notice", "Not enough Coins.", "Denied")
 		return
 	end
-	InventoryService.addGrapple(player, grappleId, 0)
+	InventoryService.addGrapple(player, grappleId)
 	progressEvent:FireClient(player, "GrappleBought", grappleId)
 end
 
@@ -75,12 +66,7 @@ function GrappleStoreService.init()
 end
 
 function GrappleStoreService.start()
-	Remotes.getEvent("RequestGrappleBuy").OnServerEvent:Connect(function(player: Player, grappleId: unknown)
-		purchase(player, grappleId, false)
-	end)
-	Remotes.getEvent("RequestFragmentExchange").OnServerEvent:Connect(function(player: Player, grappleId: unknown)
-		purchase(player, grappleId, true)
-	end)
+	Remotes.getEvent("RequestGrappleBuy").OnServerEvent:Connect(onBuy)
 	Players.PlayerRemoving:Connect(function(player)
 		limiter:remove(player)
 	end)

@@ -8,8 +8,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local EconomyConfig = require(ReplicatedStorage.Shared.Config.EconomyConfig)
+local EggGauge = require(ReplicatedStorage.Shared.Modules.EggGauge)
+local GachaConfig = require(ReplicatedStorage.Shared.Config.GachaConfig)
 local MonsterLevelLogic = require(ReplicatedStorage.Shared.Modules.MonsterLevelLogic)
 local MutationLogic = require(ReplicatedStorage.Shared.Modules.MutationLogic)
+local PremiumConfig = require(ReplicatedStorage.Shared.Config.PremiumConfig)
 local RarityConfig = require(ReplicatedStorage.Shared.Config.RarityConfig)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local SoundPlayer = require(script.Parent.Parent.Effects.SoundPlayer)
@@ -23,6 +26,7 @@ local BAR_DELAY = 0.35
 local BAR_TIME = 1.1
 local HOLD = 4.2 -- s à l'écran
 local COLOR_XP = Color3.fromRGB(96, 190, 255)
+local COLOR_EGG = Color3.fromRGB(255, 176, 60)
 local COLOR_LEVEL = Color3.fromRGB(140, 240, 90)
 local COLOR_FIRST = Color3.fromRGB(255, 220, 50)
 
@@ -58,7 +62,7 @@ local function text(parent: Instance, content: string, size: number, color: Colo
 end
 
 local function bonusPercent(value: number): string
-	return `+{math.round(value * 100)} %`
+	return `+{math.round(value * 100)}%`
 end
 
 local function bonusText(gains: Remotes.CaptureGains): string
@@ -66,10 +70,20 @@ local function bonusText(gains: Remotes.CaptureGains): string
 	if gains.streak >= 2 then
 		local bonus =
 			math.min(EconomyConfig.STREAK_BONUS_MAX, (gains.streak - 1) * EconomyConfig.STREAK_BONUS_PER_LEVEL)
-		table.insert(parts, `🔥 Série x{gains.streak} {bonusPercent(bonus)}`)
+		table.insert(parts, `:fire: Streak x{gains.streak} {bonusPercent(bonus)}`)
 	end
 	if gains.perfectStreak >= 1 then
-		table.insert(parts, `✨ Parfaite {bonusPercent(EconomyConfig.getPerfectBonus(gains.perfectStreak))}`)
+		table.insert(parts, `:sparkle: Perfect {bonusPercent(EconomyConfig.getPerfectBonus(gains.perfectStreak))}`)
+	end
+	if gains.friendBonus > 0 then
+		table.insert(parts, `:friends: Friends {bonusPercent(gains.friendBonus)}`)
+	end
+	if gains.coinBoost > 1 and gains.xpBoost == gains.coinBoost then
+		table.insert(parts, `:bolt: {gains.coinBoost}x all`) -- court : tient sur une ligne avec les autres bonus
+	elseif gains.coinBoost > 1 then
+		table.insert(parts, `:coin: {gains.coinBoost}x`)
+	elseif gains.xpBoost > 1 then
+		table.insert(parts, `:up: {gains.xpBoost}x EXP`)
 	end
 	local mutation = MutationLogic.get(gains.mutation)
 	if mutation then
@@ -80,12 +94,12 @@ end
 
 local function firstText(gains: Remotes.CaptureGains): string?
 	local what = if gains.newSpecies and gains.newMutation
-		then "Nouvelle espèce et nouvelle mutation"
-		elseif gains.newSpecies then "Première capture"
-		elseif gains.newMutation then "Nouvelle mutation"
+		then "New species and new mutation"
+		elseif gains.newSpecies then "First capture"
+		elseif gains.newMutation then "New mutation"
 		else nil
 	return if what
-		then `🌟 {what} : +{Theme.number(gains.firstCoins)} {EconomyConfig.CURRENCY_ICON}  +{Theme.number(
+		then `:star: {what}: +{Theme.number(gains.firstCoins)} {EconomyConfig.CURRENCY_ICON}  +{Theme.number(
 			gains.firstXp
 		)} EXP`
 		else nil
@@ -136,11 +150,31 @@ function CaptureGainsHud.show(gains: Remotes.CaptureGains)
 	bar.frame.LayoutOrder = 5
 	local caption = text(card, "", 14, Theme.COLORS.MUTED, 6)
 	if gains.teamXp > 0 then
-		text(card, `🛡 Monstres posés : +{Theme.number(gains.teamXp)} EXP chacun`, 14, Theme.COLORS.MUTED, 7)
+		text(card, `:shield: Placed monsters: +{Theme.number(gains.teamXp)} EXP each`, 14, Theme.COLORS.MUTED, 7)
 	end
 	for _, up in gains.levelUps do
-		text(card, `⬆ {up.name} passe niveau {up.level} !`, 15, COLOR_LEVEL, 8)
+		text(card, `:up: {up.name} reached level {up.level}!`, 15, COLOR_LEVEL, 8)
 	end
+	-- Jauge d'œuf : une ligne, pour rester lisible sur téléphone
+	local goal = GachaConfig.EGG_GAUGE.goal
+	text(
+		card,
+		if gains.eggsWon > 0
+			then ":egg: Free egg earned! Open it in Summon."
+			else `:egg: Free egg: {gains.eggGauge} / {goal}  (+{EggGauge.pointsFor(gains.rarity)})`,
+		if gains.eggsWon > 0 then 16 else 14,
+		COLOR_EGG,
+		9
+	)
+	-- Étoiles des captures : gagnée, ou temps restant (rythme limité par le serveur)
+	local star = PremiumConfig.CURRENCY_ICON
+	text(
+		card,
+		if gains.starsWon > 0 then `{star} +{gains.starsWon} Star` else `{star} Next Star in {gains.nextStarIn}s`,
+		if gains.starsWon > 0 then 16 else 14,
+		if gains.starsWon > 0 then COLOR_FIRST else Theme.COLORS.MUTED,
+		10
+	)
 	local shownLevel = gains.level
 
 	-- t : avancée de l'animation, de 0 à 1 (montants et barre montent ensemble)
@@ -160,12 +194,12 @@ function CaptureGainsHud.show(gains: Remotes.CaptureGains)
 		if needed then
 			Theme.setBar(bar, inLevel / needed, `{Theme.number(inLevel)} / {Theme.number(needed)} EXP`)
 		else
-			Theme.setBar(bar, 1, "Niveau maximal")
+			Theme.setBar(bar, 1, "Max level")
 		end
 		caption.Text = if level > gains.level
-			then `<font color="#8cf05a">⬆ Niveau {level} !</font>`
-			elseif needed then `Niveau {level} → {level + 1}`
-			else `Niveau {level} (maximum)`
+			then `<font color="#8cf05a">:up: Level {level}!</font>`
+			elseif needed then `Level {level} → {level + 1}`
+			else `Level {level} (max)`
 	end
 	render(0)
 

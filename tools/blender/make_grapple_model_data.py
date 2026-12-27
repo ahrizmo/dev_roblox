@@ -24,8 +24,8 @@ def main(meta_path, ids_path, out_path):
         "--!strict",
         "-- GÉNÉRÉ par tools/blender/make_grapple_model_data.py : ne pas éditer à la main.",
         "-- Modèles 3D des grappins (tools/blender/build_grapples.py), uploadés sur le compte du porteur du projet.",
-        "-- Repère : Y haut, avant = -Z, pied des griffes à Y = 0. clawSide : +1 / -1 = griffe qui s'ouvre vers +X / -X,",
-        "-- 0 = pièce fixe. hinge = point de rotation des griffes.",
+        "-- Repère : Y haut, avant = -Z, pied des griffes à Y = 0. clawSide : +1 = griffe qui pend sous sa charnière, -1 = qui",
+        "-- remonte (barbe, bras d'ancre), 0 = pièce fixe. hinge = point de rotation ; clawYaw = direction de la griffe (degrés).",
         "",
         "export type PartData = {",
         "\tname: string,",
@@ -36,6 +36,7 @@ def main(meta_path, ids_path, out_path):
         "\tposition: Vector3,",
         "\tsize: Vector3,",
         "\tclawSide: number,",
+        "\tclawYaw: number,",
         "\thinge: Vector3,",
         "}",
         "",
@@ -46,10 +47,10 @@ def main(meta_path, ids_path, out_path):
         for p in g["parts"]:
             pos = conv(p["center"])
             hinge = conv(p["hinge"])
-            role = p["role"]
-            side = 0
-            if role in ("ClawL", "ClawR"):
-                side = 1 if hinge[0] > 0 else -1
+            side, yaw = 0, 0
+            if p["role"] == "Claw":
+                # Direction (cos a, sin a) dans Blender -> (-cos a, sin a) sur X et Z dans Roblox = rotation Y de a + 180°
+                side, yaw = p["opens"], (p["yaw"] + 180) % 360
             lines += [
                 "\t\t{",
                 '\t\t\tname = "%s",' % p["name"],
@@ -60,6 +61,7 @@ def main(meta_path, ids_path, out_path):
                 "\t\t\tposition = %s," % v3(pos),
                 "\t\t\tsize = %s," % v3(p["size"]),
                 "\t\t\tclawSide = %d," % side,
+                "\t\t\tclawYaw = %d," % yaw,
                 "\t\t\thinge = %s," % v3(hinge),
                 "\t\t},",
             ]

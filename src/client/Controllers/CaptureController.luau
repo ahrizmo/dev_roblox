@@ -1,12 +1,12 @@
 --!strict
 -- CaptureController : entrées et affichage du mini-jeu de capture, côté client.
 -- Phase Reel : clic gauche (PC), bouton TIRER (tactile), R2 (manette) -> "Click".
--- Phases QTE (résistance) et Final (jauge pleine) : touche affichée (Q/E/R/F au clavier, X/Y/B/R1 à la manette) ou toucher la bulle -> "Qte".
+-- Phases QTE (résistance) et Final (jauge pleine) : touche affichée (Q/E/R/F au clavier, écrites
+--   selon le clavier du joueur : UI/KeyLabel ; X/Y/B/R1 à la manette) ou toucher la bulle -> "Qte".
 -- Le serveur décide de tout ; le client lisse l'affichage et donne un retour immédiat.
 -- Tutoriel : bulles d'aide à la première capture et au premier QTE de la session
 -- (étape 5 : mémorisé dans la sauvegarde pour ne plus l'afficher).
 
-local HapticService = game:GetService("HapticService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -15,7 +15,10 @@ local UserInputService = game:GetService("UserInputService")
 local CaptureConfig = require(ReplicatedStorage.Shared.Config.CaptureConfig)
 local CaptureGui = require(script.Parent.Parent.UI.CaptureGui)
 local Constants = require(ReplicatedStorage.Shared.Constants)
+local Haptics = require(script.Parent.Parent.Effects.Haptics)
+local KeyLabel = require(script.Parent.Parent.UI.KeyLabel)
 local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
+local RarityConfig = require(ReplicatedStorage.Shared.Config.RarityConfig)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local SoundPlayer = require(script.Parent.Parent.Effects.SoundPlayer)
 local Theme = require(script.Parent.Parent.UI.Theme)
@@ -43,29 +46,15 @@ local tutorialFinalShown = false
 local COLOR_PERFECT = Color3.fromRGB(255, 215, 80)
 local COLOR_FAILED = Color3.fromRGB(235, 80, 80)
 
-local WEAK_GRAPPLE_TEXT = "Monstre trop difficile à capturer ! Votre grappin n'est pas assez puissant. "
-	.. "Améliorez-le pour augmenter vos chances de réussite."
+local WEAK_GRAPPLE_TEXT = "This monster is too hard to capture! Your grapple isn't powerful enough. "
+	.. "Upgrade it to improve your chances."
 local ESCAPE_MAX_EXTRA = 2 -- s : attente maximale d'une fuite plus longue que la panique (grands envols)
 
 local hookedTarget: Model? = nil
+local hookedRarity = "" -- rareté du monstre en cours de capture, donnée par le serveur
 -- Message « grappin trop faible » : un nouveau numéro annule celui qui est en attente
 local warningToken = 0
 local warning: TextLabel? = nil
-
--- Petite vibration de la manette sur une touche ratée (si la manette le permet).
-local function vibrate()
-	local gamepad = Enum.UserInputType.Gamepad1
-	if not HapticService:IsVibrationSupported(gamepad) then
-		return
-	end
-	if not HapticService:IsMotorSupported(gamepad, Enum.VibrationMotor.Large) then
-		return
-	end
-	HapticService:SetMotor(gamepad, Enum.VibrationMotor.Large, 0.7)
-	task.delay(0.18, function()
-		HapticService:SetMotor(gamepad, Enum.VibrationMotor.Large, 0)
-	end)
-end
 
 local function sendClick()
 	if not active or phase ~= "Reel" then
@@ -98,6 +87,11 @@ end
 local function usingGamepad(): boolean
 	local last = UserInputService:GetLastInputType()
 	return last.Name:sub(1, 7) == "Gamepad"
+end
+
+-- Doigt sur l'écran : téléphone et tablette, mais aussi un PC tactile utilisé au doigt.
+local function isTouch(): boolean
+	return UserInputService.PreferredInput == Enum.PreferredInput.Touch
 end
 
 local function clearWarning()
@@ -134,12 +128,13 @@ local function onStarted(info: unknown)
 	clearWarning()
 	local data = info :: Remotes.CaptureStartInfo
 	active = true
+	hookedRarity = data.rarity
 	phase = "Reel"
 	serverGauge = data.gauge
 	shownGauge = data.gauge
 	timeLeft = data.maxDuration
 	currentPromptId = nil
-	local touch = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
+	local touch = isTouch()
 	CaptureGui.show(data.displayName, data.rarity, touch, data.streak, data.level)
 
 	-- Tutoriel déjà terminé (sauvegardé côté serveur) : plus de bulles d'aide.
@@ -150,8 +145,8 @@ local function onStarted(info: unknown)
 		tutorialReelShown = true
 		CaptureGui.showTutorial(
 			if touch
-				then "Appuie vite sur TIRER pour remplir la jauge avant que le monstre ne s'échappe !"
-				else "Clique vite pour remplir la jauge avant que le monstre ne s'échappe !",
+				then "Tap PULL fast to fill the gauge before the monster escapes!"
+				else "Click fast to fill the gauge before the monster escapes!",
 			4
 		)
 	end
@@ -169,22 +164,22 @@ local function onQtePrompt(promptData: unknown)
 	phase = if prompt.final then "Final" else "Qte"
 	currentPromptId = prompt.id
 	currentKeyIndex = prompt.keyIndex
-	local touch = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
-	local keyText = if touch then "!" elseif usingGamepad() then key.gamepadLabel else key.label
+	local touch = isTouch()
+	local keyText = if touch then "!" elseif usingGamepad() then key.gamepadLabel else KeyLabel.of(key.keyboard)
 	CaptureGui.showPrompt(prompt.x, prompt.y, prompt.window, keyText, prompt.index, prompt.count, prompt.final)
 	SoundPlayer.play(if prompt.final and prompt.index == 1 then "QteFinal" else "QtePrompt")
 
 	if prompt.final then
 		if not tutorialFinalShown then
 			tutorialFinalShown = true
-			CaptureGui.showTutorial("Jauge pleine ! Réussis ce dernier QTE pour capturer le monstre.", 4)
+			CaptureGui.showTutorial("Gauge full! Nail this last QTE to capture the monster.", 4)
 		end
 	elseif not tutorialQteShown then
 		tutorialQteShown = true
 		CaptureGui.showTutorial(
 			if touch
-				then "Il résiste ! Touche la bulle avant que le cercle ne se referme. La jauge est en pause."
-				else "Il résiste ! Appuie sur la touche affichée avant que le cercle ne se referme. La jauge est en pause.",
+				then "It's resisting! Tap the bubble before the circle closes. The gauge is paused."
+				else "It's resisting! Press the key shown before the circle closes. The gauge is paused.",
 			5
 		)
 	end
@@ -198,7 +193,7 @@ local function onQteResult(_promptId: unknown, success: unknown)
 	CaptureGui.promptResult(success == true)
 	SoundPlayer.play(if success == true then "QteSuccess" else "QteFail")
 	if success ~= true then
-		vibrate()
+		Haptics.play("Miss")
 	end
 end
 
@@ -206,7 +201,7 @@ local function onQtePerfect()
 	if not active then
 		return
 	end
-	CaptureGui.flash("PARFAIT ! Combo", COLOR_PERFECT)
+	CaptureGui.flash("PERFECT! Combo", COLOR_PERFECT)
 	SoundPlayer.play("QtePerfect")
 end
 
@@ -214,7 +209,8 @@ local function onFinalFailed()
 	if not active then
 		return
 	end
-	CaptureGui.flash("Il se débat ! Encore un effort", COLOR_FAILED)
+	CaptureGui.flash("It's struggling! One more push", COLOR_FAILED)
+	SoundPlayer.play(if hookedRarity == "Secret" then "DragonRoar" else "CaptureStruggle")
 end
 
 local function onEnded(
@@ -244,7 +240,9 @@ local function onEnded(
 			SoundPlayer.play("QtePerfect")
 		end
 	elseif resultText == "Escaped" then
-		SoundPlayer.play("CaptureEscape")
+		-- Le sifflet comique ne va pas à un grand monstre perdu
+		local grand = RarityConfig.get(hookedRarity).order >= RarityConfig.RARITIES.Legendary.order
+		SoundPlayer.play(if grand then "CaptureEscapeGrand" else "CaptureEscape")
 		if weakGrapple == true then -- décidé par le serveur
 			warnAfterEscape(hookedTarget)
 		end
@@ -323,6 +321,7 @@ function CaptureController.start()
 	Remotes.getEvent("GrappleEvent").OnClientEvent:Connect(function(kind: unknown, shooter: unknown, target: unknown)
 		if kind == "Hooked" and shooter == player and typeof(target) == "Instance" and target:IsA("Model") then
 			hookedTarget = target
+			Haptics.play("Hook")
 		end
 	end)
 	Remotes.getUnreliableEvent("CaptureSnapshot").OnClientEvent:Connect(onSnapshot)

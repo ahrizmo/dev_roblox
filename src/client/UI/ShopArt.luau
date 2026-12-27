@@ -2,7 +2,14 @@
 -- ShopArt : visuels de la Boutique, dessinés en code (aucune image publiée) : rayons de lumière, reflets en biais,
 -- corde et projectile d'un style, étoiles et coffre voxel. Purement décoratif.
 
-local PremiumConfig = require(game:GetService("ReplicatedStorage").Shared.Config.PremiumConfig)
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local IdlePoser = require(script.Parent.Parent.Effects.IdlePoser)
+local ModelPreview = require(script.Parent.ModelPreview)
+local PremiumConfig = require(ReplicatedStorage.Shared.Config.PremiumConfig)
+local QualityManager = require(script.Parent.Parent.Effects.QualityManager)
+local RopeFx = require(script.Parent.Parent.Effects.RopeFx)
 local Theme = require(script.Parent.Theme)
 
 local ShopArt = {}
@@ -110,55 +117,98 @@ local function rgb(c: { number }): Color3
 	return Color3.fromRGB(c[1], c[2], c[3])
 end
 
--- Corde ondulée et projectile aux vraies couleurs du style, dans `parent` (`size` : diamètre du projectile).
-function ShopArt.rope(parent: Instance, style: PremiumConfig.Style, size: number)
-	local rope, projectile = rgb(style.rope), rgb(style.projectile)
-	local tangent = UDim2.fromScale(0.2, 0.32)
-	local back = UDim2.fromScale(-0.2, -0.32)
-	local points = {
-		Path2DControlPoint.new(UDim2.fromScale(0.08, 0.62), UDim2.new(), UDim2.fromScale(0.1, -0.4)),
-		Path2DControlPoint.new(UDim2.fromScale(0.42, 0.56), back, tangent),
-		Path2DControlPoint.new(UDim2.fromScale(0.78, 0.36), UDim2.fromScale(-0.08, 0.35), UDim2.new()),
-	}
-	local function stroke(color: Color3, thickness: number, zIndex: number)
-		local path = Instance.new("Path2D")
-		path.Color3 = color
-		path.Thickness = thickness
-		path.ZIndex = zIndex
-		path.Parent = parent
-		path:SetControlPoints(points)
-	end
-	stroke(Theme.COLORS.OUTLINE, size * 0.42, 2)
-	stroke(rope, size * 0.26, 3)
-	stroke(Theme.lighten(rope, 0.55), size * 0.08, 4)
+-- La vraie corde du style, avec ses effets animés (les mêmes qu'en jeu). Immobile en effets réduits.
+local LIVE_FROM, LIVE_TO = Vector3.new(-2.5, -0.5, 0), Vector3.new(2.1, 0.45, 0)
+-- Petites vignettes presque carrées (coffre) : corde courte, plus penchée
+local TILE_FROM, TILE_TO = Vector3.new(-0.95, -0.6, 0), Vector3.new(0.5, 0.4, 0)
 
-	local function disc(diameter: number, color: Color3, transparency: number, zIndex: number): Frame
-		local d = Instance.new("Frame")
-		d.AnchorPoint = Vector2.new(0.5, 0.5)
-		d.Position = UDim2.fromScale(0.78, 0.36)
-		d.Size = UDim2.fromOffset(diameter, diameter)
-		d.BackgroundColor3 = color
-		d.BackgroundTransparency = transparency
-		d.ZIndex = zIndex
-		d.Parent = parent
-		Theme.round(d)
-		return d
+-- Vrai si l'élément n'est pas défilé hors de sa fenêtre : inutile d'animer ce qu'on ne voit pas
+local function isOnScreen(object: GuiObject, scroll: ScrollingFrame?): boolean
+	if scroll == nil then
+		return true
 	end
-	disc(size * 1.7, projectile, 0.7, 4)
-	local ball = disc(size, projectile, 0, 5)
-	Theme.outline(ball)
-	Theme.bevel(ball)
-	if style.trail then
-		-- Styles à traînée lumineuse : éclats le long de la corde
-		for index, spot in { { 0.2, 0.2 }, { 0.5, 0.24 }, { 0.62, 0.78 } } do
-			local spark = Theme.icon(parent, "★", size * (if index == 2 then 0.8 else 0.6))
-			spark.AnchorPoint = Vector2.new(0.5, 0.5)
-			spark.Position = UDim2.fromScale(spot[1], spot[2])
-			spark.TextColor3 = Theme.lighten(projectile, 0.6)
-			spark.ZIndex = 5
-			Theme.stroke(spark, 1.5)
+	local top = object.AbsolutePosition.Y
+	local from = scroll.AbsolutePosition.Y
+	return top + object.AbsoluteSize.Y > from and top < from + scroll.AbsoluteSize.Y
+end
+
+function ShopArt.liveRope(parent: Instance, style: PremiumConfig.Style, tile: boolean?)
+	local from, to = if tile then TILE_FROM else LIVE_FROM, if tile then TILE_TO else LIVE_TO
+	local distance = if tile then 5.3 else 4.7
+	local viewport, world = newViewport("LiveRope", Vector3.new(0, 0.15, distance), Vector3.new(0, 0.15, 0))
+	viewport.Ambient = Color3.fromRGB(215, 215, 215)
+	viewport.LightColor = Color3.fromRGB(120, 120, 120)
+	viewport.ZIndex = 5
+	local span = to - from
+	block(world, "Part", Vector3.new(0.16, 0.16, span.Magnitude), CFrame.lookAt((from + to) / 2, to), rgb(style.rope))
+	local ball =
+		block(world, "Part", Vector3.one * (if tile then 0.6 else 0.75), CFrame.new(to), rgb(style.projectile)) :: Part
+	ball.Shape = Enum.PartType.Ball
+	viewport.Parent = parent
+	local effect = RopeFx.new(world, style.id)
+	if effect == nil then
+		return
+	end
+	local points = { from, to }
+	local head = if tile then nil else to -- sans halo dans une petite vignette : il cacherait la boule
+	effect:update(points, head)
+	if QualityManager.isLow() then
+		return
+	end
+	local scroll = parent:FindFirstAncestorWhichIsA("ScrollingFrame")
+	local connection = RunService.RenderStepped:Connect(function()
+		if isOnScreen(viewport, scroll) then
+			effect:update(points, head)
 		end
+	end)
+	viewport.Destroying:Connect(function()
+		connection:Disconnect()
+	end)
+end
+
+-- Affiché pour de vrai : ni détaché, ni dans une fenêtre fermée
+local function isShown(object: GuiObject): boolean
+	local current: Instance? = object
+	while current and current:IsA("GuiObject") do
+		if not current.Visible then
+			return false
+		end
+		current = current.Parent
 	end
+	return current ~= nil and current:IsA("LayerCollector") and current.Enabled
+end
+
+local LOW_INTERVAL = 1 / 20 -- s entre deux images en effets réduits (téléphones)
+local animatedViews: { [ViewportFrame]: boolean } = {}
+
+-- Aperçu d'un monstre qui joue son attente propre (IdleMotion). Immobile en mode Performance ou s'il n'en a pas.
+function ShopArt.liveMonster(parent: Instance, monsterId: string): ViewportFrame?
+	local viewport = ModelPreview.monster(parent, monsterId, false, nil, true)
+	if viewport == nil or animatedViews[viewport] then
+		return viewport -- gardé en mémoire d'un affichage à l'autre : déjà animé
+	end
+	local poser = IdlePoser.new(viewport, monsterId)
+	if poser == nil then
+		return viewport
+	end
+	animatedViews[viewport] = true
+	local waiting = 0
+	RunService.RenderStepped:Connect(function(dt)
+		local level = QualityManager.getLevel()
+		if level == "minimal" or not isShown(viewport) then
+			return
+		end
+		if not isOnScreen(viewport, viewport:FindFirstAncestorWhichIsA("ScrollingFrame")) then
+			return
+		end
+		waiting += dt
+		if level == "low" and waiting < LOW_INTERVAL then
+			return
+		end
+		poser:update(math.min(waiting, 0.1), CFrame.identity, 1)
+		waiting = 0
+	end)
+	return viewport
 end
 
 local STAR = {

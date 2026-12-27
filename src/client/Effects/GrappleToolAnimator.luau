@@ -2,6 +2,7 @@
 -- GrappleToolAnimator : anime localement le grappin en main de chaque joueur (modèles 3D de GrappleModelBuilder).
 -- - griffes : légère respiration au repos, s'ouvrent au tir, se referment à l'accroche / au raté ;
 -- - pièces lumineuses (attribut GrappleGlow) : pulsation douce, plus vive griffes ouvertes.
+-- Skin de grappin porté : animé par SkinAnimator.
 -- Purement visuel : chaque client écrit Motor6D.Transform et LocalTransparencyModifier chez lui.
 
 local Players = game:GetService("Players")
@@ -10,6 +11,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local GrappleConfig = require(ReplicatedStorage.Shared.Config.GrappleConfig)
+local SkinAnimator = require(script.Parent.SkinAnimator)
 
 local GrappleToolAnimator = {}
 
@@ -59,9 +61,15 @@ local function getRig(tool: Tool): Rig?
 	return rig
 end
 
+-- Monstre accroché (ou relâché) : les skins de grappin tirent dessus.
+function GrappleToolAnimator.setHooked(shooter: Player, hooked: boolean)
+	SkinAnimator.setState(shooter, openTarget[shooter] == true, hooked)
+end
+
 -- Ouvre (tir en vol) ou referme (accroche, raté, fin) les griffes du grappin de `shooter`.
 function GrappleToolAnimator.setOpen(shooter: Player, open: boolean)
 	openTarget[shooter] = open
+	SkinAnimator.setState(shooter, open, false)
 end
 
 local function update(dt: number)
@@ -80,6 +88,9 @@ local function update(dt: number)
 			and handle:IsA("BasePart")
 			and (handle.Position - camera.CFrame.Position).Magnitude > MAX_DISTANCE
 		then
+			continue
+		end
+		if character and SkinAnimator.update(other, character, tool, dt) then
 			continue
 		end
 		local rig = getRig(tool)

@@ -3,6 +3,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local KeyLabel = require(script.Parent.KeyLabel)
 local MountConfig = require(ReplicatedStorage.Shared.Config.MountConfig)
 local MountLogic = require(ReplicatedStorage.Shared.Modules.MountLogic)
 local RarityConfig = require(ReplicatedStorage.Shared.Config.RarityConfig)
@@ -25,18 +26,18 @@ function MountsPanel.render(container: Instance, state: MountState, riding: bool
 	Window.info(
 		container,
 		if active
-			then `Monture choisie : <b>{active.displayName}</b> · touche G (ou bouton « Monture »). Pas sur les parcours.`
-			else "Une monture te fait avancer plus vite, sans utiliser d'endurance."
+			then `Selected mount: <b>{active.displayName}</b> · {KeyLabel.of(Enum.KeyCode.G)} key (or "Mount" button). Not on parkours.`
+			else "A mount lets you move faster without using stamina."
 	)
 	Window.buttonRow(container, {
 		{
-			text = if riding then "Descendre" else "🏇 Monter",
+			text = if riding then "Dismount" else ":horse: Ride",
 			enabled = active ~= nil,
 			color = Theme.COLORS.GREEN,
 			onClick = actions.toggleRide,
 		},
 		{
-			text = "✨ Invoquer une monture",
+			text = ":sparkle: Summon a mount",
 			enabled = true,
 			color = Theme.COLORS.PURPLE,
 			onClick = actions.openSummoning,
@@ -54,7 +55,7 @@ function MountsPanel.render(container: Instance, state: MountState, riding: bool
 		Window.label(card, rarity.displayName, 14, rarity.color, true)
 		Window.label(card, MountLogic.describe(mount), 13, Theme.COLORS.ACCENT)
 		Window.button(card, {
-			text = if not owned then "🔒 Non possédée" elseif isActive then "Ranger" else "Choisir",
+			text = if not owned then ":lock: Not owned" elseif isActive then "Put away" else "Select",
 			enabled = owned,
 			color = if isActive then Theme.COLORS.ORANGE else Theme.COLORS.GREEN,
 			onClick = function()

@@ -96,8 +96,8 @@ CaptureSceneConfig.SECRETS = table.freeze({
 		glow = "5ac8ff",
 		edge = "ff5a3a",
 		debris = { "3a4a7a", "c8d4e8", "ff7a3a" },
-		radius = 12,
-		attach = 7,
+		radius = 15,
+		attach = 8.75,
 	},
 	AuroraPhoenix = {
 		glow = "5cf0a4",

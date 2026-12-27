@@ -72,21 +72,28 @@ local function defaultData(): PlayerData
 		bestStreak = 0,
 		tutorialDone = false,
 		guideStep = 0,
+		sideQuests = {},
 		bestiary = {},
 		grapples = { [GrappleConfig.DEFAULT_GRAPPLE] = { level = 1 } },
 		equippedGrapple = GrappleConfig.DEFAULT_GRAPPLE,
 		unlockedZones = { [ZoneConfig.DEFAULT_ZONE] = true },
 		claimedCollections = {},
-		fragments = 0,
 		gachaPity = {},
 		freeSpinAt = 0,
 		pets = {},
 		equippedPet = "",
+		petBonds = {},
+		eggGauge = 0,
+		freeEggs = 0,
+		starFarmAt = 0,
 		mounts = {},
 		equippedMount = "",
 		stars = 0,
 		styles = {},
 		equippedStyle = "",
+		grappleSkins = {},
+		equippedSkin = "",
+		paidMonsters = {},
 		premiumPity = {},
 		processedReceipts = {},
 		secretsFound = {},
@@ -99,19 +106,22 @@ local function defaultData(): PlayerData
 		monsterXp = 0,
 		mutations = {},
 		activeMutations = {},
-		campaign = { wave = 1, bossesDefeated = 0, coinsEarned = 0, fragmentsEarned = 0, milestonesPaid = 0 },
+		campaign = { wave = 1, bossesDefeated = 0, coinsEarned = 0, milestonesPaid = 0 },
 		infinite = {
 			bestTime = 0,
 			bestKills = 0,
 			bestBosses = 0,
+			bestLevel = 0,
+			starMilestones = 0,
 			totalKills = 0,
 			totalBosses = 0,
 			coinsEarned = 0,
-			fragmentsEarned = 0,
 			runs = 0,
 		},
 		missions = { day = 0, list = {}, bonusClaimed = false },
-		event = { key = "", progress = 0, claimedTiers = 0 },
+		weeklyMissions = { day = 0, list = {}, bonusClaimed = false },
+		dailyReward = { claimed = 0, day = 0 },
+		achievements = {},
 		settings = table.clone(SettingsConfig.DEFAULTS) :: any,
 	}
 end
@@ -245,7 +255,7 @@ local function saveProfile(player: Player, profile: Profile, release: boolean?):
 		profile.canSave = false
 		warn(`[DataService] Verrou perdu pour {player.Name} : profil ouvert sur un autre serveur, rien n'est écrit`)
 		if player.Parent then
-			player:Kick("Ta partie a été ouverte sur un autre serveur. Reconnecte-toi pour continuer.")
+			player:Kick("Your game was opened on another server. Rejoin to continue.")
 		end
 		return false
 	end
@@ -256,10 +266,10 @@ local function saveProfile(player: Player, profile: Profile, release: boolean?):
 end
 
 local KICK_MESSAGES: { [LoadStatus]: string } = {
-	locked = "Ta partie est encore ouverte sur un autre serveur. Réessaie dans quelques minutes.",
-	newer = "Le jeu vient d'être mis à jour : rejoins un nouveau serveur pour retrouver ta progression.",
-	invalid = "Ta progression n'a pas pu être lue. Réessaie plus tard (elle n'a pas été modifiée).",
-	error = "Impossible de charger ta progression pour le moment. Réessaie dans quelques instants.",
+	locked = "Your game is still open on another server. Try again in a few minutes.",
+	newer = "The game was just updated: join a new server to get your progress back.",
+	invalid = "Your progress couldn't be read. Try again later (it hasn't been changed).",
+	error = "Your progress can't be loaded right now. Try again in a moment.",
 	studio = "",
 	ok = "",
 }

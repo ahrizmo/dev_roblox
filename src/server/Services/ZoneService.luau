@@ -85,13 +85,22 @@ function ZoneService.updateBestWave(player: Player)
 					progressEvent:FireClient(
 						player,
 						"Notice",
-						`🔓 {area.displayName} : ses monstres sont à toi !`,
+						`:unlock: {area.displayName}: its monsters are yours to catch!`,
 						"Unlock"
 					)
 				end
 			end
 		end
 	end
+end
+
+-- Vrai si le joueur a validé cette vague de Campagne (nil = aucune condition). Sans message, contrairement à canHook.
+function ZoneService.hasClearedWave(player: Player, required: number?): boolean
+	if required == nil then
+		return true
+	end
+	local data = DataService.get(player)
+	return data ~= nil and data.bestWave >= required
 end
 
 -- Vrai si le joueur a validé la vague nécessaire pour accrocher ce monstre (île à débloquer) ; sinon, le lui explique.
@@ -105,7 +114,7 @@ function ZoneService.canHook(player: Player, target: Model): boolean
 	if best >= required then
 		return true
 	end
-	notice(player, `🔒 Valide la vague {required} en Campagne pour ce monstre (record : {best}).`)
+	notice(player, `:lock: Clear Campaign wave {required} to catch this monster (best: {best}).`)
 	return false
 end
 
@@ -120,14 +129,11 @@ function ZoneService.tryUnlock(player: Player, zone: ZoneDef): boolean
 		return true
 	end
 	if data.bestWave < unlock.requiredWave then
-		notice(
-			player,
-			`Valide la vague {unlock.requiredWave} en Campagne pour {zone.displayName} (record : {data.bestWave}).`
-		)
+		notice(player, `Clear Campaign wave {unlock.requiredWave} to open {zone.displayName} (best: {data.bestWave}).`)
 		return false
 	end
-	if not CurrencyService.spend(player, unlock.cost, `Déblocage : {zone.displayName}`) then
-		notice(player, `Il te faut {unlock.cost} {EconomyConfig.CURRENCY_NAME} pour débloquer {zone.displayName}.`)
+	if not CurrencyService.spend(player, unlock.cost, `Unlock: {zone.displayName}`) then
+		notice(player, `You need {unlock.cost} {EconomyConfig.CURRENCY_NAME} to unlock {zone.displayName}.`)
 		return false
 	end
 	data.unlockedZones[zone.id] = true
@@ -208,11 +214,12 @@ local function buildGate(zone: ZoneDef, parent: Instance)
 	label.TextColor3 = Color3.new(1, 1, 1)
 	label.TextStrokeTransparency = 0.3
 	label.Text =
-		`🔒 {zone.displayName}\n{unlock.cost} {EconomyConfig.CURRENCY_ICON} · vague {unlock.requiredWave} en Campagne`
+		`:lock: {zone.displayName}\n{unlock.cost} {EconomyConfig.CURRENCY_ICON} · Campaign wave {unlock.requiredWave}`
+	CollectionService:AddTag(label, Constants.TAGS.ICON_TEXT)
 	label.Parent = sign
 
 	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText = "Débloquer"
+	prompt.ActionText = "Unlock"
 	prompt.ObjectText = zone.displayName
 	prompt.HoldDuration = 0.5
 	prompt.MaxActivationDistance = 10
@@ -261,7 +268,7 @@ local function enforceAccess()
 					and ZoneConfig.contains(zone, root.Position)
 				then
 					pushOut(root, zone)
-					notice(player, `{zone.displayName} est verrouillé : débloque-le au panneau.`)
+					notice(player, `{zone.displayName} is locked: unlock it at the sign.`)
 				end
 			end
 		end

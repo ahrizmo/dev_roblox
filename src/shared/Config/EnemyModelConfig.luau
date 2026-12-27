@@ -1,17 +1,26 @@
 --!strict
 -- Modèles voxel des slimes du champ de bataille (ReplicatedStorage.Shared.Config.EnemyModelConfig), d'après les
--- planches du porteur du projet (gobelins : GoblinModelConfig, réunis ici). Assemblés en Parts par World/EnemyModelBuilder, sans aucun mesh à publier.
+-- planches du porteur du projet (autres familles : GoblinModelConfig, FrozenModelConfig, AshenModelConfig, SkyGuardModelConfig, EchoModelConfig, réunies ici). Assemblés en Parts par World/EnemyModelBuilder, sans aucun mesh à publier.
 -- Unités : 1 = largeur de l'ennemi (EnemySpec.size, en studs). Repère : sol à Y = 0, avant = -Z.
 -- La première pièce de chaque modèle est son corps (aspect changé par les capacités).
 -- Module PUR (aucune API Roblox) : chargé par les tests Lune.
 
+local AshenModelConfig = require(script.Parent.AshenModelConfig)
+local EchoModelConfig = require(script.Parent.EchoModelConfig)
 local EnemyModelKit = require(script.Parent.EnemyModelKit)
+local FrozenModelConfig = require(script.Parent.FrozenModelConfig)
 local GoblinModelConfig = require(script.Parent.GoblinModelConfig)
+local SkyGuardModelConfig = require(script.Parent.SkyGuardModelConfig)
 
 export type ModelPart = EnemyModelKit.ModelPart
 export type EnemyModel = EnemyModelKit.EnemyModel
 
 local MODELS: { [string]: EnemyModel } = table.clone(GoblinModelConfig.MODELS)
+for _, family in { FrozenModelConfig, AshenModelConfig, SkyGuardModelConfig, EchoModelConfig } do
+	for id, model in family.MODELS do
+		MODELS[id] = model
+	end
+end
 
 local kit = EnemyModelKit.new(MODELS)
 local add, pair, step, finish = kit.add, kit.pair, kit.step, kit.finish

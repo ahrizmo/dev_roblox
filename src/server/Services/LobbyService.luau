@@ -23,10 +23,13 @@ local Workspace = game:GetService("Workspace")
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local DataService = require(script.Parent.DataService)
 local GrappleConfig = require(ReplicatedStorage.Shared.Config.GrappleConfig)
+local LeaderboardConfig = require(ReplicatedStorage.Shared.Config.LeaderboardConfig)
+local LeaderboardService = require(script.Parent.LeaderboardService)
 local LobbyBuilder = require(script.Parent.Parent.World.LobbyBuilder)
 local LobbyConfig = require(ReplicatedStorage.Shared.Config.LobbyConfig)
 local MapMode = require(script.Parent.Parent.World.MapMode)
 local ParkourService = require(script.Parent.ParkourService)
+local RateLimiter = require(ReplicatedStorage.Shared.Modules.RateLimiter)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local SecurityService = require(script.Parent.SecurityService)
 local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
@@ -46,6 +49,7 @@ local LobbyService = {}
 local lastTravel: { [Player]: number } = {}
 local lastSoonNotice: { [Player]: number } = {}
 local SOON_NOTICE_COOLDOWN = 2
+local hubLimiter = RateLimiter.new(1, 3) -- bouton « Hub »
 -- Dernier monde où le joueur se trouvait (remis à zéro dans le hub) : point de retour après une chute.
 local lastWorld: { [Player]: ZoneConfig.ZoneDef } = {}
 -- Emprise des mondes de la nouvelle map : boîte orientée du modèle Island (îles et ponts entre îles).
@@ -178,13 +182,42 @@ local function travelToZone(player: Player, zoneId: unknown, portal: Instance?)
 		progressEvent:FireClient(
 			player,
 			"Notice",
-			`🔒 Termine le parcours vers {zone.displayName} pour débloquer ce portail.`,
+			`:lock: Finish the parkour to {zone.displayName} to unlock this portal.`,
 			"Denied"
 		)
 		return
 	end
 	teleport(player, arrival, lookAt)
 	progressEvent:FireClient(player, "Traveled")
+end
+
+-- Téléporte au spawn du hub (nouvelle map). Rien si le voyage est refusé (délai entre deux voyages, capture).
+local function sendToHub(player: Player)
+	local spawn = hubSpawn()
+	if spawn == nil or not canTravel(player) then
+		return
+	end
+	local ground = spawn.Position + Vector3.new(0, spawn.Size.Y / 2, 0)
+	teleport(player, ground, ground + spawn.CFrame.LookVector * 10)
+	progressEvent:FireClient(player, "Traveled")
+end
+
+-- Bouton « Hub » du HUD : possible de partout, sauf pendant une capture (aucun argument lu).
+-- Une partie en cours continue, comme quand on s'éloigne de sa base à pied.
+local function onReturnToHub(player: Player)
+	if not hubLimiter:allow(player) then
+		return
+	end
+	if player:GetAttribute(Constants.ATTRIBUTES.IS_CAPTURING) == true then
+		progressEvent:FireClient(player, "Notice", "Finish your capture first.", "Denied")
+		return
+	end
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if humanoid == nil or humanoid.Health <= 0 then
+		return
+	end
+	sendToHub(player)
 end
 
 -- Nouvelle map : retour au spawn du hub depuis un portail de retour (WorldReturnPortal) d'un monde.
@@ -196,13 +229,9 @@ local function returnToHub(player: Player, root: BasePart)
 			break
 		end
 	end
-	local spawn = hubSpawn()
-	if not nearPortal or spawn == nil or not canTravel(player) then
-		return
+	if nearPortal then
+		sendToHub(player)
 	end
-	local ground = spawn.Position + Vector3.new(0, spawn.Size.Y / 2, 0)
-	teleport(player, ground, ground + spawn.CFrame.LookVector * 10)
-	progressEvent:FireClient(player, "Traveled")
 end
 
 local function returnToCamp(player: Player)
@@ -264,7 +293,7 @@ local function onPromptTriggered(prompt: ProximityPrompt, player: Player)
 		end
 		lastSoonNotice[player] = now
 		local name = prompt.ObjectText
-		progressEvent:FireClient(player, "Notice", `🚧 {name} : bientôt disponible !`, "Denied")
+		progressEvent:FireClient(player, "Notice", `:warning: {name}: coming soon!`, "Denied")
 	end
 	-- "Gacha", "Bestiary", "Shop" : ouvrent seulement une fenêtre côté client (rien à faire ici)
 end
@@ -293,7 +322,7 @@ local function setupUnlockButtons()
 		end
 		local model, button = ZoneUnlockButton.build(start, zone.id)
 		model:SetAttribute(Constants.TARGET_ATTRIBUTES.ZONE_ID, zone.id)
-		local prompt = addPrompt(button, "Unlock", "Débloquer", zone.displayName)
+		local prompt = addPrompt(button, "Unlock", "Unlock", zone.displayName)
 		prompt:SetAttribute(Constants.TARGET_ATTRIBUTES.ZONE_ID, zone.id)
 		model.Parent = mapFolder
 		CollectionService:AddTag(model, Constants.TAGS.ZONE_UNLOCK_BUTTON)
@@ -336,11 +365,12 @@ local function addReturnMarker(portal: BasePart)
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
-	label.Text = "↩ Retour au hub"
+	label.Text = ":back: Return to hub"
 	label.TextScaled = true
 	label.TextColor3 = Color3.fromRGB(160, 235, 255)
 	label.TextStrokeTransparency = 0.2
 	label.FontFace = Font.fromName("BuilderSans", Enum.FontWeight.Bold)
+	CollectionService:AddTag(label, Constants.TAGS.ICON_TEXT)
 	label.Parent = billboard
 	billboard.Parent = portal
 end
@@ -359,7 +389,7 @@ local function setupWorldPortals()
 			anchor.Name = "PortalPromptAnchor"
 			anchor.Position = Vector3.new(0, -membrane.Size.Y / 2 + 3, 0)
 			anchor.Parent = membrane
-			local prompt = addPrompt(anchor, "Portal", "Voyager", zone.displayName)
+			local prompt = addPrompt(anchor, "Portal", "Travel", zone.displayName)
 			prompt:SetAttribute(Constants.TARGET_ATTRIBUTES.ZONE_ID, zone.id) -- lu par onPromptTriggered
 			CollectionService:AddTag(membrane, Constants.TAGS.LOBBY_PORTAL)
 		elseif arch and membrane:IsA("BasePart") then
@@ -368,12 +398,12 @@ local function setupWorldPortals()
 			anchor.Position = Vector3.new(0, -membrane.Size.Y / 2 + 3, 0)
 			anchor.Parent = membrane
 			local displayName = arch:GetAttribute("DisplayName")
-			addPrompt(anchor, "Soon", "Bientôt", if typeof(displayName) == "string" then displayName else "Monde")
+			addPrompt(anchor, "Soon", "Coming soon", if typeof(displayName) == "string" then displayName else "World")
 		end
 	end
 	for _, portal in CollectionService:GetTagged(Constants.TAGS.WORLD_RETURN_PORTAL) do
 		if portal:IsA("BasePart") and zoneForWorld(portal:GetAttribute("WorldId")) then
-			addPrompt(portal, "Return", "Retour au hub", "Portail")
+			addPrompt(portal, "Return", "Return to hub", "Portal")
 			addReturnMarker(portal)
 		end
 	end
@@ -437,7 +467,7 @@ local function rescueFromVoid(player: Player)
 			progressEvent:FireClient(
 				player,
 				"Notice",
-				`Tombé dans le vide : retour à l'entrée de {zone.displayName}.`
+				`Fell into the void: back to the entrance of {zone.displayName}.`
 			)
 			return
 		end
@@ -446,7 +476,7 @@ local function rescueFromVoid(player: Player)
 	if spawn then
 		local ground = spawn.Position + Vector3.new(0, spawn.Size.Y / 2, 0)
 		teleport(player, ground, ground + spawn.CFrame.LookVector * 10)
-		progressEvent:FireClient(player, "Notice", "Tombé dans le vide : retour au hub.")
+		progressEvent:FireClient(player, "Notice", "Fell into the void: back to the hub.")
 	end
 end
 
@@ -486,7 +516,7 @@ local function updateSafeZone()
 	end
 end
 
-type Row = { name: string, captures: number, streak: number, coins: number }
+type Row = { userId: number, name: string, captures: number, streak: number }
 
 local function sortRows(rows: { Row }, valueOf: (Row) -> number)
 	table.sort(rows, function(a: Row, b: Row)
@@ -504,26 +534,14 @@ local function formatColumn(rows: { Row }, valueOf: (Row) -> number): string
 		local row = rows[rank]
 		table.insert(lines, `{rank}. {row.name} — {valueOf(row)}`)
 	end
-	return if #lines > 0 then table.concat(lines, "\n") else "Aucun chasseur pour l'instant"
+	return if #lines > 0 then table.concat(lines, "\n") else "No hunters yet"
 end
 
-local STAT_VALUES: { [string]: (Row) -> number } = {
-	coins = function(row: Row): number
-		return row.coins
-	end,
-	captures = function(row: Row): number
-		return row.captures
-	end,
-	streak = function(row: Row): number
-		return row.streak
-	end,
-}
-
--- 12345 -> "12 345" (séparateur des milliers à la française)
+-- 12345 -> "12,345"
 local function formatNumber(value: number): string
 	local text = tostring(math.floor(value))
 	while true do
-		local replaced, count = text:gsub("^(%-?%d+)(%d%d%d)", "%1 %2")
+		local replaced, count = text:gsub("^(%-?%d+)(%d%d%d)", "%1,%2")
 		text = replaced
 		if count == 0 then
 			return text
@@ -531,45 +549,56 @@ local function formatNumber(value: number): string
 	end
 end
 
--- Panneaux de la nouvelle map : une ligne par rang (Row1…RowN), « 3.  — » si personne
-local function refreshPanels(rows: { Row })
+-- Panneaux de la nouvelle map, classement mondial : une ligne par rang (Row1…RowN), « 3.  — » si personne
+local function refreshPanels()
 	for _, panel in CollectionService:GetTagged(Constants.TAGS.LEADERBOARD_PANEL) do
 		local stat = panel:GetAttribute("Stat")
-		local valueOf = if typeof(stat) == "string" then STAT_VALUES[stat] else nil
 		local gui = panel:FindFirstChildWhichIsA("SurfaceGui")
-		if valueOf == nil or gui == nil then
+		if gui == nil or not table.find(LeaderboardConfig.STATS, stat :: any) then
 			continue
 		end
-		local sorted = table.clone(rows)
-		sortRows(sorted, valueOf)
+		local rows = LeaderboardService.getTop(stat :: any, LobbyConfig.LEADERBOARD_SIZE)
 		for rank = 1, LobbyConfig.LEADERBOARD_SIZE do
 			local label = gui:FindFirstChild(`Row{rank}`)
 			if label and label:IsA("TextLabel") then
-				local row = sorted[rank]
-				label.Text = if row then `{rank}.  {row.name} — {formatNumber(valueOf(row))}` else `{rank}.  —`
+				local row = rows[rank]
+				label.Text = if row then `{rank}.  {row.name} — {formatNumber(row.value)}` else `{rank}.  —`
 			end
 		end
 	end
 end
 
+-- Podium : les trois plus grands nombres de captures du monde ; une place reste vide sans joueur (0)
+local function refreshPodium()
+	local rows = LeaderboardService.getTop("captures", 3)
+	for _, spot in CollectionService:GetTagged(Constants.TAGS.PODIUM_SPOT) do
+		local rank = spot:GetAttribute("Rank")
+		local row = if type(rank) == "number" then rows[rank] else nil
+		spot:SetAttribute("PodiumName", if row then row.name else "") -- avant l'identifiant, qui déclenche l'affichage
+		spot:SetAttribute("PodiumUserId", if row then row.userId else 0)
+	end
+end
+
 local function refreshBoard()
+	refreshPanels()
+	refreshPodium()
+	local labels = board
+	if labels == nil then
+		return
+	end
+	-- Ancien camp : joueurs du serveur seulement
 	local rows: { Row } = {}
 	for _, player in Players:GetPlayers() do
 		local data = DataService.get(player)
 		if data then
 			-- DisplayName : déjà modéré par Roblox (aucun texte libre saisi dans le jeu)
 			table.insert(rows, {
+				userId = player.UserId,
 				name = player.DisplayName,
 				captures = data.totalCaptures,
 				streak = data.bestStreak,
-				coins = data.coins,
 			})
 		end
-	end
-	refreshPanels(rows)
-	local labels = board
-	if labels == nil then
-		return
 	end
 	labels.captures.Text = formatColumn(rows, function(row: Row): number
 		return row.captures
@@ -581,14 +610,20 @@ end
 
 -- Repère des quêtes « va dans ce monde » : portail du hub (ou départ du parcours s'il est encore fermé) ; depuis un
 -- autre monde, son portail de retour. nil une fois sur place ou en chemin.
+-- Portail « Retour au hub » du monde où se trouve le joueur (nil s'il est au hub).
+function LobbyService.getReturnPoint(player: Player): Vector3?
+	local current = lastWorld[player]
+	local back = if current then findWorldMarker(Constants.TAGS.WORLD_RETURN_PORTAL, current) else nil
+	return if back then back.Position else nil
+end
+
 function LobbyService.getGuidePoint(player: Player, zoneId: string): Vector3?
 	local current = lastWorld[player]
 	if current then
 		if current.id == zoneId then
 			return nil
 		end
-		local back = findWorldMarker(Constants.TAGS.WORLD_RETURN_PORTAL, current)
-		return if back then back.Position else nil
+		return LobbyService.getReturnPoint(player)
 	end
 	if not ParkourService.isPortalOpen(player, zoneId) then
 		return ParkourService.getGuidePoint(player, zoneId)
@@ -642,11 +677,13 @@ end
 function LobbyService.start()
 	setupUnlockButtons() -- après ParkourService.init, qui relève les parcours
 	ProximityPromptService.PromptTriggered:Connect(onPromptTriggered)
+	Remotes.getEvent("RequestReturnToHub").OnServerEvent:Connect(onReturnToHub)
 	if #worldBounds > 0 then
 		RunService.Heartbeat:Connect(checkVoid)
 	end
 	Players.PlayerRemoving:Connect(function(player)
 		lastTravel[player] = nil
+		hubLimiter:remove(player)
 		lastSoonNotice[player] = nil
 		lastWorld[player] = nil
 		task.defer(refreshBoard)

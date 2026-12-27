@@ -1,6 +1,6 @@
 --!nocheck
 -- Modèle de l'économie (hors jeu) : une partie complète simulée avec les VRAIES configs — captures, Campagne en
--- arrière-plan, achats, primes uniques, missions. Utilisé par tools/sim/economy_sim et par les tests Lune.
+-- arrière-plan, achats, primes uniques (les missions paient en Étoiles, pas en pièces). Utilisé par tools/sim/economy_sim et par les tests Lune.
 -- Hypothèses sur le joueur : PLAYERS ci-dessous. Ce sont des estimations, à recaler avec de vraies parties.
 --   local model = require("./EconomyModel")(loadModule, readFile)
 
@@ -8,6 +8,7 @@ return function(loadModule, readFile)
 	local Config = "src/shared/Config/"
 	local Modules = "src/shared/Modules/"
 	local BaseConfig = loadModule(Config .. "BaseConfig.luau")
+	local BaseLogic = loadModule(Modules .. "BaseLogic.luau")
 	local BattleRewards = loadModule(Modules .. "BattleRewards.luau")
 	local BattleLogic = loadModule(Modules .. "BattleLogic.luau")
 	local BattleSim = loadModule(Modules .. "BattleSim.luau")
@@ -18,9 +19,9 @@ return function(loadModule, readFile)
 	local CaptureLogic = loadModule(Modules .. "CaptureLogic.luau")
 	local CampaignConfig = loadModule(Config .. "CampaignConfig.luau")
 	local EconomyConfig = loadModule(Config .. "EconomyConfig.luau")
+	local GachaConfig = loadModule(Config .. "GachaConfig.luau")
 	local GrappleConfig = loadModule(Config .. "GrappleConfig.luau")
 	local GuideConfig = loadModule(Config .. "GuideConfig.luau")
-	local MissionConfig = loadModule(Config .. "MissionConfig.luau")
 	local MonsterLevelLogic = loadModule(Modules .. "MonsterLevelLogic.luau")
 	local MutationConfig = loadModule(Config .. "MutationConfig.luau")
 	local SpawnConfig = loadModule(Config .. "SpawnConfig.luau")
@@ -30,7 +31,7 @@ return function(loadModule, readFile)
 	local RARITIES = { "Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic", "Secret" }
 
 	-- choices : monstres comparés avant de viser ; search : trajet, visée et tirs ratés (s) ; busy : part du temps hors
-	-- capture (base, magasins, pose) ; day : heures jouées par jour (missions)
+	-- capture (base, magasins, pose)
 	local PLAYERS = {
 		casual = {
 			clicks = 4.5,
@@ -40,7 +41,6 @@ return function(loadModule, readFile)
 			choices = 1,
 			search = 40,
 			busy = 0.35,
-			day = 1,
 		},
 		average = {
 			clicks = 5.5,
@@ -50,7 +50,6 @@ return function(loadModule, readFile)
 			choices = 2,
 			search = 30,
 			busy = 0.3,
-			day = 1.5,
 		},
 		expert = {
 			clicks = 7,
@@ -60,7 +59,6 @@ return function(loadModule, readFile)
 			choices = 3,
 			search = 20,
 			busy = 0.2,
-			day = 3,
 		},
 	}
 
@@ -216,7 +214,7 @@ return function(loadModule, readFile)
 
 	-- ===== Partie complète =====
 
-	-- options : player ("average"), hours, seed, missions (true), battle (true)
+	-- options : player ("average"), hours, seed, battle (true)
 	-- Renvoie { zones = { { id, at, wave, ... } }, sources, sinks, log par heure }
 	local function play(options)
 		local playerId = options.player or "average"
@@ -227,7 +225,6 @@ return function(loadModule, readFile)
 		local s = {
 			time = ARRIVAL,
 			coins = 0,
-			fragments = 0,
 			captures = 0,
 			streak = 0,
 			perfects = 0,
@@ -282,7 +279,7 @@ return function(loadModule, readFile)
 			return fight(list, key, s.wave)
 		end
 
-		local dailyDone, secretsDone, collected = 0, 0, {}
+		local secretsDone, collected = 0, {}
 		local guideTimes = {} -- heure de fin de chaque objectif guidé
 		local function guideStep()
 			local step = GuideConfig.STEPS[s.guide + 1]
@@ -290,8 +287,10 @@ return function(loadModule, readFile)
 				local value = 0
 				if step.kind == "Captures" then
 					value = s.captures
-				elseif step.kind == "HasBase" or step.kind == "Placed" then
+				elseif step.kind == "HasBase" then
 					value = if s.captures >= 5 then 1 else 0
+				elseif step.kind == "Placed" then
+					value = if s.captures >= 5 then math.min(s.base, #s.monsters) else 0
 				elseif step.kind == "Wave" then
 					value = s.best
 				elseif step.kind == "BaseLevel" then
@@ -375,7 +374,7 @@ return function(loadModule, readFile)
 				-- Socle suivant de la base (les niveaux des monstres sont gratuits et automatiques)
 				local bestValue, bestCost, action = 0, 0, nil
 				local saving = false
-				if s.base < BaseConfig.MAX_LEVEL and #s.monsters > s.base then
+				if BaseLogic.nextCost(s.base) and #s.monsters > s.base then
 					lineup()
 					local m = s.monsters[s.base + 1]
 					local cost = BaseConfig.UPGRADE_COST[s.base + 1]
@@ -436,12 +435,12 @@ return function(loadModule, readFile)
 			while waveEnds and waveEnds <= s.time do
 				if waveWon then
 					local family = BattleDifficulty.campaignBoss(s.wave).family
-					local reward = BattleRewards.campaignBoss(s.wave, family, s.milestones, rng)
+					local reward = BattleRewards.campaignBoss(s.wave, family, s.milestones)
 					earn(reward.coins, "campaign")
-					s.fragments += reward.fragments
 					s.milestones = math.max(s.milestones, reward.milestone)
 					s.best = math.max(s.best, s.wave)
-					s.wave += 1
+					s.base = BaseLogic.withFreeLevel(s.base, s.best)
+					s.wave = BattleRewards.playableWave(s.wave + 1)
 				else
 					s.wave = BattleRewards.checkpointWave(s.wave)
 				end
@@ -460,6 +459,7 @@ return function(loadModule, readFile)
 
 			if rng() < odds.chance then
 				s.captures += 1
+				s.eggPoints = (s.eggPoints or 0) + GachaConfig.EGG_GAUGE.points[target]
 				s.streak += 1
 				s.perfects = if rng() < odds.perfect then s.perfects + 1 else 0
 				local reward =
@@ -510,19 +510,6 @@ return function(loadModule, readFile)
 				secretsDone = s.zone
 				earn(zone.world.secrets[1].reward, "unique")
 			end
-			-- Missions : les trois du jour et le coffre, au milieu de la séance
-			if options.missions ~= false and s.time > (dailyDone + 0.5) * player.day * 3600 then
-				dailyDone += 1
-				local average = 0
-				for _, mission in MissionConfig.MISSIONS do
-					average += mission.reward / #MissionConfig.MISSIONS
-				end
-				earn(
-					(average * MissionConfig.DAILY_COUNT + MissionConfig.BONUS_COINS) * zone.coinMultiplier,
-					"missions"
-				)
-				s.fragments += MissionConfig.BONUS_FRAGMENTS
-			end
 			guideStep()
 			shop(income)
 			local hour = math.floor(s.time / 3600)
@@ -534,8 +521,8 @@ return function(loadModule, readFile)
 					coins = s.coins,
 					income = income,
 					captures = s.captures,
+					eggs = math.floor((s.eggPoints or 0) / GachaConfig.EGG_GAUGE.goal),
 					grapple = s.grappleLevel,
-					fragments = s.fragments,
 				}
 			end
 		end
@@ -554,13 +541,10 @@ return function(loadModule, readFile)
 	-- Pièces par heure du mode Infini pour une équipe (parties enchaînées)
 	local function infiniteIncome(defenders)
 		local coins = 0
-		local never = function()
-			return 1
-		end
 		local result = BattleSim.infinite(defenders, newRng(678), 3600, nil, function(spec, level, rank)
 			local reward = if spec.boss
-				then BattleRewards.infiniteBoss(rank, level, spec.family, false, never)
-				else BattleRewards.infiniteKill(spec.kind, level, false, never)
+				then BattleRewards.infiniteBoss(rank, level, spec.family, false)
+				else BattleRewards.infiniteKill(spec.kind, level, false, spec.champion)
 			coins += reward.coins
 		end)
 		return coins / (result.time + 60) * 3600, result

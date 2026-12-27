@@ -7,7 +7,8 @@ local BaseConfig = require(script.Parent.Parent.Config.BaseConfig)
 
 local BaseLogic = {}
 
-export type UpgradeCheck = "ok" | "max" | "funds"
+-- "wave" : ce niveau ne s'achète pas, la Campagne le donne (BaseConfig.FREE_WAVE)
+export type UpgradeCheck = "ok" | "max" | "funds" | "wave"
 
 -- Niveau entier borné (donnée corrompue -> niveau de départ)
 function BaseLogic.clampLevel(level: unknown): number
@@ -25,7 +26,13 @@ function BaseLogic.isSlotUnlocked(level: unknown, slot: unknown): boolean
 	return typeof(slot) == "number" and slot % 1 == 0 and slot >= 1 and slot <= BaseLogic.slotsFor(level)
 end
 
--- Prix du niveau suivant, nil au niveau maximal
+-- Niveau de la base avec le socle offert par la Campagne (jamais en baisse)
+function BaseLogic.withFreeLevel(level: unknown, bestWave: number): number
+	local current = BaseLogic.clampLevel(level)
+	return if bestWave >= BaseConfig.FREE_WAVE then math.max(current, BaseConfig.FREE_LEVEL) else current
+end
+
+-- Prix du niveau suivant, nil au niveau maximal ou si la Campagne l'offre
 function BaseLogic.nextCost(level: unknown): number?
 	local current = BaseLogic.clampLevel(level)
 	if current >= BaseConfig.MAX_LEVEL then
@@ -37,7 +44,7 @@ end
 function BaseLogic.canUpgrade(level: unknown, coins: number): UpgradeCheck
 	local cost = BaseLogic.nextCost(level)
 	if cost == nil then
-		return "max"
+		return if BaseLogic.clampLevel(level) >= BaseConfig.MAX_LEVEL then "max" else "wave"
 	end
 	return if coins >= cost then "ok" else "funds"
 end

@@ -16,7 +16,6 @@ export type CampaignStats = {
 	wave: number, -- vague à jouer (>= 1)
 	bossesDefeated: number,
 	coinsEarned: number,
-	fragmentsEarned: number,
 	milestonesPaid: number, -- plus haut palier de vagues déjà récompensé (prime unique)
 }
 
@@ -24,10 +23,11 @@ export type InfiniteStats = {
 	bestTime: number, -- secondes
 	bestKills: number,
 	bestBosses: number,
+	bestLevel: number,
+	starMilestones: number, -- paliers de niveau déjà payés en Étoiles
 	totalKills: number,
 	totalBosses: number,
 	coinsEarned: number,
-	fragmentsEarned: number,
 	runs: number,
 }
 
@@ -40,6 +40,7 @@ export type PlayerData = {
 	bestStreak: number,
 	tutorialDone: boolean,
 	guideStep: number, -- objectifs du tutoriel guidé déjà terminés (GuideConfig.STEPS)
+	sideQuests: { [string]: boolean }, -- quêtes annexes terminées (GuideConfig.SIDE_QUESTS)
 	bestiary: { [string]: BestiaryEntry }, -- clé : identifiant de MonsterConfig
 	-- Étape 6
 	grapples: { [string]: OwnedGrapple }, -- clé : identifiant de GrappleConfig
@@ -47,20 +48,26 @@ export type PlayerData = {
 	unlockedZones: { [string]: boolean },
 	claimedCollections: { [string]: boolean }, -- récompenses de bestiaire complet déjà reçues (par zone)
 	-- Étape 7
-	fragments: number,
 	gachaPity: { [string]: number }, -- tirages depuis le dernier objet de haute rareté, par bannière
-	freeSpinAt: number, -- os.time() à partir duquel le tirage gratuit quotidien est de nouveau disponible
+	freeSpinAt: number, -- plus utilisé depuis le 26/12/2026 (ancien tirage gratuit quotidien)
 	-- Familiers (PetConfig) : possédés, et familier actif ("" = aucun)
 	pets: { [string]: boolean },
 	equippedPet: string,
+	eggGauge: number, -- points de la jauge d'œuf (EggGauge)
+	starFarmAt: number, -- rythme des Étoiles de capture (StarFarm), en temps Unix
+	freeEggs: number, -- œufs de familier gagnés par les captures, pas encore ouverts
+	petBonds: { [string]: number }, -- points de lien d'affection, par familier (PetLogic.bondLevel)
 	-- Montures (MountConfig) : possédées, et monture choisie ("" = aucune)
 	mounts: { [string]: boolean },
 	equippedMount: string,
 	-- Étape 8 (Premium, cosmétique uniquement)
-	stars: number, -- Étoiles (monnaie achetée en Robux)
+	stars: number, -- Étoiles (achetées en Robux, ou gagnées par les succès et le coffre de la semaine)
 	styles: { [string]: boolean }, -- styles de corde possédés (PremiumConfig.STYLES)
 	equippedStyle: string, -- "" = style du grappin
-	premiumPity: { [string]: number }, -- par bannière Premium
+	grappleSkins: { [string]: boolean }, -- skins de grappin possédés (SkinConfig)
+	equippedSkin: string, -- "" = modèle du grappin équipé
+	paidMonsters: { [string]: boolean }, -- monstres exclusifs possédés (payant, calendrier de connexion), à part du Bestiaire
+	premiumPity: { [string]: number }, -- plus utilisé depuis le coffre sans doublon (26/12/2026)
 	processedReceipts: { [string]: number }, -- PurchaseId -> os.time() : reçus déjà accordés (idempotence)
 	-- Chantier « Map » : zones secrètes des mondes découvertes (ZoneConfig.world.secrets ; id -> os.time())
 	secretsFound: { [string]: number },
@@ -81,10 +88,11 @@ export type PlayerData = {
 	campaign: CampaignStats,
 	-- Champ de bataille, mode Infini (records et statistiques de farming)
 	infinite: InfiniteStats,
-	-- Missions quotidiennes (MissionService ; day = jour UTC, liste tirée par le serveur)
+	-- Missions du jour et de la semaine (MissionService ; day = numéro du jour ou de la semaine, liste tirée par le serveur)
 	missions: { day: number, list: { { id: string, progress: number, claimed: boolean } }, bonusClaimed: boolean },
-	-- Événement hebdomadaire (EventService ; key = édition en cours)
-	event: { key: string, progress: number, claimedTiers: number },
+	weeklyMissions: { day: number, list: { { id: string, progress: number, claimed: boolean } }, bonusClaimed: boolean },
+	dailyReward: { claimed: number, day: number }, -- calendrier de connexion : récompenses reçues, dernier jour UTC réclamé
+	achievements: { [string]: number }, -- succès (AchievementConfig) -> paliers déjà réclamés
 	-- Étape 10 : réglages (SettingsConfig.Settings)
 	settings: {
 		musicVolume: number,
@@ -93,6 +101,10 @@ export type PlayerData = {
 		showNames: boolean,
 		autoRetry: boolean, -- Campagne relancée toute seule après une défaite
 		cameraShake: boolean,
+		touchSize: string,
+		leftHanded: boolean,
+		petSignals: boolean,
+		vibration: boolean,
 	},
 }
 

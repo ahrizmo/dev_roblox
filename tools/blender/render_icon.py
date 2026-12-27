@@ -16,7 +16,7 @@ import numpy as np
 from mathutils import Matrix, Vector
 
 OUT = os.path.abspath(sys.argv[sys.argv.index("--") + 1])
-GRAPPLES = os.path.abspath("assets/grapples/grapples.blend")
+GRAPPLES = os.path.abspath("assets/grapples/v1/grapples.blend")
 SIZE = 1024  # rendu en double, réduit ensuite à 512
 os.makedirs(OUT, exist_ok=True)
 scene = bpy.context.scene

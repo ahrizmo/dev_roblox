@@ -10,6 +10,7 @@ local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
+local AmbiencePlayer = require(script.Parent.AmbiencePlayer)
 local SoundConfig = require(ReplicatedStorage.Shared.Config.SoundConfig)
 
 local LIFETIME = 10 -- s : plus long que le plus long des effets
@@ -57,9 +58,9 @@ function SoundPlayer.play(name: SoundConfig.SoundName, at: (BasePart | Vector3)?
 	if def.pitch then
 		sound.PlaybackSpeed = 1 + (math.random() * 2 - 1) * def.pitch
 	end
-	if def.start then
+	if def.start or def.stop then
 		sound.PlaybackRegionsEnabled = true
-		sound.PlaybackRegion = NumberRange.new(def.start, 60000)
+		sound.PlaybackRegion = NumberRange.new(def.start or 0, def.stop or 60000)
 	end
 	if at then
 		sound.RollOffMaxDistance = MAX_DISTANCE
@@ -80,6 +81,25 @@ function SoundPlayer.play(name: SoundConfig.SoundName, at: (BasePart | Vector3)?
 		sound:Play()
 		Debris:AddItem(sound, LIFETIME)
 	end
+end
+
+-- Son d'interface tenu en boucle, que l'appelant pilote (hauteur) puis détruit ; nil si les effets sont coupés
+function SoundPlayer.hold(name: SoundConfig.SoundName): Sound?
+	local def = SoundConfig.SOUNDS[name]
+	if def == nil or def.id == "" or sfxVolume <= 0 then
+		return nil
+	end
+	local sound = Instance.new("Sound")
+	sound.Name = name
+	sound.SoundId = def.id
+	sound.Volume = def.volume * sfxVolume
+	sound.Looped = true
+	sound.PlaybackRegionsEnabled = true
+	sound.LoopRegion = NumberRange.new(def.start or 0, def.stop or 60000)
+	sound.PlaybackRegion = sound.LoopRegion
+	sound.Parent = SoundService
+	sound:Play()
+	return sound
 end
 
 local function fadeTrack(theme: string, track: Track, duration: number?)
@@ -169,6 +189,7 @@ function SoundPlayer.setCapturing(active: boolean)
 		return
 	end
 	capturing = active
+	AmbiencePlayer.setCapturing(active)
 	local theme = currentTheme
 	if theme and tracks[theme] then
 		fadeTrack(theme, tracks[theme], if active then SoundConfig.MUSIC.captureFade else nil)
@@ -178,6 +199,7 @@ end
 -- Applique les volumes du joueur (0 à 1). La musique en cours suit en fondu.
 function SoundPlayer.setVolumes(sfx: number, musicLevel: number)
 	sfxVolume = math.clamp(sfx, 0, 1)
+	AmbiencePlayer.setVolume(sfxVolume)
 	musicVolume = math.clamp(musicLevel, 0, 1)
 	local theme = currentTheme
 	if theme and tracks[theme] then

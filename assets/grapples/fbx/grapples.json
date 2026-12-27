@@ -1,566 +1,1421 @@
 {
- "Amber": {
-  "zone": "Desert",
+ "Starter": {
   "parts": [
    {
-    "name": "Desert_Body",
+    "name": "Starter_Bead",
     "role": "Body",
-    "color": "#8E5C2E",
-    "material": "SmoothPlastic",
-    "center": [
-     0.0,
-     1.7148,
-     0.0051
-    ],
-    "size": [
-     0.6234,
-     1.4269,
-     0.5935
-    ],
-    "hinge": [
-     0.0,
-     0.0,
-     -0.0
-    ],
-    "triangles": 244
-   },
-   {
-    "name": "Desert_Medal",
-    "role": "Body",
-    "color": "#6B4420",
-    "material": "SmoothPlastic",
-    "center": [
-     -0.0024,
-     1.4146,
-     0.1378
-    ],
-    "size": [
-     0.341,
-     1.1797,
-     0.4864
-    ],
-    "hinge": [
-     0.0,
-     0.0,
-     -0.0
-    ],
-    "triangles": 68
-   },
-   {
-    "name": "Desert_MedalInner",
-    "role": "Body",
-    "color": "#E2AE5C",
-    "material": "Metal",
-    "center": [
-     -0.0006,
-     1.6398,
-     0.3848
-    ],
-    "size": [
-     0.197,
-     0.6062,
-     0.0573
-    ],
-    "hinge": [
-     0.0,
-     0.0,
-     -0.0
-    ],
-    "triangles": 40
-   },
-   {
-    "name": "Desert_Plate",
-    "role": "Body",
-    "color": "#C8914B",
-    "material": "SmoothPlastic",
-    "center": [
-     0.0075,
-     1.8809,
-     0.0652
-    ],
-    "size": [
-     0.7423,
-     1.2338,
-     0.5507
-    ],
-    "hinge": [
-     0.0,
-     0.0,
-     -0.0
-    ],
-    "triangles": 176
-   },
-   {
-    "name": "Desert_ClawL",
-    "role": "ClawL",
-    "color": "#B5834A",
-    "material": "Wood",
-    "center": [
-     -0.4161,
-     0.605,
-     0.0012
-    ],
-    "size": [
-     0.5171,
-     1.1389,
-     0.1985
-    ],
-    "hinge": [
-     -0.2,
-     1.06,
-     -0.0
-    ],
-    "triangles": 124
-   },
-   {
-    "name": "Desert_ClawR",
-    "role": "ClawR",
-    "color": "#B5834A",
-    "material": "Wood",
-    "center": [
-     0.4154,
-     0.6079,
-     0.0026
-    ],
-    "size": [
-     0.5241,
-     1.1451,
-     0.1983
-    ],
-    "hinge": [
-     0.2,
-     1.06,
-     -0.0
-    ],
-    "triangles": 124
-   },
-   {
-    "name": "Desert_Bands",
-    "role": "Body",
-    "color": "#3FD2FF",
+    "color": "#78C8FF",
     "material": "Neon",
     "center": [
      0.0,
-     1.64,
-     -0.0
+     1.03,
+     0.25
     ],
     "size": [
-     0.92,
-     0.6559,
-     0.9131
+     0.1252,
+     0.14,
+     0.1191
     ],
     "hinge": [
      0.0,
      0.0,
      -0.0
     ],
-    "triangles": 384
+    "yaw": 0.0,
+    "opens": 1,
+    "triangles": 20
+   },
+   {
+    "name": "Starter_Claw1",
+    "role": "Claw",
+    "color": "#7C848F",
+    "material": "Metal",
+    "center": [
+     0.0014,
+     0.4752,
+     0.4211
+    ],
+    "size": [
+     0.1439,
+     0.9604,
+     0.671
+    ],
+    "hinge": [
+     0.0,
+     0.9,
+     0.16
+    ],
+    "yaw": -90.0,
+    "opens": 1,
+    "triangles": 124
+   },
+   {
+    "name": "Starter_Claw2",
+    "role": "Claw",
+    "color": "#7C848F",
+    "material": "Metal",
+    "center": [
+     0.3614,
+     0.4754,
+     -0.2007
+    ],
+    "size": [
+     0.5929,
+     0.9547,
+     0.3857
+    ],
+    "hinge": [
+     0.1386,
+     0.9,
+     -0.08
+    ],
+    "yaw": 30.0,
+    "opens": 1,
+    "triangles": 124
+   },
+   {
+    "name": "Starter_Claw3",
+    "role": "Claw",
+    "color": "#7C848F",
+    "material": "Metal",
+    "center": [
+     -0.365,
+     0.4739,
+     -0.2045
+    ],
+    "size": [
+     0.5937,
+     0.9602,
+     0.3907
+    ],
+    "hinge": [
+     -0.1386,
+     0.9,
+     -0.08
+    ],
+    "yaw": 150.0,
+    "opens": 1,
+    "triangles": 124
+   },
+   {
+    "name": "Starter_Iron",
+    "role": "Body",
+    "color": "#7C848F",
+    "material": "Metal",
+    "center": [
+     0.0001,
+     0.9118,
+     -0.0198
+    ],
+    "size": [
+     0.5045,
+     0.4211,
+     0.5295
+    ],
+    "hinge": [
+     0.0,
+     0.0,
+     -0.0
+    ],
+    "yaw": 0.0,
+    "opens": 1,
+    "triangles": 648
+   },
+   {
+    "name": "Starter_Rope",
+    "role": "Body",
+    "color": "#D8BE8A",
+    "material": "Fabric",
+    "center": [
+     0.0297,
+     1.8828,
+     -0.0011
+    ],
+    "size": [
+     0.7891,
+     1.4667,
+     0.7508
+    ],
+    "hinge": [
+     0.0,
+     0.0,
+     -0.0
+    ],
+    "yaw": 0.0,
+    "opens": 1,
+    "triangles": 1320
+   },
+   {
+    "name": "Starter_Shaft",
+    "role": "Body",
+    "color": "#8A5A33",
+    "material": "Wood",
+    "center": [
+     0.0004,
+     1.6388,
+     0.0016
+    ],
+    "size": [
+     0.4228,
+     1.2929,
+     0.4089
+    ],
+    "hinge": [
+     0.0,
+     0.0,
+     -0.0
+    ],
+    "yaw": 0.0,
+    "opens": 1,
+    "triangles": 184
    }
   ]
  },
  "Vine": {
-  "zone": "Forest",
   "parts": [
    {
-    "name": "Forest_Core",
+    "name": "Vine_Bark",
     "role": "Body",
-    "color": "#3B3E38",
+    "color": "#76502C",
+    "material": "Wood",
+    "center": [
+     -0.0045,
+     1.6264,
+     0.0031
+    ],
+    "size": [
+     0.8186,
+     1.5366,
+     0.798
+    ],
+    "hinge": [
+     0.0,
+     0.0,
+     -0.0
+    ],
+    "yaw": 0.0,
+    "opens": 1,
+    "triangles": 632
+   },
+   {
+    "name": "Vine_Claw1",
+    "role": "Claw",
+    "color": "#5C9A34",
     "material": "SmoothPlastic",
     "center": [
-     -0.0091,
-     1.4098,
-     0.0027
+     0.3453,
+     0.536,
+     0.3469
     ],
     "size": [
-     0.5885,
-     1.4048,
-     0.6179
+     0.5607,
+     1.019,
+     0.5618
     ],
     "hinge": [
-     0.0,
-     0.0,
-     -0.0
+     0.1838,
+     0.94,
+     0.1838
     ],
-    "triangles": 652
+    "yaw": -45.0,
+    "opens": 1,
+    "triangles": 184
    },
    {
-    "name": "Forest_Leaves",
+    "name": "Vine_Claw2",
+    "role": "Claw",
+    "color": "#5C9A34",
+    "material": "SmoothPlastic",
+    "center": [
+     0.3499,
+     0.5333,
+     -0.3498
+    ],
+    "size": [
+     0.5648,
+     1.0241,
+     0.5637
+    ],
+    "hinge": [
+     0.1838,
+     0.94,
+     -0.1838
+    ],
+    "yaw": 45.0,
+    "opens": 1,
+    "triangles": 184
+   },
+   {
+    "name": "Vine_Claw3",
+    "role": "Claw",
+    "color": "#5C9A34",
+    "material": "SmoothPlastic",
+    "center": [
+     -0.3494,
+     0.5335,
+     -0.3458
+    ],
+    "size": [
+     0.5631,
+     1.0172,
+     0.5681
+    ],
+    "hinge": [
+     -0.1838,
+     0.94,
+     -0.1838
+    ],
+    "yaw": 135.0,
+    "opens": 1,
+    "triangles": 184
+   },
+   {
+    "name": "Vine_Claw4",
+    "role": "Claw",
+    "color": "#5C9A34",
+    "material": "SmoothPlastic",
+    "center": [
+     -0.345,
+     0.5341,
+     0.3489
+    ],
+    "size": [
+     0.5559,
+     1.0246,
+     0.5634
+    ],
+    "hinge": [
+     -0.1838,
+     0.94,
+     0.1838
+    ],
+    "yaw": 225.0,
+    "opens": 1,
+    "triangles": 184
+   },
+   {
+    "name": "Vine_Flower",
     "role": "Body",
-    "color": "#5E7E2C",
-    "material": "Grass",
+    "color": "#FF9CCB",
+    "material": "SmoothPlastic",
     "center": [
-     -0.0009,
-     1.7668,
-     0.0012
+     -0.0007,
+     1.838,
+     0.3342
     ],
     "size": [
-     1.2408,
-     1.0728,
-     0.0556
+     0.4692,
+     0.4485,
+     0.0936
     ],
     "hinge": [
      0.0,
      0.0,
      -0.0
     ],
-    "triangles": 176
+    "yaw": 0.0,
+    "opens": 1,
+    "triangles": 160
    },
    {
-    "name": "Forest_Vines",
+    "name": "Vine_Leaves",
     "role": "Body",
-    "color": "#5E7E2C",
-    "material": "Grass",
+    "color": "#8CCB45",
+    "material": "SmoothPlastic",
     "center": [
-     0.0173,
-     1.7699,
-     -0.0498
+     0.0011,
+     1.584,
+     -0.0623
     ],
     "size": [
-     0.6755,
-     1.4814,
-     0.9009
+     1.3023,
+     0.3382,
+     1.244
     ],
     "hinge": [
      0.0,
      0.0,
      -0.0
     ],
-    "triangles": 568
+    "yaw": 0.0,
+    "opens": 1,
+    "triangles": 220
    },
    {
-    "name": "Forest_VinesDark",
-    "role": "Body",
-    "color": "#42601E",
-    "material": "Grass",
-    "center": [
-     -0.107,
-     1.6651,
-     -0.006
-    ],
-    "size": [
-     0.8194,
-     1.2586,
-     0.6702
-    ],
-    "hinge": [
-     0.0,
-     0.0,
-     -0.0
-    ],
-    "triangles": 212
-   },
-   {
-    "name": "Forest_ClawL",
-    "role": "ClawL",
-    "color": "#8C6A3B",
-    "material": "Wood",
-    "center": [
-     -0.3716,
-     0.5582,
-     0.0046
-    ],
-    "size": [
-     0.6877,
-     1.0576,
-     0.181
-    ],
-    "hinge": [
-     -0.22,
-     0.98,
-     -0.0
-    ],
-    "triangles": 144
-   },
-   {
-    "name": "Forest_ClawR",
-    "role": "ClawR",
-    "color": "#8C6A3B",
-    "material": "Wood",
-    "center": [
-     0.367,
-     0.559,
-     -0.0055
-    ],
-    "size": [
-     0.6813,
-     1.0589,
-     0.1948
-    ],
-    "hinge": [
-     0.22,
-     0.98,
-     -0.0
-    ],
-    "triangles": 144
-   },
-   {
-    "name": "Forest_Gem",
+    "name": "Vine_Seed",
     "role": "Body",
     "color": "#2EE86A",
     "material": "Neon",
     "center": [
      0.0,
-     1.515,
-     0.1451
+     1.4164,
+     0.103
     ],
     "size": [
-     0.6226,
-     0.5,
-     0.5098
+     0.409,
+     0.9272,
+     0.636
     ],
     "hinge": [
      0.0,
      0.0,
      -0.0
     ],
-    "triangles": 140
+    "yaw": 0.0,
+    "opens": 1,
+    "triangles": 100
+   }
+  ]
+ },
+ "Amber": {
+  "parts": [
+   {
+    "name": "Amber_Bands",
+    "role": "Body",
+    "color": "#3FD2FF",
+    "material": "Neon",
+    "center": [
+     0.0,
+     1.775,
+     -0.0
+    ],
+    "size": [
+     0.4738,
+     0.43,
+     0.4738
+    ],
+    "hinge": [
+     0.0,
+     0.0,
+     -0.0
+    ],
+    "yaw": 0.0,
+    "opens": 1,
+    "triangles": 64
+   },
+   {
+    "name": "Amber_Claw1",
+    "role": "Claw",
+    "color": "#E2AE5C",
+    "material": "Metal",
+    "center": [
+     0.3514,
+     0.6992,
+     0.001
+    ],
+    "size": [
+     0.5966,
+     0.8844,
+     0.1192
+    ],
+    "hinge": [
+     0.12,
+     0.42,
+     -0.0
+    ],
+    "yaw": 0.0,
+    "opens": -1,
+    "triangles": 36
+   },
+   {
+    "name": "Amber_Claw2",
+    "role": "Claw",
+    "color": "#E2AE5C",
+    "material": "Metal",
+    "center": [
+     -0.3518,
+     0.7,
+     0.0001
+    ],
+    "size": [
+     0.6039,
+     0.8838,
+     0.1218
+    ],
+    "hinge": [
+     -0.12,
+     0.42,
+     -0.0
+    ],
+    "yaw": 180.0,
+    "opens": -1,
+    "triangles": 36
+   },
+   {
+    "name": "Amber_Crystal",
+    "role": "Body",
+    "color": "#F08A1C",
+    "material": "Glass",
+    "center": [
+     0.0,
+     0.6,
+     -0.0
+    ],
+    "size": [
+     0.3984,
+     1.2,
+     0.46
+    ],
+    "hinge": [
+     0.0,
+     0.0,
+     -0.0
+    ],
+    "yaw": 0.0,
+    "opens": 1,
+    "triangles": 44
+   },
+   {
+    "name": "Amber_Gold",
+    "role": "Body",
+    "color": "#E2AE5C",
+    "material": "Metal",
+    "center": [
+     -0.0004,
+     1.4773,
+     0.0037
+    ],
+    "size": [
+     1.0121,
+     1.575,
+     0.6557
+    ],
+    "hinge": [
+     0.0,
+     0.0,
+     -0.0
+    ],
+    "yaw": 0.0,
+    "opens": 1,
+    "triangles": 608
+   },
+   {
+    "name": "Amber_Shaft",
+    "role": "Body",
+    "color": "#8E5C2E",
+    "material": "SmoothPlastic",
+    "center": [
+     -0.0003,
+     1.71,
+     0.0001
+    ],
+    "size": [
+     0.5018,
+     1.3783,
+     0.4989
+    ],
+    "hinge": [
+     0.0,
+     0.0,
+     -0.0
+    ],
+    "yaw": 0.0,
+    "opens": 1,
+    "triangles": 132
+   },
+   {
+    "name": "Amber_Vein",
+    "role": "Body",
+    "color": "#FFC23A",
+    "material": "Neon",
+    "center": [
+     -0.0176,
+     0.5699,
+     -0.0
+    ],
+    "size": [
+     0.0948,
+     0.5443,
+     0.5196
+    ],
+    "hinge": [
+     0.0,
+     0.0,
+     -0.0
+    ],
+    "yaw": 0.0,
+    "opens": 1,
+    "triangles": 40
+   }
+  ]
+ },
+ "Frost": {
+  "parts": [
+   {
+    "name": "Frost_Claw1",
+    "role": "Claw",
+    "color": "#A9E2FA",
+    "material": "Ice",
+    "center": [
+     0.0124,
+     0.5433,
+     0.5296
+    ],
+    "size": [
+     0.2352,
+     1.0936,
+     0.6682
+    ],
+    "hinge": [
+     0.0,
+     1.0,
+     0.28
+    ],
+    "yaw": -90.0,
+    "opens": 1,
+    "triangles": 78
+   },
+   {
+    "name": "Frost_Claw2",
+    "role": "Claw",
+    "color": "#A9E2FA",
+    "material": "Ice",
+    "center": [
+     0.4584,
+     0.5433,
+     -0.2487
+    ],
+    "size": [
+     0.5811,
+     1.0936,
+     0.3878
+    ],
+    "hinge": [
+     0.2425,
+     1.0,
+     -0.14
+    ],
+    "yaw": 30.0,
+    "opens": 1,
+    "triangles": 78
+   },
+   {
+    "name": "Frost_Claw3",
+    "role": "Claw",
+    "color": "#A9E2FA",
+    "material": "Ice",
+    "center": [
+     -0.4544,
+     0.5433,
+     -0.254
+    ],
+    "size": [
+     0.5895,
+     1.0936,
+     0.4065
+    ],
+    "hinge": [
+     -0.2425,
+     1.0,
+     -0.14
+    ],
+    "yaw": 150.0,
+    "opens": 1,
+    "triangles": 78
+   },
+   {
+    "name": "Frost_Core",
+    "role": "Body",
+    "color": "#4E86C6",
+    "material": "Glass",
+    "center": [
+     0.0,
+     1.39,
+     -0.0
+    ],
+    "size": [
+     0.4677,
+     1.68,
+     0.54
+    ],
+    "hinge": [
+     0.0,
+     0.0,
+     -0.0
+    ],
+    "yaw": 0.0,
+    "opens": 1,
+    "triangles": 76
+   },
+   {
+    "name": "Frost_Glow",
+    "role": "Body",
+    "color": "#6EDCFF",
+    "material": "Neon",
+    "center": [
+     0.0,
+     1.216,
+     0.0683
+    ],
+    "size": [
+     0.7309,
+     0.392,
+     0.6856
+    ],
+    "hinge": [
+     0.0,
+     0.0,
+     -0.0
+    ],
+    "yaw": 0.0,
+    "opens": 1,
+    "triangles": 108
+   },
+   {
+    "name": "Frost_Shards",
+    "role": "Body",
+    "color": "#A9E2FA",
+    "material": "Ice",
+    "center": [
+     -0.0012,
+     1.8722,
+     0.0316
+    ],
+    "size": [
+     0.9092,
+     1.2557,
+     0.9928
+    ],
+    "hinge": [
+     0.0,
+     0.0,
+     -0.0
+    ],
+    "yaw": 0.0,
+    "opens": 1,
+    "triangles": 204
+   },
+   {
+    "name": "Frost_Snowflake",
+    "role": "Body",
+    "color": "#E6EEF7",
+    "material": "Metal",
+    "center": [
+     0.0,
+     1.4225,
+     -0.0
+    ],
+    "size": [
+     1.28,
+     0.785,
+     1.1897
+    ],
+    "hinge": [
+     0.0,
+     0.0,
+     -0.0
+    ],
+    "yaw": 0.0,
+    "opens": 1,
+    "triangles": 256
    }
   ]
  },
  "Ember": {
-  "zone": "Industrial",
   "parts": [
    {
-    "name": "Industrial_Brass",
-    "role": "Body",
-    "color": "#B07A3C",
-    "material": "Metal",
+    "name": "Ember_Crack1",
+    "role": "Claw",
+    "color": "#FF6A1A",
+    "material": "Neon",
     "center": [
-     0.0011,
-     1.4537,
-     0.0124
+     0.6451,
+     0.6574,
+     -0.0001
     ],
     "size": [
-     0.7624,
-     1.0825,
-     0.7464
+     0.3064,
+     0.8413,
+     0.3479
     ],
     "hinge": [
-     0.0,
-     0.0,
+     0.24,
+     1.02,
      -0.0
     ],
-    "triangles": 1040
+    "yaw": 0.0,
+    "opens": 1,
+    "triangles": 70
    },
    {
-    "name": "Industrial_Iron",
-    "role": "Body",
-    "color": "#4A4038",
-    "material": "Metal",
+    "name": "Ember_Crack2",
+    "role": "Claw",
+    "color": "#FF6A1A",
+    "material": "Neon",
     "center": [
-     -0.0007,
-     1.3136,
-     -0.004
-    ],
-    "size": [
-     0.6641,
-     1.1094,
-     0.6687
-    ],
-    "hinge": [
-     0.0,
-     0.0,
-     -0.0
-    ],
-    "triangles": 208
-   },
-   {
-    "name": "Industrial_Loop",
-    "role": "Body",
-    "color": "#5A4330",
-    "material": "Metal",
-    "center": [
-     0.0,
-     2.3612,
+     -0.6451,
+     0.6574,
      0.0001
     ],
     "size": [
-     0.5156,
-     0.5265,
-     0.1517
+     0.3064,
+     0.8413,
+     0.3479
     ],
     "hinge": [
-     0.0,
-     0.0,
+     -0.24,
+     1.02,
      -0.0
     ],
-    "triangles": 168
+    "yaw": 180.0,
+    "opens": 1,
+    "triangles": 70
    },
    {
-    "name": "Industrial_Rope",
+    "name": "Ember_Eyes",
     "role": "Body",
-    "color": "#C8B086",
-    "material": "Fabric",
+    "color": "#FF6A1A",
+    "material": "Neon",
     "center": [
-     -0.002,
-     2.0584,
-     -0.0003
+     0.0,
+     1.0794,
+     -0.0
     ],
     "size": [
-     0.3309,
-     0.3324,
-     0.3319
+     0.5302,
+     0.6188,
+     0.8207
     ],
     "hinge": [
      0.0,
      0.0,
      -0.0
     ],
-    "triangles": 396
+    "yaw": 0.0,
+    "opens": 1,
+    "triangles": 124
    },
    {
-    "name": "Industrial_ClawCapL",
-    "role": "ClawL",
-    "color": "#B07A3C",
+    "name": "Ember_Horns",
+    "role": "Body",
+    "color": "#F0DDB8",
+    "material": "SmoothPlastic",
+    "center": [
+     -0.0009,
+     1.7063,
+     0.0005
+    ],
+    "size": [
+     1.5151,
+     0.7968,
+     0.244
+    ],
+    "hinge": [
+     0.0,
+     0.0,
+     -0.0
+    ],
+    "yaw": 0.0,
+    "opens": 1,
+    "triangles": 132
+   },
+   {
+    "name": "Ember_Iron",
+    "role": "Body",
+    "color": "#6B4A3A",
     "material": "Metal",
     "center": [
-     -0.3577,
-     0.9296,
+     -0.0012,
+     2.0937,
+     0.0001
+    ],
+    "size": [
+     0.4438,
+     1.0027,
+     0.3991
+    ],
+    "hinge": [
+     0.0,
+     0.0,
+     -0.0
+    ],
+    "yaw": 0.0,
+    "opens": 1,
+    "triangles": 1556
+   },
+   {
+    "name": "Ember_Jaw1",
+    "role": "Claw",
+    "color": "#3A2F33",
+    "material": "Slate",
+    "center": [
+     0.4863,
+     0.5962,
      -0.0002
     ],
     "size": [
-     0.2203,
-     0.2269,
-     0.271
+     0.5611,
+     1.0894,
+     0.5633
     ],
     "hinge": [
-     -0.26,
-     0.98,
+     0.24,
+     1.02,
      -0.0
     ],
-    "triangles": 28
-   },
-   {
-    "name": "Industrial_ClawCapR",
-    "role": "ClawR",
-    "color": "#B07A3C",
-    "material": "Metal",
-    "center": [
-     0.3602,
-     0.9311,
-     0.0001
-    ],
-    "size": [
-     0.2308,
-     0.219,
-     0.271
-    ],
-    "hinge": [
-     0.26,
-     0.98,
-     -0.0
-    ],
-    "triangles": 28
-   },
-   {
-    "name": "Industrial_ClawL",
-    "role": "ClawL",
-    "color": "#4A4038",
-    "material": "Metal",
-    "center": [
-     -0.4886,
-     0.5518,
-     0.0051
-    ],
-    "size": [
-     0.5648,
-     1.1208,
-     0.2204
-    ],
-    "hinge": [
-     -0.26,
-     0.98,
-     -0.0
-    ],
+    "yaw": 0.0,
+    "opens": 1,
     "triangles": 92
    },
    {
-    "name": "Industrial_ClawM",
-    "role": "ClawM",
-    "color": "#4A4038",
-    "material": "Metal",
+    "name": "Ember_Jaw2",
+    "role": "Claw",
+    "color": "#3A2F33",
+    "material": "Slate",
     "center": [
-     -0.002,
-     0.5289,
-     0.0089
+     -0.4826,
+     0.6019,
+     0.0
     ],
     "size": [
-     0.2072,
-     0.8029,
-     0.1464
+     0.5534,
+     1.0895,
+     0.5492
     ],
     "hinge": [
-     0.0,
-     0.9,
+     -0.24,
+     1.02,
      -0.0
     ],
-    "triangles": 60
-   },
-   {
-    "name": "Industrial_ClawR",
-    "role": "ClawR",
-    "color": "#4A4038",
-    "material": "Metal",
-    "center": [
-     0.4917,
-     0.5586,
-     -0.0008
-    ],
-    "size": [
-     0.5729,
-     1.1107,
-     0.2374
-    ],
-    "hinge": [
-     0.26,
-     0.98,
-     -0.0
-    ],
+    "yaw": 180.0,
+    "opens": 1,
     "triangles": 92
    },
    {
-    "name": "Industrial_Lamp",
+    "name": "Ember_Skull",
     "role": "Body",
-    "color": "#FF7A1A",
-    "material": "Neon",
+    "color": "#3A2F33",
+    "material": "Slate",
     "center": [
-     0.0,
-     1.53,
-     0.1605
+     -0.0028,
+     1.2912,
+     -0.0001
     ],
     "size": [
-     0.8073,
-     0.3,
-     0.5431
+     0.817,
+     0.6939,
+     0.8225
     ],
     "hinge": [
      0.0,
      0.0,
      -0.0
     ],
-    "triangles": 60
+    "yaw": 0.0,
+    "opens": 1,
+    "triangles": 164
    },
    {
-    "name": "Industrial_Lights",
-    "role": "Body",
-    "color": "#4FE08A",
-    "material": "Neon",
+    "name": "Ember_Teeth1",
+    "role": "Claw",
+    "color": "#F0DDB8",
+    "material": "SmoothPlastic",
     "center": [
-     0.0,
-     1.34,
-     -0.06
+     0.3638,
+     0.3692,
+     -0.0048
     ],
     "size": [
-     0.7537,
-     0.18,
-     0.051
+     0.4527,
+     0.7474,
+     0.4105
+    ],
+    "hinge": [
+     0.24,
+     1.02,
+     -0.0
+    ],
+    "yaw": 0.0,
+    "opens": 1,
+    "triangles": 116
+   },
+   {
+    "name": "Ember_Teeth2",
+    "role": "Claw",
+    "color": "#F0DDB8",
+    "material": "SmoothPlastic",
+    "center": [
+     -0.3638,
+     0.3692,
+     0.0048
+    ],
+    "size": [
+     0.4527,
+     0.7474,
+     0.4105
+    ],
+    "hinge": [
+     -0.24,
+     1.02,
+     -0.0
+    ],
+    "yaw": 180.0,
+    "opens": 1,
+    "triangles": 116
+   }
+  ]
+ },
+ "Astral": {
+  "parts": [
+   {
+    "name": "Astral_Arm1",
+    "role": "Claw",
+    "color": "#3A2C6B",
+    "material": "SmoothPlastic",
+    "center": [
+     0.4223,
+     0.3507,
+     -0.0
+    ],
+    "size": [
+     0.7929,
+     0.6007,
+     0.26
+    ],
+    "hinge": [
+     0.12,
+     0.26,
+     -0.0
+    ],
+    "yaw": 0.0,
+    "opens": -1,
+    "triangles": 76
+   },
+   {
+    "name": "Astral_Arm2",
+    "role": "Claw",
+    "color": "#3A2C6B",
+    "material": "SmoothPlastic",
+    "center": [
+     -0.4223,
+     0.3507,
+     -0.0
+    ],
+    "size": [
+     0.7929,
+     0.6007,
+     0.26
+    ],
+    "hinge": [
+     -0.12,
+     0.26,
+     -0.0
+    ],
+    "yaw": 180.0,
+    "opens": -1,
+    "triangles": 76
+   },
+   {
+    "name": "Astral_Fluke1",
+    "role": "Claw",
+    "color": "#C3A8FF",
+    "material": "Metal",
+    "center": [
+     0.6844,
+     0.7467,
+     -0.0
+    ],
+    "size": [
+     0.4108,
+     0.5075,
+     0.39
+    ],
+    "hinge": [
+     0.12,
+     0.26,
+     -0.0
+    ],
+    "yaw": 0.0,
+    "opens": -1,
+    "triangles": 44
+   },
+   {
+    "name": "Astral_Fluke2",
+    "role": "Claw",
+    "color": "#C3A8FF",
+    "material": "Metal",
+    "center": [
+     -0.6844,
+     0.7467,
+     -0.0
+    ],
+    "size": [
+     0.4108,
+     0.5075,
+     0.39
+    ],
+    "hinge": [
+     -0.12,
+     0.26,
+     -0.0
+    ],
+    "yaw": 180.0,
+    "opens": -1,
+    "triangles": 44
+   },
+   {
+    "name": "Astral_Orbit",
+    "role": "Body",
+    "color": "#9A5CFF",
+    "material": "Neon",
+    "center": [
+     -0.022,
+     1.1742,
+     -0.0065
+    ],
+    "size": [
+     1.0815,
+     0.5663,
+     1.0629
     ],
     "hinge": [
      0.0,
      0.0,
      -0.0
     ],
-    "triangles": 80
+    "yaw": 0.0,
+    "opens": 1,
+    "triangles": 284
+   },
+   {
+    "name": "Astral_Shank",
+    "role": "Body",
+    "color": "#3A2C6B",
+    "material": "SmoothPlastic",
+    "center": [
+     0.0,
+     1.0275,
+     -0.0
+    ],
+    "size": [
+     1.1319,
+     2.055,
+     0.434
+    ],
+    "hinge": [
+     0.0,
+     0.0,
+     -0.0
+    ],
+    "yaw": 0.0,
+    "opens": 1,
+    "triangles": 464
+   },
+   {
+    "name": "Astral_Star",
+    "role": "Body",
+    "color": "#FF8CF0",
+    "material": "Neon",
+    "center": [
+     0.0,
+     1.3825,
+     -0.0
+    ],
+    "size": [
+     0.99,
+     1.045,
+     0.45
+    ],
+    "hinge": [
+     0.0,
+     0.0,
+     -0.0
+    ],
+    "yaw": 0.0,
+    "opens": 1,
+    "triangles": 64
+   },
+   {
+    "name": "Astral_Trim",
+    "role": "Body",
+    "color": "#C3A8FF",
+    "material": "Metal",
+    "center": [
+     -0.0,
+     1.5295,
+     -0.0
+    ],
+    "size": [
+     1.3878,
+     1.889,
+     0.38
+    ],
+    "hinge": [
+     0.0,
+     0.0,
+     -0.0
+    ],
+    "yaw": 0.0,
+    "opens": 1,
+    "triangles": 504
+   }
+  ]
+ },
+ "Destiny": {
+  "parts": [
+   {
+    "name": "Destiny_Feather1",
+    "role": "Claw",
+    "color": "#FFF6DF",
+    "material": "SmoothPlastic",
+    "center": [
+     0.4245,
+     0.7687,
+     0.4245
+    ],
+    "size": [
+     0.5446,
+     1.4656,
+     0.5446
+    ],
+    "hinge": [
+     0.2263,
+     1.0,
+     0.2263
+    ],
+    "yaw": -45.0,
+    "opens": 1,
+    "triangles": 128
+   },
+   {
+    "name": "Destiny_Feather2",
+    "role": "Claw",
+    "color": "#FFF6DF",
+    "material": "SmoothPlastic",
+    "center": [
+     0.4245,
+     0.7687,
+     -0.4245
+    ],
+    "size": [
+     0.5446,
+     1.4656,
+     0.5446
+    ],
+    "hinge": [
+     0.2263,
+     1.0,
+     -0.2263
+    ],
+    "yaw": 45.0,
+    "opens": 1,
+    "triangles": 128
+   },
+   {
+    "name": "Destiny_Feather3",
+    "role": "Claw",
+    "color": "#FFF6DF",
+    "material": "SmoothPlastic",
+    "center": [
+     -0.4245,
+     0.7687,
+     -0.4245
+    ],
+    "size": [
+     0.5446,
+     1.4656,
+     0.5446
+    ],
+    "hinge": [
+     -0.2263,
+     1.0,
+     -0.2263
+    ],
+    "yaw": 135.0,
+    "opens": 1,
+    "triangles": 128
+   },
+   {
+    "name": "Destiny_Feather4",
+    "role": "Claw",
+    "color": "#FFF6DF",
+    "material": "SmoothPlastic",
+    "center": [
+     -0.4245,
+     0.7687,
+     0.4245
+    ],
+    "size": [
+     0.5446,
+     1.4656,
+     0.5446
+    ],
+    "hinge": [
+     -0.2263,
+     1.0,
+     0.2263
+    ],
+    "yaw": 225.0,
+    "opens": 1,
+    "triangles": 128
+   },
+   {
+    "name": "Destiny_Joint1",
+    "role": "Claw",
+    "color": "#E9B63A",
+    "material": "Metal",
+    "center": [
+     0.3517,
+     0.6657,
+     0.3538
+    ],
+    "size": [
+     0.4066,
+     0.8585,
+     0.4024
+    ],
+    "hinge": [
+     0.2263,
+     1.0,
+     0.2263
+    ],
+    "yaw": -45.0,
+    "opens": 1,
+    "triangles": 76
+   },
+   {
+    "name": "Destiny_Joint2",
+    "role": "Claw",
+    "color": "#E9B63A",
+    "material": "Metal",
+    "center": [
+     0.3517,
+     0.6657,
+     -0.3538
+    ],
+    "size": [
+     0.4066,
+     0.8585,
+     0.4024
+    ],
+    "hinge": [
+     0.2263,
+     1.0,
+     -0.2263
+    ],
+    "yaw": 45.0,
+    "opens": 1,
+    "triangles": 76
+   },
+   {
+    "name": "Destiny_Joint3",
+    "role": "Claw",
+    "color": "#E9B63A",
+    "material": "Metal",
+    "center": [
+     -0.3517,
+     0.6657,
+     -0.3538
+    ],
+    "size": [
+     0.4066,
+     0.8585,
+     0.4024
+    ],
+    "hinge": [
+     -0.2263,
+     1.0,
+     -0.2263
+    ],
+    "yaw": 135.0,
+    "opens": 1,
+    "triangles": 76
+   },
+   {
+    "name": "Destiny_Joint4",
+    "role": "Claw",
+    "color": "#E9B63A",
+    "material": "Metal",
+    "center": [
+     -0.3517,
+     0.6657,
+     0.3538
+    ],
+    "size": [
+     0.4066,
+     0.8585,
+     0.4024
+    ],
+    "hinge": [
+     -0.2263,
+     1.0,
+     0.2263
+    ],
+    "yaw": 225.0,
+    "opens": 1,
+    "triangles": 76
+   },
+   {
+    "name": "Destiny_Needle",
+    "role": "Body",
+    "color": "#E9B63A",
+    "material": "Metal",
+    "center": [
+     0.0,
+     1.2545,
+     -0.0
+    ],
+    "size": [
+     1.24,
+     2.629,
+     1.0799
+    ],
+    "hinge": [
+     0.0,
+     0.0,
+     -0.0
+    ],
+    "yaw": 0.0,
+    "opens": 1,
+    "triangles": 428
+   },
+   {
+    "name": "Destiny_Silk",
+    "role": "Body",
+    "color": "#F7D774",
+    "material": "Fabric",
+    "center": [
+     -0.0003,
+     1.3106,
+     -0.0002
+    ],
+    "size": [
+     0.6403,
+     0.592,
+     0.6259
+    ],
+    "hinge": [
+     0.0,
+     0.0,
+     -0.0
+    ],
+    "yaw": 0.0,
+    "opens": 1,
+    "triangles": 840
+   },
+   {
+    "name": "Destiny_Thread",
+    "role": "Body",
+    "color": "#FFE066",
+    "material": "Neon",
+    "center": [
+     0.0,
+     0.7725,
+     0.0058
+    ],
+    "size": [
+     0.694,
+     1.3185,
+     0.6866
+    ],
+    "hinge": [
+     0.0,
+     0.0,
+     -0.0
+    ],
+    "yaw": 0.0,
+    "opens": 1,
+    "triangles": 436
    }
   ]
  }

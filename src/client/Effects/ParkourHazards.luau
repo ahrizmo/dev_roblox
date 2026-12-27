@@ -12,6 +12,7 @@ local Workspace = game:GetService("Workspace")
 
 local CameraShake = require(script.Parent.CameraShake)
 local Constants = require(ReplicatedStorage.Shared.Constants)
+local Culling = require(script.Parent.Culling)
 local ParkourTiming = require(ReplicatedStorage.Shared.Modules.ParkourTiming)
 local QualityManager = require(script.Parent.QualityManager)
 local SoundPlayer = require(script.Parent.SoundPlayer)
@@ -43,6 +44,10 @@ type Hazard = {
 
 local hazards: { [Instance]: Hazard } = {}
 local lastLaunch = -math.huge
+-- Au-delà de 260 studs, un geyser n'est mis à jour que de temps en temps
+local nearbyHazards = Culling.nearby(hazards, function(hazard: Hazard): Vector3
+	return hazard.model:GetPivot().Position
+end, 260)
 local lastBurn = -math.huge
 local burnDirection = Vector3.zero
 
@@ -123,7 +128,7 @@ end
 -- Apparence, à chaque image : appelée même sans personnage.
 function ParkourHazards.animate()
 	local now = Workspace:GetServerTimeNow()
-	for _, hazard in hazards do
+	for _, hazard in nearbyHazards() do
 		local warning = if hazard.geyser then GEYSER_WARNING else LAVA_WARNING
 		local phase = ParkourTiming.phase(now, hazard.period, hazard.active, warning, hazard.offset)
 		if phase ~= hazard.phase and hazard.model.PrimaryPart then
@@ -140,7 +145,7 @@ function ParkourHazards.touch(root: BasePart, humanoid: Humanoid, feet: Vector3)
 		root.AssemblyLinearVelocity = burnDirection * BURN_BACK + Vector3.new(0, velocity.Y, 0)
 		return
 	end
-	for _, hazard in hazards do
+	for _, hazard in nearbyHazards() do
 		local part = hazard.model.PrimaryPart
 		if part == nil or hazard.phase ~= "Active" then
 			continue

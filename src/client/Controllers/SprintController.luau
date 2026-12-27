@@ -11,9 +11,9 @@ local Workspace = game:GetService("Workspace")
 
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
-local SoundPlayer = require(script.Parent.Parent.Effects.SoundPlayer)
 local SprintConfig = require(ReplicatedStorage.Shared.Config.SprintConfig)
 local StaminaBar = require(script.Parent.Parent.UI.StaminaBar)
+local TouchActions = require(script.Parent.Parent.UI.TouchActions)
 
 local ATTR = Constants.ATTRIBUTES
 local ACTION_NAME = "HookHunters_Sprint"
@@ -31,6 +31,7 @@ local function setIntent(value: boolean)
 		return
 	end
 	wantsSprint = value
+	TouchActions.setActive("Sprint", value)
 	requestSprint:FireServer(value)
 end
 
@@ -74,10 +75,7 @@ local function handleAction(
 	inputState: Enum.UserInputState,
 	inputObject: InputObject
 ): Enum.ContextActionResult
-	local isToggleInput = inputObject.UserInputType == Enum.UserInputType.Touch
-		or inputObject.KeyCode == Enum.KeyCode.ButtonL3
-
-	if isToggleInput and (SprintConfig.TOUCH_TOGGLE or inputObject.KeyCode == Enum.KeyCode.ButtonL3) then
+	if inputObject.KeyCode == Enum.KeyCode.ButtonL3 then
 		if inputState == Enum.UserInputState.Begin then
 			setIntent(not wantsSprint)
 		end
@@ -96,30 +94,27 @@ function SprintController.init()
 end
 
 function SprintController.start()
-	-- Le 3e argument (true) crée automatiquement un bouton tactile sur mobile / tablette.
 	ContextActionService:BindAction(
 		ACTION_NAME,
 		handleAction,
-		true,
+		false, -- bouton tactile : UI/TouchActions
 		Enum.KeyCode.LeftShift,
 		Enum.KeyCode.RightShift,
 		Enum.KeyCode.ButtonL3
 	)
-	ContextActionService:SetTitle(ACTION_NAME, "Courir")
-	ContextActionService:SetPosition(ACTION_NAME, UDim2.new(1, -170, 1, -90))
+	-- Au doigt : un appui pour courir, un autre pour marcher
+	TouchActions.add("Sprint", ":boot:", "Upper", function()
+		setIntent(not wantsSprint)
+	end)
 
 	player:GetAttributeChangedSignal(ATTR.STAMINA):Connect(refreshBar)
-	player:GetAttributeChangedSignal(ATTR.IS_EXHAUSTED):Connect(function()
-		refreshBar()
-		if player:GetAttribute(ATTR.IS_EXHAUSTED) == true then
-			SoundPlayer.play("Exhausted")
-		end
-	end)
+	player:GetAttributeChangedSignal(ATTR.IS_EXHAUSTED):Connect(refreshBar)
 	player:GetAttributeChangedSignal(ATTR.IS_SPRINTING):Connect(onSprintingChanged)
 
 	-- À chaque réapparition, le serveur remet l'intention à zéro : on fait de même ici.
 	player.CharacterAdded:Connect(function()
 		wantsSprint = false
+		TouchActions.setActive("Sprint", false)
 		tweenFov(SprintConfig.FOV_NORMAL)
 	end)
 

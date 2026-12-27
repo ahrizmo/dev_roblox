@@ -25,7 +25,7 @@ local GuideService = {}
 local progressUpdated: RemoteEvent
 local progressEvent: RemoteEvent
 -- Dernier état envoyé : on n'envoie que les changements
-local sent: { [Player]: { done: number, progress: number, place: Vector3? } } = {}
+local sent: { [Player]: { done: number, progress: number, place: Vector3?, side: string? } } = {}
 
 local function count(map: { [any]: any }): number
 	local total = 0
@@ -72,6 +72,8 @@ local function factsOf(player: Player, data: Types.PlayerData): GuideLogic.Facts
 		rarities = rarities,
 		secrets = secrets,
 		collections = collections,
+		pets = count(data.pets),
+		freeEggs = data.freeEggs,
 	}
 end
 
@@ -93,9 +95,9 @@ local function placeOf(player: Player, step: GuideConfig.StepDef): Vector3?
 	elseif place == "World" then
 		return LobbyService.getGuidePoint(player, zoneId)
 	elseif place == "Base" then
-		return BaseService.getGuidePoint(player)
+		return LobbyService.getReturnPoint(player) or BaseService.getGuidePoint(player)
 	elseif place == "GrappleStore" or place == "Upgrades" then
-		return counterPosition(place)
+		return LobbyService.getReturnPoint(player) or counterPosition(place)
 	end
 	return nil
 end
@@ -110,19 +112,34 @@ local function update(player: Player)
 	if #result.completed > 0 then
 		data.guideStep = result.done -- avant la prime : jamais versée deux fois
 		DataService.markDirty(player)
-		CurrencyService.add(player, result.reward, "Objectif accompli")
+		CurrencyService.add(player, result.reward, "Objective complete")
 		progressEvent:FireClient(player, "GuideDone", result.completed[#result.completed].title, #result.completed)
 		if result.chapter then
 			progressEvent:FireClient(player, "GuideChapter", result.chapter.title)
 		end
 	end
-	local step = GuideLogic.current(result.done)
+	local side = GuideLogic.side(result.done, data.sideQuests, facts)
+	if side and GuideLogic.progress(side, facts) >= side.target then
+		data.sideQuests[side.id] = true -- avant la prime : jamais versée deux fois
+		DataService.markDirty(player)
+		CurrencyService.add(player, side.reward, "Objective complete")
+		progressEvent:FireClient(player, "GuideDone", side.title, 1)
+		side = GuideLogic.side(result.done, data.sideQuests, facts)
+	end
+	local step = side or GuideLogic.current(result.done)
+	local sideId = if side then side.id else nil
 	local progress = if step then GuideLogic.progress(step, facts) else 0
 	local place = if step then placeOf(player, step) else nil
 	local last = sent[player]
-	if last == nil or last.done ~= result.done or last.progress ~= progress or last.place ~= place then
-		sent[player] = { done = result.done, progress = progress, place = place }
-		progressUpdated:FireClient(player, "Guide", { done = result.done, progress = progress, place = place })
+	if
+		last == nil
+		or last.done ~= result.done
+		or last.side ~= sideId
+		or last.progress ~= progress
+		or last.place ~= place
+	then
+		sent[player] = { done = result.done, progress = progress, place = place, side = sideId }
+		progressUpdated:FireClient(player, "Guide", sent[player])
 	end
 end
 

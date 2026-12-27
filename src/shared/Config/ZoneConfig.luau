@@ -77,7 +77,7 @@ export type ZoneDef = {
 local ZONES: { [string]: ZoneDef } = {
 	EnchantedForest = {
 		id = "EnchantedForest",
-		displayName = "Forêt enchantée",
+		displayName = "Enchanted Forest",
 		center = Vector3.new(0, 0.2, -115),
 		size = Vector2.new(130, 120),
 		maxMonsters = 8,
@@ -92,24 +92,24 @@ local ZONES: { [string]: ZoneDef } = {
 		world = {
 			folder = "EnchantedForest",
 			areas = {
-				{ id = "Clearing", displayName = "Clairière des lucioles", tier = "Beginner" },
-				{ id = "Ruins", displayName = "Ruines moussues", tier = "Intermediate" },
+				{ id = "Clearing", displayName = "Firefly Clearing", tier = "Beginner" },
+				{ id = "Ruins", displayName = "Mossy Ruins", tier = "Intermediate" },
 				{
 					id = "DarkWood",
-					displayName = "Bois sombre",
+					displayName = "Dark Wood",
 					tier = "Advanced",
 					unlock = { requiredWave = 5 },
 				},
 				{
 					id = "MotherTree",
-					displayName = "Île de l'Arbre-mère",
+					displayName = "Mother Tree Isle",
 					tier = "Landmark",
 					unlock = { requiredWave = 10 },
 				},
 			},
 			secrets = {
 				-- Salle creuse dans le tronc de l'Arbre-mère (entrée par la porte du tronc)
-				{ id = "MotherTreeHollow", displayName = "Cœur de l'Arbre-mère", reward = 500 },
+				{ id = "MotherTreeHollow", displayName = "Heart of the Mother Tree", reward = 500 },
 			},
 			parkour = { reward = 150 }, -- champignons rebondissants, difficulté ★
 		},
@@ -124,7 +124,7 @@ local ZONES: { [string]: ZoneDef } = {
 	},
 	DesertMystery = {
 		id = "DesertMystery",
-		displayName = "Désert mystérieux",
+		displayName = "Mysterious Desert",
 		center = Vector3.new(175, 0.2, -100),
 		size = Vector2.new(130, 120),
 		maxMonsters = 7,
@@ -138,24 +138,24 @@ local ZONES: { [string]: ZoneDef } = {
 		world = {
 			folder = "AncientDesert",
 			areas = {
-				{ id = "Oasis", displayName = "Oasis du grappin", tier = "Beginner" },
-				{ id = "Windmills", displayName = "Champ des éoliennes", tier = "Intermediate" },
+				{ id = "Oasis", displayName = "Grapple Oasis", tier = "Beginner" },
+				{ id = "Windmills", displayName = "Windmill Field", tier = "Intermediate" },
 				{
 					id = "Canyon",
-					displayName = "Canyon des machines",
+					displayName = "Machine Canyon",
 					tier = "Advanced",
 					unlock = { requiredWave = 25 },
 				},
 				{
 					id = "Temple",
-					displayName = "Temple des Obélisques",
+					displayName = "Temple of Obelisks",
 					tier = "Landmark",
 					unlock = { requiredWave = 30 },
 				},
 			},
 			secrets = {
 				-- Salle cachée derrière la fresque de droite du sanctuaire (Temple des Obélisques)
-				{ id = "FirstHunterTomb", displayName = "Tombeau du premier chasseur", reward = 1250 },
+				{ id = "FirstHunterTomb", displayName = "Tomb of the First Hunter", reward = 1250 },
 			},
 			parkour = { reward = 375 }, -- dalles qui s'effondrent, difficulté ★★
 		},
@@ -170,7 +170,7 @@ local ZONES: { [string]: ZoneDef } = {
 	},
 	FrozenMountains = {
 		id = "FrozenMountains",
-		displayName = "Montagnes glacées",
+		displayName = "Frozen Mountains",
 		center = Vector3.new(-175, 0.2, -100), -- ancienne map seulement (comme `size`)
 		size = Vector2.new(130, 120),
 		maxMonsters = 7,
@@ -183,17 +183,17 @@ local ZONES: { [string]: ZoneDef } = {
 		world = {
 			folder = "FrozenMountains",
 			areas = {
-				{ id = "Camp", displayName = "Camp du treuil", tier = "Beginner" },
-				{ id = "Caverns", displayName = "Terrasse des cavernes", tier = "Intermediate" },
+				{ id = "Camp", displayName = "Winch Camp", tier = "Beginner" },
+				{ id = "Caverns", displayName = "Cavern Terrace", tier = "Intermediate" },
 				{
 					id = "Crevasse",
-					displayName = "Bois de givre",
+					displayName = "Frost Wood",
 					tier = "Advanced",
 					unlock = { requiredWave = 45 },
 				},
 				{
 					id = "Summit",
-					displayName = "Sommet du grand treuil",
+					displayName = "Great Winch Summit",
 					tier = "Landmark",
 					unlock = { requiredWave = 50 },
 					-- L'éperon rectangulaire au-dessus des grottes, jusqu'au bord côté hub
@@ -202,7 +202,7 @@ local ZONES: { [string]: ZoneDef } = {
 				},
 			},
 			secrets = {
-				{ id = "FrozenHeart", displayName = "Cœur du glacier", reward = 2500 },
+				{ id = "FrozenHeart", displayName = "Heart of the Glacier", reward = 2500 },
 			},
 			parkour = { reward = 750 }, -- glace glissante, difficulté ★★★
 		},
@@ -217,7 +217,7 @@ local ZONES: { [string]: ZoneDef } = {
 	},
 	Volcano = {
 		id = "Volcano",
-		displayName = "Volcan maudit",
+		displayName = "Cursed Volcano",
 		center = Vector3.new(-175, 0.2, -100),
 		size = Vector2.new(130, 120),
 		maxMonsters = 7,
@@ -230,24 +230,24 @@ local ZONES: { [string]: ZoneDef } = {
 		world = {
 			folder = "CursedVolcano",
 			areas = {
-				{ id = "Shore", displayName = "Rivage des braises", tier = "Beginner" },
-				{ id = "Arches", displayName = "Plateau des arches", tier = "Intermediate" },
+				{ id = "Shore", displayName = "Ember Shore", tier = "Beginner" },
+				{ id = "Arches", displayName = "Arch Plateau", tier = "Intermediate" },
 				{
 					id = "Forge",
-					displayName = "Fosse d'obsidienne",
+					displayName = "Obsidian Pit",
 					tier = "Advanced",
 					unlock = { requiredWave = 65 },
 				},
 				{
 					id = "Crater",
-					displayName = "Trône du volcan",
+					displayName = "Volcano Throne",
 					tier = "Landmark",
 					unlock = { requiredWave = 70 },
 				},
 			},
 			secrets = {
 				-- Salle creusée derrière la grande coulée, au bout des colonnes à l'ouest du Trône
-				{ id = "ForgottenForge", displayName = "Forge oubliée", reward = 5000 },
+				{ id = "ForgottenForge", displayName = "Forgotten Forge", reward = 5000 },
 			},
 			parkour = { reward = 1500 }, -- geysers et lave, difficulté ★★★★★
 		},
@@ -262,7 +262,7 @@ local ZONES: { [string]: ZoneDef } = {
 	},
 	SkyIslands = {
 		id = "SkyIslands",
-		displayName = "Îles célestes",
+		displayName = "Sky Islands",
 		center = Vector3.new(-175, 0.2, -100), -- ancienne map seulement (comme `size`)
 		size = Vector2.new(130, 120),
 		maxMonsters = 7,
@@ -275,23 +275,23 @@ local ZONES: { [string]: ZoneDef } = {
 		world = {
 			folder = "SkyIslands",
 			areas = {
-				{ id = "Plaza", displayName = "Parvis des nuages", tier = "Beginner" },
-				{ id = "Gardens", displayName = "Jardins d'or", tier = "Intermediate" },
+				{ id = "Plaza", displayName = "Cloud Plaza", tier = "Beginner" },
+				{ id = "Gardens", displayName = "Golden Gardens", tier = "Intermediate" },
 				{
 					id = "Rotundas",
-					displayName = "Rotondes du vent",
+					displayName = "Wind Rotundas",
 					tier = "Advanced",
 					unlock = { requiredWave = 85 },
 				},
 				{
 					id = "Temple",
-					displayName = "Temple du Soleil",
+					displayName = "Temple of the Sun",
 					tier = "Landmark",
 					unlock = { requiredWave = 90 },
 				},
 			},
 			secrets = {
-				{ id = "HiddenObservatory", displayName = "Observatoire oublié", reward = 10000 },
+				{ id = "HiddenObservatory", displayName = "Forgotten Observatory", reward = 10000 },
 			},
 			parkour = { reward = 3000 }, -- nuages mobiles et vent, difficulté ★★★★
 		},
@@ -306,7 +306,7 @@ local ZONES: { [string]: ZoneDef } = {
 	},
 	MysteryDimension = {
 		id = "MysteryDimension",
-		displayName = "Dimension mystérieuse",
+		displayName = "Mystery Dimension",
 		center = Vector3.new(-175, 0.2, -100), -- ancienne map seulement (comme `size`)
 		size = Vector2.new(130, 120),
 		maxMonsters = 7,
@@ -319,23 +319,23 @@ local ZONES: { [string]: ZoneDef } = {
 		world = {
 			folder = "ForgottenDimension",
 			areas = {
-				{ id = "Runes", displayName = "Esplanade des runes", tier = "Beginner" },
-				{ id = "Monoliths", displayName = "Champ des monolithes", tier = "Intermediate" },
+				{ id = "Runes", displayName = "Rune Esplanade", tier = "Beginner" },
+				{ id = "Monoliths", displayName = "Monolith Field", tier = "Intermediate" },
 				{
 					id = "Pyramids",
-					displayName = "Pyramides inversées",
+					displayName = "Inverted Pyramids",
 					tier = "Advanced",
 					unlock = { requiredWave = 105 },
 				},
 				{
 					id = "Mirror",
-					displayName = "Parvis du Miroir",
+					displayName = "Mirror Plaza",
 					tier = "Landmark",
 					unlock = { requiredWave = 110 },
 				},
 			},
 			secrets = {
-				{ id = "DreamVault", displayName = "Chambre du premier rêve", reward = 20000 },
+				{ id = "DreamVault", displayName = "Chamber of the First Dream", reward = 20000 },
 			},
 			parkour = { reward = 6000 }, -- dalles qui disparaissent, difficulté ★★★★★★
 		},
@@ -387,22 +387,6 @@ end
 function ZoneConfig.getCoinMultiplier(id: unknown): number
 	local zone = if typeof(id) == "string" then ZONES[id] else nil
 	return if zone then zone.coinMultiplier else 1
-end
-
--- Échelle des primes sans zone (missions, paliers d'événement) : multiplicateur du monde le plus avancé débloqué.
--- Même calcul pour le serveur (versement) et l'interface (affichage).
-function ZoneConfig.getRewardScale(unlockedZones: { [string]: boolean }): number
-	local scale = 1
-	for id, zone in ZONES do
-		if unlockedZones[id] == true then
-			scale = math.max(scale, zone.coinMultiplier)
-		end
-	end
-	return scale
-end
-
-function ZoneConfig.scaleReward(coins: number, unlockedZones: { [string]: boolean }): number
-	return math.floor(coins * ZoneConfig.getRewardScale(unlockedZones) + 0.5)
 end
 
 return table.freeze(ZoneConfig)

@@ -6,6 +6,8 @@
 
 local Workspace = game:GetService("Workspace")
 
+local IconText = require(script.Parent.IconText)
+
 local Theme = {}
 
 Theme.COLORS = table.freeze({
@@ -56,8 +58,8 @@ end
 
 -- « 12500 » -> « 12 500 » (espace insécable : jamais coupé en fin de ligne)
 function Theme.number(value: number): string
-	local grouped = tostring(math.floor(value + 0.5)):reverse():gsub("(%d%d%d)", "%1 "):reverse():gsub("^ ", "")
-	return (grouped:gsub(" ", "\u{A0}"))
+	local grouped = tostring(math.floor(value + 0.5)):reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")
+	return grouped
 end
 
 function Theme.corner(parent: Instance, radius: number?): UICorner
@@ -205,41 +207,21 @@ function Theme.pressEffect(button: GuiButton)
 	end)
 end
 
--- Icône seule (émoji), centrée dans un carré de `size` pixels.
-function Theme.icon(parent: Instance, icon: string, size: number): TextLabel
-	local label = Instance.new("TextLabel")
-	label.Name = "Icon"
-	label.BackgroundTransparency = 1
-	label.Size = UDim2.fromOffset(size, size)
-	label.Font = Theme.FONT_BOLD
-	label.TextSize = math.floor(size * 0.82)
-	label.TextColor3 = Theme.COLORS.TEXT
-	label.Text = icon
-	label.Parent = parent
-	return label
+-- Icône seule (IconConfig, « :lock: » ou « lock »), dans un carré de `size` pixels. Jamais d'emoji.
+function Theme.icon(parent: Instance, icon: string, size: number): ImageLabel
+	local image = Instance.new("ImageLabel")
+	image.Name = "Icon"
+	image.BackgroundTransparency = 1
+	image.Size = UDim2.fromOffset(size, size)
+	IconText.setImage(image, icon)
+	image.Parent = parent
+	return image
 end
 
--- Pièce dorée dessinée (l'émoji « pièce » s'affiche comme un logo Robux dans Roblox : ne pas l'utiliser).
-function Theme.coin(parent: Instance, size: number): Frame
-	local coin = Instance.new("Frame")
+-- Pièce dorée (monnaie du jeu)
+function Theme.coin(parent: Instance, size: number): ImageLabel
+	local coin = Theme.icon(parent, ":coin:", size)
 	coin.Name = "Coin"
-	coin.Size = UDim2.fromOffset(size, size)
-	coin.BackgroundColor3 = Theme.COLORS.GOLD
-	coin.Parent = parent
-	Theme.round(coin)
-	Theme.outline(coin, Theme.darken(Theme.COLORS.GOLD, 0.6), math.max(1.5, size / 16))
-	local inner = Instance.new("TextLabel")
-	inner.AnchorPoint = Vector2.new(0.5, 0.5)
-	inner.Position = UDim2.fromScale(0.5, 0.5)
-	inner.Size = UDim2.fromScale(0.7, 0.7)
-	inner.BackgroundColor3 = Theme.darken(Theme.COLORS.GOLD, 0.16)
-	inner.Font = Theme.FONT_BOLD
-	inner.TextSize = math.floor(size * 0.52)
-	inner.TextColor3 = Theme.lighten(Theme.COLORS.GOLD, 0.65)
-	inner.Text = "★"
-	inner.Parent = coin
-	Theme.round(inner)
-	Theme.bevel(coin)
 	return coin
 end
 

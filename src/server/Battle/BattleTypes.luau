@@ -1,7 +1,9 @@
 --!strict
 -- Types serveur du champ de bataille (voie, ennemi, partie infinie), partagés par BattleService et Battle/*.
 
+local AttackCombo = require(game:GetService("ReplicatedStorage").Shared.Modules.AttackCombo)
 local AttackShots = require(game:GetService("ReplicatedStorage").Shared.Modules.AttackShots)
+local BattleConfig = require(game:GetService("ReplicatedStorage").Shared.Config.BattleConfig)
 local BattleDifficulty = require(game:GetService("ReplicatedStorage").Shared.Modules.BattleDifficulty)
 local EnemyAbilities = require(game:GetService("ReplicatedStorage").Shared.Modules.EnemyAbilities)
 local MutationLogic = require(game:GetService("ReplicatedStorage").Shared.Modules.MutationLogic)
@@ -15,6 +17,8 @@ export type Slot = {
 	level: number, -- niveau de l'espèce (MonsterLevelConfig), mis à jour quand le joueur l'améliore
 	mutation: string, -- mutation active de l'espèce ("" = aucune), mise à jour quand le joueur en change
 	cooldown: number, -- secondes avant le prochain coup
+	stats: BattleConfig.DefenderStats?, -- monstre payant seulement : calculées d'après les autres monstres du joueur
+	combo: AttackCombo.State, -- attaque longue en cours (AttackConfig.COMBOS)
 }
 
 export type Enemy = {
@@ -31,7 +35,8 @@ export type Enemy = {
 	abilityTimer: number, -- secondes avant la prochaine capacité
 	abilityLeft: number, -- secondes restantes de la capacité active (0 = inactive)
 	blocks: number, -- coups que le bouclier peut encore encaisser (capacité Block)
-	frenzied: boolean, -- rage déjà montrée au client (capacité Frenzy)
+	charges: number, -- capacités à usage unique restantes (Revive, Leap, Rewind)
+	frenzied: boolean, -- changement unique déjà montré au client (Frenzy, Shell, Revive, Leap, Rewind)
 	status: MutationLogic.Status, -- ralentissement et brûlure en cours
 	court: { Enemy }, -- sujets appelés par un roi (capacité Court)
 	pulses: number, -- nombre de capacités instantanées déclenchées (attribut Pulse, effets côté client)
@@ -42,12 +47,13 @@ export type InfiniteRun = {
 	kills: number,
 	bosses: number,
 	coins: number,
-	fragments: number,
 	pendingCoins: number, -- pièces gagnées pas encore versées (versées par paquets)
 	creditTimer: number,
 	nextBossRank: number, -- rang du prochain boss (1, 2, 3…)
-	warned: boolean, -- annonce du prochain boss déjà envoyée
+	incoming: { BattleDifficulty.EnemySpec }?, -- prochains boss, déjà annoncés
+	base: number, -- niveau de départ, relevé si l'équipe est renforcée en cours de partie
 	level: number,
+	stage: string, -- famille en cours, déjà annoncée ("" au départ)
 	finished: boolean, -- records déjà enregistrés
 }
 

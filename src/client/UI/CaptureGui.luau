@@ -10,8 +10,10 @@ local TweenService = game:GetService("TweenService")
 local CaptureConfig = require(ReplicatedStorage.Shared.Config.CaptureConfig)
 local DifficultyBadge = require(script.Parent.DifficultyBadge)
 local EconomyConfig = require(ReplicatedStorage.Shared.Config.EconomyConfig)
+local KeyCap = require(script.Parent.KeyCap)
 local RarityConfig = require(ReplicatedStorage.Shared.Config.RarityConfig)
 local Theme = require(script.Parent.Theme)
+local TouchLayout = require(script.Parent.TouchLayout)
 
 local COLOR_GAUGE = Color3.fromRGB(90, 220, 140)
 local COLOR_GAUGE_LOW = Color3.fromRGB(240, 90, 80)
@@ -19,7 +21,9 @@ local COLOR_QTE = Color3.fromRGB(255, 200, 60)
 local COLOR_SUCCESS = Color3.fromRGB(90, 230, 120)
 local COLOR_FAIL = Color3.fromRGB(235, 80, 80)
 local COLOR_FINAL = Color3.fromRGB(255, 120, 230)
-local BUBBLE_SIZE = 96
+local BUBBLE_SIZE = 96 -- touche du QTE (pixels)
+local PHONE_BUBBLE_SIZE = 61 -- téléphone : un tiers plus petite, encore facile à toucher
+local PHONE_TIP_SIZE = Vector2.new(310, 46) -- texte d'aide sur téléphone
 
 local CaptureGui = {}
 
@@ -61,10 +65,15 @@ local shownPhase = "Reel"
 local flashLabel: TextLabel? = nil
 local flashToken = 0
 
-local function corner(parent: Instance, radius: UDim)
+local function corner(parent: Instance, radius: UDim): UICorner
 	local c = Instance.new("UICorner")
 	c.CornerRadius = radius
 	c.Parent = parent
+	return c
+end
+
+local function bubbleSize(): number
+	return if TouchLayout.isPhone() then PHONE_BUBBLE_SIZE else BUBBLE_SIZE
 end
 
 local function label(parent: Instance, name: string, font: Enum.Font): TextLabel
@@ -78,6 +87,8 @@ local function label(parent: Instance, name: string, font: Enum.Font): TextLabel
 	l.Parent = parent
 	return l
 end
+
+local isCompact = false
 
 function CaptureGui.mount(playerGui: PlayerGui)
 	if elements then
@@ -162,7 +173,7 @@ function CaptureGui.mount(playerGui: PlayerGui)
 	Theme.bevel(gaugeFill) -- la couleur reste dans BackgroundColor3
 	local pausedLabel = label(gauge, "Paused", Theme.FONT_TITLE)
 	pausedLabel.Size = UDim2.fromScale(1, 1)
-	pausedLabel.Text = "⏸ EN PAUSE"
+	pausedLabel.Text = ":pause: PAUSED"
 	pausedLabel.ZIndex = 3
 	pausedLabel.Visible = false
 
@@ -174,11 +185,8 @@ function CaptureGui.mount(playerGui: PlayerGui)
 	-- Bouton tactile (mobile / tablette, phase Reel)
 	local touchButton = Instance.new("TextButton")
 	touchButton.Name = "PullButton"
-	touchButton.AnchorPoint = Vector2.new(1, 1)
-	touchButton.Position = UDim2.new(1, -30, 1, -170)
-	touchButton.Size = UDim2.fromOffset(110, 110)
 	touchButton.BackgroundColor3 = COLOR_GAUGE
-	touchButton.Text = "TIRER"
+	touchButton.Text = "PULL"
 	touchButton.Font = Theme.FONT_TITLE
 	touchButton.TextSize = 28
 	touchButton.TextColor3 = Color3.new(1, 1, 1)
@@ -189,19 +197,22 @@ function CaptureGui.mount(playerGui: PlayerGui)
 	Theme.stroke(touchButton, 2.5)
 	Theme.bevel(touchButton) -- calque à taille fixe : pas de UIPadding, le texte a sa propre taille
 	Theme.pressEffect(touchButton)
+	-- Sous le pouce, à la place de LANCER
+	TouchLayout.onChanged(function()
+		TouchLayout.place(touchButton, "Pull")
+		touchButton.TextSize = if TouchLayout.isPhone() then 26 else 34
+	end)
 	-- QTE : en-tête, bulle et cercle de temps
 	local qteHeader = label(gui, "QteHeader", Theme.FONT_TITLE)
 	qteHeader.AnchorPoint = Vector2.new(0.5, 0)
 	qteHeader.Position = UDim2.fromScale(0.5, 0.12)
-	qteHeader.Size = UDim2.new(0.5, 0, 0, 40)
 	qteHeader.TextColor3 = COLOR_QTE
 	qteHeader.Visible = false
 
 	local bubble = Instance.new("TextButton")
 	bubble.Name = "QteBubble"
 	bubble.AnchorPoint = Vector2.new(0.5, 0.5)
-	bubble.Size = UDim2.fromOffset(BUBBLE_SIZE, BUBBLE_SIZE)
-	bubble.BackgroundColor3 = Theme.COLORS.BG
+	bubble.BackgroundColor3 = Theme.COLORS.PANEL
 	bubble.Font = Theme.FONT_TITLE
 	bubble.TextScaled = true
 	bubble.TextColor3 = Color3.new(1, 1, 1)
@@ -209,19 +220,19 @@ function CaptureGui.mount(playerGui: PlayerGui)
 	bubble.Visible = false
 	bubble.Parent = gui
 	-- Bulle arrondie ; le contour prend la couleur du QTE
-	corner(bubble, UDim.new(0, 22))
+	local bubbleCorner = corner(bubble, UDim.new(0, 22))
 	Theme.textOutline(bubble)
 	local bubbleStroke = Instance.new("UIStroke")
 	bubbleStroke.Color = COLOR_QTE
-	bubbleStroke.Thickness = 5
 	bubbleStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	bubbleStroke.Parent = bubble
 	local bubbleScale = Instance.new("UIScale")
 	bubbleScale.Parent = bubble
-	local bubblePadding = Instance.new("UIPadding")
-	bubblePadding.PaddingTop = UDim.new(0, 20)
-	bubblePadding.PaddingBottom = UDim.new(0, 20)
-	bubblePadding.Parent = bubble
+	-- Touche en relief : reflet et tranche, comme les autres boutons (KeyCap)
+	local bubbleText = Instance.new("UITextSizeConstraint")
+	bubbleText.Parent = bubble
+	Theme.bevel(bubble)
+	local bubbleEdge, bubbleEdgeStroke = KeyCap.edge(bubble)
 
 	-- Cadre qui se referme autour de la bulle : quand il touche la bulle, c'est trop tard.
 	local ring = Instance.new("Frame")
@@ -230,11 +241,30 @@ function CaptureGui.mount(playerGui: PlayerGui)
 	ring.BackgroundTransparency = 1
 	ring.Visible = false
 	ring.Parent = gui
-	corner(ring, UDim.new(0, 22))
+	local ringCorner = corner(ring, UDim.new(0, 22))
 	local ringStroke = Instance.new("UIStroke")
 	ringStroke.Color = COLOR_QTE
-	ringStroke.Thickness = 4
 	ringStroke.Parent = ring
+	-- Tout suit la taille de la bulle
+	TouchLayout.onChanged(function()
+		local size = bubbleSize()
+		local ratio = size / BUBBLE_SIZE
+		bubble.Size = UDim2.fromOffset(size, size)
+		bubbleText.MaxTextSize = math.floor(56 * ratio)
+		bubbleEdge.Position = UDim2.fromOffset(0, 9 * ratio)
+		bubbleEdgeStroke.Thickness = 5 * ratio
+		bubbleCorner.CornerRadius = UDim.new(0, 22 * ratio)
+		for _, layer in { bubbleEdge, bubble:FindFirstChild("Gloss") } do
+			local layerCorner = layer:FindFirstChildOfClass("UICorner")
+			if layerCorner then
+				layerCorner.CornerRadius = UDim.new(0, 22 * ratio)
+			end
+		end
+		ringCorner.CornerRadius = UDim.new(0, 22 * ratio)
+		bubbleStroke.Thickness = 5 * ratio
+		ringStroke.Thickness = 4 * ratio
+		qteHeader.Size = UDim2.new(0.5, 0, 0, 40 * ratio)
+	end)
 
 	-- Bandeau de résultat
 	local banner = label(gui, "ResultBanner", Theme.FONT_TITLE)
@@ -301,18 +331,25 @@ function CaptureGui.mount(playerGui: PlayerGui)
 		tutorial = tutorial,
 		tutorialSize = tutorialConstraint,
 	}
+	TouchLayout.onChanged(function()
+		CaptureGui.setCompact(isCompact)
+	end)
 end
 
 -- Panneau réduit (nom, temps, jauge) au bord de l'écran, pour laisser voir la scène de capture. L'en-tête des QTE et le
 -- tutoriel donnent alors la consigne ; la rareté reste lisible sur le contour.
 function CaptureGui.setCompact(compact: boolean)
+	isCompact = compact
 	local e = elements
 	if e == nil then
 		return
 	end
 	local height = if compact then 62 else 124
-	e.panel.Position = UDim2.new(0.5, 0, 1, if compact then -14 else -70)
-	e.panel.Size = UDim2.new(if compact then 0.26 else 0.42, 0, 0, height)
+	-- En tactile, la case du grappin n'est pas dessous : le panneau descend au bord (ou au-dessus de TIRER)
+	local touch = TouchLayout.isTouch()
+	local margin = if touch then TouchLayout.bottomMargin(0, 270, { "Pull" }) elseif compact then 14 else 70
+	e.panel.Position = UDim2.new(0.5, 0, 1, -margin)
+	e.panel.Size = UDim2.new(if compact then 0.26 elseif touch then 0.38 else 0.42, 0, 0, height)
 	e.panelSize.MinSize = Vector2.new(if compact then 230 else 280, height)
 	e.panelSize.MaxSize = Vector2.new(if compact then 340 else 520, height)
 	e.gauge.Position = UDim2.fromOffset(0, if compact then 26 else 48)
@@ -322,9 +359,16 @@ function CaptureGui.setCompact(compact: boolean)
 	e.rarityLabel.Visible = not compact
 	e.streakLabel.Visible = not compact
 	e.hintLabel.Visible = not compact
-	e.tutorial.Position = UDim2.new(0.5, 0, 1, if compact then -90 else -210)
+	e.tutorial.Position = UDim2.new(0.5, 0, 1, -margin - (if compact then 76 else 140))
 	e.tutorial.Size = UDim2.new(if compact then 0.4 else 0.5, 0, 0, if compact then 40 else 56)
 	e.tutorialSize.MinSize = Vector2.new(280, if compact then 40 else 56)
+	-- Téléphone : dans la bande des boutons de Roblox, sinon l'aide cache la touche du QTE
+	local center, rise = TouchLayout.headerPlace(PHONE_TIP_SIZE.X, 0.7)
+	if center and TouchLayout.isPhone() then
+		e.tutorial.Position = UDim2.fromOffset(center, 6 - rise + PHONE_TIP_SIZE.Y)
+		e.tutorial.Size = UDim2.fromOffset(PHONE_TIP_SIZE.X, PHONE_TIP_SIZE.Y)
+		e.tutorialSize.MinSize = Vector2.zero
+	end
 end
 
 function CaptureGui.getTouchButton(): TextButton?
@@ -358,11 +402,11 @@ function CaptureGui.show(displayName: string, rarityId: string, touch: boolean, 
 	e.nameLabel.Text = displayName
 	e.rarityLabel.Text = rarity.displayName
 	e.rarityLabel.TextColor3 = Theme.readable(rarity.color)
-	e.streakLabel.Text = if streak > 0 then `Série : {streak}` else ""
+	e.streakLabel.Text = if streak > 0 then `Streak: {streak}` else ""
 	e.panelStroke.Color = Theme.readable(rarity.color)
 	e.pausedLabel.Visible = false
 	e.touchButton.Visible = touch
-	e.hintLabel.Text = if touch then "Appuie vite sur TIRER !" else "Clique vite pour remplir la jauge !"
+	e.hintLabel.Text = if touch then "Tap PULL fast!" else "Click fast to fill the gauge!"
 	hideQte(e)
 
 	e.difficulty.set(CaptureConfig.getLevel(levelId), true)
@@ -380,7 +424,7 @@ function CaptureGui.update(gauge: number, phase: string, timeLeft: number)
 	end
 	e.gaugeFill.Size = UDim2.fromScale(math.clamp(gauge, 0, 1), 1)
 	e.gaugeFill.BackgroundColor3 = if gauge < 0.2 then COLOR_GAUGE_LOW else COLOR_GAUGE
-	e.timerLabel.Text = `{math.ceil(timeLeft)} s`
+	e.timerLabel.Text = `{math.ceil(timeLeft)}s`
 
 	if phase ~= shownPhase then
 		shownPhase = phase
@@ -388,17 +432,17 @@ function CaptureGui.update(gauge: number, phase: string, timeLeft: number)
 		e.pausedLabel.Visible = paused
 		e.touchButton.Visible = isTouch and not paused
 		if phase == "Final" then
-			e.pausedLabel.Text = "★ JAUGE PLEINE ★"
+			e.pausedLabel.Text = ":star: GAUGE FULL :star:"
 			e.gaugeFill.BackgroundColor3 = COLOR_FINAL
-			e.hintLabel.Text = "Dernier effort ! Réussis le QTE final pour le capturer"
+			e.hintLabel.Text = "Final push! Nail the last QTE to capture it"
 		elseif phase == "Qte" then
-			e.pausedLabel.Text = "⏸ EN PAUSE"
+			e.pausedLabel.Text = ":pause: PAUSED"
 			e.hintLabel.Text = if isTouch
-				then "Il résiste ! Touche les bulles à temps"
-				else "Il résiste ! Appuie sur les touches à temps"
+				then "It's resisting! Tap the bubbles in time"
+				else "It's resisting! Press the keys in time"
 		else
 			hideQte(e)
-			e.hintLabel.Text = if isTouch then "Appuie vite sur TIRER !" else "Clique vite pour remplir la jauge !"
+			e.hintLabel.Text = if isTouch then "Tap PULL fast!" else "Click fast to fill the gauge!"
 		end
 		if paused then
 			e.panelScale.Scale = 1.08
@@ -473,7 +517,7 @@ function CaptureGui.showPrompt(
 		return
 	end
 	local accent = if final then COLOR_FINAL else COLOR_QTE
-	e.qteHeader.Text = if final then `DERNIER EFFORT ! {index}/{count}` else `RÉSISTANCE ! {index}/{count}`
+	e.qteHeader.Text = if final then `FINAL PUSH! {index}/{count}` else `RESISTANCE! {index}/{count}`
 	e.qteHeader.TextColor3 = accent
 	local bubbleStroke = e.bubble:FindFirstChildOfClass("UIStroke")
 	if bubbleStroke then
@@ -483,7 +527,7 @@ function CaptureGui.showPrompt(
 
 	e.bubble.Position = UDim2.fromScale(x, y)
 	e.bubble.Text = keyText
-	e.bubble.BackgroundColor3 = Theme.COLORS.BG
+	e.bubble.BackgroundColor3 = Theme.COLORS.PANEL
 	e.bubble.Active = isTouch -- en tactile, on touche la bulle ; au clavier / manette, on presse la touche
 	e.bubble.Visible = true
 	e.bubbleScale.Scale = 0.4
@@ -495,13 +539,14 @@ function CaptureGui.showPrompt(
 		ringTween:Cancel()
 	end
 	e.ring.Position = UDim2.fromScale(x, y)
-	e.ring.Size = UDim2.fromOffset(BUBBLE_SIZE * 2.2, BUBBLE_SIZE * 2.2)
+	local size = bubbleSize()
+	e.ring.Size = UDim2.fromOffset(size * 2.2, size * 2.2)
 	e.ringStroke.Color = accent
 	e.ring.Visible = true
 	local tween = TweenService:Create(
 		e.ring,
 		TweenInfo.new(window, Enum.EasingStyle.Linear),
-		{ Size = UDim2.fromOffset(BUBBLE_SIZE, BUBBLE_SIZE) }
+		{ Size = UDim2.fromOffset(size, size) }
 	)
 	ringTween = tween
 	tween:Play()
@@ -520,7 +565,7 @@ function CaptureGui.promptResult(success: boolean)
 	e.ring.Visible = false
 	e.bubble.Active = false
 	e.bubble.BackgroundColor3 = if success then COLOR_SUCCESS else COLOR_FAIL
-	e.bubble.Text = if success then "✓" else "✗"
+	e.bubble.Text = if success then ":check_light:" else ":cross_light:"
 	e.bubbleScale.Scale = if success then 1.25 else 0.85
 	TweenService:Create(e.bubbleScale, TweenInfo.new(0.2), { Scale = 1 }):Play()
 	if not success then
@@ -560,15 +605,15 @@ function CaptureGui.hide(result: string, displayName: string, rarityId: string, 
 
 	local rarity = RarityConfig.get(rarityId)
 	local captured = result == "Captured"
-	local text = if captured then `Capturé : {displayName} !` else `{displayName} s'est échappé…`
+	local text = if captured then `Captured: {displayName}!` else `{displayName} escaped…`
 	local lines = 1
 	if captured and perfectStreak >= 1 then
 		local percent = math.round(EconomyConfig.getPerfectBonus(perfectStreak) * 100)
-		text ..= `\nCapture parfaite ! +{percent} %`
+		text ..= `\nPerfect capture! +{percent}%`
 		lines += 1
 	end
 	if captured and streak >= 2 then
-		text ..= `\nSérie x{streak} !`
+		text ..= `\nStreak x{streak}!`
 		lines += 1
 	end
 	e.banner.Text = text

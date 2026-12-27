@@ -29,7 +29,7 @@ end
 
 function MountLogic.describe(mount: MountConfig.MountDef): string
 	local gain = math.floor((mount.speed / SprintConfig.SPRINT_SPEED - 1) * 100 + 0.5)
-	return `Vitesse {mount.speed} (+{gain} % sur le sprint)`
+	return `Speed {mount.speed} (+{gain}% over sprint)`
 end
 
 return table.freeze(MountLogic)

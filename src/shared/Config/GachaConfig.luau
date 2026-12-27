@@ -1,13 +1,17 @@
 --!strict
--- Gacha GRATUIT (ReplicatedStorage.Shared.Config.GachaConfig) : bannières, poids, pity, fragments.
--- Payé uniquement en pièces gagnées en jeu (aucun Robux) ; le gacha Premium sera séparé (étape 8).
+-- Invocation (ReplicatedStorage.Shared.Config.GachaConfig) : bannières, poids, pity, jauge d'œuf.
+-- Un œuf de familier ne s'obtient que de deux façons, avec les MÊMES chances et le même compteur de garantie : la jauge
+-- remplie par les captures (EGG_GAUGE), ou des Étoiles (monnaie achetée en Robux). Jamais en pièces (choix du porteur).
+-- Payé en Étoiles, l'œuf est un « objet aléatoire payant » (politique Roblox revérifiée le 26/12/2026) : chances exactes
+-- et garantie affichées avant l'achat ; joueur restreint ou politique illisible = Étoiles refusées par le serveur,
+-- il garde les œufs des captures (gratuits).
+-- Doublon : du lien pour le familier (PetConfig.BOND_DUPLICATE), aucune Étoile rendue (choix du porteur).
 -- Module PUR (aucune API Roblox) : il est chargé tel quel par les tests automatiques (Lune, CI).
 --
 -- Règles affichées au joueur, identiques à celles appliquées par le serveur :
 -- - probabilité d'un objet = poids / somme des poids de la bannière (affichée exactement, par objet) ;
 -- - pity transparent : si les (threshold - 1) derniers tirages n'ont donné aucun objet de rareté `pity.rarities`,
---   le tirage suivant est GARANTI dans ces raretés (tirage pondéré parmi elles uniquement, probabilités affichées) ;
--- - doublon : converti en fragments ; les fragments s'échangent contre l'objet de son choix (sans hasard).
+--   le tirage suivant est GARANTI dans ces raretés (tirage pondéré parmi elles uniquement, probabilités affichées).
 -- L'Invocation donne des familiers et des montures (un œuf chacun) ; les grappins s'achètent (GrappleStoreConfig).
 
 export type GachaItem = {
@@ -16,14 +20,16 @@ export type GachaItem = {
 	weight: number,
 }
 
+-- Egg : œuf gagné par les captures ; Stars : Étoiles
+export type Payment = "Egg" | "Stars"
+
 export type Banner = {
 	id: string,
 	kind: "Pet" | "Mount",
 	displayName: string,
-	freeDaily: boolean, -- le tirage gratuit du jour s'utilise sur cette bannière
-	fragmentMultiplier: number, -- œuf deux fois plus cher = deux fois plus de fragments par doublon
-	costCoins: number, -- prix d'un tirage
-	tenCostCoins: number, -- prix de 10 tirages
+	captureEggs: boolean, -- les œufs gagnés par les captures s'utilisent sur cette bannière
+	costStars: number?, -- prix en Étoiles (nil = jamais vendu en Étoiles)
+	tenCostStars: number?,
 	items: { GachaItem },
 	pity: { threshold: number, rarities: { [string]: boolean } },
 }
@@ -32,11 +38,10 @@ local BANNERS: { [string]: Banner } = {
 	Pets = {
 		id = "Pets",
 		kind = "Pet",
-		displayName = "Œuf de familier",
-		freeDaily = true,
-		fragmentMultiplier = 1,
-		costCoins = 1500,
-		tenCostCoins = 13500,
+		displayName = "Pet Egg",
+		captureEggs = true,
+		costStars = 100,
+		tenCostStars = 900,
 		-- Somme des poids = 1000 : poids / 10 = pourcentage
 		items = {
 			{ id = "Sprig", rarity = "Uncommon", weight = 450 },
@@ -51,11 +56,10 @@ local BANNERS: { [string]: Banner } = {
 	Mounts = {
 		id = "Mounts",
 		kind = "Mount",
-		displayName = "Œuf de monture",
-		freeDaily = false,
-		fragmentMultiplier = 2,
-		costCoins = 3000,
-		tenCostCoins = 27000,
+		displayName = "Mount Egg",
+		-- Aucun paiement : fermé (FeatureConfig.MOUNTS_OPEN). À décider avant de le rouvrir : façon de l'obtenir, et ce que
+		-- donne un doublon (rien pour l'instant)
+		captureEggs = false,
 		-- Mêmes chances que l'œuf de familier (somme = 1000)
 		items = {
 			{ id = "Mossback", rarity = "Uncommon", weight = 450 },
@@ -73,39 +77,25 @@ local GachaConfig = {
 	BANNERS = BANNERS,
 	DEFAULT_BANNER = "Pets",
 	BANNER_ORDER = { "Pets", "Mounts" },
-	FREE_SPIN_COOLDOWN = 24 * 60 * 60, -- un tirage gratuit par jour (vrai délai, pas de faux compte à rebours)
 
-	-- Fragments reçus pour un doublon, selon la rareté (× fragmentMultiplier de la bannière)
-	DUPLICATE_FRAGMENTS = {
-		Common = 2,
-		Uncommon = 5,
-		Rare = 10,
-		Epic = 25,
-		Legendary = 60,
-		Mythic = 150,
-		Divine = 400,
-	} :: { [string]: number },
-
-	-- Échange direct (non aléatoire) : prix en fragments de chaque familier et monture
-	FRAGMENT_PRICES = {
-		Sprig = 50,
-		Droplet = 120,
-		Ambermoon = 300,
-		Crystalou = 700,
-		Nightwisp = 1600,
-		Sunling = 4000,
-		Mossback = 100,
-		Rillrunner = 240,
-		Duskhorn = 600,
-		Goldmane = 1400,
-		Embermare = 3200,
-		Starstrider = 8000,
-	} :: { [string]: number },
+	-- Jauge d'œuf : chaque capture réussie la remplit ; pleine = un œuf gratuit (Modules/EggGauge)
+	EGG_GAUGE = {
+		goal = 25,
+		points = {
+			Common = 1,
+			Uncommon = 1,
+			Rare = 1,
+			Epic = 2,
+			Legendary = 2,
+			Mythic = 3,
+			Secret = 5,
+		} :: { [string]: number },
+	},
 }
 
--- Fragments d'un doublon de cette bannière (même calcul pour le serveur et l'affichage).
-function GachaConfig.getDuplicateFragments(banner: Banner, rarity: string): number
-	return (GachaConfig.DUPLICATE_FRAGMENTS[rarity] or 0) * banner.fragmentMultiplier
+-- Prix en Étoiles ; nil = cette bannière ne se vend pas.
+function GachaConfig.getStarPrice(banner: Banner, pulls: number): number?
+	return if pulls == 10 then banner.tenCostStars else banner.costStars
 end
 
 return table.freeze(GachaConfig)

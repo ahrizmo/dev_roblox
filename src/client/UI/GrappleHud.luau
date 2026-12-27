@@ -14,7 +14,9 @@ local COLOR_IN_RANGE = Color3.fromRGB(90, 230, 120)
 local COLOR_OUT_OF_RANGE = Color3.fromRGB(235, 80, 80)
 local CURSOR_OFFSET = Vector2.new(0, 26)
 -- Étiquette de visée : posée juste au-dessus du nom du monstre (NameTag, 36 px de haut, même décalage en studs)
-local LABEL_SIZE = Vector2.new(160, 52)
+local LABEL_SIZE = Vector2.new(260, 76)
+local LINE_BOTTOM = -28 -- pixels : première ligne de texte, juste au-dessus de la pastille
+local LINE_HEIGHT = 22
 local LABEL_LIFT = 20 -- pixels entre le centre du nom et le bas de l'étiquette
 local LABEL_MAX_HEIGHT = 9 -- studs : reste à l'écran au-dessus d'un monstre géant
 
@@ -23,6 +25,7 @@ local GrappleHud = {}
 local highlight: Highlight? = nil
 local aimLabel: BillboardGui? = nil
 local rangeText: TextLabel? = nil
+local adviceLabel: TextLabel? = nil
 local badge: DifficultyBadge.Badge? = nil
 local aimedTarget: Model? = nil
 local cooldownFrame: Frame? = nil
@@ -51,21 +54,28 @@ function GrappleHud.mount(playerGui: PlayerGui)
 	billboard.ResetOnSpawn = false -- sinon détruit à la première réapparition
 	billboard.Enabled = false
 	local label = Instance.new("TextLabel")
-	label.AnchorPoint = Vector2.new(0.5, 0)
-	label.Position = UDim2.fromScale(0.5, 0)
-	label.Size = UDim2.new(1, 0, 0, 22)
+	label.AnchorPoint = Vector2.new(0.5, 1)
+	label.Position = UDim2.new(0.5, 0, 1, LINE_BOTTOM)
+	label.Size = UDim2.new(1, 0, 0, LINE_HEIGHT)
 	label.BackgroundTransparency = 1
-	label.Text = "Hors de portée"
+	label.Text = "Out of range"
 	label.TextColor3 = COLOR_OUT_OF_RANGE
 	Theme.textOutline(label)
 	label.Font = Theme.FONT_BOLD
 	label.TextScaled = true
 	label.Parent = billboard
+	-- Grappin conseillé : même style que la ligne du dessus, en or
+	local advice = label:Clone()
+	advice.Name = "Advice"
+	advice.TextColor3 = Theme.COLORS.GOLD
+	advice.Size = UDim2.new(1, 0, 0, 18)
+	advice.Visible = false
+	advice.Parent = billboard
 	local newBadge = DifficultyBadge.new(billboard, 116, 24)
 	newBadge.frame.AnchorPoint = Vector2.new(0.5, 1)
 	newBadge.frame.Position = UDim2.new(0.5, 0, 1, -2)
 	billboard.Parent = playerGui
-	aimLabel, rangeText, badge = billboard, label, newBadge
+	aimLabel, rangeText, adviceLabel, badge = billboard, label, advice, newBadge
 
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "GrappleHud"
@@ -99,15 +109,16 @@ function GrappleHud.mount(playerGui: PlayerGui)
 end
 
 -- target = nil pour ne rien surligner. lockText : raison pour laquelle la cible est verrouillée (nil = accrochable).
--- level : difficulté de capture avec le grappin actuel (masquée si la cible est verrouillée).
+-- level : difficulté de capture avec le grappin actuel ; advice : grappin conseillé (masqués si la cible est verrouillée).
 function GrappleHud.setAimTarget(
 	target: Model?,
 	inRange: boolean,
 	lockText: string?,
-	level: CaptureConfig.DifficultyLevel?
+	level: CaptureConfig.DifficultyLevel?,
+	advice: string?
 )
-	local hl, billboard, label, difficulty = highlight, aimLabel, rangeText, badge
-	if hl == nil or billboard == nil or label == nil or difficulty == nil then
+	local hl, billboard, label, difficulty, tip = highlight, aimLabel, rangeText, badge, adviceLabel
+	if hl == nil or billboard == nil or label == nil or difficulty == nil or tip == nil then
 		return
 	end
 	local changed = target ~= aimedTarget
@@ -133,7 +144,11 @@ function GrappleHud.setAimTarget(
 		billboard.StudsOffset = Vector3.new(0, math.min(part.Size.Y / 2 + 1.2, LABEL_MAX_HEIGHT), 0)
 	end
 	label.Visible = not ready
-	label.Text = lockText or "Hors de portée"
+	label.Text = lockText or "Out of range"
+	local showAdvice = advice ~= nil and lockText == nil
+	tip.Visible = showAdvice
+	tip.Text = advice or ""
+	label.Position = UDim2.new(0.5, 0, 1, if showAdvice then LINE_BOTTOM - LINE_HEIGHT else LINE_BOTTOM)
 	difficulty.set(if lockText then nil else level, changed)
 end
 

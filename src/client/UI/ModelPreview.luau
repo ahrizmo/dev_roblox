@@ -1,5 +1,5 @@
 --!strict
--- ModelPreview : aperçus 3D dans les fenêtres (mécanicien, base du joueur, monstres, grappins, œuf d'invocation).
+-- ModelPreview : aperçus 3D dans les fenêtres (mécanicien, base du joueur, monstres, grappins, familiers).
 -- Copies locales et purement visuelles : seules les pièces visibles sont gardées, sans tag (les contrôleurs qui suivent
 -- les tags animeraient la copie), sans script, invite, panneau ni lumière.
 -- Les aperçus de monstres et de grappins sont gardés en mémoire (attribut CACHED) : Window.clear les détache au lieu de
@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
 local PetConfig = require(ReplicatedStorage.Shared.Config.PetConfig)
+local SkinRig = require(ReplicatedStorage.Shared.Modules.SkinRig)
 local Theme = require(script.Parent.Theme)
 
 local ModelPreview = {}
@@ -25,6 +26,8 @@ local SHAPES: { [MonsterConfig.PartShape]: Enum.PartType } = {
 }
 local STONE = Color3.fromRGB(112, 112, 150)
 local FIELD_OF_VIEW = 30
+local LATE_CHECK = 0.25 -- s entre deux essais quand un modèle n'est pas encore arrivé
+local LATE_TIMEOUT = 180
 local SILHOUETTE = Color3.fromRGB(8, 10, 24) -- monstre pas encore découvert
 
 local cache: { [string]: ViewportFrame } = {}
@@ -173,14 +176,21 @@ end
 
 -- Monstre : maillages texturés publiés par le serveur (ReplicatedStorage.MonsterPreviews), sinon blocs de MonsterConfig
 -- (monstre sans maillages, ou pas encore chargés). Sur un socle si `glow` est donné. hidden : silhouette noire (pas encore découvert).
-function ModelPreview.monster(parent: Instance, monsterId: string, hidden: boolean, glow: Color3?): ViewportFrame?
+-- `live` : aperçu à part, que l'appelant anime (ShopArt.liveMonster) ; les vignettes copient l'autre, immobile.
+function ModelPreview.monster(
+	parent: Instance,
+	monsterId: string,
+	hidden: boolean,
+	glow: Color3?,
+	live: boolean?
+): ViewportFrame?
 	local def = MonsterConfig.get(monsterId)
 	if def == nil then
 		return nil
 	end
 	local folder = ReplicatedStorage:FindFirstChild(Constants.MONSTER_PREVIEWS)
 	local source = folder and folder:FindFirstChild(monsterId)
-	local key = `monster:{monsterId}:{glow ~= nil}:{hidden}:{source ~= nil}`
+	local key = `monster:{monsterId}:{glow ~= nil}:{hidden}:{source ~= nil}:{live == true}`
 	local viewport = cache[key]
 	if viewport then
 		viewport.Parent = parent
@@ -205,12 +215,13 @@ function ModelPreview.monster(parent: Instance, monsterId: string, hidden: boole
 			)
 			p.Transparency = block.transparency
 		end
-		viewport = attach(key, parent, frameModel(world, model, glow, 1))
+		viewport = attach(key, parent, frameModel(world, model, glow, if live then 0.88 else 1)) -- de la place pour ses gestes
 	end
 	return viewport
 end
 
 -- Grappin : modèle publié par le serveur (ReplicatedStorage.GrapplePreviews), griffes vers le haut à droite.
+-- Skin de grappin : même dossier, nom précédé de SkinConfig.PREVIEW_PREFIX.
 -- Renvoie nil tant qu'il n'est pas disponible (l'appelant montre une icône).
 function ModelPreview.grapple(parent: Instance, grappleId: string, glow: Color3?): ViewportFrame?
 	local key = `grapple:{grappleId}:{glow ~= nil}`
@@ -224,12 +235,64 @@ function ModelPreview.grapple(parent: Instance, grappleId: string, glow: Color3?
 	if source == nil then
 		return nil
 	end
+	local count = source:GetAttribute(SkinRig.PART_COUNT)
+	if typeof(count) == "number" and #source:GetChildren() < count then
+		return nil -- skin pas encore entièrement arrivé
+	end
 	local world = Instance.new("WorldModel")
 	local model = Instance.new("Model")
 	copyParts(source, model)
 	model.Parent = world
 	model:PivotTo(CFrame.Angles(0, math.rad(25), math.rad(135)) * model:GetPivot().Rotation)
-	return attach(key, parent, frameModel(world, model, glow, if glow then 1.15 else 1.3))
+	-- Tête large des skins : cadrage plus large, sinon elle touche le bord
+	local zoom = if glow then 1.15 elseif count then 1.08 else 1.3
+	return attach(key, parent, frameModel(world, model, glow, zoom))
+end
+
+-- Modèle pas encore arrivé (le serveur les publie quelques secondes après le démarrage) : appelle `draw` jusqu'à ce qu'il
+-- réponde vrai. Abandonne dès que `holder` quitte l'écran : une fenêtre redessinée relance sa propre attente.
+local function retryLater(holder: Instance, draw: () -> boolean)
+	task.spawn(function()
+		local deadline = os.clock() + LATE_TIMEOUT
+		repeat
+			task.wait(LATE_CHECK)
+			if not holder:IsDescendantOf(game) then
+				return
+			end
+		until draw() or os.clock() > deadline
+	end)
+end
+
+-- Grappin ou skin, avec une icône en attendant que le modèle arrive.
+function ModelPreview.grappleOrIcon(
+	parent: Instance,
+	grappleId: string,
+	iconSize: number,
+	glow: Color3?,
+	zIndex: number?
+)
+	local icon: ImageLabel? = nil
+	local function draw(): boolean
+		local viewport = ModelPreview.grapple(parent, grappleId, glow)
+		if viewport == nil then
+			return false
+		end
+		if zIndex then
+			viewport.ZIndex = zIndex
+		end
+		if icon then
+			icon:Destroy()
+		end
+		return true
+	end
+	if draw() then
+		return
+	end
+	local waiting = Theme.icon(parent, ":hook:", iconSize)
+	waiting.AnchorPoint = Vector2.new(0.5, 0.5)
+	waiting.Position = UDim2.fromScale(0.5, 0.5)
+	icon = waiting
+	retryLater(parent, draw)
 end
 
 -- Vignette au bord droit de `holder`, à `top` pixels du haut. C'est une copie : l'aperçu en cache n'a qu'un
@@ -248,8 +311,26 @@ local function thumb(holder: Instance, cached: ViewportFrame?, size: number, top
 	view.Parent = holder
 end
 
-function ModelPreview.grappleThumb(holder: Instance, grappleId: string, size: number, top: number)
-	thumb(holder, ModelPreview.grapple(holder, grappleId), size, top)
+-- Renvoie faux si le modèle n'est pas (encore) disponible.
+function ModelPreview.grappleThumb(holder: Instance, grappleId: string, size: number, top: number): boolean
+	-- L'aperçu peut être affiché ailleurs (carte de la Boutique qu'on vient d'équiper) : il y retourne après la copie
+	local shown = cache[`grapple:{grappleId}:false`]
+	local home = shown and shown.Parent
+	local viewport = ModelPreview.grapple(holder, grappleId)
+	thumb(holder, viewport, size, top)
+	if shown and home then
+		shown.Parent = home
+	end
+	return viewport ~= nil
+end
+
+-- Même vignette, posée plus tard si le modèle n'est pas encore arrivé.
+function ModelPreview.grappleThumbLate(holder: Instance, grappleId: string, size: number, top: number)
+	if not ModelPreview.grappleThumb(holder, grappleId, size, top) then
+		retryLater(holder, function()
+			return ModelPreview.grappleThumb(holder, grappleId, size, top)
+		end)
+	end
 end
 
 -- Familier : modèle publié par le serveur (PetConfig.MODELS_FOLDER). Renvoie nil tant qu'il n'est pas disponible.
@@ -272,78 +353,15 @@ function ModelPreview.pet(parent: Instance, petId: string): ViewportFrame?
 	return attach(key, parent, frameModel(world, model, nil, 1.1))
 end
 
-function ModelPreview.petThumb(holder: Instance, petId: string, size: number)
-	thumb(holder, ModelPreview.pet(holder, petId), size, 4)
+-- Renvoie faux si le modèle n'est pas (encore) disponible.
+function ModelPreview.petThumb(holder: Instance, petId: string, size: number, top: number?): boolean
+	local viewport = ModelPreview.pet(holder, petId)
+	thumb(holder, viewport, size, top or 4)
+	return viewport ~= nil
 end
 
 function ModelPreview.monsterThumb(holder: Instance, monsterId: string, size: number)
 	thumb(holder, ModelPreview.monster(holder, monsterId, false), size, 4)
-end
-
--- Œuf d'invocation : œuf violet veiné de lumière sur un socle, entouré de cristaux
-function ModelPreview.egg(parent: Instance): ViewportFrame
-	local viewport = cache.egg
-	if viewport then
-		viewport.Parent = parent
-		return viewport
-	end
-	local purple = Color3.fromRGB(112, 40, 190)
-	local glow = Color3.fromRGB(196, 110, 255)
-	local world = Instance.new("WorldModel")
-	-- Deux ellipsoïdes de même largeur et de même centre : bas rond, haut allongé = un œuf
-	local function ellipsoid(size: Vector3, color: Color3)
-		local p = part(world, Enum.PartType.Block, size, CFrame.new(0, 1.85, 0), color, Enum.Material.SmoothPlastic)
-		local mesh = Instance.new("SpecialMesh")
-		mesh.MeshType = Enum.MeshType.Sphere
-		mesh.Parent = p
-	end
-	ellipsoid(Vector3.new(4, 3.9, 4), purple)
-	ellipsoid(Vector3.new(4, 6.2, 4), purple)
-	-- Anneau d'énergie incliné autour de l'œuf
-	local segments = 40
-	local ringRadius = 2.9
-	local tilt = CFrame.new(0, 2, 0) * CFrame.Angles(math.rad(14), 0, math.rad(10))
-	for i = 1, segments do
-		local ring = tilt * CFrame.Angles(0, i / segments * 2 * math.pi, 0) * CFrame.new(0, 0, ringRadius)
-		local length = 2 * math.pi * ringRadius / segments + 0.05
-		part(world, Enum.PartType.Block, Vector3.new(length, 0.09, 0.09), ring, glow, Enum.Material.Neon)
-	end
-	pedestal(world, Vector3.zero, 0.1, 2.7, Color3.fromRGB(255, 150, 40))
-	-- Éclats de cristal en lévitation
-	local crystals = {
-		{ -3.7, 3.9, 0.9 },
-		{ 3.6, 4.4, 0.8 },
-		{ -3.6, 0.9, 1.1 },
-		{ 3.7, 0.9, 1.1 },
-		{ -2.4, 5.6, 0.6 },
-		{ 2.5, 5.9, 0.5 },
-	}
-	for index, spec in crystals do
-		local width = spec[3] * 0.62
-		local lean = CFrame.new(spec[1], spec[2], 0.4)
-			* CFrame.Angles(math.rad(12), math.rad(20 + index * 25), math.rad(if index % 2 == 0 then 18 else -18))
-		local color = Color3.fromRGB(150, 70, 235):Lerp(Color3.fromRGB(230, 90, 220), index % 3 * 0.4)
-		part(
-			world,
-			Enum.PartType.Block,
-			Vector3.new(width, width * 1.7, width),
-			lean,
-			color,
-			Enum.Material.SmoothPlastic
-		)
-		-- Pointes : le même cube tourné sur sa diagonale, à chaque bout
-		for _, side in { -1, 1 } do
-			part(
-				world,
-				Enum.PartType.Block,
-				Vector3.new(width * 0.7, width * 0.7, width * 0.99),
-				lean * CFrame.new(0, side * width * 0.85, 0) * CFrame.Angles(0, 0, math.rad(45)),
-				Theme.lighten(color, 0.2),
-				Enum.Material.SmoothPlastic
-			)
-		end
-	end
-	return attach("egg", parent, newViewport(world, Vector3.new(0, 4.6, -17), Vector3.new(0, 2.3, 0), 30))
 end
 
 return ModelPreview

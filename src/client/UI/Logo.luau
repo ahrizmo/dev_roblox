@@ -58,7 +58,7 @@ function Logo.create(parent: Instance, width: number): Frame
 	plank(logo, 0.42, 0.82, 0.4, -2, 0.25)
 	plank(logo, 0.74, 0.94, 0.4, 1.5, 0.35)
 
-	local crown = Theme.icon(logo, "👑", math.floor(width * 0.2))
+	local crown = Theme.icon(logo, ":crown:", math.floor(width * 0.2))
 	crown.AnchorPoint = Vector2.new(0.5, 0.5)
 	crown.Position = UDim2.fromScale(0.5, 0.08)
 	crown.ZIndex = 2

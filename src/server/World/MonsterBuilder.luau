@@ -158,7 +158,7 @@ local function applyMutation(def: MonsterConfig.MonsterDef, model: Model, root: 
 		return
 	end
 	model:SetAttribute(Constants.TARGET_ATTRIBUTES.MUTATION, mutation)
-	model:SetAttribute(Constants.TARGET_ATTRIBUTES.DISPLAY_NAME, `{def.displayName} {info.displayName}`)
+	model:SetAttribute(Constants.TARGET_ATTRIBUTES.DISPLAY_NAME, `{info.displayName} {def.displayName}`)
 	local color = Color3.fromRGB(info.color[1], info.color[2], info.color[3])
 	local index = 0
 	for _, part in model:GetDescendants() do

@@ -10,6 +10,7 @@ local AssetService = game:GetService("AssetService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Constants = require(ReplicatedStorage.Shared.Constants)
+local ModelPublisher = require(script.Parent.ModelPublisher)
 local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
 local MonsterMeshData = require(script.Parent.MonsterMeshData)
 
@@ -55,14 +56,24 @@ local function newPart(data: MonsterMeshData.MeshPartData): MeshPart
 	return part
 end
 
--- Modèle immobile pour les aperçus 3D des fenêtres (UI/ModelPreview).
+-- Modèle pour les aperçus 3D des fenêtres (UI/ModelPreview) et le stand du hub. Un monstre qui a une attente propre porte
+-- en plus ses articulations : le client l'anime (Effects/IdlePoser).
 local function publishPreview(monsterId: string, folder: Folder)
 	local model = Instance.new("Model")
 	model.Name = monsterId
+	local def = MonsterConfig.get(monsterId)
+	local pivotFrom = if def and def.rig then def.rig.pivotFrom or {} else {}
+	local pivots: { [string]: Vector3 } = {}
+	for _, data in MonsterMeshData[monsterId] do
+		pivots[data.group] = data.pivot
+	end
 	for _, data in MonsterMeshData[monsterId] do
 		local part = newPart(data)
 		part.Anchored = true
 		part.CFrame = CFrame.new(data.position)
+		if def and def.anim.idle then
+			part:SetAttribute(Constants.PREVIEW_PIVOT, pivots[pivotFrom[data.group] or data.group])
+		end
 		part.Parent = model
 	end
 	model.Parent = folder
@@ -75,7 +86,7 @@ function MonsterMeshBuilder.preload()
 	previews.Parent = ReplicatedStorage
 	for monsterId, meshes in MonsterMeshData do
 		pending += 1
-		task.spawn(function()
+		ModelPublisher.run(function()
 			local complete = true
 			for _, data in meshes do
 				if loadTemplate(data.meshId) == nil then
@@ -151,6 +162,7 @@ function MonsterMeshBuilder.build(
 		local carrierPivot = carrier and groupPivots[carrier]
 		if carrier and carrierPivot then
 			motor:SetAttribute("FollowRole", rig.roles[carrier])
+			motor:SetAttribute("FollowGroup", carrier)
 			motor:SetAttribute("FollowPivot", carrierPivot - shift)
 		end
 	end

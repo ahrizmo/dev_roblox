@@ -20,6 +20,8 @@ export type Facts = {
 	rarities: { [string]: number }, -- rareté, ou « zone/rareté » -> espèces capturées
 	secrets: number,
 	collections: number,
+	pets: number, -- familiers possédés
+	freeEggs: number, -- œufs gratuits prêts à ouvrir
 }
 
 export type Result = {
@@ -34,6 +36,18 @@ local GuideLogic = {}
 -- Objectif en cours, nil si le tutoriel est terminé.
 function GuideLogic.current(done: number): GuideConfig.StepDef?
 	return GuideConfig.STEPS[done + 1]
+end
+
+-- Première quête annexe à montrer (pas encore finie, faisable tout de suite) ; nil = aucune.
+function GuideLogic.side(done: number, finished: { [string]: boolean }, facts: Facts): GuideConfig.StepDef?
+	for _, side in GuideConfig.SIDE_QUESTS do
+		-- Sans œuf ni familier, la quête cacherait l'objectif en cours pendant des dizaines de captures
+		local ready = side.step.kind ~= "Pets" or facts.freeEggs > 0 or facts.pets > 0
+		if done >= side.after and ready and not finished[side.step.id] then
+			return side.step
+		end
+	end
+	return nil
 end
 
 -- Possède-t-il le grappin d'un monde plus avancé ? Améliorer l'ancien n'a alors plus d'intérêt.
@@ -94,6 +108,8 @@ function GuideLogic.progress(step: GuideConfig.StepDef, facts: Facts): number
 		value = facts.secrets
 	elseif step.kind == "Collections" then
 		value = facts.collections
+	elseif step.kind == "Pets" then
+		value = facts.pets
 	end
 	return math.clamp(value, 0, step.target)
 end

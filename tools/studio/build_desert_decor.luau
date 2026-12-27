@@ -1091,11 +1091,11 @@ function Decor.buildOasis(): string
 	path(s, { Vector2.new(27, 167), Vector2.new(140, 173) })
 	path(s, { Vector2.new(22, 150), Vector2.new(104, 92) })
 
-	sign(s, 24, 268, 0, 165, "Temple des Obélisques", "★★★★")
-	sign(s, -98, 224, 0, 165, "Champ des éoliennes", "★★")
-	sign(s, 122, 160, 0, 165, "Canyon des machines", "★★★")
-	sign(s, 100, 78, 0, 165, "Tour de forage", "Point de vue")
-	sign(s, -26, 60, 0, 20, "Oasis du grappin", "★")
+	sign(s, 24, 268, 0, 165, "Temple of Obelisks", "★★★★")
+	sign(s, -98, 224, 0, 165, "Windmill Field", "★★")
+	sign(s, 122, 160, 0, 165, "Machine Canyon", "★★★")
+	sign(s, 100, 78, 0, 165, "Drilling Tower", "Viewpoint")
+	sign(s, -26, 60, 0, 20, "Grapple Oasis", "★")
 	for i, p in
 		{ { -10, 62 }, { 10, 96 }, { 30, 262 }, { 62, 270 }, { -104, 210 }, { -134, 214 }, { 118, 184 }, { -36, 140 } }
 	do
@@ -1480,9 +1480,9 @@ function Decor.buildWindmills(): string
 	path(s, { Vector2.new(-120, 262), Vector2.new(-168, 318) })
 	path(s, { Vector2.new(-160, 335), Vector2.new(20, 326) })
 	path(s, { Vector2.new(-203, 342), Vector2.new(-244, 345) })
-	sign(s, -100, 266, -120, 300, "Oasis du grappin", "★")
-	sign(s, 18, 344, -60, 330, "Temple des Obélisques", "★★★★")
-	sign(s, -4, 318, 60, 326, "Champ des éoliennes", "★★")
+	sign(s, -100, 266, -120, 300, "Grapple Oasis", "★")
+	sign(s, 18, 344, -60, 330, "Temple of Obelisks", "★★★★")
+	sign(s, -4, 318, 60, 326, "Windmill Field", "★★")
 	for i, p in { { -136, 262 }, { -84, 334 }, { 10, 336 }, { -240, 334 } } do
 		lantern(s, p[1], p[2], i % 2 == 1)
 	end
@@ -1822,9 +1822,9 @@ function Decor.buildCanyon(): string
 	path(s, { Vector2.new(234, 183), Vector2.new(344, 180) })
 	path(s, { Vector2.new(344, 180), Vector2.new(378, 186) })
 	path(s, { Vector2.new(303, 172), Vector2.new(303, 132) })
-	sign(s, 240, 171, 222, 180, "Canyon des machines", "★★★")
-	sign(s, 262, 98, 250, 82, "Canyon des machines", "★★★")
-	sign(s, 252, 195, 280, 184, "Oasis du grappin", "★")
+	sign(s, 240, 171, 222, 180, "Machine Canyon", "★★★")
+	sign(s, 262, 98, 250, 82, "Machine Canyon", "★★★")
+	sign(s, 252, 195, 280, 184, "Grapple Oasis", "★")
 	for i, p in
 		{
 			{ 246, 172 },
@@ -2238,8 +2238,8 @@ function Decor.buildTemple(): string
 	path(s, { Vector2.new(45, 364), Vector2.new(45, 400), Vector2.new(66, 424) })
 	path(s, { Vector2.new(90, 486), Vector2.new(90, 506) })
 	path(s, { Vector2.new(125, 460), Vector2.new(236, 513) })
-	sign(s, 28, 372, 45, 345, "Temple des Obélisques", "★★★★")
-	sign(s, 214, 516, 180, 480, "Belvédère", "★")
+	sign(s, 28, 372, 45, 345, "Temple of Obelisks", "★★★★")
+	sign(s, 214, 516, 180, 480, "Lookout", "★")
 	for i, p in { { 60, 372 }, { 32, 418 }, { 150, 462 }, { 210, 492 } } do
 		lantern(s, p[1], p[2], i % 2 == 0)
 	end
