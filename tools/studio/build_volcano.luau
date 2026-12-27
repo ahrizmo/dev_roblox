@@ -36,7 +36,7 @@ type Isle = {
 local ISLES: { Isle } = {
 	{
 		id = "Shore",
-		label = "Rivage des braises",
+		label = "Ember Shore",
 		tier = "Beginner",
 		x = 0,
 		z = 125,
@@ -47,7 +47,7 @@ local ISLES: { Isle } = {
 	},
 	{
 		id = "Arches",
-		label = "Plateau des arches",
+		label = "Arch Plateau",
 		tier = "Intermediate",
 		x = -150,
 		z = 325,
@@ -58,7 +58,7 @@ local ISLES: { Isle } = {
 	},
 	{
 		id = "Forge",
-		label = "Fosse d'obsidienne",
+		label = "Obsidian Pit",
 		tier = "Advanced",
 		x = 280,
 		z = 235,
@@ -69,7 +69,7 @@ local ISLES: { Isle } = {
 	},
 	{
 		id = "Crater",
-		label = "Trône du volcan",
+		label = "Volcano Throne",
 		tier = "Landmark",
 		x = 130,
 		z = 500,

@@ -9,6 +9,7 @@ local AttackShots = require(script.Parent.AttackShots)
 local BattleConfig = require(script.Parent.Parent.Config.BattleConfig)
 local BattleDifficulty = require(script.Parent.BattleDifficulty)
 local BattleLogic = require(script.Parent.BattleLogic)
+local CampaignConfig = require(script.Parent.Parent.Config.CampaignConfig)
 local EnemyAbilities = require(script.Parent.EnemyAbilities)
 local InfiniteConfig = require(script.Parent.Parent.Config.InfiniteConfig)
 local MutationLogic = require(script.Parent.MutationLogic)
@@ -53,6 +54,7 @@ type SimEnemy = {
 	abilityTimer: number,
 	abilityLeft: number,
 	blocks: number,
+	charges: number,
 	status: MutationLogic.Status,
 	court: { SimEnemy }, -- sujets appelés par un roi (Court)
 }
@@ -112,6 +114,7 @@ local function spawn(sim: Sim, spec: BattleDifficulty.EnemySpec, progress: numbe
 		abilityTimer = 0,
 		abilityLeft = 0,
 		blocks = EnemyAbilities.shieldHits(spec),
+		charges = EnemyAbilities.charges(spec),
 		status = MutationLogic.newStatus(),
 		court = {},
 	}
@@ -161,21 +164,21 @@ local function stepAbility(sim: Sim, enemy: SimEnemy, dt: number)
 		EnemyAbilities.heal(enemy :: any, sim.enemies :: any, ability)
 		return
 	end
-	if ability.kind == "Summon" or ability.kind == "Court" or ability.kind == "Rally" then
+	if EnemyAbilities.isCall(ability) then
 		for i = 1, ability.count do
 			if #sim.enemies >= BattleConfig.MAX_ENEMIES_PER_LANE then
 				break
 			end
 			local spec = if ability.kind == "Court"
 				then EnemyAbilities.courtier(enemy :: any, ability)
-				else EnemyAbilities.minion(ability, enemy.minionWave)
+				else EnemyAbilities.minion(ability, enemy.minionWave, enemy.spec.hpScale)
 			local minion = spawn(sim, spec, EnemyAbilities.minionProgress(enemy :: any, i, sim.geometry.length))
 			if ability.kind == "Court" then
 				table.insert(enemy.court, minion)
 			end
 		end
 	end
-	if ability.duration > 0 then
+	if ability.duration > 0 and not EnemyAbilities.isOneShot(ability) then
 		enemy.abilityLeft = ability.duration
 	end
 end
@@ -226,9 +229,9 @@ local function step(sim: Sim, dt: number): { SimEnemy }
 		return killed
 	end
 	for _, enemy in sim.enemies do
-		enemy.hp -= MutationLogic.stepStatus(enemy.status, dt)
-		if enemy.alive and enemy.hp <= 0 then
-			enemy.alive = false
+		local burn = MutationLogic.stepStatus(enemy.status, dt)
+		enemy.hp -= burn
+		if burn > 0 and enemy.alive and EnemyAbilities.afterHurt(enemy :: any) then
 			table.insert(killed, enemy)
 		end
 	end
@@ -244,8 +247,7 @@ local function step(sim: Sim, dt: number): { SimEnemy }
 		end
 		enemy.hp -= dealt
 		MutationLogic.applyHit(enemy.status, shot.mutation, dealt)
-		if enemy.hp <= 0 then
-			enemy.alive = false
+		if EnemyAbilities.afterHurt(unit) then
 			table.insert(killed, enemy)
 		end
 	end)
@@ -352,7 +354,7 @@ function BattleSim.campaign(
 	maxWave: number?,
 	geometry: Geometry?
 ): CampaignResult
-	local cap = maxWave or 500
+	local cap = math.min(maxWave or CampaignConfig.LAST_WAVE, CampaignConfig.LAST_WAVE)
 	for wave = 1, cap do
 		local result = BattleSim.campaignWave(defenders, wave, rng, geometry)
 		if not result.won then
@@ -363,7 +365,7 @@ function BattleSim.campaign(
 	return { maxWave = cap, failedBy = "none" }
 end
 
-export type InfiniteResult = { time: number, kills: number, bosses: number, level: number }
+export type InfiniteResult = { time: number, kills: number, bosses: number, start: number, level: number }
 
 -- Une partie infinie jusqu'à la défaite (ou `limit` secondes). onKill : appelé à chaque élimination, avec le niveau et
 -- le numéro du boss (0 pour un ennemi ordinaire), pour compter les gains.
@@ -380,17 +382,24 @@ function BattleSim.infinite(
 	local spawnTimer = 0
 	local bosses = 0
 	local nextBossRank = 1
-	local level = 0
+	local power = 0
+	for _, slot in sim.slots do
+		power += slot.stats.damage / slot.stats.cooldown
+	end
+	local start = BattleDifficulty.infiniteStartLevel(power)
+	local level = start
 	while elapsed < cap do
 		elapsed += DT
-		level = BattleDifficulty.infiniteLevel(elapsed, sim.kills, bosses)
+		level = BattleDifficulty.infiniteLevel(start, elapsed, bosses)
 		spawnTimer -= DT
 		if spawnTimer <= 0 and #sim.enemies < BattleConfig.MAX_ENEMIES_PER_LANE then
-			spawn(sim, BattleDifficulty.infiniteEnemy(level, rng()))
+			spawn(sim, BattleDifficulty.infiniteEnemy(level, rng))
 			spawnTimer = BattleDifficulty.infiniteSpawnInterval(level)
 		end
 		if elapsed >= BattleDifficulty.infiniteBossTime(nextBossRank) then
-			spawn(sim, BattleDifficulty.infiniteBoss(level, nextBossRank), 0, BattleDifficulty.infiniteWave(level))
+			for _, spec in BattleDifficulty.infiniteBosses(level, nextBossRank) do
+				spawn(sim, spec, 0, BattleDifficulty.infiniteStrength(level))
+			end
 			nextBossRank += 1
 		end
 		local killed = step(sim, DT)
@@ -407,7 +416,7 @@ function BattleSim.infinite(
 			end
 		end
 	end
-	return { time = elapsed, kills = sim.kills, bosses = bosses, level = level }
+	return { time = elapsed, kills = sim.kills, bosses = bosses, start = start, level = level }
 end
 
 -- Défenseurs d'une liste de raretés, tous au niveau `level` (1 par défaut) et de même mutation : mêmes stats que le serveur.

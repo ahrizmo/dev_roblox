@@ -3,7 +3,11 @@
 -- Le modèle est le même pour tous les joueurs ; LobbyController adapte le texte et la couleur à chacun (ouvert / verrouillé).
 -- L'invite est posée et traitée par LobbyService (le serveur décide).
 
+local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
+
+local Constants = require(ReplicatedStorage.Shared.Constants)
 
 local ZoneUnlockButton = {}
 
@@ -77,6 +81,7 @@ function ZoneUnlockButton.build(start: CFrame, name: string): (Model, BasePart)
 	label.TextScaled = true
 	label.TextColor3 = Color3.new(1, 1, 1)
 	label.Text = ""
+	CollectionService:AddTag(label, Constants.TAGS.ICON_TEXT)
 	label.Parent = gui
 	return model, button
 end

@@ -107,11 +107,13 @@ où tournent de petits cailloux. Yeux blancs, front orné d'une rune.
 
 # B. Ennemis de la Campagne (24)
 
+**Tous modélisés au 26/12/2026** (voir CLAUDE.md) ; une planche du porteur peut toujours remplacer un modèle.
+
 En blocs, sans maillage. Chaque famille doit se reconnaître de loin : une couleur dominante par type et une silhouette
 différente. Le « Grand » d'un type est le même modèle agrandi, avec une couronne ou un accessoire de chef.
 
 ## Les Gelés — Montagnes glacées, vagues 31 à 45
-Soldats de neige réveillés par le blizzard. Yeux bleu vif, souffle blanc.
+**Faits le 24/12/2026** (vagues 41 à 60). Soldats de neige réveillés par le blizzard. Yeux bleu vif, souffle blanc.
 
 | # | Nom | Taille | Description | Couleur dominante | Démarche et capacité visible |
 |---|---|---|---|---|---|

@@ -90,7 +90,7 @@ function CaptureEpic.new(playerGui: Instance, name: string, glow: Color3): Captu
 		TweenService:Create(label, TweenInfo.new(0.3, Enum.EasingStyle.Back), { Position = UDim2.fromScale(0.5, y) })
 			:Play()
 	end
-	line("MONSTRE SECRET", 0.11, 0.055, glow)
+	line("SECRET MONSTER", 0.11, 0.055, glow)
 	line(string.upper(name), 0.17, 0.11, Color3.new(1, 1, 1))
 	task.delay(TITLE_TIME, function()
 		for _, label in labels do
@@ -152,7 +152,7 @@ function CaptureEpic.new(playerGui: Instance, name: string, glow: Color3): Captu
 			local force = math.min(1, (if isRoar then 0.42 else 0.72) * power)
 			CameraShake.impulse(root.Position, force, 40, if isRoar then 0.7 else 0.5)
 		end
-		SoundPlayer.play(if kind == "roar" then "MonsterRoar" else "MonsterSlam", from)
+		SoundPlayer.play(if kind == "roar" then "DragonRoar" else "MonsterSlam", from)
 	end
 
 	function self.destroy(_self: CaptureEpic)

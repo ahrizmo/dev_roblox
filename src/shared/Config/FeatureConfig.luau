@@ -5,11 +5,15 @@
 
 local FeatureConfig = {
 	-- Clé = id du menu (MenuController.addEntry)
-	WIP_MENUS = table.freeze({
-		gacha = true, -- Invocation
-		pets = true, -- Compagnons (familiers et montures viennent de l'Invocation)
-	}) :: { [string]: boolean },
+	WIP_MENUS = table.freeze({}) :: { [string]: boolean },
+	-- Montures : fermées tant que leurs modèles 3D n'existent pas (onglets masqués, demandes refusées par le serveur)
+	MOUNTS_OPEN = false,
 }
+
+-- Œuf d'invocation ouvert aux joueurs ? (kind : GachaConfig.BannerDef.kind)
+function FeatureConfig.isSummonOpen(kind: string): boolean
+	return kind ~= "Mount" or FeatureConfig.MOUNTS_OPEN
+end
 
 function FeatureConfig.isWip(menuId: string): boolean
 	return FeatureConfig.WIP_MENUS[menuId] == true

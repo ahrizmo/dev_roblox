@@ -4,6 +4,10 @@
 
 -- Écran de chargement affiché tout de suite, retiré quand la progression du joueur est chargée
 require(script.UI.LoadingScreen).show()
+-- Icônes dans les textes de l'interface (« :lock: »), avant la création des menus
+require(script.UI.IconText).start()
+-- État du joueur : écouté une seule fois, puis redonné à chaque contrôleur qui se branche
+task.spawn(require(script.ProgressFeed).start)
 
 type Controller = {
 	init: () -> (),
@@ -39,6 +43,7 @@ register("EnemyVisualsController", require(script.Controllers.EnemyVisualsContro
 register("MonsterInspectController", require(script.Controllers.MonsterInspectController))
 register("HubDecorController", require(script.Controllers.HubDecorController))
 register("ParkourController", require(script.Controllers.ParkourController))
+register("PromptController", require(script.Controllers.PromptController))
 register("SkyController", require(script.Controllers.SkyController))
 register("DebugController", require(script.Controllers.DebugController)) -- actif dans Studio uniquement
 

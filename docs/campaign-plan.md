@@ -1,7 +1,7 @@
 # Plan de la Campagne : 15 vagues par zone
 
 > **23/12/2026 : le porteur a choisi 20 vagues par zone (120 vagues), codé.** Ouvertures à la 5e et à la 10e vague de chaque zone, boss de zone à
-> la 20e seulement, boss dans la vague. Les numéros ci-dessous (15 par zone) sont à décaler ; les familles des zones 3 à 6 restent à créer.
+> la 20e seulement, boss dans la vague. Les numéros ci-dessous (15 par zone) sont à décaler ; les six familles sont faites (26/12/2026).
 
 **Proposé le 23/12/2026, à valider par le porteur. Rien n'est codé.** « Mode histoire » = le mode Campagne actuel.
 Le mode Infini ne change pas.
@@ -48,6 +48,8 @@ Noms provisoires, originaux. Comme aujourd'hui, un ennemi n'attaque **jamais** l
 nouvelle par zone ; les autres existent déjà dans `EnemyAbilities`.
 
 ### Les Gelés (31 à 45)
+**Faits le 24/12/2026, vagues 41 à 60** (20 vagues par zone) : voir CLAUDE.md, « Gelés ».
+
 | Type | Capacité |
 |---|---|
 | 1. Grelottin (petit bloc de neige) | aucune |
@@ -58,6 +60,7 @@ nouvelle par zone ; les autres existent déjà dans `EnemyAbilities`.
 | Boss : Colosse du blizzard | Armure par moments (`Armor`) ; version finale : appelle aussi des Grelottins |
 
 ### Les Cendreux (46 à 60)
+**Faits le 26/12/2026, vagues 61 à 80** (20 vagues par zone) : voir CLAUDE.md, « Cendreux, Garde des nuées, Échos ».
 | Type | Capacité |
 |---|---|
 | 1. Tisonnet | aucune |
@@ -68,6 +71,7 @@ nouvelle par zone ; les autres existent déjà dans `EnemyAbilities`.
 | Boss : Seigneur des scories | Appel de sbires (`Summon`) ; version finale : se relève une fois |
 
 ### La Garde des nuées (61 à 75)
+**Faits le 26/12/2026, vagues 81 à 100** (20 vagues par zone) : voir CLAUDE.md, « Cendreux, Garde des nuées, Échos ».
 | Type | Capacité |
 |---|---|
 | 1. Plumeau (petit garde de nuage) | aucune |
@@ -78,6 +82,7 @@ nouvelle par zone ; les autres existent déjà dans `EnemyAbilities`.
 | Boss : Archonte de l'orage | Ruée (`Rush`) ; version finale : appelle aussi des gardes |
 
 ### Les Échos (76 à 90)
+**Faits le 26/12/2026, vagues 101 à 120** (20 vagues par zone) : voir CLAUDE.md, « Cendreux, Garde des nuées, Échos ».
 | Type | Capacité |
 |---|---|
 | 1. Reflet | aucune |
@@ -125,8 +130,8 @@ paraît trop facile (67 pour 60). Tout sera recalibré famille par famille. Le b
   Volcan 50 / 55, Ciel 65 / 70, Dimension 80 / 85. L'Arbre-mère passerait donc de la vague 20 à la 10.
 - **Défaite** : reprise au dernier palier de **5** vagues (1, 6, 11 de chaque zone), au lieu de 10. Avec 10, les paliers
   tomberaient au milieu des zones.
-- **Prime unique** : à la fin de chaque zone (toutes les 15 vagues), 750 pièces × numéro de zone et 8 fragments × numéro,
-  au lieu de 500 et 5 toutes les 10 vagues. Récompense des boss inchangée.
+- **Prime unique** : à la fin de chaque zone (toutes les 15 vagues), 750 pièces × numéro de zone,
+  au lieu de 500 toutes les 10 vagues. Récompense des boss inchangée.
 - **Affichage** : « Montagnes glacées · vague 3 / 15 » dans le bandeau ; carte d'introduction à la vague 1 de la zone,
   écran « Zone terminée » à la 15 ; la fenêtre Combat montre les 6 zones et leur avancement.
 - **Histoire** : deux phrases au début de chaque zone et deux à la fin. Pas de cinématique dans cette version.

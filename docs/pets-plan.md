@@ -1,7 +1,7 @@
 # Familiers : pisteur et lien d'affection
 
-Conception **proposée le 22/12/2026, à valider par le porteur du projet**. Rien n'est codé. Les valeurs sont des points de
-départ, à régler en jeu.
+Conception proposée le 22/12/2026, choisie par le porteur et **codée le 26/12/2026** (flair, lien, six modèles, ouverture sans les
+montures) ; **à valider en jeu par le porteur**. Les valeurs sont des points de départ, à régler en jeu.
 
 ## Principe
 Chaque familier a trois éléments :
@@ -59,7 +59,7 @@ mais le signal doit rester discret.
 ## Lien d'affection
 
 **Gains**, pour le familier actif : +1 par capture réussie, +2 de plus si c'était la cible qu'il signalait.
-Un doublon à l'Invocation donne +10 au familier concerné, en plus des fragments.
+Un doublon à l'Invocation donne +10 au familier concerné.
 
 | Niveau | Points au total | Récompense (en plus de +5 studs de portée) |
 |---|---|---|
@@ -107,5 +107,6 @@ Un doublon à l'Invocation donne +10 au familier concerné, en plus des fragment
 
 ## À trancher par le porteur
 - Le flair de chaque familier et les noms, encore provisoires.
+- Premier familier : **tranché le 26/12/2026**, œuf gagné avec les captures ou payé en Étoiles (plus de tirage du jour ni de pièces).
 - Le premier familier : par l'Invocation comme aujourd'hui, ou **Brindillou offert dans le tutoriel** (recommandé : son flair
   « espèces jamais capturées » guide bien un débutant).

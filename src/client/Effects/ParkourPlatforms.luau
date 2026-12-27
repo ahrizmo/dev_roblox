@@ -14,6 +14,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Constants = require(ReplicatedStorage.Shared.Constants)
+local Culling = require(script.Parent.Culling)
 local ParkourTiming = require(ReplicatedStorage.Shared.Modules.ParkourTiming)
 local SoundPlayer = require(script.Parent.SoundPlayer)
 
@@ -26,6 +27,7 @@ local BLINK = 9 -- clignotements par seconde (x 2 pi)
 local ABSENT = 0.88 -- transparence d'une dalle absente : sa place reste devinable
 local ICE_GRIP = 3 -- par seconde : ~5 studs de glisse en marchant, ~9 en courant
 local WIND_DISTANCE = 70 -- studs : au-delà, une rafale est muette
+local NEARBY = 260 -- studs : au-delà, une pièce n'est mise à jour que de temps en temps (Culling)
 local MAX_CARRY = 3 -- studs : au-delà (retour d'un onglet en pause), le joueur n'est pas emporté
 
 type Cloud =
@@ -38,6 +40,19 @@ local winds: { [Instance]: Wind } = {}
 local panels: { [Instance]: Panel } = {}
 local ice: { [Instance]: BasePart } = {}
 local glide: Vector3? = nil -- élan horizontal sur la glace (nil = pas sur la glace)
+
+local nearbyClouds = Culling.nearby(clouds, function(cloud: Cloud): Vector3
+	return (cloud.base or cloud.model:GetPivot()).Position
+end, NEARBY)
+local nearbyWinds = Culling.nearby(winds, function(wind: Wind): Vector3
+	return wind.part.Position
+end, NEARBY)
+local nearbyPanels = Culling.nearby(panels, function(panel: Panel): Vector3
+	return panel.model:GetPivot().Position
+end, NEARBY)
+local nearbyIce = Culling.nearby(ice, function(part: BasePart): Vector3
+	return part.Position
+end, NEARBY)
 
 local function number(instance: Instance, name: string, default: number): number
 	local value = instance:GetAttribute(name)
@@ -65,7 +80,7 @@ end
 -- Déplace nuages et dalles, à chaque image.
 function ParkourPlatforms.animate()
 	local now = Workspace:GetServerTimeNow()
-	for _, cloud in clouds do
+	for _, cloud in nearbyClouds() do
 		if cloud.model.PrimaryPart == nil then
 			continue -- pas encore arrivé (StreamingEnabled)
 		end
@@ -76,7 +91,7 @@ function ParkourPlatforms.animate()
 		cloud.shift = shift
 		cloud.model:PivotTo(base + base.RightVector * shift)
 	end
-	for _, wind in winds do
+	for _, wind in nearbyWinds() do
 		local blowing = ParkourTiming.phase(now, wind.period, wind.active, 0, wind.offset) == "Active"
 		if blowing ~= wind.blowing then
 			wind.blowing = blowing
@@ -90,7 +105,7 @@ function ParkourPlatforms.animate()
 			end
 		end
 	end
-	for _, panel in panels do
+	for _, panel in nearbyPanels() do
 		local slab = panel.model.PrimaryPart
 		if slab == nil then
 			continue
@@ -119,7 +134,7 @@ end
 local function slide(root: BasePart, humanoid: Humanoid, feet: Vector3, deltaTime: number)
 	local onIce = false
 	if humanoid.FloorMaterial ~= Enum.Material.Air then
-		for _, part in ice do
+		for _, part in nearbyIce() do
 			if isOver(part, feet) then
 				onIce = true
 				break
@@ -142,7 +157,7 @@ end
 function ParkourPlatforms.carry(root: BasePart, humanoid: Humanoid, feet: Vector3, deltaTime: number)
 	slide(root, humanoid, feet, deltaTime)
 	if root.AssemblyLinearVelocity.Y <= 5 then
-		for _, cloud in clouds do
+		for _, cloud in nearbyClouds() do
 			local part = cloud.model.PrimaryPart
 			if part and isOver(part, feet) then
 				if cloud.moved.Magnitude < MAX_CARRY then
@@ -152,7 +167,7 @@ function ParkourPlatforms.carry(root: BasePart, humanoid: Humanoid, feet: Vector
 			end
 		end
 	end
-	for _, wind in winds do
+	for _, wind in nearbyWinds() do
 		if wind.blowing then
 			local offset = wind.part.CFrame:PointToObjectSpace(root.Position)
 			local half = wind.part.Size / 2

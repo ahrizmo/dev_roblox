@@ -31,6 +31,7 @@ export type StepKind =
 	| "GrappleLevel" -- niveau du grappin grappleId (rempli d'office avec le grappin d'un monde suivant)
 	| "Secrets" -- salles secrètes trouvées
 	| "Collections" -- collections de monde complètes
+	| "Pets" -- familiers possédés
 
 -- Endroit montré par le repère à l'écran (position calculée par le serveur)
 export type Place = "Parkour" | "Base" | "GrappleStore" | "Upgrades" | "World"
@@ -56,8 +57,8 @@ local STEPS: { StepDef } = {
 		id = "FirstCapture",
 		kind = "Captures",
 		target = 1,
-		title = "Capture ton premier monstre",
-		hint = "Saute de champignon en champignon jusqu'à la Forêt, puis vise un monstre avec ton grappin.",
+		title = "Capture your first monster",
+		hint = "Hop from mushroom to mushroom to reach the Forest: arriving opens its portal in the hub. Then aim at a monster.",
 		reward = 25,
 		place = "Parkour",
 	},
@@ -65,8 +66,8 @@ local STEPS: { StepDef } = {
 		id = "Captures5",
 		kind = "Captures",
 		target = 5,
-		title = "Capture 5 monstres",
-		hint = "Les Communs sont les plus faciles. Capturer d'affilée rapporte plus.",
+		title = "Capture 5 monsters",
+		hint = "Commons are the easiest. Parkour done? The Forest portal in the hub takes you straight back.",
 		reward = 50,
 		place = "Parkour",
 	},
@@ -74,8 +75,8 @@ local STEPS: { StepDef } = {
 		id = "ClaimBase",
 		kind = "HasBase",
 		target = 1,
-		title = "Prends une base",
-		hint = "Reviens au hub et prends une base libre, sous son arche d'entrée.",
+		title = "Claim a base",
+		hint = 'Go back with the "Hub" button at the top left, then claim a free base under its entrance arch.',
 		reward = 50,
 		place = "Base",
 	},
@@ -83,8 +84,8 @@ local STEPS: { StepDef } = {
 		id = "PlaceMonster",
 		kind = "Placed",
 		target = 1,
-		title = "Pose un monstre",
-		hint = "Ouvre le menu Combat, choisis Campagne, puis pose un monstre sur un socle de ta base.",
+		title = "Place a monster",
+		hint = "Open the Battle menu, choose Campaign, then place a monster on a slot of your base.",
 		reward = 50,
 		place = nil,
 	},
@@ -92,35 +93,35 @@ local STEPS: { StepDef } = {
 		id = "StartFight",
 		kind = "Wave",
 		target = 1,
-		title = "Lance le combat",
-		hint = "Appuie sur le bouton vert « Commencer », en haut de l'écran, et bats la vague 1. Son boss arrive avec elle.",
+		title = "Start the battle",
+		hint = 'Press the green "Start" button at the top of the screen and beat wave 1. Its boss comes with it.',
 		reward = 50,
 		place = nil,
+	},
+	{
+		id = "Place2",
+		kind = "Placed",
+		target = 2,
+		title = "Place a 2nd monster",
+		hint = "Wave 1 opened your 2nd slot for free: place another species on it.",
+		reward = 50,
+		place = "Base",
 	},
 	{
 		id = "Wave3",
 		kind = "Wave",
 		target = 3,
-		title = "Valide la vague 3",
-		hint = "Les vagues s'enchaînent seules : va capturer pendant ce temps. Base détruite ? Relance avec « Commencer ».",
+		title = "Clear wave 3",
+		hint = 'Waves follow on their own: go capture in the meantime. Base destroyed? Try again with "Start".',
 		reward = 50,
 		place = nil,
-	},
-	{
-		id = "Base2",
-		kind = "BaseLevel",
-		target = 2,
-		title = "Base au niveau 2",
-		hint = "Ton mécanicien débloque un 2e socle contre des pièces.",
-		reward = 50,
-		place = "Base",
 	},
 	{
 		id = "Wave5",
 		kind = "Wave",
 		target = ZoneWaves.DARK_WOOD,
-		title = `Valide la vague {ZoneWaves.DARK_WOOD}`,
-		hint = "Menu Combat > Campagne : pose un 2e monstre, d'une autre espèce, puis « Commencer ». Ouvre le Bois sombre.",
+		title = `Clear wave {ZoneWaves.DARK_WOOD}`,
+		hint = 'Battle menu > Campaign: place your two best monsters, then "Start". Opens the Dark Wood.',
 		reward = 100,
 		place = nil,
 	},
@@ -129,8 +130,8 @@ local STEPS: { StepDef } = {
 		kind = "Grapple",
 		target = 1,
 		grappleId = "Vine",
-		title = "Achète le Crochet de liane",
-		hint = "Au magasin de grappins : il rend les monstres rares bien plus faciles à capturer.",
+		title = "Buy the Vine Hook",
+		hint = "At the Grapple Shop: it makes rare monsters much easier to capture.",
 		reward = 100,
 		place = "GrappleStore",
 	},
@@ -138,8 +139,8 @@ local STEPS: { StepDef } = {
 		id = "MonsterLevel3",
 		kind = "MonsterLevel",
 		target = 3,
-		title = "Un monstre au niveau 3",
-		hint = "Capture ! L'espèce capturée et les monstres posés sur ta base gagnent de l'EXP et montent tout seuls.",
+		title = "A level 3 monster",
+		hint = "Go capture! The captured species and the monsters placed on your base gain EXP and level up on their own.",
 		reward = 50,
 		place = "Base",
 	},
@@ -147,8 +148,8 @@ local STEPS: { StepDef } = {
 		id = "Base3",
 		kind = "BaseLevel",
 		target = 3,
-		title = "Base au niveau 3",
-		hint = "Un 3e socle : poses-y ton monstre le plus rare.",
+		title = "Base level 3",
+		hint = "A 3rd slot: place your rarest monster there.",
 		reward = 150,
 		place = "Base",
 	},
@@ -156,8 +157,8 @@ local STEPS: { StepDef } = {
 		id = "Wave10",
 		kind = "Wave",
 		target = ZoneWaves.MOTHER_TREE,
-		title = `Valide la vague {ZoneWaves.MOTHER_TREE}`,
-		hint = "La moitié de la Forêt : elle ouvre l'Arbre-mère. Pose trois monstres, puis « Commencer ».",
+		title = `Clear wave {ZoneWaves.MOTHER_TREE}`,
+		hint = 'Halfway through the Forest: this opens the Mother Tree. Place three monsters, then "Start".',
 		reward = 300,
 		place = nil,
 	},
@@ -165,14 +166,14 @@ local STEPS: { StepDef } = {
 		id = "Wave20",
 		kind = "Wave",
 		target = ZoneWaves.DESERT,
-		title = `Valide la vague {ZoneWaves.DESERT}`,
-		hint = "Bats Titan, Roi des slimes, pour ouvrir le Désert mystérieux. Un 4e socle et un monstre Épique aident beaucoup.",
+		title = `Clear wave {ZoneWaves.DESERT}`,
+		hint = "Beat Titan, King of Slimes, to open the Mysterious Desert. A 4th slot and an Epic monster help a lot.",
 		reward = 500,
 		place = nil,
 	},
 }
 
-local CHAPTERS: { ChapterDef } = { { title = "Premiers pas", first = 1, count = #STEPS } }
+local CHAPTERS: { ChapterDef } = { { title = "First Steps", first = 1, count = #STEPS } }
 
 local function addChapter(title: string, steps: { StepDef })
 	table.insert(CHAPTERS, { title = title, first = #STEPS + 1, count = #steps })
@@ -185,38 +186,38 @@ type WorldQuest = { zoneId: string, ofZone: string, baseLevel: number, lastWave:
 local WORLD_QUESTS: { WorldQuest } = {
 	{
 		zoneId = "DesertMystery",
-		ofZone = "du Désert",
+		ofZone = "from the Desert",
 		baseLevel = 4,
 		lastWave = 40,
-		finale = "Bats le Chef de guerre gobelin pour ouvrir les Montagnes glacées.",
+		finale = "Beat the Goblin Warchief to open the Frozen Mountains.",
 	},
 	{
 		zoneId = "FrozenMountains",
-		ofZone = "des Montagnes glacées",
+		ofZone = "from the Frozen Mountains",
 		baseLevel = 5,
 		lastWave = 60,
-		finale = "La dernière vague des Montagnes glacées ouvre le Volcan maudit.",
+		finale = "The last wave of the Frozen Mountains opens the Cursed Volcano.",
 	},
 	{
 		zoneId = "Volcano",
-		ofZone = "du Volcan",
+		ofZone = "from the Volcano",
 		baseLevel = 6,
 		lastWave = 80,
-		finale = "La dernière vague du Volcan ouvre les Îles célestes.",
+		finale = "The last wave of the Volcano opens the Sky Islands.",
 	},
 	{
 		zoneId = "SkyIslands",
-		ofZone = "des Îles célestes",
+		ofZone = "from the Sky Islands",
 		baseLevel = 7,
 		lastWave = 100,
-		finale = "La dernière vague des Îles célestes ouvre la Dimension mystérieuse.",
+		finale = "The last wave of the Sky Islands opens the Mystery Dimension.",
 	},
 	{
 		zoneId = "MysteryDimension",
-		ofZone = "de la Dimension",
+		ofZone = "from the Dimension",
 		baseLevel = 8,
 		lastWave = 120,
-		finale = "La dernière vague de la Dimension : ta base complète et tes meilleurs monstres seront utiles.",
+		finale = "The last wave of the Dimension: you'll need your full base and your best monsters.",
 	},
 }
 
@@ -236,10 +237,10 @@ local WORLD_REWARDS = table.freeze({
 })
 local GRAPPLE_LEVEL = 3 -- pas plus : le joueur garde ses pièces pour le monde suivant
 
--- 270000 -> « 270 000 »
+-- 270000 -> « 270,000 »
 local function spaced(value: number): string
-	local text = string.format("%d", value):reverse():gsub("(%d%d%d)", "%1 ")
-	return (text:reverse():gsub("^ ", ""))
+	local text = string.format("%d", value):reverse():gsub("(%d%d%d)", "%1,")
+	return (text:reverse():gsub("^,", ""))
 end
 
 local function addWorld(quest: WorldQuest)
@@ -277,8 +278,8 @@ local function addWorld(quest: WorldQuest)
 		R.unlock,
 		"Zone",
 		1,
-		`Débloque : {zone.displayName}`,
-		`Paie {spaced(zone.unlock.cost)} pièces à la borne, au départ du parcours vers ce monde.`
+		`Unlock: {zone.displayName}`,
+		`Pay {spaced(zone.unlock.cost)} Coins at the terminal, at the start of the parkour to this world.`
 	).place =
 		"Parkour"
 	add(
@@ -286,8 +287,8 @@ local function addWorld(quest: WorldQuest)
 		R.parkour,
 		"ParkourDone",
 		1,
-		"Termine le parcours",
-		`Rejoins ce monde à pied : le portail du hub s'ouvrira ensuite pour de bon.`
+		"Finish the parkour",
+		`Reach this world on foot: its portal in the hub will then open for good.`
 	).place =
 		"Parkour"
 	add(
@@ -295,8 +296,8 @@ local function addWorld(quest: WorldQuest)
 		R.species3,
 		"Species",
 		3,
-		`3 espèces {quest.ofZone}`,
-		"Capture trois espèces différentes de ce monde. La première capture d'une espèce rapporte le double."
+		`3 species {quest.ofZone}`,
+		"Capture three different species from this world. The first capture of a species pays double."
 	).place =
 		"World"
 	local buy = add(
@@ -304,8 +305,8 @@ local function addWorld(quest: WorldQuest)
 		R.grapple,
 		"Grapple",
 		1,
-		`Achète : {grappleName}`,
-		"Au magasin de grappins : les monstres de ce monde sont réglés pour lui."
+		`Buy: {grappleName}`,
+		"At the Grapple Shop: this world's monsters are tuned for it."
 	)
 	buy.grappleId = offer.id
 	buy.place = "GrappleStore"
@@ -314,16 +315,16 @@ local function addWorld(quest: WorldQuest)
 		R.thirdIsland,
 		"Wave",
 		third.wave,
-		`Valide la vague {third.wave}`,
-		`Menu Combat > Campagne. Ouvre un nouveau lieu : {third.name}.`
+		`Clear wave {third.wave}`,
+		`Battle menu > Campaign. Opens a new area: {third.name}.`
 	)
 	add(
 		"Base",
 		R.base,
 		"BaseLevel",
 		quest.baseLevel,
-		`Base au niveau {quest.baseLevel}`,
-		"Un socle de plus chez ton mécanicien : poses-y ton monstre le plus fort."
+		`Base level {quest.baseLevel}`,
+		"One more slot from your mechanic: place your strongest monster there."
 	).place =
 		"Base"
 	local upgrade = add(
@@ -331,8 +332,8 @@ local function addWorld(quest: WorldQuest)
 		R.grappleLevel,
 		"GrappleLevel",
 		GRAPPLE_LEVEL,
-		`{grappleName} : niveau {GRAPPLE_LEVEL}`,
-		"À l'atelier ou dans le menu Grappins. Les monstres rares deviennent plus faciles à capturer."
+		`{grappleName}: level {GRAPPLE_LEVEL}`,
+		"At the workshop or in the Grapples menu. Rare monsters become easier to capture."
 	)
 	upgrade.grappleId = offer.id
 	upgrade.place = "Upgrades"
@@ -341,8 +342,8 @@ local function addWorld(quest: WorldQuest)
 		R.species6,
 		"Species",
 		6,
-		`6 espèces {quest.ofZone}`,
-		"Le Bestiaire montre les espèces qui te manquent et leurs chances sur chaque île."
+		`6 species {quest.ofZone}`,
+		"The Bestiary shows the species you're missing and their chances on each island."
 	).place =
 		"World"
 	add(
@@ -350,20 +351,20 @@ local function addWorld(quest: WorldQuest)
 		R.fourthIsland,
 		"Wave",
 		fourth.wave,
-		`Valide la vague {fourth.wave}`,
-		`Ouvre le lieu le plus riche de ce monde : {fourth.name}.`
+		`Clear wave {fourth.wave}`,
+		`Opens the richest area of this world: {fourth.name}.`
 	)
 	local legendary = add(
 		"Legendary",
 		R.legendary,
 		"Rarity",
 		1,
-		`Le Légendaire {quest.ofZone}`,
-		`Il apparaît bien plus souvent ici : {fourth.name}.`
+		`The Legendary {quest.ofZone}`,
+		`It appears much more often here: {fourth.name}.`
 	)
 	legendary.rarity = "Legendary"
 	legendary.place = "World"
-	add("LastWave", R.lastWave, "Wave", quest.lastWave, `Valide la vague {quest.lastWave}`, quest.finale)
+	add("LastWave", R.lastWave, "Wave", quest.lastWave, `Clear wave {quest.lastWave}`, quest.finale)
 	addChapter(zone.displayName, steps)
 end
 
@@ -372,21 +373,21 @@ for _, quest in WORLD_QUESTS do
 end
 
 -- Épilogue : la part de chance (Secret) et d'exploration est ici, où elle ne bloque plus l'histoire principale
-addChapter("Légende des chasseurs", {
+addChapter("Legend of the Hunters", {
 	{
 		id = "Secrets3",
 		kind = "Secrets",
 		target = 3,
-		title = "Trouve 3 salles secrètes",
-		hint = "Chaque monde en cache une : derrière un tableau, une fresque, une coulée de lave…",
+		title = "Find 3 secret rooms",
+		hint = "Every world hides one: behind a painting, a fresco, a lava flow…",
 		reward = 12000,
 	},
 	{
 		id = "Collections3",
 		kind = "Collections",
 		target = 3,
-		title = "Complète 3 collections",
-		hint = "Capture toutes les espèces d'un même monde. Le Bestiaire indique celles qui manquent.",
+		title = "Complete 3 collections",
+		hint = "Capture every species of a world. The Bestiary shows which ones are missing.",
 		reward = 20000,
 	},
 	{
@@ -394,27 +395,45 @@ addChapter("Légende des chasseurs", {
 		kind = "Rarity",
 		target = 1,
 		rarity = "Secret",
-		title = "Capture un monstre Secret",
-		hint = "Le plus rare de tous. Va sur la dernière île d'un monde, avec un grappin au niveau 10.",
+		title = "Capture a Secret monster",
+		hint = "The rarest of all. Go to the last island of a world with a level 10 grapple.",
 		reward = 30000,
 	},
 	{
 		id = "Secrets6",
 		kind = "Secrets",
 		target = 6,
-		title = "Trouve les 6 salles secrètes",
-		hint = "Une par monde, de la Forêt à la Dimension.",
+		title = "Find all 6 secret rooms",
+		hint = "One per world, from the Forest to the Dimension.",
 		reward = 30000,
 	},
 	{
 		id = "Collections6",
 		kind = "Collections",
 		target = 6,
-		title = "Complète les 6 collections",
-		hint = "Toutes les espèces de tous les mondes : la légende, c'est toi.",
+		title = "Complete all 6 collections",
+		hint = "Every species from every world: you are the legend.",
 		reward = 100000,
 	},
 })
+
+-- Quêtes annexes : montrées À LA PLACE de l'objectif en cours dès que `after` objectifs sont finis (et,
+-- pour un familier, dès qu'un œuf gratuit est prêt), une seule fois.
+-- Sauvegardées par identifiant (sideQuests) : en ajouter une ne décale personne, contrairement à STEPS.
+export type SideDef = { after: number, step: StepDef }
+local SIDE_QUESTS: { SideDef } = {
+	{
+		after = 5, -- juste après le premier combat
+		step = {
+			id = "FirstPet",
+			kind = "Pets",
+			target = 1,
+			title = "Summon your first pet",
+			hint = "Your captures earned you an egg! Open the Summon menu. Your pet will point out rare monsters.",
+			reward = 100,
+		},
+	},
+}
 
 for _, step in STEPS do
 	table.freeze(step)
@@ -426,6 +445,7 @@ end
 return table.freeze({
 	STEPS = table.freeze(STEPS),
 	CHAPTERS = table.freeze(CHAPTERS),
+	SIDE_QUESTS = table.freeze(SIDE_QUESTS),
 	ZONE_WAVES = table.freeze(ZoneWaves),
 	CHECK_INTERVAL = 1, -- secondes entre deux lectures de la progression
 })

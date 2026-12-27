@@ -2,9 +2,9 @@
 -- BattleDifficulty : règles PURES de difficulté des deux modes du champ de bataille.
 -- - Campagne : composition de chaque vague (boss compris), selon le numéro de vague (sans limite). La FORCE d'une vague
 --   (campaignStrength) remplace son numéro dans toutes les formules de stats.
--- - Infini : niveau de difficulté (temps, éliminations, boss), type de chaque apparition, intervalle, boss.
--- Les deux modes partagent les formules de base (BattleConfig) : un ennemi du niveau infini L a les stats d'un
--- ennemi de force 1 + L × WAVE_PER_LEVEL. Tout est plafonné (PV, vitesse, dégâts, résistance).
+-- - Infini : niveau de départ selon l'équipe, niveau en cours (temps, boss), type de chaque apparition, boss.
+-- Les deux modes partagent les formules de base (BattleConfig), plafonnées ; un niveau infini vaut une vague de Campagne.
+-- Seuls les PV du Chaos (infiniteHpScale) n'ont pas de plafond.
 -- Aucune API Roblox : testé automatiquement (Lune, CI). Le hasard est injecté (rng() dans [0, 1[).
 
 local BattleConfig = require(script.Parent.Parent.Config.BattleConfig)
@@ -21,6 +21,8 @@ export type EnemySpec = {
 	size: number,
 	boss: boolean,
 	family: string, -- id de BossConfig si boss, sinon ""
+	champion: boolean?, -- Infini : version renforcée d'un ennemi ordinaire
+	hpScale: number?, -- Infini : multiplicateur de PV du Chaos, repris par les sbires appelés (1 par défaut)
 }
 
 export type BaseStats = {
@@ -33,6 +35,7 @@ export type BaseStats = {
 type KindWeight = { read kind: string, read weight: number, read from: number }
 
 type Era = {
+	read displayName: string,
 	read first: number,
 	read last: number,
 	read KIND_WEIGHTS: { KindWeight },
@@ -138,6 +141,13 @@ function BattleDifficulty.bossHpMult(start: number, finish: number, ramp: number
 	return start + (finish - start) * t ^ power
 end
 
+-- Vitesse d'un boss (× celle d'un ennemi normal) selon la force : lourd au début, normale après la rampe
+local function campaignBossSpeed(strength: number): number
+	local t = math.clamp((strength - 1) / CampaignConfig.BOSS_SPEED_RAMP, 0, 1)
+	return CampaignConfig.BOSS_SPEED_MULT_START
+		+ (CampaignConfig.BOSS_SPEED_MULT - CampaignConfig.BOSS_SPEED_MULT_START) * t
+end
+
 -- Famille n° `index` de la rotation commune (on recommence après la dernière)
 local function rotatingFamily(index: number): BossConfig.BossFamily
 	local families = BossConfig.FAMILIES
@@ -175,6 +185,23 @@ function BattleDifficulty.campaignStrength(wave: number): number
 	end
 	local from, to = points[index], points[index + 1]
 	return math.max(1, from[2] + (to[2] - from[2]) * (wave - from[1]) / (to[1] - from[1]))
+end
+
+-- Robustesse de la Campagne : multiplicateur de PV de la vague, en plus de sa force
+function BattleDifficulty.campaignToughness(wave: number): number
+	local points = CampaignConfig.TOUGHNESS
+	for index = 2, #points do
+		local from, to = points[index - 1], points[index]
+		if wave <= to[1] then
+			return from[2] + (to[2] - from[2]) * math.max(0, wave - from[1]) / (to[1] - from[1])
+		end
+	end
+	return points[#points][2]
+end
+
+local function toughen(spec: EnemySpec, wave: number): EnemySpec
+	spec.hp = math.max(1, math.floor(spec.hp * BattleDifficulty.campaignToughness(wave) + 0.5))
+	return spec
 end
 
 -- Zone de la vague (rang dans ZoneConfig.getOrdered, 1 = la première) et numéro de la vague dans cette zone
@@ -238,7 +265,7 @@ function BattleDifficulty.campaignWave(wave: number, rng: () -> number): { Enemy
 	local count = BattleDifficulty.campaignCount(wave)
 	for _ = 1, count do
 		local kind = BattleDifficulty.pickKind(weights, wave, rng())
-		table.insert(list, BattleDifficulty.enemy(kind, strength))
+		table.insert(list, toughen(BattleDifficulty.enemy(kind, strength), wave))
 	end
 	table.insert(list, math.floor(count * CampaignConfig.BOSS_POSITION) + 1, BattleDifficulty.campaignBoss(wave))
 	return list
@@ -265,8 +292,7 @@ end
 
 function BattleDifficulty.campaignBoss(wave: number): EnemySpec
 	local strength = BattleDifficulty.campaignStrength(wave)
-	local speedRamp = math.clamp((strength - 1) / CampaignConfig.BOSS_SPEED_RAMP, 0, 1)
-	return bossSpec(
+	local spec = bossSpec(
 		campaignFamily(wave),
 		strength,
 		BattleDifficulty.bossHpMult(
@@ -276,36 +302,133 @@ function BattleDifficulty.campaignBoss(wave: number): EnemySpec
 			CampaignConfig.BOSS_HP_RAMP_POWER,
 			strength
 		),
-		CampaignConfig.BOSS_SPEED_MULT_START
-			+ (CampaignConfig.BOSS_SPEED_MULT - CampaignConfig.BOSS_SPEED_MULT_START) * speedRamp,
+		campaignBossSpeed(strength),
 		CampaignConfig.BOSS_DAMAGE
 	)
+	return toughen(spec, wave)
 end
 
 -- ===== Infini =====
+-- Niveau L = vague L de la Campagne ; au-delà de LAST_WAVE, le Chaos (InfiniteConfig).
 
-function BattleDifficulty.infiniteLevel(elapsed: number, kills: number, bosses: number): number
-	local level = elapsed / 60 * InfiniteConfig.LEVEL_PER_MINUTE
-		+ kills * InfiniteConfig.LEVEL_PER_KILL
-		+ bosses * InfiniteConfig.LEVEL_PER_BOSS
-	return math.clamp(level, 0, InfiniteConfig.LEVEL_MAX)
+-- Niveau en cours. base : niveau de départ
+function BattleDifficulty.infiniteLevel(base: number, elapsed: number, bosses: number): number
+	local level = base + elapsed / 60 * InfiniteConfig.LEVEL_PER_MINUTE + bosses * InfiniteConfig.LEVEL_PER_BOSS
+	return math.clamp(level, 1, InfiniteConfig.LEVEL_MAX)
 end
 
--- Vague de campagne équivalente au niveau infini L
-function BattleDifficulty.infiniteWave(level: number): number
-	return 1 + level * InfiniteConfig.WAVE_PER_LEVEL
+function BattleDifficulty.isChaos(level: number): boolean
+	return level >= CampaignConfig.LAST_WAVE + 1
+end
+
+-- Force des formules communes : arrêtée à la fin de la Campagne, seuls les PV montent ensuite (infiniteHpScale)
+function BattleDifficulty.infiniteStrength(level: number): number
+	return BattleDifficulty.campaignStrength(math.min(level, CampaignConfig.LAST_WAVE))
+end
+
+-- Multiplicateur de PV du Chaos (1 avant), sans plafond
+function BattleDifficulty.infiniteHpScale(level: number): number
+	return InfiniteConfig.CHAOS_HP_GROWTH ^ math.max(0, level - CampaignConfig.LAST_WAVE)
+end
+
+local function infiniteBossHpMult(level: number): number
+	local strength = BattleDifficulty.infiniteStrength(level)
+	local from = InfiniteConfig.BOSS_LATE_FROM
+	local late = math.clamp((level - from) / (CampaignConfig.LAST_WAVE - from), 0, 1)
+	return (InfiniteConfig.BOSS_HP + (InfiniteConfig.BOSS_HP_LATE - InfiniteConfig.BOSS_HP) * late)
+		* BattleDifficulty.bossHpMult(
+			CampaignConfig.BOSS_HP_MULT_START,
+			CampaignConfig.BOSS_HP_MULT,
+			CampaignConfig.BOSS_HP_RAMP,
+			CampaignConfig.BOSS_HP_RAMP_POWER,
+			strength
+		)
+end
+
+-- PV d'un boss moyen au niveau `level` : la mesure de la difficulté
+local function infiniteToughness(level: number): number
+	local strength = BattleDifficulty.infiniteStrength(level)
+	return BattleDifficulty.baseStats(strength).hp * infiniteBossHpMult(level) * BattleDifficulty.infiniteHpScale(level)
+end
+
+-- Niveau de départ d'une équipe de puissance `power` (dégâts par seconde de tous les monstres posés)
+function BattleDifficulty.infiniteStartLevel(power: number): number
+	local low, high = 1, InfiniteConfig.LEVEL_MAX
+	while low < high do
+		local middle = (low + high + 1) // 2
+		local t = math.min(1, middle / InfiniteConfig.START_RAMP)
+		local seconds = InfiniteConfig.START_SECONDS_LOW
+			+ (InfiniteConfig.START_SECONDS - InfiniteConfig.START_SECONDS_LOW) * t
+		if infiniteToughness(middle) <= power * seconds then
+			low = middle
+		else
+			high = middle - 1
+		end
+	end
+	return low
+end
+
+local chaosWeights: { KindWeight } = {}
+local finalBosses: { string } = {} -- boss final de chaque famille, dans l'ordre des mondes
+for _, era in CampaignConfig.ERAS do
+	for _, entry in era.KIND_WEIGHTS do
+		table.insert(chaosWeights, { kind = entry.kind, weight = entry.weight, from = 0 })
+	end
+	table.insert(finalBosses, era.BOSSES[#era.BOSSES].family)
+end
+
+-- Types possibles au niveau `level` : ceux de la famille en cours, ou toutes les familles dans le Chaos
+function BattleDifficulty.infiniteKindWeights(level: number): { KindWeight }
+	local era = eraAt(math.floor(level))
+	return if era then era.KIND_WEIGHTS else chaosWeights
+end
+
+-- Famille en cours : id de l'époque, ou "Chaos" (annonce au joueur : InfiniteConfig et CampaignConfig)
+function BattleDifficulty.infiniteStage(level: number): string
+	local era = eraAt(math.floor(level))
+	return if era then era.displayName else InfiniteConfig.CHAOS_NAME
 end
 
 function BattleDifficulty.infiniteSpawnInterval(level: number): number
+	local t = math.clamp((level - 1) / (InfiniteConfig.SPAWN_RAMP - 1), 0, 1)
 	return math.max(
 		InfiniteConfig.SPAWN_INTERVAL_MIN,
-		InfiniteConfig.SPAWN_INTERVAL - InfiniteConfig.SPAWN_STEP * level
+		InfiniteConfig.SPAWN_INTERVAL + (InfiniteConfig.SPAWN_INTERVAL_MIN - InfiniteConfig.SPAWN_INTERVAL) * t
 	)
 end
 
-function BattleDifficulty.infiniteEnemy(level: number, roll: number): EnemySpec
-	local kind = BattleDifficulty.pickKind(InfiniteConfig.KIND_WEIGHTS, level, roll)
-	return BattleDifficulty.enemy(kind, BattleDifficulty.infiniteWave(level))
+function BattleDifficulty.infiniteChampionChance(level: number): number
+	if level < InfiniteConfig.CHAMPION_FROM then
+		return 0
+	end
+	return if BattleDifficulty.isChaos(level)
+		then InfiniteConfig.CHAMPION_CHANCE_CHAOS
+		else InfiniteConfig.CHAMPION_CHANCE
+end
+
+local function scaled(spec: EnemySpec, level: number): EnemySpec
+	local scale = BattleDifficulty.infiniteHpScale(level)
+	spec.hp = math.max(1, math.floor(spec.hp * scale + 0.5))
+	spec.hpScale = scale
+	return spec
+end
+
+-- Prochain ennemi au niveau `level` : Voleur doré, ou un type de la famille en cours, parfois Champion
+function BattleDifficulty.infiniteEnemy(level: number, rng: () -> number): EnemySpec
+	local strength = BattleDifficulty.infiniteStrength(level)
+	if rng() < InfiniteConfig.TREASURE_CHANCE then
+		return scaled(BattleDifficulty.enemy("Treasure", strength), level)
+	end
+	local kind = BattleDifficulty.pickKind(BattleDifficulty.infiniteKindWeights(level), level, rng())
+	local spec = scaled(BattleDifficulty.enemy(kind, strength), level)
+	if rng() < BattleDifficulty.infiniteChampionChance(level) then
+		spec.champion = true
+		spec.hp *= InfiniteConfig.CHAMPION_HP
+		spec.damage *= InfiniteConfig.CHAMPION_DAMAGE
+		spec.speed *= InfiniteConfig.CHAMPION_SPEED
+		spec.size *= InfiniteConfig.CHAMPION_SIZE
+	end
+	return spec
 end
 
 -- Secondes de jeu auxquelles le boss n° rank (1, 2, 3…) arrive
@@ -313,22 +436,35 @@ function BattleDifficulty.infiniteBossTime(rank: number): number
 	return InfiniteConfig.BOSS_FIRST + InfiniteConfig.BOSS_INTERVAL * (rank - 1)
 end
 
-function BattleDifficulty.infiniteBoss(level: number, rank: number): EnemySpec
-	local effective = math.min(InfiniteConfig.LEVEL_MAX, level + rank * InfiniteConfig.BOSS_RANK_LEVELS)
-	local wave = BattleDifficulty.infiniteWave(effective)
-	return bossSpec(
-		rotatingFamily(rank),
-		wave,
-		BattleDifficulty.bossHpMult(
-			InfiniteConfig.BOSS_HP_MULT_START,
-			InfiniteConfig.BOSS_HP_MULT,
-			InfiniteConfig.BOSS_HP_RAMP,
-			InfiniteConfig.BOSS_HP_RAMP_POWER,
-			wave
-		),
-		InfiniteConfig.BOSS_SPEED_MULT,
-		InfiniteConfig.BOSS_DAMAGE
-	)
+local function infiniteFamily(level: number, rank: number): BossConfig.BossFamily
+	local era = eraAt(math.floor(level))
+	local id: string
+	if era == nil then
+		id = finalBosses[(rank - 1) % #finalBosses + 1]
+	elseif rank % InfiniteConfig.BOSS_FINAL_EVERY == 0 then
+		id = era.BOSSES[#era.BOSSES].family
+	else
+		-- Les « Grands » : un par type d'ennemi de la famille
+		id = era.BOSSES[(rank - 1) % #era.KIND_WEIGHTS + 1].family
+	end
+	return BossConfig.get(id) :: BossConfig.BossFamily
+end
+
+-- Boss n° rank, au niveau `level` : un seul, ou deux dans le Chaos (BOSS_DUO_EVERY)
+function BattleDifficulty.infiniteBosses(level: number, rank: number): { EnemySpec }
+	local strength = BattleDifficulty.infiniteStrength(level)
+	local function make(family: BossConfig.BossFamily, share: number): EnemySpec
+		local hpMult = infiniteBossHpMult(level) * share
+		return scaled(
+			bossSpec(family, strength, hpMult, campaignBossSpeed(strength), CampaignConfig.BOSS_DAMAGE),
+			level
+		)
+	end
+	if BattleDifficulty.isChaos(level) and rank % InfiniteConfig.BOSS_DUO_EVERY == 0 then
+		local share = InfiniteConfig.BOSS_DUO_HP
+		return { make(infiniteFamily(level, rank), share), make(infiniteFamily(level, rank + 1), share) }
+	end
+	return { make(infiniteFamily(level, rank), 1) }
 end
 
 return table.freeze(BattleDifficulty)

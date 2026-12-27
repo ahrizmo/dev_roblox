@@ -4,6 +4,8 @@
 
 export type Effects = "auto" | "full" | "low" | "minimal"
 
+export type TouchSize = "small" | "normal" | "large"
+
 export type Settings = {
 	musicVolume: number, -- 0 à 1
 	sfxVolume: number, -- 0 à 1
@@ -11,6 +13,10 @@ export type Settings = {
 	showNames: boolean, -- noms des monstres au-dessus d'eux
 	autoRetry: boolean, -- Campagne relancée toute seule après une défaite (bouton du bandeau de combat)
 	cameraShake: boolean, -- tremblement de caméra (coups de queue, sabots...) ; désactivable par confort
+	touchSize: TouchSize, -- taille des boutons tactiles
+	leftHanded: boolean, -- boutons tactiles à gauche, joystick à droite
+	petSignals: boolean, -- le familier actif signale les monstres de son flair
+	vibration: boolean, -- téléphone et manette : accroche, touche ratée
 }
 
 local DEFAULTS: Settings = {
@@ -20,12 +26,18 @@ local DEFAULTS: Settings = {
 	showNames = true,
 	autoRetry = false,
 	cameraShake = true,
+	touchSize = "normal",
+	leftHanded = false,
+	petSignals = true,
+	vibration = true,
 }
 
 local SettingsConfig = {
 	DEFAULTS = table.freeze(DEFAULTS),
 	VOLUME_STEP = 0.1,
 	EFFECTS = { "auto", "full", "low", "minimal" } :: { Effects },
+	TOUCH_SIZES = { "small", "normal", "large" } :: { TouchSize },
+	TOUCH_SCALES = { small = 0.85, normal = 1, large = 1.2 } :: { [TouchSize]: number },
 }
 
 local function isVolume(value: unknown): boolean
@@ -38,7 +50,16 @@ function SettingsConfig.validate(key: unknown, value: unknown): boolean
 		return isVolume(value)
 	elseif key == "effects" then
 		return value == "auto" or value == "full" or value == "low" or value == "minimal"
-	elseif key == "showNames" or key == "cameraShake" or key == "autoRetry" then
+	elseif key == "touchSize" then
+		return value == "small" or value == "normal" or value == "large"
+	elseif
+		key == "showNames"
+		or key == "cameraShake"
+		or key == "autoRetry"
+		or key == "leftHanded"
+		or key == "petSignals"
+		or key == "vibration"
+	then
 		return typeof(value) == "boolean"
 	end
 	return false

@@ -34,7 +34,8 @@
 
     "Workspace": {
       "$properties": {
-        "FallenPartsDestroyHeight": -300
+        "FallenPartsDestroyHeight": -300,
+        "StreamingTargetRadius": 600
       },
       "Baseplate": {
         "$className": "Part",

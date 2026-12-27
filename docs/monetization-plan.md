@@ -5,15 +5,18 @@ Tous les prix sont des **propositions** à ajuster après la sortie, avec les vr
 
 ## Règles
 - Cosmétique ou confort seulement : aucune pièce, EXP, puissance, chance ou zone vendue en Robux.
-- Les nouveautés se vendent en **achat direct**, sans hasard. La seule bannière payante reste l'Invocation étoilée.
-- **Pas de bonus de pièces dans le VIP.** Les pièces paient les œufs de familier et de monture. Roblox compte aussi les
+  **Seule exception, décidée par le porteur le 26/12/2026** : le monstre payant Astral-Nexus (1 500 Étoiles, 150 % du meilleur monstre).
+  **Deuxième exception, le 27/12/2026** : Game Passes permanents x2 pièces et x2 EXP (`PassConfig`), créés à 299 et 199 R$.
+- Les nouveautés se vendent en **achat direct**, sans hasard. Deux bannières se paient en Étoiles : l'Invocation étoilée et,
+  depuis le 26/12/2026, l'œuf de familier (aussi gagné avec les captures).
+- **Pas de bonus de pièces dans le VIP.** (Depuis le 26/12/2026, les pièces ne paient plus aucun œuf ; à revoir.) Roblox compte aussi les
   objets aléatoires payés *indirectement* en Robux : un bonus de pièces payant risquerait de les faire entrer dans ce cas.
 
 ## Vue d'ensemble
 | # | Vente | Type Roblox | Prix proposé | État |
 |---|---|---|---|---|
-| 1 | Packs d'Étoiles | Developer Products | 49 / 249 / 499 / 999 R$ | codé, ids à créer (4e pack à ajouter) |
-| 2 | Skins de grappin (5) | achat en Étoiles | 200 à 1 000 ⭐ | à faire |
+| 1 | Packs d'Étoiles | Developer Products | 49 / 249 / 499 / 999 R$ | codé, produits créés le 26/12/2026 |
+| 2 | Skins de grappin (8) | achat en Étoiles | 120 à 950 ⭐ | codé, à valider |
 | 3 | Effets de capture (5) | achat en Étoiles | 200 à 1 000 ⭐ | à faire |
 | 4 | Pass VIP | Game Pass | 399 R$ | à faire |
 | 5 | Serveurs privés | réglage de l'expérience | 100 R$ / mois | réglage seul |
@@ -26,20 +29,22 @@ Tous les prix sont des **propositions** à ajuster après la sortie, avec les vr
 | Coffre | 1 200 | 499 | 2,40 |
 | Trésor (nouveau) | 2 600 | 999 | 2,60 |
 
-Le 4e pack permet d'acheter Nébuleuse (2 500 ⭐) en une fois ; aujourd'hui il faut trois Coffres.
+Nébuleuse, la corde la plus chère, coûte 800 ⭐ depuis le 26/12/2026 : le 3e pack suffit. Un vrai achat en Robux reste à tester dans le jeu publié.
 
-## 2. Skins de grappin
-Un skin s'applique à **n'importe quel grappin équipé** : il change ses couleurs et ses matériaux, jamais ses stats. Il se
-combine avec le style de corde. Aucun mesh à publier : le système de `GrappleModelVariants` sert déjà à cela. Chaque skin
-demande 3 palettes, une par modèle de base (`Amber`, `Vine`, `Ember`).
+## 2. Skins de grappin (codés le 26/12/2026, à valider)
+Le porteur a demandé de vrais objets : les 5 recolorations prévues sont remplacées par **8 objets 3D animés**. Un skin s'applique à
+**n'importe quel grappin équipé** : il remplace son modèle, jamais ses stats, et se combine avec le style de corde. Achat direct, sans hasard.
 
-| Skin (nom provisoire) | Rareté | Apparence | Prix |
+| Skin (nom provisoire) | Rareté | Animation | Prix |
 |---|---|---|---|
-| Bonbon | Peu commun | rose et menthe | 200 ⭐ |
-| Corail | Peu commun | orange et turquoise | 200 ⭐ |
-| Obsidienne | Rare | noir brillant, fentes violettes | 400 ⭐ |
-| Cristal | Épique | verre bleuté, cœur lumineux | 600 ⭐ |
-| Solaire | Légendaire | or et blanc, lueur chaude | 1 000 ⭐ |
+| Débouche-monstre | Peu commun | yeux qui louchent, ventouse qui colle | 120 ⭐ |
+| Parapluie de mi-saison | Rare | s'ouvre au lancer, tourne en tirant | 200 ⭐ |
+| Canne du vieux pêcheur | Rare | lancer de canne, moulinet, plie en charge | 220 ⭐ |
+| Aimant géant | Rare | éclairs entre les pôles | 220 ⭐ |
+| Main à ressort | Épique | jaillit de sa boîte, attrape | 340 ⭐ |
+| Poulpe de poche | Épique | six tentacules qui s'enroulent | 360 ⭐ |
+| Gueule de dragonnet | Légendaire | bat des ailes, mord | 600 ⭐ |
+| Yo-yo cosmique | Mythique | galaxie qui tourne, anneau en orbite | 950 ⭐ |
 
 ## 3. Effets de capture
 Joués à la capture réussie, à la place de l'éclat normal, et **visibles par les autres joueurs**. Effets brefs, en cubes
@@ -68,7 +73,7 @@ gratuit** ; il faut donc revérifier la possession (`UserOwnsGamePassAsync`) à 
 - Aucun bonus de gains. Seul effet à surveiller : moins de concurrence pour les monstres rares.
 
 ## Technique
-- `CosmeticConfig` (pur, testé) : skins et effets, avec prix, rareté et couleurs.
+- `CosmeticConfig` (pur, testé) : effets, avec prix, rareté et couleurs.
 - `CosmeticService` : `RequestCosmeticBuy(kind, id)` et `RequestCosmeticEquip(kind, id)`. Mêmes contrôles que les styles :
   types, liste blanche, solde, possession, débit, attente de `PurchaseService.isPending`.
 - `VipService` : possession du pass, attribut `IsVip` écrit par le serveur. Achat en jeu : `PromptGamePassPurchaseFinished`
@@ -80,7 +85,7 @@ gratuit** ; il faut donc revérifier la possession (`UserOwnsGamePassAsync`) à 
 
 ## Étapes (chacune validée avant la suivante)
 1. **Étoiles** : 4e pack, création des produits, achat de test.
-2. **Skins de grappin**, avec `CosmeticConfig` et `CosmeticService`.
+2. **Skins de grappin** : fait (`SkinConfig`, `SkinService`), à valider.
 3. **Effets de capture**, sur la même base.
 4. **Pass VIP**, sans les équipes de monstres, puis les équipes à part.
 5. **Serveurs privés** : à la publication (étape 11 de la feuille de route).

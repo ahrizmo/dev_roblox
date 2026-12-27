@@ -1,6 +1,6 @@
 --!strict
--- SkyController : image du ciel et musique propres au hub et à chaque monde (SkyConfig), dans ce client seulement.
--- Change l'objet Sky, la lumière et la brume (fondu) et la hauteur de l'herbe si le monde a les siennes ;
+-- SkyController : image du ciel, musique et ambiance propres au hub et à chaque monde (SkyConfig), dans ce client seulement.
+-- Change l'objet Sky, la lumière et la brume (fondu) si le monde a les siennes ;
 -- jamais l'heure. Le monde est reconnu à l'emprise au sol de ses îles et de l'espace entre elles (Modules/WorldShape ; modèles
 -- de Island qui portent CenterWorld et Radius) : aucune position n'est recopiée dans la config.
 
@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
+local AmbiencePlayer = require(script.Parent.Parent.Effects.AmbiencePlayer)
 local AshFall = require(script.Parent.Parent.Effects.AshFall)
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local SandWind = require(script.Parent.Parent.Effects.SandWind)
@@ -205,6 +206,7 @@ function SkyController.start()
 			-- Attend le profil : le volume choisi dans les Options n'est connu qu'à ce moment
 			if player:GetAttribute(Constants.ATTRIBUTES.DATA_LOADED) == true then
 				SoundPlayer.setMusicTheme(world or HUB_THEME)
+				AmbiencePlayer.setWorld(world)
 			end
 		end
 		task.wait(SkyConfig.CHECK_INTERVAL)

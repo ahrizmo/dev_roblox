@@ -1557,7 +1557,7 @@ function Decor.buildMotherTree(painting: Model): string
 	column(s, -52, 420, 9, 3.4)
 	column(s, 84, 440, 16, 3.6)
 	fallenColumn(s, -70, 440, 40, 3.4)
-	sign(s, -4, 376, 0, "Arbre-mère", "★★★★ Lieu remarquable")
+	sign(s, -4, 376, 0, "Mother Tree", "★★★★ Landmark")
 	-- Gros champignons au pied de l'arbre, comme sur l'image
 	for i, p in
 		{ { 2, 519, 3.4 }, { 27, 517, 2.6 }, { 48, 512, 4.2 }, { -26, 516, 3.8 }, { 75, 527, 3.6 }, { -44, 540, 4 } }
@@ -1806,10 +1806,10 @@ function Decor.buildClearing(): string
 	for i, p in { { -9, 44 }, { 9, 44 }, { -10, 108 }, { 24, 252 }, { 0, 252 }, { -92, 212 }, { 100, 190 } } do
 		shrineLantern(s, p[1], p[2], i % 2 == 1)
 	end
-	sign(s, 14, 76, -14, "Clairière des lucioles", "★ Débutant")
-	sign(s, 32, 250, -10, "Vers l'Arbre-mère", "★★★★ Tout en haut")
-	sign(s, -88, 192, 14, "Vers les ruines", "★★ Intermédiaire")
-	sign(s, 98, 210, -50, "Vers le Bois sombre", "★★★ Avancé")
+	sign(s, 14, 76, -14, "Firefly Clearing", "★ Beginner")
+	sign(s, 32, 250, -10, "To the Mother Tree", "★★★★ All the way up")
+	sign(s, -88, 192, 14, "To the Ruins", "★★ Intermediate")
+	sign(s, 98, 210, -50, "To the Dark Wood", "★★★ Advanced")
 	wild(
 		s,
 		{ 0, 145 },
@@ -1913,8 +1913,8 @@ function Decor.buildRuins(): string
 	for i, p in { { -8, 305 }, { 38, 305 }, { -62, 326 }, { -118, 262 }, { -96, 262 }, { -222, 378 }, { -140, 322 } } do
 		shrineLantern(s, p[1], p[2], i % 2 == 1)
 	end
-	sign(s, -92, 274, 8, "Ruines moussues", "★★ Intermédiaire")
-	sign(s, -248, 372, 20, "Vers le Sanctuaire", "Vue sur la vallée")
+	sign(s, -92, 274, 8, "Mossy Ruins", "★★ Intermediate")
+	sign(s, -248, 372, 20, "To the Sanctuary", "Valley View")
 	wild(
 		s,
 		{ cx, cz },
@@ -2078,8 +2078,8 @@ function Decor.buildDarkWood(): string
 	for i, p in { { 218, 246 }, { 212, 262 }, { 230, 362 }, { 336, 324 } } do
 		shrineLantern(s, p[1], p[2], i ~= 2)
 	end
-	sign(s, 226, 274, 62, "Bois sombre", "★★★ Avancé")
-	sign(s, 246, 352, 215, "Vers l'Arbre-mère", "★★★★ Tout en haut")
+	sign(s, 226, 274, 62, "Dark Wood", "★★★ Advanced")
+	sign(s, 246, 352, 215, "To the Mother Tree", "★★★★ All the way up")
 	wild(
 		s,
 		{ cx, cz },

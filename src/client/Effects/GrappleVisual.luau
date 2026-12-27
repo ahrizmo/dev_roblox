@@ -12,6 +12,8 @@ local CaptureConfig = require(ReplicatedStorage.Shared.Config.CaptureConfig)
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local GrappleConfig = require(ReplicatedStorage.Shared.Config.GrappleConfig)
 local QualityManager = require(script.Parent.QualityManager)
+local RopeFx = require(script.Parent.RopeFx)
+local SkinHead = require(script.Parent.SkinHead)
 
 type GrappleStats = GrappleConfig.GrappleStats
 type Phase = "Flying" | "Waiting" | "Hooked" | "Reeling" | "Retracting" | "Destroyed"
@@ -73,6 +75,20 @@ local function makeGhost(target: Model): Model?
 end
 
 local GrappleVisual = {}
+
+local HEAD_SCALE = 1.25 -- la tête d'un skin grossit en vol, pour rester lisible
+local HEAD_SINK = 0.35 -- part de la hitbox (plus grande que le corps) où la tête s'enfonce pour toucher le monstre
+
+-- Distance entre le centre d'une boîte et sa surface, dans la direction `direction` (monde).
+local function surfaceDistance(part: BasePart, direction: Vector3): number
+	local axis = part.CFrame:VectorToObjectSpace(direction)
+	local half = part.Size / 2
+	return math.min(
+		half.X / math.max(math.abs(axis.X), 1e-3),
+		half.Y / math.max(math.abs(axis.Y), 1e-3),
+		half.Z / math.max(math.abs(axis.Z), 1e-3)
+	)
+end
 
 local effectsFolder: Folder? = nil
 
@@ -178,6 +194,18 @@ function GrappleVisual.new(
 
 	local burst = createBurst(endAttachment, stats.projectileColor)
 	projectile.Parent = getEffectsFolder()
+	local ropeFx = RopeFx.new(getEffectsFolder(), stats.ropeStyle)
+
+	-- Skin de grappin : sa tête vole à la place de la boule lumineuse
+	local handle = startAttachment.Parent
+	local skinHead = SkinHead.new(if handle then handle.Parent else nil, projectile)
+	local heading = targetPoint - launchPosition
+	heading = if heading.Magnitude > 0.01 then heading.Unit else Vector3.zAxis
+	local grip = 0 -- 0..1 : la tête se referme sur le monstre
+	if skinHead then
+		projectile.Transparency = 1
+		skinHead:setAway(true)
+	end
 
 	local visual = {} :: GrappleVisual
 	local connection: RBXScriptConnection? = nil
@@ -185,6 +213,27 @@ function GrappleVisual.new(
 	local function goalPosition(): Vector3
 		local part = hookedTarget and hookedTarget.PrimaryPart
 		return if part then part.Position else targetPoint
+	end
+
+	-- Pose la tête du skin : sa pointe touche la surface du monstre, la corde s'attache derrière elle.
+	local function updateHead(dt: number)
+		if skinHead == nil then
+			return
+		end
+		local tip = projectile.Position
+		local offset = tip - startAttachment.WorldPosition
+		if phase ~= "Reeling" and phase ~= "Retracting" and offset.Magnitude > 1 then
+			heading = offset.Unit
+		end
+		local part = hookedTarget and hookedTarget.PrimaryPart
+		if part then
+			local stop = surfaceDistance(part, heading) * (1 - HEAD_SINK)
+			tip -= heading * math.max(0, stop - (part.Position - tip).Magnitude)
+		end
+		grip += ((if phase == "Hooked" or phase == "Reeling" then 1 else 0) - grip) * (1 - math.exp(-14 * dt))
+		local back = tip - heading * skinHead.reach * HEAD_SCALE
+		skinHead:place(CFrame.lookAlong(back, heading), HEAD_SCALE, grip, dt)
+		endAttachment.WorldPosition = back
 	end
 
 	local function clearHighlight()
@@ -207,6 +256,12 @@ function GrappleVisual.new(
 			ghost:Destroy()
 			ghost = nil
 		end
+		if skinHead then
+			skinHead:destroy()
+		end
+		if ropeFx then
+			ropeFx:destroy()
+		end
 		projectile:Destroy()
 	end
 
@@ -218,6 +273,7 @@ function GrappleVisual.new(
 		hookedTarget = newTarget
 		projectile.CFrame = CFrame.new(goalPosition())
 		burst:Emit(QualityManager.burstCount(30))
+		RopeFx.burst(stats.ropeStyle, goalPosition(), 1)
 		light.Brightness = 4
 		light.Range = 10
 
@@ -240,6 +296,12 @@ function GrappleVisual.new(
 		hidden = value
 		projectile.LocalTransparencyModifier = if value then 1 else 0
 		beam.Enabled = not value
+		if ropeFx and value then
+			ropeFx:hide()
+		end
+		if skinHead then
+			skinHead:setAway(not value)
+		end
 		if highlight then
 			highlight.Enabled = not value
 		end
@@ -316,10 +378,17 @@ function GrappleVisual.new(
 				if connection then
 					connection:Disconnect()
 				end
+				if skinHead then
+					skinHead:destroy()
+				end
 				projectile.Transparency = 1
 				beam.Enabled = false
 				light.Enabled = false
 				burst:Emit(QualityManager.burstCount(25))
+				if ropeFx then
+					ropeFx:destroy()
+				end
+				RopeFx.burst(stats.ropeStyle, startAttachment.WorldPosition, 0.7)
 				task.delay(0.5, function()
 					projectile:Destroy()
 				end)
@@ -334,9 +403,17 @@ function GrappleVisual.new(
 				projectile.CFrame = CFrame.new(projectile.Position + offset.Unit * step)
 			end
 		end
+		if phase ~= "Destroyed" and not hidden then
+			updateHead(dt)
+			if ropeFx then
+				ropeFx:update({ startAttachment.WorldPosition, endAttachment.WorldPosition }, projectile.Position)
+			end
+		end
 	end)
+	updateHead(0)
 
 	burst:Emit(QualityManager.burstCount(8))
+	RopeFx.burst(stats.ropeStyle, launchPosition, 0.5)
 	return visual
 end
 

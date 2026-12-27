@@ -18,12 +18,14 @@ local CaptureConfig = require(ReplicatedStorage.Shared.Config.CaptureConfig)
 local CaptureLogic = require(ReplicatedStorage.Shared.Modules.CaptureLogic)
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local GrappleConfig = require(ReplicatedStorage.Shared.Config.GrappleConfig)
+local GrappleHolster = require(script.Parent.Parent.Effects.GrappleHolster)
 local GrappleHud = require(script.Parent.Parent.UI.GrappleHud)
 local GrappleSlot = require(script.Parent.Parent.UI.GrappleSlot)
 local GrappleToolAnimator = require(script.Parent.Parent.Effects.GrappleToolAnimator)
 local GrappleVisual = require(script.Parent.Parent.Effects.GrappleVisual)
 local PremiumConfig = require(ReplicatedStorage.Shared.Config.PremiumConfig)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local SkinConfig = require(ReplicatedStorage.Shared.Config.SkinConfig)
 local SoundPlayer = require(script.Parent.Parent.Effects.SoundPlayer)
 local TouchReticle = require(script.Parent.Parent.UI.TouchReticle)
 local Window = require(script.Parent.Parent.UI.Window)
@@ -58,6 +60,13 @@ local function getStats(of: Player?): GrappleConfig.GrappleStats
 			if typeof(level) == "number" then level else 1
 		)
 	)
+	-- Skin de grappin : ses couleurs, sauf si un style de corde est équipé
+	local skinId = target:GetAttribute(Constants.ATTRIBUTES.EQUIPPED_SKIN)
+	local skin = if typeof(skinId) == "string" then SkinConfig.SKINS[skinId] else nil
+	if skin then
+		stats.ropeColor = Color3.fromRGB(skin.rope[1], skin.rope[2], skin.rope[3])
+		stats.projectileColor = Color3.fromRGB(skin.projectile[1], skin.projectile[2], skin.projectile[3])
+	end
 	-- Style de corde Premium : purement visuel (couleurs), aucune stat modifiée
 	local styleId = target:GetAttribute(Constants.ATTRIBUTES.EQUIPPED_STYLE)
 	local style = if typeof(styleId) == "string" then PremiumConfig.STYLES[styleId] else nil
@@ -65,6 +74,7 @@ local function getStats(of: Player?): GrappleConfig.GrappleStats
 		stats.ropeColor = Color3.fromRGB(style.rope[1], style.rope[2], style.rope[3])
 		stats.projectileColor = Color3.fromRGB(style.projectile[1], style.projectile[2], style.projectile[3])
 		stats.trail = style.trail
+		stats.ropeStyle = style.id
 	end
 	return stats
 end
@@ -117,10 +127,16 @@ local function startVisual(shooter: Player, targetPoint: Vector3, target: Model?
 	if previous then
 		previous:destroy()
 	end
-	visuals[shooter] = GrappleVisual.new(attachment, getStats(shooter), targetPoint, target, travelTime)
+	local stats = getStats(shooter)
+	visuals[shooter] = GrappleVisual.new(attachment, stats, targetPoint, target, travelTime)
 	GrappleToolAnimator.setOpen(shooter, true)
 	local handle = attachment.Parent
-	SoundPlayer.play("GrappleLaunch", if handle and handle:IsA("BasePart") then handle else nil)
+	local source = if handle and handle:IsA("BasePart") then handle else nil
+	SoundPlayer.play("GrappleLaunch", source)
+	local style = PremiumConfig.STYLES[stats.ropeStyle or ""]
+	if style then
+		SoundPlayer.play(style.sound, source)
+	end
 end
 
 local function castAimRay(ray: Ray, character: Model): RaycastResult?
@@ -142,14 +158,14 @@ local function getLockText(target: Model): string?
 	end
 	local record = player:GetAttribute(Constants.ATTRIBUTES.BEST_WAVE)
 	local bestWave = if typeof(record) == "number" then record else 0
-	return if bestWave < required then `🔒 Vague {required} en Campagne` else nil
+	return if bestWave < required then `:lock: Campaign wave {required}` else nil
 end
 
 -- Difficulté de capture avec le grappin équipé : mêmes formules que CaptureService. Relue à chaque image, donc à jour dès
 -- que la cible, le grappin ou son niveau change.
 local function getCaptureLevel(target: Model): CaptureConfig.DifficultyLevel
 	local rarity = target:GetAttribute(Constants.TARGET_ATTRIBUTES.RARITY)
-	return CaptureLogic.levelFor(
+	return CaptureLogic.shownLevelFor(
 		CaptureConfig.getBaseDifficulty(if typeof(rarity) == "string" then rarity else "Common"),
 		CaptureLogic.powerAgainst(
 			getStats(),
@@ -157,6 +173,36 @@ local function getCaptureLevel(target: Model): CaptureConfig.DifficultyLevel
 			target:GetAttribute(Constants.TARGET_ATTRIBUTES.MONSTER_ID)
 		)
 	)
+end
+
+-- Conseil sous « IMPOSSIBLE » : grappin et niveau qui suffiraient. Dernier résultat gardé (relu à chaque image).
+local adviceKey = ""
+local adviceText: string? = nil
+
+local function getAdvice(target: Model, level: CaptureConfig.DifficultyLevel): string?
+	if level.id ~= CaptureConfig.IMPOSSIBLE_LEVEL.id then
+		return nil
+	end
+	local rarity = target:GetAttribute(Constants.TARGET_ATTRIBUTES.RARITY)
+	local zoneId = target:GetAttribute(Constants.TARGET_ATTRIBUTES.ZONE_ID)
+	local monsterId = target:GetAttribute(Constants.TARGET_ATTRIBUTES.MONSTER_ID)
+	local equipped = player:GetAttribute(Constants.ATTRIBUTES.EQUIPPED_GRAPPLE)
+	local grappleLevel = player:GetAttribute(Constants.ATTRIBUTES.GRAPPLE_LEVEL)
+	local key = `{rarity}/{zoneId}/{monsterId}/{equipped}/{grappleLevel}`
+	if key ~= adviceKey then
+		adviceKey = key
+		local advice = CaptureLogic.adviceFor(
+			CaptureConfig.getBaseDifficulty(if typeof(rarity) == "string" then rarity else "Common"),
+			zoneId,
+			monsterId,
+			if typeof(equipped) == "string" then equipped else GrappleConfig.DEFAULT_GRAPPLE,
+			if typeof(grappleLevel) == "number" then grappleLevel else 1
+		)
+		adviceText = if advice
+			then `Recommended: {GrappleConfig.GRAPPLES[advice.grappleId].displayName} Lv. {advice.level}`
+			else nil
+	end
+	return adviceText
 end
 
 -- Rien entre `origin` et le centre de la cible (même règle que GrappleService.hasLineOfSight).
@@ -315,6 +361,7 @@ local function onGrappleEvent(kind: unknown, shooter: unknown, arg1: unknown, ar
 		if visual and typeof(arg1) == "Instance" and arg1:IsA("Model") then
 			visual:hook(arg1)
 			GrappleToolAnimator.setOpen(shooter, false)
+			GrappleToolAnimator.setHooked(shooter, true)
 			SoundPlayer.play("GrappleHit", arg1.PrimaryPart)
 		end
 	elseif kind == "Reeled" then
@@ -409,7 +456,9 @@ local function updateTouchHud(camera: Camera, character: Model, root: BasePart, 
 	TouchReticle.setState(touchAim.state)
 	local inRange = touchAim.state == "Ready" or touchAim.lockText ~= nil
 	local target = touchAim.target
-	GrappleHud.setAimTarget(target, inRange, touchAim.lockText, if target then getCaptureLevel(target) else nil)
+	local level = if target then getCaptureLevel(target) else nil
+	local advice = if target and level then getAdvice(target, level) else nil
+	GrappleHud.setAimTarget(target, inRange, touchAim.lockText, level, advice)
 end
 
 -- Chaque image : surbrillance de la cible survolée (souris) ou visée (tactile), et recharge.
@@ -440,11 +489,13 @@ local function updateHud()
 		local target = if result then findGrabbable(result.Instance) else nil
 		local part = target and target.PrimaryPart
 		if target and part then
+			local level = getCaptureLevel(target)
 			GrappleHud.setAimTarget(
 				target,
 				(part.Position - root.Position).Magnitude <= stats.range,
 				getLockText(target),
-				getCaptureLevel(target)
+				level,
+				getAdvice(target, level)
 			)
 		else
 			GrappleHud.setAimTarget(nil, false)
@@ -468,6 +519,9 @@ local function toggleTool()
 	if humanoid == nil or humanoid.Health <= 0 then
 		return
 	end
+	if player:GetAttribute(Constants.ATTRIBUTES.IS_CAPTURING) == true then
+		return -- ranger l'outil casserait la corde
+	end
 	if findTool(character) then
 		humanoid:UnequipTools()
 		return
@@ -480,7 +534,7 @@ local function toggleTool()
 	if player:GetAttribute(Constants.ATTRIBUTES.IN_LOBBY) == true then
 		if os.clock() - lastLockedToast > LOCKED_TOAST_DELAY then
 			lastLockedToast = os.clock()
-			Window.toast("🔒 Zone sûre : le grappin reste rangé ici")
+			Window.toast(":lock: Safe zone: your grapple stays put away here")
 		end
 		return
 	end
@@ -498,11 +552,17 @@ end
 
 local function updateSlot()
 	local id = player:GetAttribute(Constants.ATTRIBUTES.EQUIPPED_GRAPPLE)
-	GrappleSlot.setGrapple(if typeof(id) == "string" then id else GrappleConfig.DEFAULT_GRAPPLE)
-	if findTool(player.Character) then
-		GrappleSlot.setState("Held")
-	elseif findTool(player:FindFirstChildOfClass("Backpack")) == nil then
+	local skinId = player:GetAttribute(Constants.ATTRIBUTES.EQUIPPED_SKIN)
+	GrappleSlot.setGrapple(
+		if typeof(id) == "string" then id else GrappleConfig.DEFAULT_GRAPPLE,
+		if typeof(skinId) == "string" then skinId else ""
+	)
+	local held = findTool(player.Character)
+	local capturing = player:GetAttribute(Constants.ATTRIBUTES.IS_CAPTURING) == true
+	if capturing or (held == nil and findTool(player:FindFirstChildOfClass("Backpack")) == nil) then
 		GrappleSlot.setState("Hidden")
+	elseif held then
+		GrappleSlot.setState("Held")
 	elseif player:GetAttribute(Constants.ATTRIBUTES.IN_LOBBY) == true then
 		GrappleSlot.setState("Locked")
 	else
@@ -522,6 +582,10 @@ function GrappleController.getLocalRopeColor(): Color3
 	return getStats().ropeColor
 end
 
+function GrappleController.getLocalRopeStyle(): string?
+	return getStats().ropeStyle
+end
+
 function GrappleController.init()
 	requestFire = Remotes.getEvent("RequestGrappleFire")
 	local playerGui = player:WaitForChild("PlayerGui") :: PlayerGui
@@ -539,6 +603,7 @@ function GrappleController.start()
 	RunService.RenderStepped:Connect(updateHud)
 	RunService.RenderStepped:Connect(updateSlot)
 	GrappleToolAnimator.start()
+	GrappleHolster.start()
 
 	player.CharacterAdded:Connect(function()
 		localBusy = false

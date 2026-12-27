@@ -2,8 +2,8 @@
 -- GrappleModelBuilder : habille l'outil Grappin avec le modèle 3D du grappin équipé (GrappleModelData).
 -- Les MeshParts sont créées une fois par mesh (AssetService:CreateMeshPartAsync, en cache) puis clonées.
 -- Les griffes sont reliées à la poignée par des Motor6D (attribut ClawSide) : le client les anime
--- localement (Effects/GrappleToolAnimator), comme les monstres. Les grappins sans modèle propre reprennent
--- un modèle recoloré (GrappleModelVariants). Modèle indisponible : false (outil par défaut).
+-- localement (Effects/GrappleToolAnimator), comme les monstres. Un modèle par grappin.
+-- Modèle indisponible : false (outil par défaut).
 
 local AssetService = game:GetService("AssetService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -11,7 +11,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local GrappleConfig = require(ReplicatedStorage.Shared.Config.GrappleConfig)
 local GrappleModelData = require(script.Parent.GrappleModelData)
-local GrappleModelVariants = require(script.Parent.GrappleModelVariants)
 
 local GrappleModelBuilder = {}
 
@@ -25,11 +24,19 @@ local ROPE_POINT = Vector3.new(0, 0.35, 0)
 -- modèle (les griffes pointent vers l'avant), son haut est l'avant du modèle (-Z).
 local HANDLE_IN_MODEL = CFrame.fromMatrix(GRIP_POINT, Vector3.xAxis, Vector3.new(0, 0, -1), Vector3.new(0, 1, 0))
 local MODEL_IN_HANDLE = HANDLE_IN_MODEL:Inverse()
+GrappleModelBuilder.MODEL_IN_HANDLE = MODEL_IN_HANDLE -- même repère pour les skins (SkinModelBuilder)
 
 local templates: { [string]: MeshPart } = {}
 local failed: { [string]: boolean } = {}
+local loading: { [string]: boolean } = {} -- demandes en cours : un même mesh n'est chargé qu'une fois
+local LOAD_ATTEMPTS = 3 -- une panne passagère ne doit pas priver tout le serveur du modèle
+local RETRY_DELAY = 2 -- s
 
-local function getTemplate(meshId: string): MeshPart?
+-- Peut attendre (chargement du mesh).
+function GrappleModelBuilder.getTemplate(meshId: string): MeshPart?
+	while loading[meshId] do
+		task.wait()
+	end
 	local cached = templates[meshId]
 	if cached then
 		return cached
@@ -37,12 +44,22 @@ local function getTemplate(meshId: string): MeshPart?
 	if failed[meshId] then
 		return nil
 	end
-	local ok, result = pcall(function()
-		return AssetService:CreateMeshPartAsync(Content.fromUri(meshId), {
-			CollisionFidelity = Enum.CollisionFidelity.Box,
-			RenderFidelity = Enum.RenderFidelity.Automatic,
-		})
-	end)
+	loading[meshId] = true
+	local ok, result = false, nil :: any
+	for attempt = 1, LOAD_ATTEMPTS do
+		ok, result = pcall(function()
+			return AssetService:CreateMeshPartAsync(Content.fromUri(meshId), {
+				CollisionFidelity = Enum.CollisionFidelity.Box,
+				RenderFidelity = Enum.RenderFidelity.Automatic,
+			})
+		end)
+		if ok and result then
+			break
+		elseif attempt < LOAD_ATTEMPTS then
+			task.wait(RETRY_DELAY)
+		end
+	end
+	loading[meshId] = nil
 	if not ok or result == nil then
 		failed[meshId] = true
 		warn("[GrappleModelBuilder] Mesh introuvable :", meshId, result)
@@ -52,81 +69,62 @@ local function getTemplate(meshId: string): MeshPart?
 	return result
 end
 
--- Pièces du modèle d'un grappin (le sien, ou celui de sa variante) et couleurs à remplacer.
-local function resolve(
-	grappleId: string
-): ({ GrappleModelData.PartData }?, { [string]: GrappleModelVariants.PartOverride })
-	local own = GrappleModelData[grappleId]
-	if own then
-		return own, {}
-	end
-	local variant = GrappleModelVariants[grappleId]
-	if variant then
-		return GrappleModelData[variant.base], variant.parts
-	end
-	return nil, {}
-end
-
--- Nom, taille, couleur et matériau d'une pièce (couleurs de la variante en priorité)
-local function dress(part: MeshPart, data: GrappleModelData.PartData, override: GrappleModelVariants.PartOverride?)
+local function dress(part: MeshPart, data: GrappleModelData.PartData)
 	part.Name = data.name
 	part.Size = data.size
-	part.Color = if override then override.color else data.color
-	-- Les pièces lumineuses restent en Neon
-	part.Material = if override and override.material and not data.glow then override.material else data.material
+	part.Color = data.color
+	part.Material = data.material
 end
 
 function GrappleModelBuilder.hasModel(grappleId: string): boolean
-	return (resolve(grappleId)) ~= nil
+	return GrappleModelData[grappleId] ~= nil
 end
 
--- Garde-fou au démarrage : une variante doit viser un modèle et des pièces qui existent.
+-- Garde-fou au démarrage : chaque grappin a son propre modèle.
 function GrappleModelBuilder.validate()
-	for grappleId, variant in GrappleModelVariants do
-		local parts = GrappleModelData[variant.base]
-		if parts == nil then
-			warn(`[GrappleModelBuilder] {grappleId} : modèle de base inconnu "{variant.base}"`)
-			continue
-		end
-		local names: { [string]: boolean } = {}
-		for _, data in parts do
-			names[data.name] = true
-		end
-		for name in variant.parts do
-			if not names[name] then
-				warn(`[GrappleModelBuilder] {grappleId} : pièce inconnue "{name}" dans "{variant.base}"`)
-			end
+	for _, grappleId in GrappleConfig.GRAPPLE_ORDER do
+		if GrappleModelData[grappleId] == nil then
+			warn(`[GrappleModelBuilder] {grappleId} : aucun modèle 3D`)
 		end
 	end
 end
 
 -- Charge à l'avance les meshes de tous les grappins (appel qui attend : à lancer dans un task.spawn).
+-- Un fil par modèle ; rend la main quand tous sont chargés.
 function GrappleModelBuilder.preload()
+	local remaining = 0
 	for _, parts in GrappleModelData do
-		for _, data in parts do
-			getTemplate(data.meshId)
-		end
+		remaining += 1
+		task.spawn(function()
+			for _, data in parts do
+				GrappleModelBuilder.getTemplate(data.meshId)
+			end
+			remaining -= 1
+		end)
+	end
+	while remaining > 0 do
+		task.wait()
 	end
 end
 
 -- Publie un modèle immobile de chaque grappin dans ReplicatedStorage : aperçus 3D des fenêtres (UI/ModelPreview).
 -- À appeler après preload. Un grappin dont un mesh manque n'est pas publié (le client montre une icône).
-function GrappleModelBuilder.publishPreviews()
+function GrappleModelBuilder.publishPreviews(): Folder
 	local folder = Instance.new("Folder")
 	folder.Name = Constants.GRAPPLE_PREVIEWS
 	for _, grappleId in GrappleConfig.GRAPPLE_ORDER do
-		local parts, overrides = resolve(grappleId)
+		local parts = GrappleModelData[grappleId]
 		local model = Instance.new("Model")
 		model.Name = grappleId
 		local complete = parts ~= nil
 		for _, data in parts or {} do
-			local template = getTemplate(data.meshId)
+			local template = GrappleModelBuilder.getTemplate(data.meshId)
 			if template == nil then
 				complete = false
 				break
 			end
 			local part = template:Clone()
-			dress(part, data, overrides[data.name])
+			dress(part, data)
 			part.Anchored = true
 			part.CFrame = CFrame.new(data.position)
 			part.Parent = model
@@ -138,24 +136,11 @@ function GrappleModelBuilder.publishPreviews()
 		end
 	end
 	folder.Parent = ReplicatedStorage
+	return folder
 end
 
--- Remplit `tool` (vide) : poignée invisible + pièces du modèle. Faux si le modèle n'est pas disponible.
-function GrappleModelBuilder.build(tool: Tool, grappleId: string): boolean
-	local parts, overrides = resolve(grappleId)
-	if parts == nil then
-		return false
-	end
-	-- Tous les meshes d'abord : jamais un outil à moitié construit
-	local meshes: { MeshPart } = {}
-	for i, data in parts do
-		local template = getTemplate(data.meshId)
-		if template == nil then
-			return false
-		end
-		meshes[i] = template
-	end
-
+-- Poignée invisible, commune aux grappins et aux skins.
+function GrappleModelBuilder.createHandle(tool: Tool): Part
 	local handle = Instance.new("Part")
 	handle.Name = "Handle"
 	handle.Size = HANDLE_SIZE
@@ -165,10 +150,30 @@ function GrappleModelBuilder.build(tool: Tool, grappleId: string): boolean
 	handle.CanTouch = false
 	handle.Massless = true
 	handle.Parent = tool
+	return handle
+end
+
+-- Remplit `tool` (vide) : poignée invisible + pièces du modèle. Faux si le modèle n'est pas disponible.
+function GrappleModelBuilder.build(tool: Tool, grappleId: string): boolean
+	local parts = GrappleModelData[grappleId]
+	if parts == nil then
+		return false
+	end
+	-- Tous les meshes d'abord : jamais un outil à moitié construit
+	local meshes: { MeshPart } = {}
+	for i, data in parts do
+		local template = GrappleModelBuilder.getTemplate(data.meshId)
+		if template == nil then
+			return false
+		end
+		meshes[i] = template
+	end
+
+	local handle = GrappleModelBuilder.createHandle(tool)
 
 	for i, data in parts do
 		local part = meshes[i]:Clone()
-		dress(part, data, overrides[data.name])
+		dress(part, data)
 		part.CanCollide = false
 		part.CanQuery = false
 		part.CanTouch = false
@@ -186,8 +191,10 @@ function GrappleModelBuilder.build(tool: Tool, grappleId: string): boolean
 			motor.Name = "Claw_" .. data.name
 			motor.Part0 = handle
 			motor.Part1 = part
-			motor.C0 = MODEL_IN_HANDLE * CFrame.new(data.hinge)
-			motor.C1 = CFrame.new(data.hinge - data.position)
+			-- L'axe Z du joint est tourné vers la direction de la griffe : le client n'a qu'un angle à appliquer
+			local yaw = CFrame.Angles(0, math.rad(data.clawYaw), 0)
+			motor.C0 = MODEL_IN_HANDLE * CFrame.new(data.hinge) * yaw
+			motor.C1 = CFrame.new(data.hinge - data.position) * yaw
 			motor:SetAttribute("ClawSide", data.clawSide)
 			motor.Parent = handle
 		else

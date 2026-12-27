@@ -1,5 +1,5 @@
 --!strict
--- DifficultyBadge : pastille « FACILE / MOYEN / DIFFICILE / EXTRÊME », jamais de pourcentage. Utilisée par la visée
+-- DifficultyBadge : pastille « FACILE / MOYEN / DIFFICILE / EXTRÊME / IMPOSSIBLE », jamais de pourcentage. Utilisée par la visée
 -- (UI/GrappleHud) et le panneau de capture (UI/CaptureGui). Niveaux, textes et couleurs : CaptureConfig.DIFFICULTY_LEVELS.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

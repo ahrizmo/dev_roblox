@@ -96,7 +96,7 @@ export type MonsterDef = {
 	detectRadius: number,
 	hitbox: Vector3, -- taille du Root (plus grand que le corps : plus facile à viser, surtout au doigt)
 	rootHeight: number,
-	anim: { style: AnimStyle, speed: number, amplitude: number, gait: string? }, -- gait : démarche propre (Modules/MonsterGait)
+	anim: { style: AnimStyle, speed: number, amplitude: number, gait: string?, idle: string? }, -- gait : démarche propre (MonsterGait) ; idle : attente propre (IdleMotion)
 	parts: { PartDef },
 	-- Articulations du modèle voxel (groupes Blender -> rôles) : sert aussi à la version en maillages texturés
 	-- (World/MonsterMeshBuilder), quand elle existe.
@@ -728,6 +728,58 @@ local CONSTELLATION_SERAPH_RIG: VoxelRig = {
 	},
 	chain = { Tail = 0 },
 }
+-- Halo tenu au-dessus de la tête ; l'anneau d'or fait partie du torse, les mains restent dessus
+local ASTRAL_NEXUS_RIG: VoxelRig = {
+	roles = {
+		Head = "head",
+		Halo = "head",
+		Tail = "tail",
+		ArmL = "armL",
+		ArmR = "armR",
+		WingL = "wingFoldL",
+		WingR = "wingFoldR",
+		LowL = "wingFoldL",
+		LowR = "wingFoldR",
+		Orbit = "circle",
+	},
+	chain = { Tail = 0 },
+	pivotFrom = { Halo = "Head" },
+}
+-- Aiguilles, hublots et rouages de la mâchoire tournent (axes affichés par build_chrono_kraken.py, inversés pour les aiguilles :
+-- vues de face, elles tournent dans le bon sens) ; les pendules suivent leur tentacule.
+local CHRONO_KRAKEN_RIG: VoxelRig = {
+	roles = {
+		Head = "head",
+		Halo = "head",
+		Hour = "wheel",
+		Minute = "wheel",
+		PortL = "wheel",
+		PortR = "wheel",
+		JawL = "wheel",
+		JawR = "wheel",
+		ArmL = "armL",
+		ArmR = "armR",
+		PendL = "swing",
+		PendR = "swing",
+		LegFL = "legFL",
+		LegFR = "legFR",
+		LegBL = "legBL",
+		LegBR = "legBR",
+		HangF = "swing",
+		HangB = "swing",
+		Orbit = "circle",
+	},
+	axes = {
+		Hour = Vector3.new(0, 0, 0.35),
+		Minute = Vector3.new(0, 0, 1.6),
+		PortL = Vector3.new(-0.8, 0, 0),
+		PortR = Vector3.new(-0.8, 0, 0),
+		JawL = Vector3.new(0.434, 0, 0.789),
+		JawR = Vector3.new(0.434, 0, -0.789),
+	},
+	pivotFrom = { Halo = "Head" },
+	follow = { Hour = "Head", Minute = "Head", PortL = "Head", PortR = "Head", PendL = "ArmL", PendR = "ArmR" },
+}
 local GALAXY_DRAGON_RIG: VoxelRig = {
 	roles = {
 		LegFL = "legFL",
@@ -908,7 +960,7 @@ local MONSTERS: { MonsterDef } = {
 		-- Petit champignon violet aux taches lumineuses, une lanterne pendue dans le dos ; modèle voxel
 		-- de tools/blender/build_falotin.py (assets/monsters/falotin/).
 		id = "Falotin",
-		displayName = "Falotin",
+		displayName = "Lantern-Cap",
 		rarity = "Common",
 		zone = "EnchantedForest",
 		spawnWeight = 40,
@@ -1078,7 +1130,7 @@ local MONSTERS: { MonsterDef } = {
 		-- Chat-épouvantail encapuchonné qui lévite, grimoire et chat fantôme en orbite, queue-lanterne ;
 		-- modèle voxel de tools/blender/build_grimopaille.py.
 		id = "Grimopaille",
-		displayName = "Grimopaille",
+		displayName = "Grimoire-Scarecat",
 		rarity = "Mythic",
 		zone = "EnchantedForest",
 		spawnWeight = 1,
@@ -1955,7 +2007,7 @@ local MONSTERS: { MonsterDef } = {
 		rig = METEOR_HYDRA_RIG,
 	},
 	{
-		-- Secret : liche géante (~26 studs) moitié givre, moitié flamme, son bâton et son cercle de runes ; modèle de
+		-- Secret : liche géante (~33 studs) moitié givre, moitié flamme, son bâton et son cercle de runes ; modèle de
 		-- tools/blender/build_frostfire_lich.py.
 		id = "FrostfireLich",
 		displayName = "Frostfire-Lich",
@@ -1966,19 +2018,13 @@ local MONSTERS: { MonsterDef } = {
 		walkSpeed = 5,
 		fleeSpeed = 13,
 		detectRadius = 36,
-		hitbox = Vector3.new(16, 26.5, 14),
-		rootHeight = 13.25,
+		hitbox = Vector3.new(20, 33.125, 17.5),
+		rootHeight = 16.5625,
 		anim = { style = "Bob", speed = 1.6, amplitude = 0.05 },
 		parts = concat({
-			part(
-				"Body",
-				"Block",
-				Vector3.new(11.57, 11.44, 10.24),
-				CFrame.new(0, 0.15, 0.33),
-				Color3.fromHex("3a4a7a")
-			),
-			part("Head", "Block", Vector3.new(8.00, 10.90, 8.81), CFrame.new(0, 6.47, -1.34), Color3.fromHex("c8d4e8")),
-		}, eyes(7.84, -5.79, 2.20, 1.80)),
+			part("Body", "Block", Vector3.new(14.46, 14.3, 12.8), CFrame.new(0, 0.19, 0.41), Color3.fromHex("3a4a7a")),
+			part("Head", "Block", Vector3.new(10, 13.62, 11.01), CFrame.new(0, 8.09, -1.68), Color3.fromHex("c8d4e8")),
+		}, eyes(9.8, -7.24, 2.75, 2.25)),
 		rig = FROSTFIRE_LICH_RIG,
 	},
 	-- Îles célestes (d'après les images du porteur du projet)
@@ -2196,11 +2242,73 @@ local MONSTERS: { MonsterDef } = {
 	},
 }
 
+-- Monstres exclusifs (ExclusiveMonsterConfig : payant, calendrier de connexion) : hors de MONSTERS et sans zone, donc ni apparition, ni Bestiaire, ni collection.
+local EXCLUSIVE: { MonsterDef } = {
+	{
+		-- Transcendant : titan d'obsidienne et d'or aux ailes de cristal (10 studs) ; modèle de
+		-- tools/blender/build_astral_nexus.py.
+		id = "AstralNexus",
+		displayName = "Astral-Nexus",
+		rarity = "Transcendent",
+		zone = "",
+		spawnWeight = 0,
+		behavior = "Wander",
+		walkSpeed = 6,
+		fleeSpeed = 14,
+		detectRadius = 30,
+		hitbox = Vector3.new(13, 10, 9),
+		rootHeight = 5,
+		anim = { style = "Fly", speed = 2, amplitude = 0.8, idle = "Nexus" },
+		parts = concat({
+			part("Body", "Block", Vector3.new(4.00, 5.00, 2.50), CFrame.new(0, -1.00, 0.00), Color3.fromHex("2a2236")),
+			part("Head", "Block", Vector3.new(2.20, 2.20, 2.20), CFrame.new(0, 2.20, 0.00), Color3.fromHex("d8a848")),
+		}, eyes(2.40, -1.15, 0.50, 0.40)),
+		rig = ASTRAL_NEXUS_RIG,
+	},
+	{
+		-- Dernier jour du calendrier de connexion (DailyRewardConfig). Garder l'identifiant : il est dans les sauvegardes.
+		-- Jamais sauvage : ni zone, ni apparition, ni Bestiaire. Modèle : tools/blender/build_chrono_kraken.py
+		id = "DailyChampion",
+		displayName = "Chrono-Kraken",
+		rarity = "Transcendent",
+		zone = "",
+		spawnWeight = 0,
+		behavior = "Wander",
+		walkSpeed = 6,
+		fleeSpeed = 14,
+		detectRadius = 30,
+		hitbox = Vector3.new(10, 9.2, 7),
+		rootHeight = 4.6,
+		anim = { style = "Gallop", speed = 2, amplitude = 0.4, idle = "Kraken" },
+		parts = concat({
+			part("Body", "Ball", Vector3.new(5.00, 5.00, 5.00), CFrame.new(0, 1.60, 0.00), Color3.fromHex("12504b")),
+			part("Dial", "Block", Vector3.new(3.00, 3.00, 0.40), CFrame.new(0, 1.80, -2.40), Color3.fromHex("cf8d2a")),
+			part(
+				"LegL",
+				"Block",
+				Vector3.new(1.40, 3.60, 1.40),
+				CFrame.new(-2.00, -2.80, 0.00),
+				Color3.fromHex("0b302f")
+			),
+			part(
+				"LegR",
+				"Block",
+				Vector3.new(1.40, 3.60, 1.40),
+				CFrame.new(2.00, -2.80, 0.00),
+				Color3.fromHex("0b302f")
+			),
+		}, eyes(0.10, -2.45, 0.80, 0.60)),
+		rig = CHRONO_KRAKEN_RIG,
+	},
+}
+
 local byId: { [string]: MonsterDef } = {}
-for _, def in MONSTERS do
-	assert(byId[def.id] == nil, `Monstre en double : {def.id}`)
-	byId[def.id] = def
-	table.freeze(def)
+for _, list in { MONSTERS, EXCLUSIVE } do
+	for _, def in list do
+		assert(byId[def.id] == nil, `Monstre en double : {def.id}`)
+		byId[def.id] = def
+		table.freeze(def)
+	end
 end
 
 local MonsterConfig = {

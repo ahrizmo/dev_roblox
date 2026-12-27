@@ -12,6 +12,7 @@ PetMotion.PARENTS = table.freeze({
 	Curl = "Body",
 	FinL = "Body",
 	FinR = "Body",
+	Sun = "Tail",
 }) :: { [string]: string }
 
 PetMotion.STRIDE = 3.2 -- radians de foulée par stud parcouru
@@ -35,6 +36,9 @@ function PetMotion.angles(group: string, t: number, phase: number, walk: number)
 		return walk * 0.15, 0, side * (math.sin(t * 2.1) * 0.05 + twitch)
 	elseif group == "WingL" or group == "WingR" then
 		return 0, 0, side * (0.22 + math.sin(t * 8) * 0.28)
+	elseif group == "AngelL" or group == "AngelR" then
+		-- grandes ailes d'un marcheur : elles respirent, et s'ouvrent un peu en marche
+		return 0, side * math.sin(t * 1.5) * 0.08, side * (math.sin(t * 1.5) * 0.09 + walk * 0.1)
 	elseif group == "FinL" or group == "FinR" then
 		return 0, 0, side * math.sin(t * 4) * 0.35
 	elseif group == "Tail" then
@@ -42,6 +46,8 @@ function PetMotion.angles(group: string, t: number, phase: number, walk: number)
 	elseif group == "TailA" or group == "TailB" then
 		local shift = if group == "TailA" then 0 else 1.4
 		return math.sin(t * 1.8 + shift) * 0.1, math.sin(t * 2.4 + shift) * 0.16, 0
+	elseif group == "Sun" then
+		return 0, 0, t * 1.2 % (2 * math.pi)
 	elseif group == "Halo" then
 		return 0, t * 0.8 % (2 * math.pi), 0
 	elseif group == "Moon" then

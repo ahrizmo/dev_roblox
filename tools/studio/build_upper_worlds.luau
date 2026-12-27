@@ -728,7 +728,7 @@ local FROZEN: World = {
 	isles = {
 		{
 			id = "Camp",
-			label = "Camp du treuil",
+			label = "Winch Camp",
 			tier = "Beginner",
 			x = 0,
 			z = 125,
@@ -739,7 +739,7 @@ local FROZEN: World = {
 		},
 		{
 			id = "Caverns",
-			label = "Terrasse des cavernes",
+			label = "Cavern Terrace",
 			tier = "Intermediate",
 			x = -156,
 			z = 300,
@@ -750,7 +750,7 @@ local FROZEN: World = {
 		},
 		{
 			id = "Crevasse",
-			label = "Bois de givre",
+			label = "Frost Wood",
 			tier = "Advanced",
 			x = 156,
 			z = 300,
@@ -761,7 +761,7 @@ local FROZEN: World = {
 		},
 		{
 			id = "Summit",
-			label = "Sommet du grand treuil",
+			label = "Great Winch Summit",
 			tier = "Landmark",
 			x = 0,
 			z = 536,
@@ -857,8 +857,11 @@ local FROZEN: World = {
 		b.reserve(0, 566, 24)
 		-- Étang gelé du camp, étoile de glace au sommet
 		local pond = model(d.Camp, "FrozenPond")
-		for n, s in { { 34, 22 }, { 24, 32 }, { 14, 38 } } do
-			local p = flat(pond, "PondIce", s[1], s[2], at(44, y0 - 0.06 + n * 0.03, 130), ICE.ice[n], M.Ice)
+		-- Bandes côte à côte au même niveau, jamais empilées : des plaques superposées scintillaient de loin.
+		-- { décalage en X, largeur, longueur, teinte }
+		for _, s in { { 0, 14, 38, 3 }, { -9.5, 5, 32, 2 }, { 9.5, 5, 32, 2 }, { -14.5, 5, 22, 1 }, { 14.5, 5, 22, 1 } } do
+			local cf = at(44, y0 + 0.03, 130) * CFrame.new(s[1], 0, 0)
+			local p = flat(pond, "PondIce", s[2], s[3], cf, ICE.ice[s[4]], M.Ice)
 			p.CanQuery = false
 		end
 		b.reserve(44, 130, 22)
@@ -1485,7 +1488,7 @@ local SKYWORLD: World = {
 	isles = {
 		{
 			id = "Plaza",
-			label = "Parvis des nuages",
+			label = "Cloud Plaza",
 			tier = "Beginner",
 			x = 0,
 			z = 125,
@@ -1496,7 +1499,7 @@ local SKYWORLD: World = {
 		},
 		{
 			id = "Gardens",
-			label = "Jardins d'or",
+			label = "Golden Gardens",
 			tier = "Intermediate",
 			x = -210,
 			z = 320,
@@ -1507,7 +1510,7 @@ local SKYWORLD: World = {
 		},
 		{
 			id = "Rotundas",
-			label = "Rotondes du vent",
+			label = "Wind Rotundas",
 			tier = "Advanced",
 			x = 212,
 			z = 330,
@@ -1518,7 +1521,7 @@ local SKYWORLD: World = {
 		},
 		{
 			id = "Temple",
-			label = "Temple du Soleil",
+			label = "Temple of the Sun",
 			tier = "Landmark",
 			x = 0,
 			z = 540,
@@ -2138,7 +2141,7 @@ local DIMENSION: World = {
 	isles = {
 		{
 			id = "Runes",
-			label = "Esplanade des runes",
+			label = "Rune Esplanade",
 			tier = "Beginner",
 			x = 0,
 			z = 125,
@@ -2149,7 +2152,7 @@ local DIMENSION: World = {
 		},
 		{
 			id = "Monoliths",
-			label = "Champ des monolithes",
+			label = "Monolith Field",
 			tier = "Intermediate",
 			x = -172,
 			z = 306,
@@ -2160,7 +2163,7 @@ local DIMENSION: World = {
 		},
 		{
 			id = "Pyramids",
-			label = "Pyramides inversées",
+			label = "Inverted Pyramids",
 			tier = "Advanced",
 			x = 172,
 			z = 312,
@@ -2171,7 +2174,7 @@ local DIMENSION: World = {
 		},
 		{
 			id = "Mirror",
-			label = "Parvis du Miroir",
+			label = "Mirror Plaza",
 			tier = "Landmark",
 			x = 0,
 			z = 548,

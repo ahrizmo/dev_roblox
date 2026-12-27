@@ -270,7 +270,7 @@ function CaptureService.begin(player: Player, target: Model, stats: GrappleStats
 		target = target,
 		stats = power,
 		difficulty = difficulty,
-		level = CaptureLogic.levelFor(difficulty, power),
+		level = CaptureLogic.shownLevelFor(difficulty, power),
 		displayName = displayName,
 		rarity = rarity,
 		onFinished = onFinished,

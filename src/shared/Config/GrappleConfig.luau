@@ -16,6 +16,7 @@ export type GrappleStats = {
 	-- Apparence
 	ropeColor: Color3,
 	projectileColor: Color3,
+	ropeStyle: string?, -- style de corde équipé (effets de RopeFx, purement visuel)
 	trail: boolean?, -- traînée lumineuse derrière le projectile (styles de corde rares, purement visuel)
 }
 
@@ -53,7 +54,7 @@ end
 -- attraction, puissance de clic, remplissage (fenêtre QTE). Achetés en pièces, sauf celui de départ.
 local GRAPPLES: { [string]: GrappleStats } = {
 	Starter = grapple(
-		"Grappin d'apprenti",
+		"Apprentice Grapple",
 		"Common",
 		60,
 		140,
@@ -66,7 +67,7 @@ local GRAPPLES: { [string]: GrappleStats } = {
 		Color3.fromRGB(120, 200, 255)
 	),
 	Vine = grapple(
-		"Crochet de liane",
+		"Vine Hook",
 		"Uncommon",
 		66,
 		150,
@@ -79,7 +80,7 @@ local GRAPPLES: { [string]: GrappleStats } = {
 		Color3.fromRGB(90, 190, 80)
 	),
 	Amber = grapple(
-		"Harpon d'ambre",
+		"Amber Harpoon",
 		"Rare",
 		72,
 		165,
@@ -92,7 +93,7 @@ local GRAPPLES: { [string]: GrappleStats } = {
 		Color3.fromRGB(240, 150, 40)
 	),
 	Frost = grapple(
-		"Grappin de givre",
+		"Frost Grapple",
 		"Epic",
 		80,
 		180,
@@ -105,7 +106,7 @@ local GRAPPLES: { [string]: GrappleStats } = {
 		Color3.fromRGB(110, 200, 255)
 	),
 	Ember = grapple(
-		"Croc de braise",
+		"Ember Fang",
 		"Legendary",
 		88,
 		200,
@@ -118,7 +119,7 @@ local GRAPPLES: { [string]: GrappleStats } = {
 		Color3.fromRGB(255, 80, 40)
 	),
 	Astral = grapple(
-		"Ancre astrale",
+		"Astral Anchor",
 		"Mythic",
 		96,
 		220,
@@ -131,7 +132,7 @@ local GRAPPLES: { [string]: GrappleStats } = {
 		Color3.fromRGB(150, 90, 255)
 	),
 	Destiny = grapple(
-		"Fil du destin",
+		"Thread of Destiny",
 		"Divine",
 		105,
 		240,
@@ -175,7 +176,7 @@ local GrappleConfig = {
 	UPGRADE = table.freeze(UPGRADE),
 	DEFAULT_GRAPPLE = "Starter",
 
-	TOOL_NAME = "Grappin",
+	TOOL_NAME = "Grapple",
 
 	-- Tolérance de portée côté serveur (latence, taille des cibles)
 	RANGE_TOLERANCE = 6,

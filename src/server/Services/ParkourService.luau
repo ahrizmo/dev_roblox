@@ -112,7 +112,7 @@ local function complete(player: Player, course: Course)
 		progressEvent:FireClient(
 			player,
 			"Notice",
-			`🏁 Parcours terminé ! Bienvenue : {course.displayName}. Ce monde ouvrira bientôt.`,
+			`:finish: Parkour complete! Welcome to {course.displayName}. This world opens soon.`,
 			"ParkourDone"
 		)
 		return
@@ -123,12 +123,12 @@ local function complete(player: Player, course: Course)
 	end
 	data.parkoursDone[course.id] = os.time()
 	DataService.markDirty(player)
-	CurrencyService.add(player, course.reward, `Parcours : {course.displayName}`)
+	CurrencyService.add(player, course.reward, `Parkour: {course.displayName}`)
 	ZoneService.refresh(player) -- portail affiché ouvert côté client
 	progressEvent:FireClient(
 		player,
 		"Notice",
-		`🏁 Parcours terminé ! +{course.reward} pièces · Portail « {course.displayName} » débloqué dans le hub`,
+		`:finish: Parkour complete! +{course.reward} Coins · "{course.displayName}" portal unlocked in the hub`,
 		"ParkourDone"
 	)
 	print(`[ParkourService] {player.Name} a terminé le parcours {course.id}`)
@@ -148,7 +148,7 @@ local function noticeLocked(player: Player, course: Course, position: Vector3)
 	progressEvent:FireClient(
 		player,
 		"Notice",
-		`🔒 Débloque d'abord {name} avec le bouton à l'entrée : ce parcours ne compte pas encore.`,
+		`:lock: Unlock {name} first with the button at the entrance: this parkour doesn't count yet.`,
 		"Denied"
 	)
 end
@@ -170,7 +170,7 @@ local function updateRun(player: Player, course: Course, position: Vector3)
 				progressEvent:FireClient(
 					player,
 					"Notice",
-					`🚩 Checkpoint {reached}/{course.finish - 1}`,
+					`:flag: Checkpoint {reached}/{course.finish - 1}`,
 					"Checkpoint"
 				)
 			end

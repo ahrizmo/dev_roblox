@@ -1,6 +1,8 @@
 --!strict
 -- GrappleSlot : case du grappin en bas de l'écran (remplace la barre d'objets de Roblox).
 -- Image 3D du grappin équipé, liseré à la couleur de sa rareté, cadre doré quand il est en main, cadenas en zone sûre.
+-- Tactile : rangé, c'est le gros bouton du pouce droit ; en main, LANCER prend sa place et la case devient un petit bouton
+-- « ranger » à côté (positions : TouchLayout).
 -- Affichage seul : GrappleController décide quoi montrer et quoi faire au clic.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -10,7 +12,9 @@ local Constants = require(ReplicatedStorage.Shared.Constants)
 local GrappleConfig = require(ReplicatedStorage.Shared.Config.GrappleConfig)
 local ModelPreview = require(script.Parent.ModelPreview)
 local RarityConfig = require(ReplicatedStorage.Shared.Config.RarityConfig)
+local SkinConfig = require(ReplicatedStorage.Shared.Config.SkinConfig)
 local Theme = require(script.Parent.Theme)
+local TouchLayout = require(script.Parent.TouchLayout)
 
 local SIZE = 58
 local BOTTOM = 8 -- la case reste sous la barre d'endurance (84) et le panneau de capture (70)
@@ -24,9 +28,32 @@ local GrappleSlot = {}
 local button: TextButton? = nil
 local holder: Frame? = nil
 local rim: UIStroke? = nil
-local lock: TextLabel? = nil
+local lock: ImageLabel? = nil
+local screenScale: UIScale? = nil
+local contentScale: UIScale? = nil -- image et cadenas suivent la taille de la case
+local corners: { [UICorner]: UDim } = {} -- coins du cadre et leur rayon normal
 local shownState: State? = nil
-local shownGrapple: string? = nil
+local shownGrapple: string? = nil -- modèle affiché : grappin, ou skin (nom de SkinConfig.PREVIEW_PREFIX)
+
+local function layout()
+	local slot, scale, content = button, screenScale, contentScale
+	if slot == nil or scale == nil or content == nil then
+		return
+	end
+	local held = shownState == "Held"
+	if TouchLayout.isTouch() then
+		TouchLayout.place(slot, if held then "Side" else "Main", scale.Scale)
+	else
+		slot.AnchorPoint = Vector2.new(0.5, 1)
+		slot.Position = UDim2.new(0.5, 0, 1, if held then -BOTTOM - 4 else -BOTTOM)
+		slot.Size = UDim2.fromOffset(SIZE, SIZE)
+	end
+	content.Scale = slot.Size.X.Offset / SIZE
+	-- Rond en tactile, comme les autres boutons du pouce
+	for corner, radius in corners do
+		corner.CornerRadius = if TouchLayout.isTouch() then UDim.new(1, 0) else radius
+	end
+end
 
 function GrappleSlot.mount(playerGui: PlayerGui, onActivated: () -> ())
 	if button then
@@ -37,13 +64,10 @@ function GrappleSlot.mount(playerGui: PlayerGui, onActivated: () -> ())
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = 4
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-	Theme.autoScale(gui)
+	screenScale = Theme.autoScale(gui)
 
 	local slot = Instance.new("TextButton")
 	slot.Name = "Slot"
-	slot.AnchorPoint = Vector2.new(0.5, 1)
-	slot.Position = UDim2.new(0.5, 0, 1, -BOTTOM)
-	slot.Size = UDim2.fromOffset(SIZE, SIZE)
 	slot.AutoButtonColor = false
 	slot.Selectable = false -- la manette a son propre bouton
 	slot.Text = ""
@@ -51,15 +75,32 @@ function GrappleSlot.mount(playerGui: PlayerGui, onActivated: () -> ())
 	slot.Parent = gui
 	local inner, stroke = Theme.metal(slot, 14)
 	Theme.pressEffect(slot)
+	for _, instance in slot:GetDescendants() do
+		if instance:IsA("UICorner") then
+			corners[instance] = instance.CornerRadius
+		end
+	end
+
+	local content = Instance.new("Frame")
+	content.Name = "Content"
+	content.AnchorPoint = Vector2.new(0.5, 0.5)
+	content.Position = UDim2.fromScale(0.5, 0.5)
+	content.Size = UDim2.fromOffset(SIZE - 6, SIZE - 6)
+	content.BackgroundTransparency = 1
+	content.ZIndex = 2
+	content.Parent = inner
+	local innerScale = Instance.new("UIScale")
+	innerScale.Parent = content
+	contentScale = innerScale
 
 	local preview = Instance.new("Frame")
 	preview.Name = "Preview"
 	preview.Size = UDim2.fromScale(1, 1)
 	preview.BackgroundTransparency = 1
 	preview.ZIndex = 2
-	preview.Parent = inner
+	preview.Parent = content
 
-	local padlock = Theme.icon(inner, "🔒", 26)
+	local padlock = Theme.icon(content, ":lock:", 26)
 	padlock.AnchorPoint = Vector2.new(0.5, 0.5)
 	padlock.Position = UDim2.fromScale(0.5, 0.5)
 	padlock.ZIndex = 4
@@ -96,6 +137,7 @@ function GrappleSlot.mount(playerGui: PlayerGui, onActivated: () -> ())
 	holder = preview
 	rim = stroke
 	lock = padlock
+	TouchLayout.onChanged(layout)
 end
 
 function GrappleSlot.setState(state: State)
@@ -107,7 +149,7 @@ function GrappleSlot.setState(state: State)
 	slot.Visible = state ~= "Hidden"
 	padlock.Visible = state == "Locked"
 	local held = state == "Held"
-	slot.Position = UDim2.new(0.5, 0, 1, if held then -BOTTOM - 4 else -BOTTOM)
+	layout()
 	if held then
 		Theme.gradient(slot, Theme.lighten(Theme.COLORS.GOLD, 0.45), Theme.COLORS.ORANGE)
 	else
@@ -120,30 +162,36 @@ function GrappleSlot.setState(state: State)
 end
 
 -- Modèle publié par le serveur quelques secondes après le démarrage ; icône en attendant.
-local function drawPreview(preview: Frame, grappleId: string)
+local function drawPreview(preview: Frame, modelId: string)
 	preview:ClearAllChildren()
-	ModelPreview.grappleThumb(preview, grappleId, SIZE - 6 - 2 * PREVIEW_MARGIN, PREVIEW_MARGIN)
+	ModelPreview.grappleThumb(preview, modelId, SIZE - 6 - 2 * PREVIEW_MARGIN, PREVIEW_MARGIN)
 	local view = preview:FindFirstChildWhichIsA("ViewportFrame")
 	if view then
 		view.ImageTransparency = if shownState == "Locked" then 0.6 else 0
 	else
-		local icon = Theme.icon(preview, "🪝", 36)
+		local icon = Theme.icon(preview, ":hook:", 36)
 		icon.AnchorPoint = Vector2.new(0.5, 0.5)
 		icon.Position = UDim2.fromScale(0.5, 0.5)
 	end
 end
 
-function GrappleSlot.setGrapple(grappleId: string)
+-- skinId : skin porté ("" = aucun), montré à la place du grappin. Le liseré garde la rareté du grappin (sa vraie force).
+function GrappleSlot.setGrapple(grappleId: string, skinId: string)
 	local preview, stroke = holder, rim
 	local def = GrappleConfig.GRAPPLES[grappleId]
-	if preview == nil or stroke == nil or def == nil or grappleId == shownGrapple then
+	if preview == nil or stroke == nil or def == nil then
 		return
 	end
-	shownGrapple = grappleId
 	stroke.Color = Theme.readable(RarityConfig.get(def.rarity).color)
 	stroke.Thickness = 2
-	if ReplicatedStorage:FindFirstChild(Constants.GRAPPLE_PREVIEWS) and game:IsLoaded() then
-		drawPreview(preview, grappleId)
+	local modelId = if SkinConfig.SKINS[skinId] then SkinConfig.PREVIEW_PREFIX .. skinId else grappleId
+	if modelId == shownGrapple then
+		return
+	end
+	shownGrapple = modelId
+	local published = ReplicatedStorage:FindFirstChild(Constants.GRAPPLE_PREVIEWS)
+	if published and published:FindFirstChild(modelId) and game:IsLoaded() then
+		drawPreview(preview, modelId)
 		return
 	end
 	drawPreview(preview, "") -- icône
@@ -151,12 +199,13 @@ function GrappleSlot.setGrapple(grappleId: string)
 		if not game:IsLoaded() then
 			game.Loaded:Wait()
 		end
-		if ReplicatedStorage:WaitForChild(Constants.GRAPPLE_PREVIEWS, 60) == nil then
+		local folder = ReplicatedStorage:WaitForChild(Constants.GRAPPLE_PREVIEWS, 60)
+		if folder == nil or folder:WaitForChild(modelId, 60) == nil then
 			return
 		end
 		task.wait(1) -- laisse arriver toutes les pièces : un aperçu incomplet resterait en mémoire
-		if shownGrapple == grappleId then
-			drawPreview(preview, grappleId)
+		if shownGrapple == modelId then
+			drawPreview(preview, modelId)
 		end
 	end)
 end

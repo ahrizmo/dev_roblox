@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local DataService = require(script.Parent.DataService)
+local FeatureConfig = require(ReplicatedStorage.Shared.Config.FeatureConfig)
 local MountConfig = require(ReplicatedStorage.Shared.Config.MountConfig)
 local MountLogic = require(ReplicatedStorage.Shared.Modules.MountLogic)
 local ParkourService = require(script.Parent.ParkourService)
@@ -51,7 +52,8 @@ local function updateRiding(player: Player)
 end
 
 local function publish(player: Player, data: Types.PlayerData)
-	local active = MountLogic.active(data.mounts, data.equippedMount)
+	-- Montures fermées : aucune n'est choisie (ni touche, ni bouton chez le client)
+	local active = if FeatureConfig.MOUNTS_OPEN then MountLogic.active(data.mounts, data.equippedMount) else nil
 	local equipped = if active then active.id else ""
 	player:SetAttribute(ATTR.EQUIPPED_MOUNT, equipped)
 	progressUpdated:FireClient(player, "Mounts", { owned = data.mounts, equipped = equipped })
@@ -71,10 +73,10 @@ function MountService.owns(player: Player, mountId: string): boolean
 end
 
 -- Même contrat que PetService.add : appeler refresh ensuite. La toute première monture est choisie d'office.
-function MountService.add(player: Player, mountId: string, duplicateFragments: number): boolean
+function MountService.add(player: Player, mountId: string): (boolean, number)
 	local data = DataService.get(player)
 	if data == nil or MountConfig.MOUNTS[mountId] == nil then
-		return false
+		return false, 0
 	end
 	local isNew = not data.mounts[mountId]
 	if isNew then
@@ -82,16 +84,14 @@ function MountService.add(player: Player, mountId: string, duplicateFragments: n
 			data.equippedMount = mountId
 		end
 		data.mounts[mountId] = true
-	else
-		data.fragments += math.max(0, math.floor(duplicateFragments))
 	end
 	DataService.markDirty(player)
-	return isNew
+	return isNew, 0 -- pas de lien pour une monture
 end
 
 -- mountId = "" : aucune monture choisie
 local function onEquip(player: Player, mountId: unknown)
-	if not limiter:allow(player) or typeof(mountId) ~= "string" or #mountId > 32 then
+	if not FeatureConfig.MOUNTS_OPEN or not limiter:allow(player) or typeof(mountId) ~= "string" or #mountId > 32 then
 		return
 	end
 	local data = DataService.get(player)
@@ -109,7 +109,7 @@ local function onEquip(player: Player, mountId: unknown)
 end
 
 local function onRide(player: Player, wants: unknown)
-	if not limiter:allow(player) or typeof(wants) ~= "boolean" then
+	if not FeatureConfig.MOUNTS_OPEN or not limiter:allow(player) or typeof(wants) ~= "boolean" then
 		return
 	end
 	local data = DataService.get(player)
@@ -117,7 +117,7 @@ local function onRide(player: Player, wants: unknown)
 		return
 	end
 	if wants and ParkourService.isOnCourse(player) then
-		progressEvent:FireClient(player, "Notice", "Pas de monture sur un parcours !", "Denied")
+		progressEvent:FireClient(player, "Notice", "No mounts on a parkour!", "Denied")
 		return
 	end
 	wantsRide[player] = if wants then true else nil

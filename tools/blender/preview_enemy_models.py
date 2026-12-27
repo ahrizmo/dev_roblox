@@ -29,6 +29,8 @@ def build(model, base, posed, verts, faces, colors):
     pose = model.get("pose") if posed else None
     body = Matrix.Translation((0, pose["lift"], 0)) @ angles(pose["body"]) if pose else Matrix()
     for part in model["parts"]:
+        if part.get("shield") and part.get("alpha") and base.translation.y > -0.1 and (posed or base.translation.x < 1):
+            continue  # coque transparente : montrée sur deux vues seulement
         local = Matrix.Translation(part["offset"]) @ angles([math.radians(v) for v in part.get("rot") or (0, 0, 0)])
         limb = part.get("limb")
         if pose and limb:

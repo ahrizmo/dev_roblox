@@ -128,16 +128,16 @@ for _, playerId in if only then { only } else { "casual", "average", "expert" } 
 		if e and (playerId == "average" or hour % 4 == 0) then
 			print(
 				string.format(
-					"    %2d h : zone %d, vague %2d, base %d, grappin niv. %d, %4d captures, %7.0f pièces, %5.0f / capture, %4d fragments",
+					"    %2d h : zone %d, vague %2d, base %d, grappin niv. %d, %4d captures, %3d œufs, %7.0f pièces, %5.0f / capture",
 					hour,
 					e.zone,
 					e.best,
 					e.base,
 					e.grapple,
 					e.captures,
+					e.eggs,
 					e.coins,
-					e.income,
-					e.fragments
+					e.income
 				)
 			)
 		end

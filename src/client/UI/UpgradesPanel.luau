@@ -43,10 +43,10 @@ function UpgradesPanel.render(
 )
 	Window.info(
 		container,
-		`Chaque niveau améliore portée, vitesse, recharge, puissance et fenêtre des QTE (niveau {GrappleConfig.UPGRADE.MAX_LEVEL} au maximum).`
+		`Each level improves range, speed, cooldown, power and QTE window (max level {GrappleConfig.UPGRADE.MAX_LEVEL}).`
 	)
 
-	Window.coins(container, coins, 32, "Ton argent :")
+	Window.coins(container, coins, 32, "Your money:")
 
 	-- Grappin équipé d'abord, puis ordre du catalogue
 	local ids: { string } = {}
@@ -73,11 +73,11 @@ function UpgradesPanel.render(
 		holder.Parent = grid
 		local card = Window.card(holder, rarity.color, CARD_HEIGHT)
 		card.Size = UDim2.fromScale(1, 1)
-		ModelPreview.grappleThumb(holder, id, 74, 64)
+		ModelPreview.grappleThumbLate(holder, id, 74, 64)
 
 		Window.label(
 			card,
-			`{base.displayName}{if id == inventory.equipped then " (équipé)" else ""}`,
+			`{base.displayName}{if id == inventory.equipped then " (equipped)" else ""}`,
 			16,
 			Window.COLOR_TEXT,
 			true
@@ -86,26 +86,26 @@ function UpgradesPanel.render(
 			card,
 			level / GrappleConfig.UPGRADE.MAX_LEVEL,
 			rarity.color,
-			`Niveau {level}/{GrappleConfig.UPGRADE.MAX_LEVEL}`
+			`Level {level}/{GrappleConfig.UPGRADE.MAX_LEVEL}`
 		)
-		Window.label(card, statLine("Portée", now.range, nextStats and nextStats.range), 13, Window.COLOR_MUTED)
+		Window.label(card, statLine("Range", now.range, nextStats and nextStats.range), 13, Window.COLOR_MUTED)
 		Window.label(
 			card,
-			statLine("Recharge", now.cooldown, nextStats and nextStats.cooldown, " s"),
+			statLine("Cooldown", now.cooldown, nextStats and nextStats.cooldown, "s"),
 			13,
 			Window.COLOR_MUTED
 		)
 		Window.label(
 			card,
-			statLine("Clic ×", now.clickPower, nextStats and nextStats.clickPower),
+			statLine("Click ×", now.clickPower, nextStats and nextStats.clickPower),
 			13,
 			Window.COLOR_MUTED
 		)
 		Window.label(card, statLine("QTE ×", now.fillSpeed, nextStats and nextStats.fillSpeed), 13, Window.COLOR_MUTED)
 		Window.button(card, {
 			text = if cost
-				then `Améliorer · {Theme.number(cost)} {EconomyConfig.CURRENCY_ICON}`
-				else "Niveau max ✓",
+				then `Upgrade · {Theme.number(cost)} {EconomyConfig.CURRENCY_ICON}`
+				else "Max level :check:",
 			enabled = cost ~= nil and coins >= cost,
 			color = Theme.COLORS.ORANGE,
 			onClick = function()

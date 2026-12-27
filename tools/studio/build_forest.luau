@@ -23,7 +23,7 @@ type Isle = { id: string, label: string, tier: string, x: number, z: number, r: 
 local ISLES: { Isle } = {
 	{
 		id = "Clearing",
-		label = "Clairière des lucioles",
+		label = "Firefly Clearing",
 		tier = "Beginner",
 		x = 0,
 		z = 145,
@@ -33,7 +33,7 @@ local ISLES: { Isle } = {
 	},
 	{
 		id = "Ruins",
-		label = "Ruines moussues",
+		label = "Mossy Ruins",
 		tier = "Intermediate",
 		x = -195,
 		z = 300,
@@ -43,7 +43,7 @@ local ISLES: { Isle } = {
 	},
 	{
 		id = "DarkWood",
-		label = "Bois sombre",
+		label = "Dark Wood",
 		tier = "Advanced",
 		x = 300,
 		z = 300,
@@ -53,7 +53,7 @@ local ISLES: { Isle } = {
 	},
 	{
 		id = "MotherTree",
-		label = "Île de l'Arbre-mère",
+		label = "Mother Tree Isle",
 		tier = "Landmark",
 		x = 15,
 		z = 508,

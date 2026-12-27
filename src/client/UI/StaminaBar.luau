@@ -7,6 +7,7 @@ local TweenService = game:GetService("TweenService")
 
 local SprintConfig = require(ReplicatedStorage.Shared.Config.SprintConfig)
 local Theme = require(script.Parent.Theme)
+local TouchLayout = require(script.Parent.TouchLayout)
 
 local COLOR_NORMAL = Color3.fromRGB(90, 200, 255)
 local COLOR_LOW = Color3.fromRGB(255, 170, 60)
@@ -49,7 +50,6 @@ function StaminaBar.mount(playerGui: PlayerGui)
 	local group = Instance.new("CanvasGroup")
 	group.Name = "Container"
 	group.AnchorPoint = Vector2.new(0.5, 1)
-	group.Position = UDim2.new(0.5, 0, 1, -84) -- au-dessus de la barre d'objets de Roblox
 	group.Size = UDim2.new(0.28, 0, 0, 18)
 	group.BackgroundColor3 = Theme.COLORS.PANEL_DARK
 	group.BorderSizePixel = 0
@@ -73,6 +73,15 @@ function StaminaBar.mount(playerGui: PlayerGui)
 	Theme.corner(bar, 8)
 	Theme.bevel(bar) -- la couleur reste dans BackgroundColor3 (animée)
 
+	-- Au-dessus de la case du grappin ; en tactile, la case est à droite : tout en bas
+	TouchLayout.onChanged(function()
+		group.Position = UDim2.new(
+			0.5,
+			0,
+			1,
+			if TouchLayout.isTouch() then -TouchLayout.bottomMargin(0.28, 0, { "Main", "Side" }) else -84
+		)
+	end)
 	gui.Parent = playerGui
 	container = group
 	fill = bar

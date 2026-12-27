@@ -41,7 +41,7 @@ local function checkCollection(player: Player, data: Types.PlayerData, zoneId: s
 		end
 	end
 	data.claimedCollections[zoneId] = true
-	CurrencyService.add(player, zone.collectionReward, `Collection complète : {zone.displayName}`)
+	CurrencyService.add(player, zone.collectionReward, `Collection complete: {zone.displayName}`)
 	progressEvent:FireClient(player, "CollectionComplete", zoneId, zone.collectionReward)
 	BestiaryService.CollectionCompleted:Fire(player, zoneId)
 end

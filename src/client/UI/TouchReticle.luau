@@ -8,6 +8,7 @@ local Workspace = game:GetService("Workspace")
 
 local GrappleConfig = require(game:GetService("ReplicatedStorage").Shared.Config.GrappleConfig)
 local Theme = require(script.Parent.Theme)
+local TouchLayout = require(script.Parent.TouchLayout)
 
 export type State = "Idle" | "Ready" | "Blocked"
 
@@ -22,8 +23,6 @@ local IDLE_TRANSPARENCY = 0.25
 local OPEN, CLOSED = 19, 13 -- distance des griffes au centre (pixels)
 local THICKNESS, SHADOW = 3, 1.5
 local TWEEN = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
--- Bouton de saut de Roblox : 70 px sur téléphone, 120 px sur tablette (seuil : 500 px sur le petit côté)
-local SMALL_SCREEN = 500
 
 type Ring = (ratio: number) -> ()
 
@@ -152,13 +151,12 @@ end
 local function buildButton(gui: ScreenGui, onFire: () -> ()): TextButton
 	local button = Instance.new("TextButton")
 	button.Name = "FireButton"
-	button.AnchorPoint = Vector2.new(0.5, 1)
 	button.AutoButtonColor = false
 	button.Selectable = false
 	button.BackgroundColor3 = COLOR_BUTTON
 	button.BackgroundTransparency = 0.15
 	button.Font = Theme.FONT_TITLE
-	button.Text = "LANCER"
+	button.Text = "THROW"
 	button.TextColor3 = Theme.COLORS.TEXT
 	button.Parent = gui
 	Theme.round(button)
@@ -204,21 +202,10 @@ function TouchReticle.mount(playerGui: PlayerGui, onFire: () -> ())
 		local view = if camera then camera.ViewportSize else Vector2.new(800, 360)
 		local short = math.min(view.X, view.Y)
 		scale.Scale = math.clamp(short / 380, 0.9, 1.5)
-		-- Téléphone : à gauche de « Courir » (au-dessus du saut, la carte d'objectif prend la place). Tablette : au-dessus du saut
-		if short <= SMALL_SCREEN then
-			button.Size = UDim2.fromOffset(74, 74)
-			button.Position = UDim2.new(1, -146, 1, -30)
-			button.TextSize = 16
-		else
-			button.Size = UDim2.fromOffset(104, 104)
-			button.Position = UDim2.new(1, -110, 1, -224)
-			button.TextSize = 22
-		end
+		TouchLayout.place(button, "Main")
+		button.TextSize = if TouchLayout.isPhone() then 17 else 25
 	end
-	layout()
-	if camera then
-		camera:GetPropertyChangedSignal("ViewportSize"):Connect(layout)
-	end
+	TouchLayout.onChanged(layout)
 
 	aimGui.Parent = playerGui
 	touchGui.Parent = playerGui

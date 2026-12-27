@@ -997,7 +997,7 @@ local function buildDeck(ctx: Ctx, root: Model)
 		owner.TextScaled = true
 		owner.TextColor3 = Color3.new(1, 1, 1)
 		owner.TextStrokeTransparency = 0.3
-		owner.Text = "Libre"
+		owner.Text = "Free"
 		owner.Parent = gui
 		gui.Parent = sign
 	end
@@ -1065,7 +1065,7 @@ local function buildMechanic(ctx: Ctx, parent: Instance, u: number, z: number)
 	text.TextScaled = true
 	text.TextColor3 = hex(C.gold)
 	text.TextStrokeTransparency = 0.2
-	text.Text = "Mécanicien"
+	text.Text = "Mechanic"
 	text.Parent = billboard
 	billboard.Parent = head
 	m.PrimaryPart = anchor
@@ -1083,7 +1083,7 @@ local function buildWorkshop(ctx: Ctx, root: Model)
 	box(ctx, w, "BeamBack", -28, -10, eave, eave + 0.8, -242.2, Z_SOUTH - 0.1, C.woodDark, M.Wood)
 	gableRoof(ctx, w, -29, -9, eave + 0.7, -247, 6.2, 4, ctx.roof, C.gold)
 	local sign = box(ctx, w, "Sign", -26, -12, eave - 0.2, eave + 2, -254.7, -254.2, C.night)
-	label(sign, Enum.NormalId.Front, "SignText", "AMÉLIORATIONS", C.gold, 0.8)
+	label(sign, Enum.NormalId.Front, "SignText", "UPGRADES", C.gold, 0.8)
 	for _, u in { -25, -13 } do
 		box(ctx, w, "SignArm", u - 0.2, u + 0.2, eave + 0.2, eave + 0.6, -254.2, -253.1, C.woodDark, M.Wood)
 	end

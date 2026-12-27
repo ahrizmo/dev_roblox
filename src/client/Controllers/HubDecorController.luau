@@ -3,11 +3,14 @@
 -- - DecorSpin : rotation lente autour du pivot (SpinSpeed en °/s) et flottement (BobHeight, BobSpeed en tours/s).
 --   SpinDistance (facultatif) : visible et animé de plus loin que le reste (grande éolienne), sauf en effets réduits.
 -- - DecorSway : palmes, toiles… bercées par le vent (SwayAngle, SwaySpeed) ; la vague traverse le décor.
+-- - PodiumSpot : avatars des trois meilleurs chasseurs (Effects/PodiumStars).
+-- - ShopCounter : bruits de métier des boutiques (Effects/ShopAmbience).
 -- - TitanEye : œil de la tortue géante, il suit le joueur et cligne (Effects/TitanEye).
 -- - EnergyLine : une impulsion claire parcourt un câble lumineux, morceau par morceau (Order, Speed).
 -- - SummonCircle : à l'approche du cercle d'invocation, il pulse, une lumière s'allume et des étincelles montent.
 -- - GrappleDisplay : en s'approchant d'un grappin exposé, ses stats (niveau 1) s'affichent. Lecture seule.
 -- - EquippedGrappleShowcase : la vitrine montre le grappin équipé du joueur (copie locale d'un grappin exposé).
+-- - ModelShowcase : modèle publié par le serveur (monstre exclusif, skin) exposé au stand de la Boutique, avec son prix.
 -- - DecorPiston : vérin qui frappe en boucle (Stroke, Period) ; la pièce FlashTarget s'éclaire et crache des étincelles.
 -- - UpgradeSparkPoint : gerbe d'étincelles quand le serveur annonce une amélioration réussie (ProgressEvent).
 -- - MarqueeLights : les ampoules d'une enseigne s'allument en vague, dans l'ordre de leur attribut Order.
@@ -32,11 +35,18 @@ local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Constants = require(ReplicatedStorage.Shared.Constants)
+local Culling = require(script.Parent.Parent.Effects.Culling)
 local GrappleConfig = require(ReplicatedStorage.Shared.Config.GrappleConfig)
+local IdlePoser = require(script.Parent.Parent.Effects.IdlePoser)
+local PaidMonster = require(ReplicatedStorage.Shared.Modules.PaidMonster)
+local PaidMonsterConfig = require(ReplicatedStorage.Shared.Config.PaidMonsterConfig)
+local PodiumStars = require(script.Parent.Parent.Effects.PodiumStars)
 local PremiumConfig = require(ReplicatedStorage.Shared.Config.PremiumConfig)
 local QualityManager = require(script.Parent.Parent.Effects.QualityManager)
 local RarityConfig = require(ReplicatedStorage.Shared.Config.RarityConfig)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local RopeFx = require(script.Parent.Parent.Effects.RopeFx)
+local ShopAmbience = require(script.Parent.Parent.Effects.ShopAmbience)
 local Theme = require(script.Parent.Parent.UI.Theme)
 local TitanEye = require(script.Parent.Parent.Effects.TitanEye)
 
@@ -49,7 +59,6 @@ local CIRCLE_HEIGHT = 6 -- studs : tolérance verticale pour être « sur » le 
 local MARQUEE_GROUP = 4 -- vague des ampoules : 2 allumées puis 2 éteintes
 local PREVIEW_DISTANCE = 10 -- studs : l'aperçu de la cabine d'essayage s'affiche en deçà
 local PREVIEW_CYCLE = 3 -- s : passage automatique au style suivant
-local COMET_RADIUS = 1.6 -- studs : orbite de la comète des styles à traînée
 local CONFETTI_COOLDOWN = 3 -- s : délai minimal entre deux gerbes d'une même zone
 local WAVE_DISTANCE = 9 -- studs : distance (horizontale) à laquelle un PNJ salue
 local WAVE_DURATION = 2.2 -- s
@@ -69,6 +78,9 @@ local FIREWORK_COLORS = {
 
 local player = Players.LocalPlayer
 
+-- Monstre exposé qui joue son attente : origin = origine du modèle publié depuis l'ancre
+type Idle = { poser: IdlePoser.Poser, origin: CFrame, scale: number, last: number }
+
 type Spinner = {
 	model: PVInstance,
 	base: CFrame,
@@ -76,11 +88,13 @@ type Spinner = {
 	bob: number,
 	bobSpeed: number,
 	farDistance: number, -- 0 = distance d'animation habituelle
+	radius: number,
 	phase: number,
+	idle: Idle?,
 }
 local spinners: { [Instance]: Spinner } = {}
 
-type Sway = { model: Model, base: CFrame, angle: number, speed: number, phase: number }
+type Sway = { model: Model, base: CFrame, angle: number, speed: number, phase: number, radius: number }
 local sways: { [Instance]: Sway } = {}
 
 type EnergyLine = {
@@ -114,8 +128,8 @@ type Preview = {
 	ball: BasePart?,
 	beam: Beam?,
 	label: TextLabel?,
-	comet: BasePart?,
-	trail: Trail?,
+	ropeTop: Attachment?,
+	ropeFx: RopeFx.RopeFx?,
 }
 local previews: { [Instance]: Preview } = {}
 
@@ -145,13 +159,15 @@ local launchers: { [Instance]: Launcher } = {}
 type GlowTile = { part: BasePart, worldId: string, material: Enum.Material, transparency: number, lit: boolean }
 local glowTiles: { [Instance]: GlowTile } = {}
 
--- Styles de corde du moins cher au plus cher (ordre stable : prix puis id)
+-- Styles de corde du moins cher au plus cher (ordre stable : prix puis id), puis ceux qui se gagnent
 local STYLE_ORDER: { string } = {}
 for id in PremiumConfig.STYLES do
 	table.insert(STYLE_ORDER, id)
 end
 table.sort(STYLE_ORDER, function(a: string, b: string): boolean
-	local pa, pb = PremiumConfig.STYLES[a].directPrice, PremiumConfig.STYLES[b].directPrice
+	local first, second = PremiumConfig.STYLES[a], PremiumConfig.STYLES[b]
+	local pa = if PremiumConfig.isEarned(first) then math.huge else first.directPrice
+	local pb = if PremiumConfig.isEarned(second) then math.huge else second.directPrice
 	return if pa == pb then a < b else pa < pb
 end)
 
@@ -160,7 +176,7 @@ local function num(value: unknown, default: number): number
 end
 
 local function fr(value: number, decimals: number): string
-	return (string.format(`%.{decimals}f`, value):gsub("%.", ","))
+	return string.format(`%.{decimals}f`, value)
 end
 
 local function rootPosition(): Vector3?
@@ -201,7 +217,27 @@ local function whenPartsArrive(instance: Instance, retry: (Instance) -> ()): boo
 	return true
 end
 
-local function addSpinner(instance: Instance, base: CFrame?)
+-- Décor hors du champ de la caméra : pas déplacé. Décor lointain : environ 20 fois par seconde.
+local FAR_DECOR = 140 -- studs
+local FAR_INTERVAL = 1 / 20
+local VIEW_MARGIN = 20 -- studs : ombres, pièces pas encore arrivées
+local farElapsed = 0
+local farTurn = true
+
+local function radiusOf(instance: PVInstance): number
+	local size = if instance:IsA("Model")
+		then instance:GetExtentsSize()
+		elseif instance:IsA("BasePart") then instance.Size
+		else Vector3.zero
+	return size.Magnitude / 2 + VIEW_MARGIN
+end
+
+local function shouldMove(view: Culling.View, position: Vector3, radius: number, maxDistance: number): boolean
+	local distance = (position - view.position).Magnitude
+	return distance <= maxDistance and (farTurn or distance <= FAR_DECOR) and Culling.isInView(view, position, radius)
+end
+
+local function addSpinner(instance: Instance, base: CFrame?, idle: Idle?)
 	if not instance:IsA("PVInstance") then
 		return
 	end
@@ -217,7 +253,9 @@ local function addSpinner(instance: Instance, base: CFrame?)
 		bob = num(instance:GetAttribute("BobHeight"), 0),
 		bobSpeed = num(instance:GetAttribute("BobSpeed"), 0) * 2 * math.pi,
 		farDistance = num(instance:GetAttribute("SpinDistance"), 0),
+		radius = radiusOf(instance),
 		phase = math.random() * 2 * math.pi, -- pour que deux objets voisins ne bougent pas en même temps
+		idle = idle,
 	}
 end
 
@@ -230,7 +268,7 @@ local function updateSpinners()
 	if camera == nil then
 		return
 	end
-	local eye = camera.CFrame.Position
+	local view = Culling.view(camera)
 	local maxDistance = QualityManager.getAnimationDistance()
 	local t = os.clock()
 	for instance, spinner in spinners do
@@ -239,11 +277,18 @@ local function updateSpinners()
 			continue
 		end
 		local distance = if not QualityManager.isLow() then math.max(maxDistance, spinner.farDistance) else maxDistance
-		if (spinner.base.Position - eye).Magnitude > distance then
+		if not shouldMove(view, spinner.base.Position, spinner.radius + spinner.bob, distance) then
 			continue
 		end
 		local lift = if spinner.bob > 0 then math.sin(t * spinner.bobSpeed + spinner.phase) * spinner.bob else 0
-		spinner.model:PivotTo(spinner.base * CFrame.new(0, lift, 0) * CFrame.Angles(0, t * spinner.speed, 0))
+		local frame = spinner.base * CFrame.new(0, lift, 0) * CFrame.Angles(0, t * spinner.speed, 0)
+		local idle = spinner.idle
+		if idle then
+			idle.poser:update(math.min(t - idle.last, 0.1), frame * idle.origin, idle.scale) -- reprend où il en était
+			idle.last = t
+		else
+			spinner.model:PivotTo(frame)
+		end
 	end
 end
 
@@ -269,6 +314,7 @@ local function addSway(instance: Instance)
 		angle = math.rad(num(instance:GetAttribute("SwayAngle"), 2)),
 		speed = num(instance:GetAttribute("SwaySpeed"), 0.2) * 2 * math.pi,
 		phase = (base.Position.X + base.Position.Z) * SWAY_WAVE,
+		radius = radiusOf(instance),
 	}
 end
 
@@ -277,13 +323,13 @@ local function updateSways()
 	if camera == nil then
 		return
 	end
-	local eye = camera.CFrame.Position
+	local view = Culling.view(camera)
 	local maxDistance = QualityManager.getAnimationDistance()
 	local t = os.clock()
 	for instance, sway in sways do
 		if instance.Parent == nil then
 			sways[instance] = nil
-		elseif (sway.base.Position - eye).Magnitude <= maxDistance then
+		elseif shouldMove(view, sway.base.Position, sway.radius, maxDistance) then
 			local a = t * sway.speed + sway.phase
 			-- Deux rythmes mélangés : le vent n'est jamais régulier
 			local pitch = (math.sin(a) * 0.7 + math.sin(a * 2.3) * 0.3) * sway.angle
@@ -395,13 +441,13 @@ local function fillCard(content: Frame, grappleId: string, title: string?, level
 	local rarity = RarityConfig.get(stats.rarity)
 	local header = if title then title else stats.displayName
 	line(content, header, 1, rarity.color, Theme.FONT_BOLD, 20)
-	local sub = if title then `{stats.displayName} · niveau {level or 1}` else `{rarity.displayName} · niveau 1`
+	local sub = if title then `{stats.displayName} · level {level or 1}` else `{rarity.displayName} · level 1`
 	line(content, sub, 2, Theme.COLORS.MUTED, nil, 14)
-	line(content, `Portée : {fr(stats.range, 0)} studs`, 3)
-	line(content, `Recharge : {fr(stats.cooldown, 1)} s`, 4)
-	line(content, `Vitesse du tir : {fr(stats.projectileSpeed, 0)}`, 5)
-	line(content, `Attraction : ×{fr(stats.pullPower, 2)}`, 6)
-	line(content, `Clics : ×{fr(stats.clickPower, 2)}`, 7)
+	line(content, `Range: {fr(stats.range, 0)} studs`, 3)
+	line(content, `Cooldown: {fr(stats.cooldown, 1)}s`, 4)
+	line(content, `Shot speed: {fr(stats.projectileSpeed, 0)}`, 5)
+	line(content, `Pull: ×{fr(stats.pullPower, 2)}`, 6)
+	line(content, `Clicks: ×{fr(stats.clickPower, 2)}`, 7)
 end
 
 local function makeCard(model: Model): (BillboardGui, Frame)
@@ -542,7 +588,7 @@ local function refreshShowcase(anchor: Instance)
 		model = clone,
 		gui = gui,
 		refresh = function()
-			fillCard(content, grappleId, "Ton grappin", level)
+			fillCard(content, grappleId, "Your grapple", level)
 		end,
 	}
 	cards[clone].refresh()
@@ -552,6 +598,95 @@ local function refreshAllShowcases()
 	for _, anchor in CollectionService:GetTagged(TAGS.EQUIPPED_GRAPPLE_SHOWCASE) do
 		refreshShowcase(anchor)
 	end
+end
+
+-- Stand de la Boutique -----------------------------------------------------------------------------------------
+
+local exhibits: { [Instance]: Model } = {}
+local PRICE_REFRESH = 30 -- s : le prix suit la fin de l'offre de lancement
+local PREVIEW_TIMEOUT = 60 -- s : modèles publiés quelques secondes après le démarrage du serveur
+
+local function removeExhibit(anchor: Instance)
+	local model = exhibits[anchor]
+	if model then
+		exhibits[anchor] = nil
+		removeSpinner(model)
+		model:Destroy()
+	end
+end
+
+-- Prix du monstre exclusif sur son pupitre : même calcul que la Boutique et le serveur
+local function keepPrice(anchor: BasePart, signName: string)
+	while anchor:IsDescendantOf(Workspace) do
+		local board = anchor.Parent and anchor.Parent:FindFirstChild(signName)
+		local label = board and board:FindFirstChildWhichIsA("TextLabel", true)
+		if label then
+			local now = Workspace:GetServerTimeNow()
+			local offer = if PaidMonster.isLaunchOffer(now) then ` (-{PaidMonsterConfig.LAUNCH_DISCOUNT}%)` else ""
+			label.Text = `EXCLUSIVE · {PremiumConfig.CURRENCY_ICON} {Theme.number(PaidMonster.priceAt(now))}{offer}`
+		end
+		task.wait(if label then PRICE_REFRESH else 1)
+	end
+end
+
+local function addExhibit(anchor: Instance)
+	if not anchor:IsA("BasePart") then
+		return
+	end
+	local folderName, modelName = anchor:GetAttribute("PreviewFolder"), anchor:GetAttribute("PreviewModel")
+	local priceSign = anchor:GetAttribute("PriceSign")
+	if typeof(priceSign) == "string" then
+		task.spawn(keepPrice, anchor, priceSign)
+	end
+	if typeof(folderName) ~= "string" or typeof(modelName) ~= "string" then
+		return
+	end
+	task.spawn(function()
+		local folder = ReplicatedStorage:WaitForChild(folderName, PREVIEW_TIMEOUT)
+		local source = folder and folder:WaitForChild(modelName, PREVIEW_TIMEOUT)
+		if source == nil or not source:IsA("Model") or not anchor:IsDescendantOf(Workspace) or exhibits[anchor] then
+			return
+		end
+		task.wait(1) -- toutes les pièces du modèle sont arrivées
+		if not anchor:IsDescendantOf(Workspace) or exhibits[anchor] then
+			return
+		end
+		local clone = source:Clone()
+		local published, size = clone:GetBoundingBox()
+		if size.Y <= 0 then
+			return
+		end
+		local poser = IdlePoser.new(clone, modelName, true)
+		local ratio = num(anchor:GetAttribute("PreviewHeight"), 4) / size.Y
+		local idle: Idle? = if poser
+			then {
+				poser = poser,
+				origin = CFrame.new((Vector3.new(0, size.Y / 2, 0) - published.Position) * ratio),
+				scale = ratio,
+				last = os.clock(),
+			}
+			else nil
+		clone:ScaleTo(clone:GetScale() * ratio)
+		-- Pivot au centre du bas : l'ancre est le dessus du socle
+		local box, scaled = clone:GetBoundingBox()
+		clone.PrimaryPart = nil
+		clone.WorldPivot = CFrame.new(box.Position - Vector3.new(0, scaled.Y / 2, 0))
+		for _, part in clone:GetDescendants() do
+			if part:IsA("BasePart") then
+				part.Anchored = true
+				part.CanCollide = false
+				part.CanQuery = false
+				part.CanTouch = false
+			end
+		end
+		for _, name in { "SpinSpeed", "BobHeight", "BobSpeed" } do
+			clone:SetAttribute(name, anchor:GetAttribute(name))
+		end
+		clone:PivotTo(anchor.CFrame)
+		clone.Parent = anchor.Parent
+		exhibits[anchor] = clone
+		addSpinner(clone, anchor.CFrame, idle)
+	end)
 end
 
 -- Cercle d'invocation ---------------------------------------------------------------------------------------
@@ -797,15 +932,13 @@ local function showPreviewStyle(preview: Preview)
 	if preview.ball then
 		preview.ball.Color = projectile
 	end
-	if preview.comet and preview.trail then
-		preview.comet.Color = projectile
-		preview.comet.Transparency = if style.trail then 0 else 1
-		preview.trail.Color = ColorSequence.new(rope, projectile)
-		preview.trail.Enabled = style.trail == true
+	if preview.ropeFx then
+		preview.ropeFx:destroy()
 	end
+	preview.ropeFx = RopeFx.new(preview.anchor.Parent or Workspace, style.id)
 	if preview.label then
 		local rarity = RarityConfig.get(style.rarity)
-		preview.label.Text = `{style.displayName}\n{rarity.displayName}{if style.trail then " · traînée" else ""}`
+		preview.label.Text = `{style.displayName}\n{rarity.displayName} · {style.effect}`
 		preview.label.TextColor3 = rarity.color
 	end
 end
@@ -822,10 +955,9 @@ local function closePreview(preview: Preview)
 		preview.beam = nil
 		preview.label = nil
 	end
-	if preview.comet then
-		preview.comet:Destroy()
-		preview.comet = nil
-		preview.trail = nil
+	if preview.ropeFx then
+		preview.ropeFx:destroy()
+		preview.ropeFx = nil
 	end
 end
 
@@ -888,38 +1020,10 @@ local function openPreview(preview: Preview)
 	label.TextStrokeTransparency = 0.3
 	label.Parent = gui
 
-	-- Comète des styles à traînée : petite boule qui tourne autour du grappin en laissant une traînée
-	local comet = Instance.new("Part")
-	comet.Name = "StylePreviewComet"
-	comet.Shape = Enum.PartType.Ball
-	comet.Size = Vector3.new(0.4, 0.4, 0.4)
-	comet.Material = Enum.Material.Neon
-	comet.Anchored = true
-	comet.CanCollide = false
-	comet.CanQuery = false
-	comet.CanTouch = false
-	comet.CastShadow = false
-	comet.Position = anchor.Position
-	comet.Parent = anchor.Parent
-	local tail0 = Instance.new("Attachment")
-	tail0.Position = Vector3.new(0, 0.15, 0)
-	tail0.Parent = comet
-	local tail1 = Instance.new("Attachment")
-	tail1.Position = Vector3.new(0, -0.15, 0)
-	tail1.Parent = comet
-	local trail = Instance.new("Trail")
-	trail.Attachment0 = tail0
-	trail.Attachment1 = tail1
-	trail.Lifetime = 0.45
-	trail.LightEmission = 0.8
-	trail.Transparency = NumberSequence.new(0, 1)
-	trail.Parent = comet
-
 	preview.ball = ball
 	preview.beam = beam
 	preview.label = label
-	preview.comet = comet
-	preview.trail = trail
+	preview.ropeTop = headAttachment
 	showPreviewStyle(preview)
 end
 
@@ -937,8 +1041,8 @@ local function addPreview(instance: Instance)
 	previews[instance] = preview
 	-- Invite locale (jamais vue par le serveur) : passer au style suivant sans attendre
 	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText = "Style suivant"
-	prompt.ObjectText = "Cabine d'essayage"
+	prompt.ActionText = "Next style"
+	prompt.ObjectText = "Fitting room"
 	prompt.HoldDuration = 0
 	prompt.MaxActivationDistance = 8
 	prompt.RequiresLineOfSight = false
@@ -973,15 +1077,11 @@ local function updatePreviews(position: Vector3?)
 	end
 end
 
-local function updateComets()
-	local t = os.clock()
+local function updateRopes()
 	for _, preview in previews do
-		local comet = preview.comet
-		if comet and comet.Transparency < 1 then
-			local angle = t * 3
-			local height = 1.4 + math.sin(t * 6) * 0.3
-			comet.Position = preview.anchor.Position
-				+ Vector3.new(math.cos(angle) * COMET_RADIUS, height, math.sin(angle) * COMET_RADIUS)
+		local ropeFx, top, ball = preview.ropeFx, preview.ropeTop, preview.ball
+		if ropeFx and top and ball then
+			ropeFx:update({ top.WorldPosition, ball.Position }, ball.Position)
 		end
 	end
 end
@@ -1380,6 +1480,7 @@ local function checkDistances()
 	updateWaveTriggers(position)
 	updateLaunchers()
 	updateGlowTiles(position)
+	ShopAmbience.update(position)
 end
 
 local function watchTag(tag: string, added: (Instance) -> (), removed: ((Instance) -> ())?)
@@ -1405,10 +1506,12 @@ function HubDecorController.start()
 	end, removeSpinner)
 	watchTag(TAGS.DECOR_SWAY, addSway)
 	watchTag(TAGS.TITAN_EYE, TitanEye.add, TitanEye.remove)
+	watchTag(TAGS.PODIUM_SPOT, PodiumStars.add, PodiumStars.remove)
 	watchTag(TAGS.ENERGY_LINE, addEnergyLine)
 	watchTag(TAGS.GRAPPLE_DISPLAY, addDisplay, removeDisplay)
 	watchTag(TAGS.SUMMON_CIRCLE, addCircle)
 	watchTag(TAGS.EQUIPPED_GRAPPLE_SHOWCASE, refreshShowcase)
+	watchTag(TAGS.MODEL_SHOWCASE, addExhibit, removeExhibit)
 	watchTag(TAGS.DECOR_PISTON, addPiston)
 	watchTag(TAGS.UPGRADE_SPARK_POINT, addSparkPoint)
 	watchTag(TAGS.MARQUEE_LIGHTS, addMarquee)
@@ -1437,6 +1540,11 @@ function HubDecorController.start()
 			return
 		end
 		TitanEye.update(sinceDecor)
+		farElapsed += sinceDecor
+		farTurn = farElapsed >= FAR_INTERVAL
+		if farTurn then
+			farElapsed = 0
+		end
 		sinceDecor = 0
 		updateSpinners()
 		updateSways()
@@ -1444,7 +1552,7 @@ function HubDecorController.start()
 		updateCirclePulse()
 		updatePistons()
 		updateMarquees()
-		updateComets()
+		updateRopes()
 		updatePulseLights()
 		updateWavingNpcs()
 	end)

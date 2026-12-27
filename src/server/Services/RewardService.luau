@@ -13,11 +13,16 @@ local Constants = require(ReplicatedStorage.Shared.Constants)
 local CurrencyService = require(script.Parent.CurrencyService)
 local DataService = require(script.Parent.DataService)
 local EconomyConfig = require(ReplicatedStorage.Shared.Config.EconomyConfig)
+local FriendService = require(script.Parent.FriendService)
+local GachaService = require(script.Parent.GachaService)
 local MonsterLevelLogic = require(ReplicatedStorage.Shared.Modules.MonsterLevelLogic)
 local MutationLogic = require(ReplicatedStorage.Shared.Modules.MutationLogic)
 local MutationService = require(script.Parent.MutationService)
+local PassService = require(script.Parent.PassService)
 local PetService = require(script.Parent.PetService)
+local PremiumGachaService = require(script.Parent.PremiumGachaService)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local StarFarm = require(ReplicatedStorage.Shared.Modules.StarFarm)
 local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 
 local RewardService = {}
@@ -44,14 +49,24 @@ local function onCaptured(player: Player, target: Model, streak: number, perfect
 	reward = PetService.applyBonus(player, "Coins", reward)
 	xp = PetService.applyBonus(player, "MonsterXp", xp)
 
+	-- Amis présents sur le serveur (pièces et EXP)
+	local friendBonus = FriendService.getBonus(player)
+	reward = FriendService.applyBonus(player, reward)
+	xp = FriendService.applyBonus(player, xp)
+
 	-- Première capture de l'espèce ou de la mutation : part du gain de base en plus
 	local newSpecies = BestiaryService.record(player, target)
 	local newMutation = MutationService.record(player, target)
 	local firstBonus = EconomyConfig.getFirstCaptureBonus(newSpecies, newMutation)
 	local firstCoins = EconomyConfig.getCaptureReward(rarityId, 1, multiplier) * firstBonus
 	local firstXp = MonsterLevelLogic.captureXp(rarityId, xpMultiplier) * firstBonus
-	reward += firstCoins
-	xp += firstXp
+	-- Game Passes : tout le gain de la capture est multiplié, en dernier
+	local coinBoost = PassService.multiplier(player, "Coins")
+	local xpBoost = PassService.multiplier(player, "MonsterXp")
+	firstCoins *= coinBoost
+	firstXp *= xpBoost
+	reward = reward * coinBoost + firstCoins
+	xp = xp * xpBoost + firstXp
 
 	data.totalCaptures += 1
 	data.bestStreak = math.max(data.bestStreak, streak)
@@ -64,9 +79,9 @@ local function onCaptured(player: Player, target: Model, streak: number, perfect
 	local grant = BaseService.grantXp(player, if typeof(monsterId) == "string" then monsterId else nil, xp)
 	BestiaryService.refresh(player)
 
-	local label = if typeof(name) == "string" then `Capture : {name}` else "Capture"
+	local label = if typeof(name) == "string" then `Capture: {name}` else "Capture"
 	if streak >= 2 then
-		label ..= ` (série x{streak})`
+		label ..= ` (streak x{streak})`
 	end
 	if perfectStreak >= 1 then
 		label ..= " · parfaite"
@@ -74,15 +89,25 @@ local function onCaptured(player: Player, target: Model, streak: number, perfect
 	label ..= ` · +{xp} EXP`
 	CurrencyService.add(player, reward, label, true)
 
+	local eggGauge, eggsWon = GachaService.addCapture(player, rarityId)
+
+	-- Étoiles : rythme lent et limité ; ni bonus ni Game Pass. La carte des gains les annonce.
+	local starsWon, starFarmAt, nextStarIn = StarFarm.capture(data.starFarmAt, os.time())
+	data.starFarmAt = starFarmAt
+	PremiumGachaService.grantStars(player, starsWon, "Capture", true)
+
 	local mutation = target:GetAttribute(Constants.TARGET_ATTRIBUTES.MUTATION)
 	local gains: Remotes.CaptureGains = {
-		displayName = if typeof(name) == "string" then name else "Monstre",
+		displayName = if typeof(name) == "string" then name else "Monster",
 		rarity = rarityId,
 		mutation = if typeof(mutation) == "string" then mutation else "",
 		coins = reward,
 		xp = xp,
 		streak = streak,
 		perfectStreak = perfectStreak,
+		friendBonus = friendBonus,
+		coinBoost = coinBoost,
+		xpBoost = xpBoost,
 		newSpecies = newSpecies,
 		newMutation = newMutation,
 		firstCoins = firstCoins,
@@ -91,6 +116,10 @@ local function onCaptured(player: Player, target: Model, streak: number, perfect
 		xpBefore = grant.xpBefore,
 		teamXp = grant.teamXp,
 		levelUps = grant.levelUps,
+		eggGauge = eggGauge,
+		eggsWon = eggsWon,
+		starsWon = starsWon,
+		nextStarIn = nextStarIn,
 	}
 	progressEvent:FireClient(player, "CaptureGains", gains)
 end

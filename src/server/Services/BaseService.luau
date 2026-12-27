@@ -6,6 +6,7 @@
 --   départ ou jusqu'à « Libérer ma base » (RequestBaseRelease, sans argument, fenêtre du mécanicien).
 --   Le propriétaire n'est JAMAIS lu dans un message du client : chaque demande est rapportée à baseOf[player].
 -- - Niveau 1 à 8 (sauvegardé : baseLevel) : N socles utilisables, décors Tiers/Tier2…TierN visibles.
+--   Le niveau 2 est offert par la Campagne (BaseConfig.FREE_WAVE), les suivants se paient en pièces.
 -- - Mécanicien privé : invite sur la pièce taguée BaseMechanic ; le serveur vérifie que celui qui la déclenche est
 --   le propriétaire, puis envoie l'état (open = true) ; RequestBaseUpgrade (sans argument) achète le niveau suivant
 --   (propriétaire, proximité du mécanicien, solde vérifiés ici ; pièces débitées par CurrencyService).
@@ -24,12 +25,14 @@ local Workspace = game:GetService("Workspace")
 
 local BaseConfig = require(ReplicatedStorage.Shared.Config.BaseConfig)
 local BaseLogic = require(ReplicatedStorage.Shared.Modules.BaseLogic)
+local BattleNet = require(script.Parent.Parent.Battle.BattleNet)
 local CurrencyService = require(script.Parent.CurrencyService)
 local DataService = require(script.Parent.DataService)
 local MapMode = require(script.Parent.Parent.World.MapMode)
 local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
 local MonsterLevelConfig = require(ReplicatedStorage.Shared.Config.MonsterLevelConfig)
 local MonsterLevelLogic = require(ReplicatedStorage.Shared.Modules.MonsterLevelLogic)
+local MutationLogic = require(ReplicatedStorage.Shared.Modules.MutationLogic)
 local RateLimiter = require(ReplicatedStorage.Shared.Modules.RateLimiter)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Signal = require(ReplicatedStorage.Shared.Modules.Signal)
@@ -40,7 +43,7 @@ local MECHANIC_ACTION = "Mechanic" -- attribut BaseAction de l'invite du mécani
 local CLAIM_ACTION = "Claim" -- attribut BaseAction de l'invite « Prendre cette base »
 local CLAIM_DISTANCE = 12 -- studs : portée de l'invite d'entrée
 local CLAIM_CHECK_DISTANCE = 20 -- studs : distance revérifiée par le serveur
-local FREE_TEXT = "Libre"
+local FREE_TEXT = "Free"
 
 type Base = {
 	lane: number,
@@ -146,6 +149,7 @@ local function monsterLevels(player: Player): { Remotes.MonsterLevelState }
 				id = monsterId,
 				level = MonsterLevelLogic.clampLevel(data.monsterLevels[monsterId]),
 				xp = MonsterLevelLogic.clampProgress(data.speciesXp[monsterId]),
+				mutation = MutationLogic.active(data.mutations, data.activeMutations, monsterId),
 				rank = ZonePower.rank(def.zone, data.claimedCollections),
 				placed = placed[monsterId] == true,
 			})
@@ -182,6 +186,25 @@ local function playerNear(player: Player, part: BasePart?, distance: number): bo
 		and (root.Position - part.Position).Magnitude <= distance
 end
 
+-- Niveau offert par la Campagne (2e socle). Renvoie vrai si la base vient de monter ; aussi pour un ancien joueur.
+local function grantFreeLevel(player: Player): boolean
+	local data = DataService.get(player)
+	if data == nil then
+		return false
+	end
+	local level = BaseLogic.withFreeLevel(data.baseLevel, data.bestWave)
+	if level <= BaseLogic.clampLevel(data.baseLevel) then
+		return false
+	end
+	data.baseLevel = level
+	DataService.markDirty(player)
+	local base = baseOf[player]
+	if base then
+		applyVisuals(base)
+	end
+	return true
+end
+
 -- Le joueur prend la base `lane` (invite d'entrée). Toutes les conditions sont vérifiées ici.
 local function claim(player: Player, lane: number)
 	local base = bases[lane]
@@ -191,12 +214,12 @@ local function claim(player: Player, lane: number)
 	local current = baseOf[player]
 	if current then
 		if current ~= base then
-			notice(player, `Tu as déjà la base {current.lane}. Libère-la d'abord auprès de son mécanicien.`, true)
+			notice(player, `You already own base {current.lane}. Release it first by talking to its mechanic.`, true)
 		end
 		return
 	end
 	if base.owner ~= nil then
-		notice(player, `Cette base appartient à {base.owner.DisplayName}.`, true)
+		notice(player, `This base belongs to {base.owner.DisplayName}.`, true)
 		return
 	end
 	if not playerNear(player, base.claimAnchor, CLAIM_CHECK_DISTANCE) then
@@ -204,9 +227,10 @@ local function claim(player: Player, lane: number)
 	end
 	base.owner = player
 	baseOf[player] = base
+	grantFreeLevel(player)
 	applyVisuals(base)
 	sendState(player)
-	notice(player, `🏠 Base {base.lane} : elle est à toi ! Son mécanicien vend les améliorations.`)
+	notice(player, `:home: Base {base.lane} is yours! Its mechanic sells upgrades.`)
 	print(`[BaseService] base {base.lane} prise par {player.Name} (niveau {levelOf(player)})`)
 end
 
@@ -232,7 +256,7 @@ local function onUpgrade(player: Player)
 		return
 	end
 	if not playerNear(player, base.mechanic, BaseConfig.MECHANIC_CHECK_DISTANCE) then
-		notice(player, "Parle au mécanicien de ta base pour l'améliorer.", true)
+		notice(player, "Talk to your base's mechanic to upgrade it.", true)
 		return
 	end
 	local level = BaseLogic.clampLevel(data.baseLevel)
@@ -259,7 +283,7 @@ local function onRelease(player: Player)
 	local lane = (baseOf[player] :: Base).lane
 	release(player)
 	sendState(player)
-	notice(player, `Base {lane} libérée. Ton niveau et tes monstres posés restent sauvegardés.`)
+	notice(player, `Base {lane} released. Your level and placed monsters stay saved.`)
 end
 
 local function onPrompt(prompt: ProximityPrompt, player: Player)
@@ -281,9 +305,7 @@ local function onPrompt(prompt: ProximityPrompt, player: Player)
 		local ownerName = if other and other.owner then other.owner.DisplayName else nil
 		notice(
 			player,
-			if ownerName
-				then `Ce mécanicien travaille pour {ownerName}.`
-				else "Ce mécanicien ne travaille pas pour toi.",
+			if ownerName then `This mechanic works for {ownerName}.` else "This mechanic doesn't work for you.",
 			true
 		)
 		return
@@ -337,8 +359,8 @@ local function collect(model: Model): Base?
 	if mechanic and mechanic:FindFirstChild("MechanicPrompt") == nil then
 		local prompt = Instance.new("ProximityPrompt")
 		prompt.Name = "MechanicPrompt"
-		prompt.ActionText = "Améliorer la base"
-		prompt.ObjectText = "Mécanicien"
+		prompt.ActionText = "Upgrade base"
+		prompt.ObjectText = "Mechanic"
 		prompt.HoldDuration = 0
 		prompt.MaxActivationDistance = BaseConfig.MECHANIC_DISTANCE
 		prompt.RequiresLineOfSight = false
@@ -367,7 +389,7 @@ local function collect(model: Model): Base?
 		base.claimAnchor = anchor
 		local prompt = Instance.new("ProximityPrompt")
 		prompt.Name = "ClaimPrompt"
-		prompt.ActionText = "Prendre cette base"
+		prompt.ActionText = "Claim this base"
 		prompt.ObjectText = `Base {lane}`
 		prompt.HoldDuration = 0.5
 		prompt.MaxActivationDistance = CLAIM_DISTANCE
@@ -415,6 +437,7 @@ end
 -- Renvoie l'état de sa base au joueur (après un changement fait ailleurs, ex. EXP du menu Test)
 function BaseService.refresh(player: Player)
 	if DataService.get(player) then
+		grantFreeLevel(player)
 		sendState(player)
 	end
 end
@@ -522,6 +545,13 @@ function BaseService.start()
 	-- Remote connecté même sans base : les demandes sont simplement ignorées
 	Remotes.getEvent("RequestBaseUpgrade").OnServerEvent:Connect(onUpgrade)
 	Remotes.getEvent("RequestBaseRelease").OnServerEvent:Connect(onRelease)
+	-- CampaignMode met à jour bestWave avant de déclencher ce signal
+	BattleNet.WaveCleared:Connect(function(player)
+		if grantFreeLevel(player) then
+			sendState(player)
+			notice(player, `:unlock: Slot {BaseConfig.FREE_LEVEL} unlocked for free! Place a second monster on it.`)
+		end
+	end)
 	if not MapMode.isNewMap() then
 		return
 	end

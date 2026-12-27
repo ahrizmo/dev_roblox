@@ -8,9 +8,13 @@ local Constants = {
 	GRAPPLE_PREVIEWS = "GrapplePreviews",
 	-- Dossier de ReplicatedStorage : modèles immobiles des monstres en maillages (aperçus 3D des fenêtres)
 	MONSTER_PREVIEWS = "MonsterPreviews",
+	-- Attribut de ReplicatedStorage : vrai quand le serveur a publié tous ses modèles 3D (World/ModelPublisher)
+	MODELS_READY = "ModelsReady",
+	PREVIEW_PIVOT = "Pivot", -- articulation d'une pièce d'aperçu animée (Effects/IdlePoser)
 
 	-- Tags CollectionService
 	TAGS = table.freeze({
+		ICON_TEXT = "IconText", -- TextLabel du monde dont les « :nom: » deviennent des icônes (UI/IconText)
 		-- Toute cible que le grappin peut accrocher (mannequins de test, puis monstres à l'étape 4).
 		-- Le Model tagué doit avoir un PrimaryPart.
 		GRABBABLE = "Grabbable",
@@ -27,6 +31,8 @@ local Constants = {
 		DECOR_PISTON = "DecorPiston", -- Model qui descend et remonte (Stroke, Period) ; FlashTarget s'éclaire au coup
 		UPGRADE_SPARK_POINT = "UpgradeSparkPoint", -- pièce dont le ParticleEmitter crache après une amélioration
 		MARQUEE_LIGHTS = "MarqueeLights", -- Model d'ampoules (attribut Order) qui s'allument en vague (Speed)
+		-- Point où le client pose un modèle publié (PreviewFolder, PreviewModel, PreviewHeight, PriceSign) : stand de la Boutique
+		MODEL_SHOWCASE = "ModelShowcase",
 		STYLE_PREVIEW = "StylePreview", -- point de la cabine d'essayage : aperçu local des styles de corde
 		DECOR_SWAY = "DecorSway", -- balancement au vent autour du pivot (SwayAngle en °, SwaySpeed en tours/s)
 		TITAN_EYE = "TitanEye", -- œil de la tortue géante du hub : suit le joueur du regard (PupilRange, LidHeight)
@@ -40,6 +46,8 @@ local Constants = {
 		PORTAL_PAD = "PortalPad", -- esplanade devant une arche du hub (enfant de l'arche, qui porte WorldId)
 		-- Panneau de classement de la map (SurfaceGui avec Row1…Row5) ; attribut Stat = "coins", "captures" ou "streak"
 		LEADERBOARD_PANEL = "LeaderboardPanel",
+		-- Place du podium (attribut Rank 1 à 3) ; le serveur y écrit PodiumUserId, le client y pose l'avatar
+		PODIUM_SPOT = "PodiumSpot",
 		-- Repères des mondes posés dans la map (attribut WorldId = ZoneConfig.world.folder) :
 		PORTAL_MEMBRANE = "PortalMembrane", -- surface d'une arche du hub (prompt « Voyager »)
 		WORLD_ENTRY = "WorldEntry", -- dalle d'arrivée d'un monde
@@ -78,15 +86,19 @@ local Constants = {
 		IS_EXHAUSTED = "IsExhausted",
 		IS_CAPTURING = "IsCapturing", -- vrai pendant un mini-jeu de capture (le joueur est immobilisé)
 		COINS = "Coins", -- number : solde de pièces
+		STARS = "Stars", -- number : solde d'Étoiles (compteur du HUD)
 		BEST_WAVE = "BestWave", -- number : meilleure vague de Campagne validée (îles à débloquer, voir REQUIRED_WAVE)
+		FRIEND_COUNT = "FriendCount", -- number : amis Roblox présents sur ce serveur (bonus de capture)
 		TUTORIAL_DONE = "TutorialDone", -- boolean : tutoriel de capture déjà vu (sauvegardé)
 		DATA_LOADED = "DataLoaded", -- boolean : données du joueur chargées
 		EQUIPPED_GRAPPLE = "EquippedGrapple", -- string : identifiant du grappin équipé (GrappleConfig)
 		GRAPPLE_LEVEL = "GrappleLevel", -- number : niveau d'amélioration du grappin équipé
 		IN_LOBBY = "InLobby", -- boolean : le joueur est dans le camp (zone sûre, grappin rangé)
 		EQUIPPED_PET = "EquippedPet", -- string : familier actif (PetConfig), "" = aucun, visible par tous
+		PET_BOND_LEVEL = "PetBondLevel", -- number : niveau de lien du familier actif (1 à 10), visible par tous
 		EQUIPPED_MOUNT = "EquippedMount", -- string : monture choisie (MountConfig), "" = aucune
 		RIDING_MOUNT = "RidingMount", -- string : monture sur laquelle le joueur se trouve en ce moment, "" = à pied
+		EQUIPPED_SKIN = "EquippedSkin", -- string : skin de grappin (SkinConfig), "" = modèle du grappin, visible par tous
 		EQUIPPED_STYLE = "EquippedStyle", -- string : style de corde cosmétique ("" = aucun), visible par tous
 	}),
 
@@ -94,11 +106,18 @@ local Constants = {
 	DEFENDER_LEVEL = "DefenderLevel",
 	VANISHING = "Vanishing", -- monstre sauvage arrivé en fin de vie : éclat côté client, puis supprimé
 	DEFENDER_RANK = "DefenderRank", -- rang de zone (ZonePower) : multiplie ses dégâts
+	-- Monstre payant seulement : ses stats dépendent des autres monstres de son propriétaire, le serveur les écrit
+	DEFENDER_STATS = table.freeze({
+		DAMAGE = "DefenderDamage",
+		RANGE = "DefenderRange",
+		COOLDOWN = "DefenderCooldown",
+	}),
 
 	-- Attributs des ennemis du champ de bataille (Model tagué BattleEnemy), écrits par le serveur
 	ENEMY_ATTRIBUTES = table.freeze({
 		KIND = "EnemyKind", -- string : type (BattleConfig.ENEMY_KINDS) ou famille du boss (BossConfig)
 		SIZE = "EnemySize", -- number : largeur en studs
+		CHAMPION = "Champion", -- boolean : ennemi renforcé du mode Infini
 		ABILITY_ACTIVE = "AbilityActive", -- boolean : capacité à durée en cours (ruée, armure, cour royale)
 		PULSE = "Pulse", -- number : compteur de capacités instantanées (onde de vie, sbires, absorption)
 		HP = "Hp", -- number : PV actuels (arrondis au-dessus)

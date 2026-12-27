@@ -31,9 +31,6 @@ local SprintConfig = {
 	FOV_TWEEN_TIME = 0.25,
 	STAMINA_BAR_HIDE_DELAY = 1.5, -- la barre disparaît quand elle est pleine depuis ce délai
 	LOW_STAMINA_RATIO = 0.25,
-
-	-- Mobile : true = appui pour activer / désactiver ; false = maintenir le bouton
-	TOUCH_TOGGLE = true,
 }
 
 return table.freeze(SprintConfig)

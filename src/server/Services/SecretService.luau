@@ -19,7 +19,7 @@ local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 
 local CHECK_INTERVAL = 0.5
 
-type SecretVolume = { part: BasePart, def: ZoneConfig.SecretDef }
+type SecretVolume = { part: BasePart, def: ZoneConfig.SecretDef, zoneId: string }
 
 local SecretService = {}
 
@@ -27,18 +27,18 @@ local volumes: { SecretVolume } = {}
 local progressEvent: RemoteEvent
 
 -- Définition d'une zone secrète d'après les attributs de son volume, ou nil.
-local function findDef(worldId: unknown, secretId: unknown): ZoneConfig.SecretDef?
+local function findDef(worldId: unknown, secretId: unknown): (ZoneConfig.SecretDef?, string)
 	for _, zone in ZoneConfig.ZONES do
 		local world = zone.world
 		if world and world.folder == worldId then
 			for _, def in world.secrets do
 				if def.id == secretId then
-					return def
+					return def, zone.id
 				end
 			end
 		end
 	end
-	return nil
+	return nil, ""
 end
 
 -- Relève les volumes de la map ; signale un volume sans définition et une définition sans volume.
@@ -48,12 +48,12 @@ local function collectVolumes()
 		if not part:IsA("BasePart") then
 			continue
 		end
-		local def = findDef(part:GetAttribute("WorldId"), part:GetAttribute("SecretId"))
+		local def, zoneId = findDef(part:GetAttribute("WorldId"), part:GetAttribute("SecretId"))
 		if def == nil then
 			warn(`[SecretService] volume sans définition dans ZoneConfig : {part:GetFullName()}`)
 			continue
 		end
-		table.insert(volumes, { part = part, def = def })
+		table.insert(volumes, { part = part, def = def, zoneId = zoneId })
 		placed[def.id] = true
 	end
 	for _, zone in ZoneConfig.getOrdered() do
@@ -85,7 +85,7 @@ local function discover(player: Player, def: ZoneConfig.SecretDef)
 	data.secretsFound[def.id] = os.time()
 	DataService.markDirty(player)
 	if def.reward > 0 then
-		CurrencyService.add(player, def.reward, `Zone secrète : {def.displayName}`)
+		CurrencyService.add(player, def.reward, `Secret area: {def.displayName}`)
 	end
 	progressEvent:FireClient(player, "SecretFound", def.displayName, def.reward)
 	print(`[SecretService] {player.Name} a découvert {def.id}`)
@@ -110,6 +110,20 @@ end
 function SecretService.getFound(player: Player): { [string]: number }
 	local data = DataService.get(player)
 	return if data then table.clone(data.secretsFound) else {}
+end
+
+-- Lieux secrets que ce joueur n'a pas encore trouvés (flair des familiers).
+function SecretService.getUnfound(player: Player): { { id: string, zoneId: string, position: Vector3 } }
+	local result = {}
+	local data = DataService.get(player)
+	if data then
+		for _, volume in volumes do
+			if data.secretsFound[volume.def.id] == nil then
+				table.insert(result, { id = volume.def.id, zoneId = volume.zoneId, position = volume.part.Position })
+			end
+		end
+	end
+	return result
 end
 
 function SecretService.init()

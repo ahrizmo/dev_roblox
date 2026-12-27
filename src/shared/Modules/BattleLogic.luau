@@ -56,6 +56,56 @@ function BattleLogic.defenderStats(
 	}
 end
 
+-- Puissance d'un monstre, pour comparer et trier : dégâts par seconde (la zone d'effet et la portée n'y sont pas).
+function BattleLogic.power(stats: BattleConfig.DefenderStats): number
+	return stats.damage / stats.cooldown
+end
+
+-- Identifiants triés du plus puissant au moins puissant ; à égalité, l'ordre de `ids` est gardé. `ids` n'est pas modifié.
+function BattleLogic.sortByPower(ids: { string }, powers: { [string]: number }): { string }
+	local position: { [string]: number } = {}
+	for index, id in ids do
+		position[id] = index
+	end
+	local sorted = table.clone(ids)
+	table.sort(sorted, function(a: string, b: string): boolean
+		local powerA, powerB = powers[a] or -1, powers[b] or -1
+		return if powerA == powerB then position[a] < position[b] else powerA > powerB
+	end)
+	return sorted
+end
+
+-- « Meilleure équipe » : les monstres les plus puissants, un par socle débloqué. Un monstre de l'équipe déjà posé garde
+-- son socle ; les autres remplissent les socles restants, du plus puissant au moins puissant ("" = socle vide).
+function BattleLogic.bestTeam(
+	slots: { string },
+	ids: { string },
+	powers: { [string]: number },
+	unlocked: number
+): { string }
+	local waiting: { [string]: boolean } = {}
+	local sorted = BattleLogic.sortByPower(ids, powers)
+	for index = 1, math.min(unlocked, #sorted) do
+		waiting[sorted[index]] = true
+	end
+	local team: { string } = {}
+	for slot = 1, unlocked do
+		local id = slots[slot] or ""
+		team[slot] = if waiting[id] then id else ""
+		waiting[id] = nil
+	end
+	local slot = 1
+	for _, id in sorted do
+		if waiting[id] then
+			while team[slot] ~= "" do
+				slot += 1
+			end
+			team[slot] = id
+		end
+	end
+	return team
+end
+
 -- Dégâts réellement infligés à un ennemi de résistance `armor` (part ignorée, plafonnée à ARMOR_MAX)
 function BattleLogic.applyArmor(damage: number, armor: number): number
 	local clamped = math.clamp(armor, 0, BattleConfig.ARMOR_MAX)

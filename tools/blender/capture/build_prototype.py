@@ -181,7 +181,7 @@ def hook_world():
 # =================================================================== GRAPPIN
 def grapple():
     """Crochet de liane : le corps reste dans les mains, les griffes partent au bout du câble."""
-    path = os.path.join(ROOT, "assets/grapples/grapples.blend")
+    path = os.path.join(ROOT, "assets/grapples/v1/grapples.blend")
     with bpy.data.libraries.load(path) as (src, dst):
         dst.objects = [n for n in src.objects if n.startswith("Forest_") and not n.endswith("_Grp")]
     body, head = (bpy.data.objects.new(n, None) for n in ("Grapple_Body", "Grapple_Hook"))

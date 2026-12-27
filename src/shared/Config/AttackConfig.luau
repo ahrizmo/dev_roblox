@@ -132,11 +132,42 @@ local ATTACKS: { [string]: AttackDef } = {
 	CipherLeviathan = attack("Whip", "Beam", "Shatter", "Block"),
 	VoidSovereign = attack("Cast", "Rift", "Nova", "Ball"),
 	ParadoxWyrm = attack("Roar", "Blade", "Nova", "Block", { "d8a848", "ec78f4", "7440bc" }), -- aiguilles d'horloge
+	-- Monstre payant : attaque de secours (ses vraies attaques sont dans COMBOS).
+	AstralNexus = attack("Throw", "Blade", "Nova", "Block", { "ffc24a", "ff5ab0", "ff7a2a" }),
+	-- Calendrier de connexion (Chrono-Kraken) : attaque de secours, dont vient sa zone
+	DailyChampion = attack("Slam", "Vortex", "Nova", "Block", { "f0b848", "35e0ea", "1f7a6e" }),
+}
+
+-- Attaques longues : plusieurs par monstre, tirées au hasard, chacune jouée sur `beats` coups d'affilée (AttackCombo).
+-- La cadence et les dégâts ne changent pas : seul l'instant des dégâts dans chaque coup est écrit ici.
+export type ComboDef = {
+	id: string, -- effets : Effects/NexusAttackFx, KrakenAttackFx
+	move: string, -- mouvement du corps (AttackMotion), étalé sur toute l'attaque
+	beats: number,
+	impact: { number }, -- par coup : part de la cadence écoulée quand les dégâts tombent
+}
+
+local COMBOS: { [string]: { ComboDef } } = {
+	AstralNexus = {
+		{ id = "Cannon", move = "NexusCannon", beats = 2, impact = { 0.55, 0.62 } }, -- orbe de cristal à travers les anneaux
+		{ id = "Helix", move = "NexusHelix", beats = 3, impact = { 0.55, 0.35, 0.4 } }, -- rayon en double hélice
+		{ id = "Judgment", move = "NexusJudgment", beats = 3, impact = { 0.5, 0.45, 0.5 } }, -- colonne du ciel, puis dôme
+		{ id = "Rings", move = "NexusRings", beats = 3, impact = { 0.6, 0.6, 0.62 } }, -- anneaux de feu lancés
+		{ id = "Meteor", move = "NexusMeteor", beats = 2, impact = { 0.6, 0.65 } }, -- météore d'obsidienne
+	},
+	DailyChampion = {
+		{ id = "TimeStop", move = "KrakenStop", beats = 2, impact = { 0.5, 0.62 } }, -- cible figée dans une bulle, qui éclate
+		{ id = "Gates", move = "KrakenGates", beats = 3, impact = { 0.5, 0.5, 0.55 } }, -- trois cadrans-portails
+		{ id = "Midnight", move = "KrakenMidnight", beats = 3, impact = { 0.55, 0.45, 0.55 } }, -- les douze coups de minuit
+		{ id = "Pendulum", move = "KrakenPendulum", beats = 4, impact = { 0.5, 0.5, 0.5, 0.5 } }, -- balancier géant
+		{ id = "Tentacles", move = "KrakenTentacles", beats = 3, impact = { 0.55, 0.55, 0.62 } }, -- tentacules sortis du sol
+	},
 }
 
 local AttackConfig = {}
 
 AttackConfig.ATTACKS = ATTACKS
+AttackConfig.COMBOS = COMBOS
 
 -- Durée : une attaque doit être finie avant la suivante (la cadence vient de BattleLogic.defenderStats)
 AttackConfig.COOLDOWN_SHARE = 0.86
@@ -150,6 +181,7 @@ AttackConfig.POWER = table.freeze({
 	Legendary = 1.3,
 	Mythic = 1.5,
 	Secret = 1.9,
+	Transcendent = 1.9,
 } :: { [string]: number })
 
 -- Temps (s) entre le départ de la frappe et l'impact. FLIGHT : projectile, selon la distance, plus un supplément.
@@ -192,13 +224,16 @@ AttackConfig.AREA_STRIKES = table.freeze({
 	Rain = 8,
 } :: { [string]: number })
 AttackConfig.AREA_MOVES = table.freeze({ Slam = 7 } :: { [string]: number })
+-- Zone propre à un monstre, sur chacun de ses coups (attaques longues comprises)
+AttackConfig.AREA_MONSTERS = table.freeze({ AstralNexus = 8 } :: { [string]: number })
 
 function AttackConfig.areaOf(monsterId: string): number
 	local def = ATTACKS[monsterId]
 	if def == nil then
 		return 0
 	end
-	return math.max(AttackConfig.AREA_STRIKES[def.strike] or 0, AttackConfig.AREA_MOVES[def.move] or 0)
+	return AttackConfig.AREA_MONSTERS[monsterId]
+		or math.max(AttackConfig.AREA_STRIKES[def.strike] or 0, AttackConfig.AREA_MOVES[def.move] or 0)
 end
 
 function AttackConfig.get(monsterId: string): AttackDef?

@@ -13,9 +13,11 @@ local CompanionModel = require(script.Parent.Parent.Effects.CompanionModel)
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local MountConfig = require(ReplicatedStorage.Shared.Config.MountConfig)
 local MountsPanel = require(script.Parent.Parent.UI.MountsPanel)
+local ProgressFeed = require(script.Parent.Parent.ProgressFeed)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Signal = require(ReplicatedStorage.Shared.Modules.Signal)
 local SoundPlayer = require(script.Parent.Parent.Effects.SoundPlayer)
+local TouchActions = require(script.Parent.Parent.UI.TouchActions)
 
 local ATTR = Constants.ATTRIBUTES
 local ACTION_NAME = "HookHunters_Mount"
@@ -160,11 +162,11 @@ end
 local function syncAction()
 	local value = player:GetAttribute(ATTR.EQUIPPED_MOUNT)
 	if typeof(value) == "string" and value ~= "" then
-		ContextActionService:BindAction(ACTION_NAME, onAction, true, Enum.KeyCode.G, Enum.KeyCode.DPadUp)
-		ContextActionService:SetTitle(ACTION_NAME, "Monture")
-		ContextActionService:SetPosition(ACTION_NAME, UDim2.new(1, -170, 1, -165)) -- au-dessus de « Courir »
+		ContextActionService:BindAction(ACTION_NAME, onAction, false, Enum.KeyCode.G, Enum.KeyCode.DPadUp)
+		TouchActions.setShown("Mount", true)
 	else
 		ContextActionService:UnbindAction(ACTION_NAME)
+		TouchActions.setShown("Mount", false)
 	end
 end
 
@@ -172,6 +174,7 @@ local function watch(target: Player)
 	target:GetAttributeChangedSignal(ATTR.RIDING_MOUNT):Connect(function()
 		syncRidden(target)
 		if target == player then
+			TouchActions.setActive("Mount", MountController.isRiding())
 			SoundPlayer.play(if MountController.isRiding() then "MountUp" else "MountDown")
 			MountController.Changed:Fire()
 		end
@@ -186,7 +189,7 @@ function MountController.init()
 end
 
 function MountController.start()
-	Remotes.getEvent("ProgressUpdated").OnClientEvent:Connect(function(section: unknown, payload: unknown)
+	ProgressFeed.connect(function(section: unknown, payload: unknown)
 		if section == "Mounts" and typeof(payload) == "table" then
 			local data = payload :: any
 			state = {
@@ -196,6 +199,7 @@ function MountController.start()
 			MountController.Changed:Fire()
 		end
 	end)
+	TouchActions.add("Mount", ":horse:", "Outer", MountController.toggleRide)
 	player:GetAttributeChangedSignal(ATTR.EQUIPPED_MOUNT):Connect(syncAction)
 	syncAction()
 	for _, target in Players:GetPlayers() do

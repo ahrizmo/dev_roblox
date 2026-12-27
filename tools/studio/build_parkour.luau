@@ -140,7 +140,7 @@ end
 local COURSES: { [string]: Course } = {
 	-- ★★★ : glace qui glisse (freiner avant le bord), pics de glace étroits mais adhérents
 	FrozenMountains = describe(
-		"PARCOURS ★★★\nLa glace glisse : freine avant le bord !",
+		"PARKOUR ★★★\nIce is slippery: brake before the edge!",
 		"2f5f8c",
 		"8fe6ff",
 		540,
@@ -182,7 +182,7 @@ local COURSES: { [string]: Course } = {
 		}
 	),
 	-- ★★★★ : nuages qui vont et viennent, passerelles de marbre balayées par le vent
-	SkyIslands = describe("PARCOURS ★★★★\nLes nuages bougent, le vent pousse !", "b8862f", "ffe08a", 540, {
+	SkyIslands = describe("PARKOUR ★★★★\nClouds move and the wind pushes!", "b8862f", "ffe08a", 540, {
 		{ "Marble", 0, 0.1, 14, 14, START },
 		{ "Cloud", 0, 0.1, 10, 12, { sway = 5, offset = 0 } },
 		{ "Cloud", 0, 2.1, 10, 12, { sway = 5, offset = 2.5 } },
@@ -213,7 +213,7 @@ local COURSES: { [string]: Course } = {
 	}),
 	-- ★★★★★★ : dalles qui disparaissent et reviennent, éclats étroits
 	ForgottenDimension = describe(
-		"PARCOURS ★★★★★★\nLes dalles s'effacent : saute au bon moment !",
+		"PARKOUR ★★★★★★\nTiles vanish: time your jumps!",
 		"5a2f7c",
 		"ff8af0",
 		570,
@@ -260,7 +260,7 @@ local COURSES: { [string]: Course } = {
 	),
 	-- ★ : sauts de 3 à 4 studs, appuis de 7 ; champignons rebondissants pour monter
 	EnchantedForest = {
-		sign = "PARCOURS ★\nTermine-le pour ouvrir le portail",
+		sign = "PARKOUR ★\nFinish it to open the portal",
 		signD = 11.5,
 		signColor = Color3.fromHex("2f5d34"),
 		lampColor = Color3.fromHex("7dffb0"),
@@ -298,7 +298,7 @@ local COURSES: { [string]: Course } = {
 	},
 	-- ★★ : dalles fissurées qui tombent 0,9 s après le premier pas, sauts de 4,5 à 8 studs
 	AncientDesert = {
-		sign = "PARCOURS ★★\nLes dalles fissurées tombent : ne t'arrête pas !",
+		sign = "PARKOUR ★★\nCracked tiles fall: don't stop!",
 		signD = 10.5,
 		signColor = Color3.fromHex("9c4d38"),
 		lampColor = Color3.fromHex("4ff0e6"),
@@ -335,7 +335,7 @@ local COURSES: { [string]: Course } = {
 	},
 	-- ★★★★★ : geysers à prendre au bon moment, rideaux et mares de lave, sauts de 5,5 à 9 studs, 700 studs
 	CursedVolcano = {
-		sign = "PARCOURS ★★★★★\nMonte sur les geysers, évite la lave !",
+		sign = "PARKOUR ★★★★★\nRide the geysers, avoid the lava!",
 		signD = 11.5,
 		signColor = Color3.fromHex("7a2e1c"),
 		lampColor = Color3.fromHex("ff8a3c"),

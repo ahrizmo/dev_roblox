@@ -18,8 +18,11 @@ local Constants = require(ReplicatedStorage.Shared.Constants)
 local GrappleConfig = require(ReplicatedStorage.Shared.Config.GrappleConfig)
 local GrappleModelBuilder = require(script.Parent.Parent.World.GrappleModelBuilder)
 local MapMode = require(script.Parent.Parent.World.MapMode)
+local ModelPublisher = require(script.Parent.Parent.World.ModelPublisher)
 local RateLimiter = require(ReplicatedStorage.Shared.Modules.RateLimiter)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local SkinConfig = require(ReplicatedStorage.Shared.Config.SkinConfig)
+local SkinModelBuilder = require(script.Parent.Parent.World.SkinModelBuilder)
 local ZoneService = require(script.Parent.ZoneService)
 
 type GrappleEventKind = Remotes.GrappleEventKind
@@ -145,18 +148,27 @@ local function buildDefaultParts(tool: Tool)
 	attachment.Parent = handle
 end
 
--- Outil Grappin à l'apparence du grappin équipé (modèle 3D si disponible). Peut attendre (chargement des meshes).
-local function createTool(grappleId: string): Tool
+-- Outil Grappin à l'apparence du skin porté, sinon du grappin équipé (modèle 3D si disponible). Peut attendre
+-- (chargement des meshes).
+local function createTool(grappleId: string, skinId: string): Tool
 	local tool = Instance.new("Tool")
 	tool.Name = GrappleConfig.TOOL_NAME
-	tool.ToolTip = "Clique ou touche une cible pour lancer le grappin"
+	tool.ToolTip = "Click or tap a target to throw your grapple"
 	tool.CanBeDropped = false
 	tool.ManualActivationOnly = true -- le tir est géré par GrappleController, pas par Tool.Activated
 	tool.Grip = CFrame.new(0, 0, -0.4)
-	if not GrappleModelBuilder.build(tool, grappleId) then
+	local skin = SkinConfig.SKINS[skinId]
+	if skin and SkinModelBuilder.build(tool, skinId) then
+		tool.Grip = CFrame.Angles(-math.rad(skin.gripPitch), 0, 0) -- la main est à l'origine des skins
+	elseif not GrappleModelBuilder.build(tool, grappleId) then
 		buildDefaultParts(tool)
 	end
 	return tool
+end
+
+local function getEquippedSkin(player: Player): string
+	local id = player:GetAttribute(Constants.ATTRIBUTES.EQUIPPED_SKIN)
+	return if typeof(id) == "string" then id else ""
 end
 
 local function getEquippedId(player: Player): string
@@ -234,7 +246,7 @@ local function giveTool(player: Player)
 	end
 	state.toolToken += 1
 	local token = state.toolToken
-	local tool = createTool(getEquippedId(player))
+	local tool = createTool(getEquippedId(player), getEquippedSkin(player))
 	if states[player] ~= state or state.toolToken ~= token or backpack.Parent ~= player then
 		tool:Destroy() -- un appel plus récent a pris le relais, ou le joueur est parti
 		return
@@ -288,11 +300,13 @@ local function onPlayerAdded(player: Player)
 		token = 0,
 		toolToken = 0,
 	}
-	player:GetAttributeChangedSignal(Constants.ATTRIBUTES.EQUIPPED_GRAPPLE):Connect(function()
-		if player.Character then
-			giveTool(player)
-		end
-	end)
+	for _, name in { Constants.ATTRIBUTES.EQUIPPED_GRAPPLE, Constants.ATTRIBUTES.EQUIPPED_SKIN } do
+		player:GetAttributeChangedSignal(name):Connect(function()
+			if player.Character then
+				giveTool(player)
+			end
+		end)
+	end
 	player.CharacterAdded:Connect(function(character)
 		onCharacterAdded(player, character)
 	end)
@@ -439,9 +453,10 @@ end
 function GrappleService.start()
 	Remotes.getEvent("RequestGrappleFire").OnServerEvent:Connect(onRequestFire)
 	GrappleModelBuilder.validate()
-	task.spawn(function()
+	ModelPublisher.run(function()
+		SkinModelBuilder.preload()
 		GrappleModelBuilder.preload()
-		GrappleModelBuilder.publishPreviews()
+		SkinModelBuilder.publishPreviews(GrappleModelBuilder.publishPreviews())
 	end)
 
 	Players.PlayerAdded:Connect(onPlayerAdded)

@@ -145,6 +145,7 @@ CaptureMotion.MONSTER_POSITION = Vector3.new(0.5, 0, -11)
 CaptureMotion.RIGHT_HAND_GRIP = CFrame.new(-0.42, -0.26, -0.05) * CFrame.Angles(0, 0, 0.334)
 CaptureMotion.LEFT_HAND_TO_HANDLE = 0.48 -- la main gauche tient le grappin 0,48 stud devant la poignée
 CaptureMotion.MOUTH = Vector3.new(0, 0, -0.98) -- sortie du câble, dans le repère de la poignée
+CaptureMotion.HOOK_REACH = HOOK_REACH
 CaptureMotion.HOOK_SCALE = 1.3 -- les griffes grossissent en vol, pour rester lisibles
 CaptureMotion.FADE = 0.2 -- fondu conseillé entre deux clips (secondes)
 

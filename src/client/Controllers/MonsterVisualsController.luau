@@ -18,13 +18,17 @@ local AttackFx = require(script.Parent.Parent.Effects.AttackFx)
 local AttackMotion = require(ReplicatedStorage.Shared.Modules.AttackMotion)
 local BattleLogic = require(ReplicatedStorage.Shared.Modules.BattleLogic)
 local Constants = require(ReplicatedStorage.Shared.Constants)
+local Culling = require(script.Parent.Parent.Effects.Culling)
 local EscapeConfig = require(ReplicatedStorage.Shared.Config.EscapeConfig)
 local EscapeFx = require(script.Parent.Parent.Effects.EscapeFx)
+local IdleMotion = require(ReplicatedStorage.Shared.Modules.IdleMotion)
+local KrakenAttackFx = require(script.Parent.Parent.Effects.KrakenAttackFx)
 local MonsterAttackFx = require(script.Parent.Parent.Effects.MonsterAttackFx)
 local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
 local MonsterGait = require(ReplicatedStorage.Shared.Modules.MonsterGait)
 local MutationFx = require(script.Parent.Parent.Effects.MutationFx)
 local MutationLogic = require(ReplicatedStorage.Shared.Modules.MutationLogic)
+local NexusAttackFx = require(script.Parent.Parent.Effects.NexusAttackFx)
 local QualityManager = require(script.Parent.Parent.Effects.QualityManager)
 local RarityConfig = require(ReplicatedStorage.Shared.Config.RarityConfig)
 local SoundPlayer = require(script.Parent.Parent.Effects.SoundPlayer)
@@ -42,7 +46,9 @@ type Joint = {
 	spin: number, -- rôle wheel : tours relatifs (longueur de l'axe)
 	followRole: string?, -- rôle du groupe qui le porte, et son articulation
 	followPivot: Vector3?,
+	followGroup: string, -- son groupe Blender (attente propre)
 	light: PointLight?,
+	group: string, -- groupe Blender de la pièce (maillages), "" sinon
 }
 
 -- État d'animation d'un monstre à un instant donné.
@@ -69,6 +75,10 @@ type Pose = {
 	gaitWeight: number, -- 0 (arrêté, accroché) .. 1
 	attack: string?, -- mouvement d'attaque en cours (AttackConfig.Move)
 	attackProgress: number,
+	idle: string?, -- attente propre (IdleMotion), nil = aucune
+	rest: number, -- secondes de repos d'affilée
+	idleWeight: number, -- 0 (occupé) .. 1
+	attackWeight: number, -- 1, sauf une attaque longue interrompue, qui s'efface
 }
 
 -- Attaque en cours d'un monstre posé
@@ -87,6 +97,47 @@ type Attack = {
 	lastTrail: Vector3,
 }
 
+-- Effets des attaques longues et de l'attente, par monstre. core : maillage d'où part l'énergie ; embers : maillages qui
+-- laissent échapper des braises au repos.
+local COMBO_FX: {
+	[string]: {
+		play: (NexusAttackFx.Cast) -> (),
+		flourish: (string, BasePart, number) -> (),
+		ember: (BasePart) -> (),
+		warm: (BasePart) -> (),
+		core: string,
+		embers: { string },
+	},
+} =
+	{
+		AstralNexus = {
+			play = NexusAttackFx.play,
+			flourish = NexusAttackFx.flourish,
+			ember = NexusAttackFx.ember,
+			warm = NexusAttackFx.warm,
+			core = "Torso_Glow",
+			embers = { "WingL", "WingR" },
+		},
+		DailyChampion = {
+			play = KrakenAttackFx.play,
+			flourish = KrakenAttackFx.flourish,
+			ember = KrakenAttackFx.ember,
+			warm = KrakenAttackFx.warm,
+			core = "Head",
+			embers = { "ArmL", "ArmR", "LegFL", "LegFR", "LegBL", "LegBR" },
+		},
+	}
+
+-- Attaque longue d'un monstre posé, jouée sur plusieurs coups (AttackConfig.COMBOS)
+type Combo = {
+	def: AttackConfig.ComboDef,
+	beat: number,
+	at: number, -- os.clock() du dernier coup
+	length: number, -- durée d'un coup (cadence)
+	shown: number, -- avancée affichée (0..1), lissée : les coups n'arrivent pas à intervalle parfait
+	weight: number,
+}
+
 type Animated = {
 	model: Model,
 	root: BasePart,
@@ -94,6 +145,7 @@ type Animated = {
 	joints: { Joint },
 	phase: number,
 	lastPosition: Vector3,
+	pending: number, -- s écoulées depuis la dernière image animée (monstre lointain : pas à chaque image)
 	lastMoveAt: number, -- os.clock() du dernier changement de position reçu du serveur
 	walking: boolean,
 	tailPhase: number,
@@ -104,6 +156,11 @@ type Animated = {
 	pace: number, -- vitesse lissée (studs / s)
 	bookPhase: number,
 	spin: number,
+	rest: number, -- secondes de repos d'affilée (IdleMotion)
+	idleWeight: number, -- 0 .. 1, lissé
+	idleFlash: number, -- rang du dernier geste dont les effets sont partis
+	nextEmber: number,
+	haloCenter: Vector3?, -- centre du halo, tenu par la tête mais qui tourne sur lui-même
 	moving: number, -- 0 (immobile) .. 1 (en marche), lissé
 	hooked: number, -- 0 .. 1, lissé
 	reactStart: number, -- os.clock() du début de la dernière réaction
@@ -116,6 +173,7 @@ type Animated = {
 	climb: number,
 	escapeFx: EscapeFx.Instance_?,
 	attack: Attack?,
+	combo: Combo?,
 	aim: number, -- lacet vers la dernière cible (rad, repère du Root), lissé
 	aimTarget: number,
 	aimUntil: number, -- os.clock() jusqu'auquel il garde sa cible des yeux
@@ -123,6 +181,8 @@ type Animated = {
 }
 
 local REACT_DURATION = 1.2 -- s
+local IDLE_IN, IDLE_OUT = 1.1, 0.25 -- s : retour au repos, réveil
+local HALO_SPIN = 0.35 -- rad / s
 local AIM_HOLD = 2.5 -- s : le monstre posé reste tourné vers sa cible, puis reprend sa place
 local AIM_SPEED = 14
 local CONTACT_GAP = 1.5 -- studs entre le museau et le centre de la cible
@@ -192,13 +252,14 @@ local function createNameTag(root: BasePart, def: MonsterConfig.MonsterDef, muta
 	label.RichText = true
 	local info = MutationLogic.get(mutation)
 	local name = if info
-		then `<font color="#{MutationFx.color(mutation):ToHex()}">{info.icon} {def.displayName} {info.displayName}</font>`
+		then `<font color="#{MutationFx.color(mutation):ToHex()}">{info.icon} {info.displayName} {def.displayName}</font>`
 		else def.displayName
 	label.Text = `{name}\n<font color="#{rarity.color:ToHex()}">{rarity.displayName}</font>`
 	label.TextColor3 = Color3.new(1, 1, 1)
 	Theme.textOutline(label, 0.1)
 	label.Font = Theme.FONT_BOLD
 	label.TextScaled = true
+	CollectionService:AddTag(label, Constants.TAGS.ICON_TEXT)
 	label.Parent = billboard
 	billboard.Parent = root
 end
@@ -207,6 +268,16 @@ end
 local function isNear(root: BasePart): boolean
 	local camera = Workspace.CurrentCamera
 	return camera ~= nil and (camera.CFrame.Position - root.Position).Magnitude <= QualityManager.getAnimationDistance()
+end
+
+-- Une articulation peut arriver avant sa pièce : son groupe, lu dans le nom de la pièce, serait alors perdu.
+local function hasAllParts(root: BasePart): boolean
+	for _, child in root:GetChildren() do
+		if child:IsA("Motor6D") and child.Part1 == nil then
+			return false
+		end
+	end
+	return true
 end
 
 -- Monstre sauvage muté, Mythique ou Secret à portée d'oreille : une seule annonce par monstre
@@ -269,8 +340,7 @@ local function track(instance: Instance)
 	local expected = root:GetAttribute("JointCount")
 	local deadline = os.clock() + 5
 	while
-		typeof(expected) == "number"
-		and #root:GetChildren() < expected
+		(typeof(expected) == "number" and #root:GetChildren() < expected or not hasAllParts(root))
 		and os.clock() < deadline
 		and model.Parent ~= nil
 	do
@@ -281,6 +351,7 @@ local function track(instance: Instance)
 	end
 
 	local joints: { Joint } = {}
+	local haloCenter: Vector3? = nil
 	for _, child in root:GetChildren() do
 		local role = child:GetAttribute("Role")
 		if child:IsA("Motor6D") and typeof(role) == "string" then
@@ -289,7 +360,13 @@ local function track(instance: Instance)
 			local axis = child:GetAttribute("Axis")
 			local followRole = child:GetAttribute("FollowRole")
 			local followPivot = child:GetAttribute("FollowPivot")
+			local followGroup = child:GetAttribute("FollowGroup")
+			local group = if part then string.match(part.Name, `^{def.id}_(%a+)`) or "" else ""
+			if group == "Halo" and part and not string.find(part.Name, "Glow") then
+				haloCenter = child.C0.Position
+			end
 			table.insert(joints, {
+				group = group,
 				motor = child,
 				c0 = child.C0,
 				c0Inverse = child.C0:Inverse(),
@@ -302,6 +379,7 @@ local function track(instance: Instance)
 				spin = if typeof(axis) == "Vector3" then axis.Magnitude else 0,
 				followRole = if typeof(followRole) == "string" then followRole else nil,
 				followPivot = if typeof(followPivot) == "Vector3" then followPivot else nil,
+				followGroup = if typeof(followGroup) == "string" then followGroup else "",
 				-- lumière directe ou portée par un Attachment (monstres en maillages)
 				light = if part then part:FindFirstChildWhichIsA("PointLight", true) :: PointLight? else nil,
 			})
@@ -330,6 +408,7 @@ local function track(instance: Instance)
 		joints = joints,
 		phase = math.random() * 10,
 		lastPosition = root.Position,
+		pending = 0,
 		lastMoveAt = 0,
 		walking = false,
 		tailPhase = 0,
@@ -340,6 +419,11 @@ local function track(instance: Instance)
 		pace = 0,
 		bookPhase = 0,
 		spin = 0,
+		rest = 0,
+		idleWeight = 0,
+		idleFlash = 0,
+		nextEmber = 0,
+		haloCenter = haloCenter,
 		moving = 0,
 		hooked = 0,
 		reactStart = -math.huge,
@@ -351,12 +435,17 @@ local function track(instance: Instance)
 		escaping = 0,
 		climb = 0,
 		attack = nil,
+		combo = nil,
 		aim = 0,
 		aimTarget = 0,
 		aimUntil = 0,
 		escapeFx = EscapeFx.new(model, root, def),
 		fx = MonsterAttackFx.new(model, root, def),
 	}
+	local comboFx = COMBO_FX[def.id]
+	if comboFx and CollectionService:HasTag(model, Constants.TAGS.BATTLE_DEFENDER) then
+		comboFx.warm(root)
+	end
 	local function onEscapeChanged()
 		local value = model:GetAttribute(Constants.TARGET_ATTRIBUTES.ESCAPE)
 		local escapeFx = entry.escapeFx
@@ -439,6 +528,7 @@ local function track(instance: Instance)
 	animated[model] = entry
 end
 
+-- Déplacement (part de la hauteur) et angles d'une démarche ou d'une attente
 local function gaitFrame(offset: MonsterGait.Offset, size: number): CFrame
 	return CFrame.new(offset.x * size, offset.y * size, offset.z * size)
 		* CFrame.Angles(offset.pitch, offset.yaw, offset.roll)
@@ -509,6 +599,9 @@ local function bodyOffset(entry: Animated, pose: Pose): CFrame
 	if pose.gait then
 		base *= gaitFrame(MonsterGait.body(pose.gait, pose.gaitPhase, pose.gaitWeight), pose.size)
 	end
+	if pose.idle and pose.idleWeight > 0 then
+		base *= gaitFrame(IdleMotion.body(pose.idle, t, pose.rest, pose.idleWeight), pose.size)
+	end
 	-- Accroché : se penche en arrière (loin du joueur) et tremble ; réaction : petit bond (ou charge en Gallop).
 	local h, r = pose.hooked, pose.react
 	local shake = CFrame.new(math.sin(t * 31) * 0.08 * h, 0, 0)
@@ -538,8 +631,8 @@ local function tailRotation(i: number, count: number, pose: Pose): CFrame
 	end
 	if pose.attack then
 		local attackYaw, attackPitch = AttackMotion.tail(pose.attack, count, pose.attackProgress)
-		yaw += attackYaw
-		pitch += attackPitch
+		yaw += attackYaw * pose.attackWeight
+		pitch += attackPitch * pose.attackWeight
 	end
 	return CFrame.Angles(pitch, yaw, 0)
 end
@@ -624,12 +717,22 @@ local function fullRotation(role: string, pose: Pose): CFrame
 	if pose.attack then
 		local strike = AttackMotion.role(pose.attack, role, pose.attackProgress)
 		if strike then
-			rotation = CFrame.new(0, 0, -strike.reach * pose.size)
-				* CFrame.Angles(strike.pitch, strike.yaw, strike.roll)
+			local weight = pose.attackWeight
+			rotation = CFrame.new(0, 0, -strike.reach * pose.size * weight)
+				* CFrame.Angles(strike.pitch * weight, strike.yaw * weight, strike.roll * weight)
 				* rotation
 		end
 	end
 	return rotation
+end
+
+-- Attente propre du membre, en plus de sa rotation habituelle.
+local function idleFrame(group: string, pose: Pose): CFrame
+	if pose.idle == nil or pose.idleWeight <= 0 or group == "" then
+		return CFrame.identity
+	end
+	local offset = IdleMotion.group(pose.idle, group, pose.t, pose.rest, pose.idleWeight)
+	return if offset then gaitFrame(offset, pose.size) else CFrame.identity
 end
 
 -- Rotation autour de l'articulation `pivot` (repère du Root).
@@ -659,7 +762,7 @@ local function carried(joint: Joint, pose: Pose): CFrame
 	if followRole == nil or followPivot == nil then
 		return CFrame.identity
 	end
-	return around(followPivot, fullRotation(followRole, pose))
+	return around(followPivot, idleFrame(joint.followGroup, pose) * fullRotation(followRole, pose))
 end
 
 local function attackColors(def: MonsterConfig.MonsterDef, attack: AttackConfig.AttackDef): { Color3 }
@@ -716,21 +819,53 @@ local function followTarget(root: BasePart, attack: Attack)
 	attack.reach = reachOf(root, position, attack.reach.Y)
 end
 
+local COMBO_WAIT = 0.35 -- s : attente du coup suivant avant de considérer l'attaque interrompue
+local COMBO_FADE = 0.25 -- s
+
+-- Corps pendant une attaque longue : sa courbe est étalée sur tous ses coups
+local function comboFrame(entry: Animated, combo: Combo, now: number, dt: number): (CFrame, string?, number, number)
+	local since = (now - combo.at) / combo.length
+	local wanted = (combo.beat - 1 + math.min(1, since)) / combo.def.beats
+	combo.shown += (wanted - combo.shown) * math.min(1, dt * 22)
+	local last = combo.beat == combo.def.beats
+	if last and since >= 1 then
+		combo.shown = 1
+	elseif now - combo.at > combo.length + COMBO_WAIT then
+		combo.weight -= dt / COMBO_FADE
+	end
+	if combo.shown >= 1 or combo.weight <= 0 then
+		entry.combo = nil
+		return CFrame.Angles(0, entry.aim, 0), nil, 0, 1
+	end
+	local root, weight = entry.root, combo.weight
+	local pose = AttackMotion.body(combo.def.move, combo.shown)
+	local size = root.Size
+	local forward = CFrame.Angles(0, entry.aim, 0).LookVector * size.Y * pose.travel -- recul et avancée, en part de sa taille
+	local frame = CFrame.new((forward + Vector3.new(0, pose.lift * size.Y, 0)) * weight)
+		* CFrame.Angles(0, entry.aim + pose.yaw * weight, 0)
+		* CFrame.Angles(pose.pitch * weight, 0, pose.roll * weight)
+	return frame, combo.def.move, combo.shown, weight
+end
+
 -- Déplacement du corps pendant l'attaque (repère du Root) ; déclenche aussi ses effets au bon moment.
-local function attackFrame(entry: Animated, now: number, dt: number): (CFrame, string?, number)
+local function attackFrame(entry: Animated, now: number, dt: number): (CFrame, string?, number, number)
 	-- Regard : par le plus court chemin, puis retour à sa place
 	local aimTarget = if now < entry.aimUntil then entry.aimTarget else 0
 	local turn = (aimTarget - entry.aim + math.pi) % (2 * math.pi) - math.pi
 	entry.aim += turn * math.min(1, dt * AIM_SPEED)
 
+	local combo = entry.combo
+	if combo then
+		return comboFrame(entry, combo, now, dt)
+	end
 	local attack = entry.attack
 	if attack == nil then
-		return CFrame.Angles(0, entry.aim, 0), nil, 0
+		return CFrame.Angles(0, entry.aim, 0), nil, 0, 1
 	end
 	local progress = (now - attack.start) / attack.duration
 	if progress >= 1 then
 		entry.attack = nil
-		return CFrame.Angles(0, entry.aim, 0), nil, 0
+		return CFrame.Angles(0, entry.aim, 0), nil, 0, 1
 	end
 	local move = attack.def.move
 	local motion = AttackMotion.MOVES[move]
@@ -778,7 +913,43 @@ local function attackFrame(entry: Animated, now: number, dt: number): (CFrame, s
 			area = AttackConfig.areaOf(entry.def.id),
 		})
 	end
-	return frame, move, progress
+	return frame, move, progress, 1
+end
+
+local function partNamed(entry: Animated, suffix: string): BasePart
+	local part = entry.model:FindFirstChild(`{entry.def.id}_{suffix}`, true)
+	return if part and part:IsA("BasePart") then part else entry.root
+end
+
+-- Temps de repos et effets des gestes d'attente. Le moindre événement (coup, marche, capture) remet le repos à zéro.
+local function updateIdle(entry: Animated, idle: string, busy: boolean, now: number, dt: number)
+	local step = if busy then -dt / IDLE_OUT else dt / IDLE_IN
+	entry.idleWeight = math.clamp(entry.idleWeight + step, 0, 1)
+	if busy then
+		if entry.idleWeight == 0 then
+			entry.rest, entry.idleFlash = 0, 0
+		end
+		return -- le geste en cours reste figé et s'efface
+	end
+	entry.rest += dt
+	local gesture, progress, rank = IdleMotion.gesture(idle, entry.rest)
+	if gesture and gesture.flash and progress >= gesture.flash and rank > entry.idleFlash then
+		entry.idleFlash = rank
+		if progress < gesture.flash + 0.1 then -- vu en retard (monstre hors champ) : pas d'effet décalé
+			local feet = entry.root.Position.Y - entry.root.Size.Y / 2
+			local comboFx = COMBO_FX[entry.def.id]
+			if comboFx then
+				comboFx.flourish(gesture.name, partNamed(entry, comboFx.core), feet)
+			end
+		end
+	end
+	if now >= entry.nextEmber then
+		entry.nextEmber = now + 0.28 + math.random() * 0.3
+		local comboFx = COMBO_FX[entry.def.id]
+		if comboFx then
+			comboFx.ember(partNamed(entry, comboFx.embers[math.random(#comboFx.embers)]))
+		end
+	end
 end
 
 local function animate(entry: Animated, now: number, dt: number)
@@ -817,11 +988,14 @@ local function animate(entry: Animated, now: number, dt: number)
 	local escapeTarget = if entry.escapeActive then 1 - hookedTarget else 0
 	entry.escaping += (escapeTarget - entry.escaping) * math.min(1, dt * 9)
 
+	local idle = entry.def.anim.idle
+	local rush = if idle then IdleMotion.rush(idle, entry.rest) * entry.idleWeight else 0
 	entry.tailPhase = (entry.tailPhase + dt * TailMotion.speed(entry.moving)) % (2 * math.pi)
-	entry.circlePhase = (entry.circlePhase + dt * (1.2 + 3 * entry.hooked)) % (2 * math.pi)
-	entry.haloPhase = (entry.haloPhase + dt * (0.4 + 2 * entry.hooked)) % (2 * math.pi)
+	entry.circlePhase = (entry.circlePhase + dt * (1.2 + 3 * entry.hooked + (if entry.combo then 5 else 0) + rush))
+		% (2 * math.pi)
+	entry.haloPhase = (entry.haloPhase + dt * (0.4 + 2 * entry.hooked + rush * 0.5)) % (2 * math.pi)
 	-- Jamais ramenée à 0 : les roues tournent à des vitesses différentes, un modulo les ferait sauter
-	entry.wheelPhase += dt * (0.55 + 5 * entry.hooked)
+	entry.wheelPhase += dt * (0.55 + 5 * entry.hooked + (if entry.combo then 4 else 0) + rush * 0.7)
 	entry.bookPhase = (entry.bookPhase + dt * (0.6 + 2.4 * entry.hooked)) % (2 * math.pi)
 
 	-- Roulade / toupie : une fois la fuite finie, le tour en cours se termine (jamais de retour en arrière brusque).
@@ -838,7 +1012,11 @@ local function animate(entry: Animated, now: number, dt: number)
 
 	local age = now - entry.reactStart
 	local progress = if age >= 0 and age < REACT_DURATION then age / REACT_DURATION else 0
-	local strikeFrame, strikeMove, strikeProgress = attackFrame(entry, now, dt)
+	local strikeFrame, strikeMove, strikeProgress, strikeWeight = attackFrame(entry, now, dt)
+	if idle then
+		local busy = strikeMove ~= nil or entry.walking or hookedTarget > 0 or progress > 0 or entry.escapeActive
+		updateIdle(entry, idle, busy, now, dt)
+	end
 	local pose: Pose = {
 		t = now + entry.phase,
 		speed = entry.def.anim.speed,
@@ -861,6 +1039,10 @@ local function animate(entry: Animated, now: number, dt: number)
 		gaitWeight = entry.moving * (1 - entry.hooked),
 		attack = strikeMove,
 		attackProgress = strikeProgress,
+		idle = idle,
+		rest = entry.rest,
+		idleWeight = entry.idleWeight,
+		attackWeight = strikeWeight,
 	}
 	local t = pose.t
 	local body = strikeFrame * bodyOffset(entry, pose)
@@ -890,7 +1072,10 @@ local function animate(entry: Animated, now: number, dt: number)
 		if role == "orbit" then
 			desired = body * CFrame.Angles(0, t * 1.6, 0) * joint.c0 * CFrame.Angles(0, t * 3, 0)
 		elseif role == "tail" and joint.chain then
-			desired = body * (chainFrames[joint.chain] or CFrame.identity) * joint.c0
+			desired = body
+				* (chainFrames[joint.chain] or CFrame.identity)
+				* around(joint.pivot, idleFrame(joint.group, pose))
+				* joint.c0
 		elseif role == "wheel" then
 			-- roue d'horloge : portée par la queue ou par la tête ; réaction : le temps rembobine d'un coup
 			local axis = joint.axis or Vector3.zAxis
@@ -906,11 +1091,20 @@ local function animate(entry: Animated, now: number, dt: number)
 			local side = if role == "pageL" then -1 else 1
 			desired = body * orbit * around(joint.pivot, CFrame.Angles(0, side * open, 0)) * joint.c0
 		else
+			local own = CFrame.identity
+			local group = joint.group
+			local center = entry.haloCenter
+			if idle and group == "Halo" and center then
+				-- tenu par la tête, il tourne en plus autour de son centre
+				own = around(center, idleFrame("Halo", pose) * CFrame.Angles(0, pose.t * HALO_SPIN, 0))
+				group = "Head"
+			end
 			-- Rotation du rôle autour de l'articulation (pivot), puis la part à sa place (C0)
 			desired = body
 				* shellTuck(entry, joint, pose)
 				* carried(joint, pose)
-				* around(joint.pivot, fullRotation(role, pose))
+				* around(joint.pivot, idleFrame(group, pose) * fullRotation(role, pose))
+				* own
 				* joint.c0
 		end
 		-- Part1 = Part0 * C0 * Transform : on en déduit le Transform qui donne la position voulue.
@@ -940,8 +1134,62 @@ local function groundUnder(position: Vector3, fallbackY: number): Vector3
 	return if hit then hit.Position else Vector3.new(position.X, fallbackY, position.Z)
 end
 
+-- Un coup d'une attaque longue. Un message perdu n'est pas grave : chaque coup dit où en est l'attaque.
+local function playCombo(
+	entry: Animated,
+	def: AttackConfig.ComboDef,
+	beat: number,
+	target: Vector3,
+	part: BasePart?,
+	ground: Vector3,
+	delay: number,
+	cooldown: number
+)
+	local now = os.clock()
+	local current = entry.combo
+	if current and current.def == def and beat == current.beat + 1 then
+		current.beat, current.at, current.length, current.weight = beat, now, cooldown, 1
+	else
+		entry.combo = {
+			def = def,
+			beat = beat,
+			at = now,
+			length = cooldown,
+			shown = (beat - 1) / def.beats,
+			weight = 1,
+		}
+	end
+	local comboFx = COMBO_FX[entry.def.id]
+	if comboFx == nil then
+		return
+	end
+	comboFx.play({
+		owner = entry.model,
+		core = partNamed(entry, comboFx.core),
+		handL = partNamed(entry, "ArmL"),
+		handR = partNamed(entry, "ArmR"),
+		combo = def.id,
+		beat = beat,
+		beats = def.beats,
+		area = AttackConfig.areaOf(entry.def.id),
+		length = cooldown,
+		hit = delay,
+		target = part,
+		to = target,
+		ground = ground,
+		start = now,
+	})
+end
+
 -- Joue l'attaque d'un monstre posé sur l'ennemi `part` (en `target` au départ), qui touche dans `delay` s. Renvoie false s'il n'est pas animé ici (trop loin, pas encore chargé).
-function MonsterVisualsController.attack(model: Model, target: Vector3, part: BasePart?, delay: number): boolean
+function MonsterVisualsController.attack(
+	model: Model,
+	target: Vector3,
+	part: BasePart?,
+	delay: number,
+	comboIndex: number?,
+	beat: number?
+): boolean
 	local entry = animated[model]
 	local def = if entry then AttackConfig.get(entry.def.id) else nil
 	if entry == nil or def == nil or not isNear(entry.root) then
@@ -956,6 +1204,8 @@ function MonsterVisualsController.attack(model: Model, target: Vector3, part: Ba
 		if typeof(level) == "number" then level else 1,
 		if typeof(mutation) == "string" then mutation else nil
 	)
+	local ownCooldown = model:GetAttribute(Constants.DEFENDER_STATS.COOLDOWN) -- monstre payant
+	local cooldown = if typeof(ownCooldown) == "number" then ownCooldown else stats.cooldown
 	local feet = root.Position.Y - entry.def.rootHeight * size.Y / entry.def.hitbox.Y
 	local ground = groundUnder(target, feet)
 	local flat = (target - root.Position) * Vector3.new(1, 0, 1)
@@ -966,12 +1216,18 @@ function MonsterVisualsController.attack(model: Model, target: Vector3, part: Ba
 	local localDirection = root.CFrame:VectorToObjectSpace(direction)
 	entry.aimTarget = math.atan2(-localDirection.X, -localDirection.Z)
 	entry.aimUntil = now + AIM_HOLD
+	local combos = AttackConfig.COMBOS[entry.def.id]
+	local combo = if combos and comboIndex then combos[comboIndex] else nil
+	if combo and beat and beat >= 1 and beat <= combo.beats then
+		playCombo(entry, combo, beat, target, part, ground, delay, cooldown)
+		return true
+	end
 	local attack: Attack = {
 		def = def,
 		colors = attackColors(entry.def, def),
 		power = AttackConfig.POWER[entry.def.rarity] or 1,
 		start = now,
-		duration = AttackConfig.duration(stats.cooldown),
+		duration = AttackConfig.duration(cooldown),
 		target = target,
 		part = part,
 		impactAt = now + delay,
@@ -987,22 +1243,61 @@ function MonsterVisualsController.attack(model: Model, target: Vector3, part: Ba
 	return true
 end
 
+-- Rythme d'animation d'un monstre au calme : invisible = figé ; plus il est loin, moins il est recalculé.
+local ALWAYS_DISTANCE = 40 -- studs : animé même hors du champ (il peut y entrer d'un coup)
+local PACE = { { distance = 110, interval = 1 / 20 }, { distance = 60, interval = 1 / 30 } }
+
+-- En pleine action (attaque, capture, fuite, réaction) : toujours animé, ses effets sont datés
+local function isBusy(entry: Animated, now: number): boolean
+	return entry.attack ~= nil
+		or entry.combo ~= nil
+		or entry.escapeActive
+		or entry.escaping > 0.01
+		or entry.hooked > 0.01
+		or entry.model:GetAttribute(Constants.TARGET_ATTRIBUTES.IS_HOOKED) == true
+		or now - entry.reactStart < REACT_DURATION
+end
+
+local function intervalAt(distance: number): number
+	for _, step in PACE do
+		if distance > step.distance then
+			return step.interval
+		end
+	end
+	return 0
+end
+
 local function onRenderStep(dt: number)
 	local camera = Workspace.CurrentCamera
 	if camera == nil then
 		return
 	end
-	local cameraPosition = camera.CFrame.Position
+	local view = Culling.view(camera)
 	local now = os.clock()
 	local animationDistance = QualityManager.getAnimationDistance()
 	for _, entry in animated do
 		-- Monstre en scène de capture : ses articulations sont écrites par CaptureSceneController
 		local staged = entry.model == stagedModel
 		-- Attaque commencée : jouée jusqu'au bout même si la caméra s'éloigne (sinon le corps resterait sur la cible)
-		local near = (entry.root.Position - cameraPosition).Magnitude <= animationDistance or entry.attack ~= nil
-		if not staged and near then
-			animate(entry, now, dt)
+		local position = entry.root.Position
+		local distance = (position - view.position).Magnitude
+		local near = distance <= animationDistance or entry.attack ~= nil or entry.combo ~= nil
+		local busy = near and isBusy(entry, now)
+		local visible = busy
+			or distance <= ALWAYS_DISTANCE
+			or Culling.isInView(view, position, entry.root.Size.Magnitude)
+		if not staged and near and visible then
+			entry.pending += dt
+			if busy or entry.pending + dt / 2 >= intervalAt(distance) then
+				local elapsed = entry.pending
+				entry.pending = 0
+				animate(entry, now, elapsed)
+			end
 		else
+			if near and not staged then
+				announceRare(entry) -- le son d'un monstre rare s'entend aussi dans le dos
+			end
+			entry.pending = 0
 			entry.lastPosition = entry.root.Position
 			local fx = entry.fx
 			if fx then

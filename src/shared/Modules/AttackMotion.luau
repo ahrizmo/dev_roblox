@@ -20,6 +20,7 @@ export type MoveDef = {
 	front: Channel?, -- pattes avant
 	back: Channel?, -- pattes arrière
 	arm: Channel?, -- bras, faux et poings détachés, vers l'avant
+	armL: Channel?, -- bras gauche seul (absent : il suit `arm`)
 	armOut: Channel?, -- bras écartés
 	wing: Channel?, -- ouverture des ailes
 	tailYaw: Channel?,
@@ -228,6 +229,148 @@ local MOVES: { [string]: MoveDef } = {
 		tailYaw = { 0, 0, 0.26, 0.12, 0.5, -0.12, 0.9, 0, 1, 0 },
 		tailPitch = { 0, 0, 0.26, -0.1, 0.42, 0.12, 0.9, 0, 1, 0 },
 	},
+	-- Chrono-Kraken : une courbe par attaque (AttackConfig.COMBOS). Ses bras sont les deux grands tentacules à pendule :
+	-- arm les envoie vers l'avant, armOut les lève. Recul puis rayon ; il referme les bras sur la bulle et les ouvre d'un coup
+	KrakenStop = {
+		melee = false,
+		release = 0.14,
+		origin = "head",
+		travel = { 0, 0, 0.13, -0.03, 0.2, 0.03, 0.5, 0, 0.72, -0.03, 0.82, 0.03, 1, 0 },
+		lift = { 0, 0, 0.13, 0.08, 0.2, 0.02, 0.5, 0.06, 0.74, 0.14, 0.82, 0.02, 1, 0 },
+		pitch = { 0, 0, 0.13, 0.22, 0.19, -0.16, 0.45, -0.05, 0.74, 0.12, 0.82, -0.2, 1, 0 },
+		head = { 0, 0, 0.13, 0.18, 0.19, -0.14, 0.5, 0, 0.74, 0.16, 0.82, -0.2, 1, 0 },
+		arm = { 0, 0, 0.13, -0.3, 0.2, 0.5, 0.5, 0.35, 0.74, 0.9, 0.82, 0.1, 1, 0 },
+		armOut = { 0, 0, 0.13, 0.35, 0.2, 0.1, 0.5, -0.05, 0.74, -0.2, 0.82, 0.65, 1, 0 },
+		front = { 0, 0, 0.13, -0.15, 0.2, 0.2, 0.6, 0, 0.82, 0.3, 1, 0 },
+		back = { 0, 0, 0.13, 0.15, 0.2, -0.2, 0.6, 0, 0.82, -0.25, 1, 0 },
+	},
+	-- Appelle un cadran de chaque côté puis au-dessus : le corps se tourne vers celui qui tire
+	KrakenGates = {
+		melee = false,
+		release = 0.1,
+		origin = "head",
+		lift = { 0, 0, 0.1, 0.06, 0.35, 0.03, 0.5, 0.08, 0.68, 0.04, 0.84, 0.18, 0.92, 0.05, 1, 0 },
+		pitch = { 0, 0, 0.1, 0.06, 0.18, -0.08, 0.66, 0.04, 0.78, 0.2, 0.86, -0.18, 1, 0 },
+		yaw = { 0, 0, 0.1, 0.3, 0.26, 0.24, 0.44, -0.3, 0.6, -0.24, 0.74, 0, 1, 0 },
+		roll = { 0, 0, 0.1, 0.1, 0.26, 0.06, 0.44, -0.1, 0.6, -0.06, 0.74, 0, 1, 0 },
+		head = { 0, 0, 0.1, 0.1, 0.18, -0.1, 0.66, 0, 0.78, 0.25, 0.86, -0.2, 1, 0 },
+		arm = { 0, 0, 0.3, 0.1, 0.46, 0.55, 0.64, 0.1, 0.8, 0.5, 1, 0 },
+		armL = { 0, 0, 0.12, 0.55, 0.3, 0.1, 0.64, 0.05, 0.8, 0.5, 1, 0 },
+		armOut = { 0, 0, 0.12, 0.3, 0.3, 0.1, 0.46, 0.3, 0.64, 0.1, 0.78, 0.6, 0.86, 0.15, 1, 0 },
+		back = { 0, 0, 0.12, 0.2, 0.3, -0.1, 0.46, 0.2, 0.64, -0.1, 0.8, 0.3, 1, 0 },
+	},
+	-- Lève les pendules au ciel, les tient, puis les abat aux douze coups
+	KrakenMidnight = {
+		melee = false,
+		release = 0.18,
+		origin = "arm",
+		lift = { 0, 0, 0.12, 0.12, 0.19, 0.02, 0.5, 0.1, 0.8, 0.2, 0.87, -0.02, 1, 0 },
+		pitch = { 0, 0, 0.12, 0.16, 0.19, -0.12, 0.5, 0.05, 0.8, 0.16, 0.87, -0.2, 1, 0 },
+		head = { 0, 0, 0.12, 0.3, 0.19, -0.2, 0.5, 0.05, 0.8, 0.3, 0.87, -0.25, 1, 0 },
+		arm = { 0, 0, 0.12, 0.2, 0.19, 0.6, 0.5, 0.2, 0.8, 0.1, 0.87, 0.8, 1, 0 },
+		armOut = { 0, 0, 0.12, 0.6, 0.19, -0.1, 0.5, 0.45, 0.8, 0.8, 0.87, -0.2, 1, 0 },
+		front = { 0, 0, 0.5, 0, 0.8, -0.2, 0.87, 0.35, 1, 0 },
+		back = { 0, 0, 0.5, 0, 0.8, 0.2, 0.87, -0.35, 1, 0 },
+	},
+	-- Se balance d'un bord à l'autre avec le balancier : à l'arrêt au changement de coup, au milieu aux dégâts
+	KrakenPendulum = {
+		melee = false,
+		release = 0.12,
+		origin = "arm",
+		lift = { 0, 0, 0.06, 0.05, 0.125, 0, 0.25, 0.05, 0.375, 0, 0.5, 0.05, 0.625, 0, 0.75, 0.07, 0.875, 0, 1, 0 },
+		yaw = { 0, 0, 0.06, 0.14, 0.25, -0.14, 0.5, 0.14, 0.75, -0.14, 0.93, 0.06, 1, 0 },
+		roll = { 0, 0, 0.06, 0.2, 0.25, -0.2, 0.5, 0.2, 0.75, -0.24, 0.92, 0.14, 1, 0 },
+		head = { 0, 0, 0.125, -0.12, 0.25, 0.08, 0.375, -0.12, 0.5, 0.08, 0.625, -0.12, 0.75, 0.12, 0.875, -0.2, 1, 0 },
+		arm = { 0, 0, 0.125, 0.45, 0.25, -0.2, 0.375, 0.45, 0.5, -0.2, 0.625, 0.45, 0.75, -0.3, 0.875, 0.7, 1, 0 },
+		armOut = { 0, 0, 0.06, 0.25, 0.8, 0.25, 0.9, 0.05, 1, 0 },
+		back = { 0, 0, 0.06, 0.4, 0.25, -0.4, 0.5, 0.4, 0.75, -0.4, 0.93, 0.2, 1, 0 },
+	},
+	-- Dresse ses tentacules et les plante dans le sol à chaque coup
+	KrakenTentacles = {
+		melee = false,
+		release = 0.18,
+		origin = "ground",
+		lift = { 0, 0, 0.1, 0.1, 0.18, -0.03, 0.34, 0, 0.44, 0.1, 0.52, -0.03, 0.66, 0, 0.8, 0.22, 0.88, -0.04, 1, 0 },
+		pitch = { 0, 0, 0.1, 0.14, 0.18, -0.12, 0.34, 0, 0.44, 0.14, 0.52, -0.12, 0.66, 0, 0.8, 0.26, 0.88, -0.2, 1, 0 },
+		head = { 0, 0, 0.1, 0.15, 0.18, -0.15, 0.44, 0.15, 0.52, -0.15, 0.8, 0.25, 0.88, -0.25, 1, 0 },
+		arm = { 0, 0, 0.34, 0, 0.44, -0.3, 0.52, 0.7, 0.66, 0.1, 0.8, -0.4, 0.88, 0.8, 1, 0 },
+		armL = { 0, 0, 0.1, -0.3, 0.18, 0.7, 0.34, 0.1, 0.66, 0.1, 0.8, -0.4, 0.88, 0.8, 1, 0 },
+		armOut = { 0, 0, 0.1, 0.3, 0.18, -0.1, 0.44, 0.3, 0.52, -0.1, 0.8, 0.6, 0.88, -0.15, 1, 0 },
+		front = { 0, 0, 0.1, 0.6, 0.18, -0.1, 0.34, 0, 0.44, 0.6, 0.52, -0.1, 0.66, 0, 0.8, 0.8, 0.88, -0.15, 1, 0 },
+		back = { 0, 0, 0.1, -0.2, 0.18, 0.1, 0.44, -0.2, 0.52, 0.1, 0.8, -0.35, 0.88, 0.15, 1, 0 },
+	},
+	-- Astral-Nexus : une seule courbe pour toute l'attaque (2 ou 3 coups, AttackConfig.COMBOS)
+	-- Deux tirs : il se cambre, le cœur tire, recul ; puis il charge plus longtemps et tire l'orbe
+	NexusCannon = {
+		melee = false,
+		release = 0.2,
+		origin = "head",
+		travel = { 0, 0, 0.14, -0.02, 0.24, 0.03, 0.4, 0, 0.62, -0.04, 0.7, -0.02, 0.76, -0.07, 1, 0 },
+		lift = { 0, 0, 0.14, 0.12, 0.26, 0.08, 0.62, 0.34, 0.72, 0.26, 0.86, 0.2, 1, 0 },
+		pitch = { 0, 0, 0.14, 0.2, 0.22, -0.12, 0.4, 0.04, 0.62, 0.3, 0.7, -0.2, 0.78, 0.16, 1, 0 },
+		head = { 0, 0, 0.14, 0.25, 0.22, -0.2, 0.62, 0.3, 0.7, -0.25, 1, 0 },
+		arm = { 0, 0, 0.14, -0.5, 0.22, 0.9, 0.42, 0.5, 0.62, -0.7, 0.7, 1.3, 0.84, 0.9, 1, 0 },
+		armOut = { 0, 0, 0.14, 0.6, 0.22, 0.25, 0.62, 0.95, 0.7, 0.35, 1, 0 },
+		wing = { 0, 0, 0.14, 0.9, 0.22, 0.3, 0.62, 1.25, 0.7, 0.2, 0.84, 0.6, 1, 0 },
+		tailPitch = { 0, 0, 0.22, -0.2, 0.62, 0.25, 0.72, -0.35, 1, 0 },
+	},
+	-- Rayon tenu : bras tendus, penché dans le souffle, ailes grandes ouvertes
+	NexusHelix = {
+		melee = false,
+		release = 0.14,
+		origin = "head",
+		travel = { 0, 0, 0.1, -0.03, 0.18, 0.02, 0.5, -0.03, 0.85, -0.05, 1, 0 },
+		lift = { 0, 0, 0.1, 0.2, 0.3, 0.28, 0.5, 0.22, 0.7, 0.3, 0.88, 0.24, 1, 0 },
+		pitch = { 0, 0, 0.1, 0.26, 0.17, -0.14, 0.86, -0.18, 0.93, 0.12, 1, 0 },
+		roll = { 0, 0, 0.18, 0, 0.4, 0.06, 0.65, -0.06, 0.88, 0, 1, 0 },
+		head = { 0, 0, 0.1, 0.35, 0.17, -0.15, 0.88, -0.1, 1, 0 },
+		arm = { 0, 0, 0.1, -0.6, 0.17, 1.35, 0.88, 1.45, 1, 0 },
+		armOut = { 0, 0, 0.1, 0.9, 0.17, 0.15, 0.88, 0.2, 1, 0 },
+		wing = { 0, 0, 0.1, 0.4, 0.18, 1.2, 0.36, 0.9, 0.54, 1.25, 0.72, 0.9, 0.88, 1.3, 1, 0 },
+		tailPitch = { 0, 0, 0.1, 0.2, 0.18, -0.3, 0.88, -0.35, 1, 0 },
+	},
+	-- S'élève, bras au ciel ; les abat (colonne), resserre les mains (dôme), les écarte d'un coup (explosion)
+	NexusJudgment = {
+		melee = false,
+		release = 0.15,
+		origin = "arm",
+		lift = { 0, 0, 0.13, 0.5, 0.2, 0.36, 0.45, 0.45, 0.72, 0.6, 0.84, 0.42, 0.92, 0.2, 1, 0 },
+		pitch = { 0, 0, 0.12, 0.24, 0.18, -0.24, 0.3, 0, 0.72, 0.1, 0.83, -0.12, 1, 0 },
+		head = { 0, 0, 0.12, 0.45, 0.18, -0.35, 0.34, -0.1, 0.72, -0.2, 0.83, 0.3, 1, 0 },
+		arm = { 0, 0, 0.12, 2.9, 0.18, 0.7, 0.34, 1.2, 0.72, 1.35, 0.83, 0.5, 1, 0 },
+		armOut = { 0, 0, 0.12, 0.3, 0.2, 0.7, 0.45, 0.15, 0.74, -0.1, 0.83, 1.4, 1, 0 },
+		wing = { 0, 0, 0.12, 1.35, 0.18, 0.1, 0.45, 0.7, 0.74, 0.1, 0.83, 1.5, 1, 0 },
+		tailPitch = { 0, 0, 0.12, -0.3, 0.2, 0.25, 0.74, 0.1, 0.83, -0.35, 1, 0 },
+	},
+	-- Bras droit, bras gauche, puis les deux après un tour complet
+	NexusRings = {
+		melee = false,
+		release = 0.1,
+		origin = "arm",
+		travel = { 0, 0, 0.07, -0.02, 0.13, 0.03, 0.33, 0, 0.46, 0.03, 0.66, -0.03, 0.8, 0.05, 1, 0 },
+		lift = { 0, 0, 0.1, 0.1, 0.34, 0.12, 0.44, 0.16, 0.7, 0.45, 0.8, 0.2, 1, 0 },
+		pitch = { 0, 0, 0.07, 0.14, 0.13, -0.16, 0.36, 0.1, 0.46, -0.16, 0.7, 0.24, 0.78, -0.28, 1, 0 },
+		yaw = { 0, 0, 0.07, -0.5, 0.13, 0.4, 0.38, 0.6, 0.46, -0.4, 0.58, 0, 0.78, TAU, 1, TAU },
+		head = { 0, 0, 0.13, -0.15, 0.46, -0.15, 0.7, 0.25, 0.79, -0.25, 1, 0 },
+		arm = { 0, 0, 0.07, 2.7, 0.14, 0.4, 0.3, 0, 0.6, 0, 0.7, 2.8, 0.79, 0.6, 1, 0 },
+		armL = { 0, 0, 0.3, 0, 0.39, 2.7, 0.47, 0.4, 0.6, 0, 0.7, 2.8, 0.79, 0.6, 1, 0 },
+		armOut = { 0, 0, 0.13, 0.4, 0.3, 0.1, 0.46, 0.4, 0.68, 0.9, 0.8, 0.1, 1, 0 },
+		wing = { 0, 0, 0.07, 0.8, 0.14, 0.1, 0.38, 0.9, 0.47, 0.1, 0.7, 1.4, 0.8, 0, 1, 0 },
+	},
+	-- Monte très haut, fait tourner ses cubes au-dessus de lui, puis abat les deux bras
+	NexusMeteor = {
+		melee = false,
+		release = 0.28,
+		origin = "arm",
+		travel = { 0, 0, 0.6, -0.04, 0.82, 0.04, 1, 0 },
+		lift = { 0, 0, 0.2, 0.45, 0.5, 0.6, 0.7, 0.75, 0.82, 0.1, 0.9, 0.05, 1, 0 },
+		pitch = { 0, 0, 0.2, 0.18, 0.3, -0.05, 0.68, 0.34, 0.81, -0.34, 0.9, -0.1, 1, 0 },
+		head = { 0, 0, 0.2, 0.4, 0.68, 0.5, 0.81, -0.35, 1, 0 },
+		arm = { 0, 0, 0.18, 2.6, 0.3, 1.9, 0.5, 2.8, 0.7, 3, 0.81, 0.3, 1, 0 },
+		armOut = { 0, 0, 0.18, 0.6, 0.5, 0.35, 0.7, 0.7, 0.82, 0.1, 1, 0 },
+		wing = { 0, 0, 0.18, 1.3, 0.3, 0.5, 0.5, 1.1, 0.7, 1.5, 0.82, 0, 1, 0 },
+		tailPitch = { 0, 0, 0.7, -0.35, 0.82, 0.3, 1, 0 },
+	},
 }
 
 export type BodyPose = { travel: number, lift: number, pitch: number, yaw: number, roll: number }
@@ -255,6 +398,8 @@ local function sample(channel: Channel?, p: number): number
 	end
 	return channel[count]
 end
+
+AttackMotion.sample = sample
 
 function AttackMotion.body(move: string, p: number): BodyPose
 	local def = MOVES[move]
@@ -290,7 +435,7 @@ function AttackMotion.role(move: string, role: string, p: number): RolePose?
 		roll = sample(def.wing, p)
 	elseif role == "armL" or role == "scytheL" then
 		-- le bras gauche suit un peu moins que le droit
-		pitch = 0.75 * sample(def.arm, p)
+		pitch = if def.armL then sample(def.armL, p) else 0.75 * sample(def.arm, p)
 		roll = -sample(def.armOut, p)
 	elseif role == "armR" or role == "scytheR" then
 		pitch = sample(def.arm, p)

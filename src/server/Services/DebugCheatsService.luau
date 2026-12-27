@@ -1,5 +1,5 @@
 --!strict
--- DebugCheatsService : outils de test, DANS STUDIO UNIQUEMENT (pièces, Étoiles, captures, zones, tirage gratuit,
+-- DebugCheatsService : outils de test, DANS STUDIO UNIQUEMENT (pièces, Étoiles, captures, zones, œufs gratuits,
 -- apparition d'un monstre au choix).
 -- En jeu publié, RunService:IsStudio() est faux : toute demande est ignorée (et le menu n'est pas créé).
 -- Attention : avec « Studio Access to API Services », Studio utilise le VRAI DataStore de l'expérience :
@@ -12,20 +12,30 @@ local Workspace = game:GetService("Workspace")
 local BaseService = require(script.Parent.BaseService)
 local BattleService = require(script.Parent.BattleService)
 local BestiaryService = require(script.Parent.BestiaryService)
+local CampaignConfig = require(ReplicatedStorage.Shared.Config.CampaignConfig)
+local CampaignMode = require(script.Parent.Parent.Battle.CampaignMode)
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local CurrencyService = require(script.Parent.CurrencyService)
+local DailyRewardService = require(script.Parent.DailyRewardService)
 local DataService = require(script.Parent.DataService)
+local FriendService = require(script.Parent.FriendService)
 local GachaService = require(script.Parent.GachaService)
 local GuideConfig = require(ReplicatedStorage.Shared.Config.GuideConfig)
+local MissionService = require(script.Parent.MissionService)
 local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
 local MonsterLevelLogic = require(ReplicatedStorage.Shared.Modules.MonsterLevelLogic)
 local MonsterService = require(script.Parent.MonsterService)
 local MutationLogic = require(ReplicatedStorage.Shared.Modules.MutationLogic)
 local MutationService = require(script.Parent.MutationService)
+local PaidMonsterConfig = require(ReplicatedStorage.Shared.Config.PaidMonsterConfig)
+local PassService = require(script.Parent.PassService)
 local PetConfig = require(ReplicatedStorage.Shared.Config.PetConfig)
+local PetService = require(script.Parent.PetService)
+local PremiumConfig = require(ReplicatedStorage.Shared.Config.PremiumConfig)
 local PremiumGachaService = require(script.Parent.PremiumGachaService)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local SecurityService = require(script.Parent.SecurityService)
+local SkinConfig = require(ReplicatedStorage.Shared.Config.SkinConfig)
 local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 local ZoneService = require(script.Parent.ZoneService)
 
@@ -160,6 +170,37 @@ local ACTIONS: { [string]: (Player) -> () } = {
 			PremiumGachaService.refresh(player)
 		end
 	end,
+	AllRopes = function(player)
+		local data = DataService.get(player)
+		if data then
+			for _, id in PremiumConfig.STYLE_ORDER do
+				data.styles[id] = true
+			end
+			DataService.markDirty(player)
+			PremiumGachaService.refresh(player)
+		end
+	end,
+	AllSkins = function(player)
+		local data = DataService.get(player)
+		if data then
+			for _, id in SkinConfig.ORDER do
+				data.grappleSkins[id] = true
+			end
+			DataService.markDirty(player)
+			PremiumGachaService.refresh(player)
+		end
+	end,
+	-- Donne ou retire le monstre payant (pour retester l'achat)
+	PaidMonster = function(player)
+		local data = DataService.get(player)
+		if data then
+			local owned = data.paidMonsters[PaidMonsterConfig.ID] == true
+			data.paidMonsters[PaidMonsterConfig.ID] = if owned then nil else true
+			DataService.markDirty(player)
+			PremiumGachaService.refresh(player)
+			BattleService.refresh(player)
+		end
+	end,
 	Captures = function(player)
 		local data = DataService.get(player)
 		if data then
@@ -171,20 +212,25 @@ local ACTIONS: { [string]: (Player) -> () } = {
 	Waves = function(player)
 		local data = DataService.get(player)
 		if data then
-			data.bestWave += 5
+			data.bestWave = math.min(CampaignConfig.LAST_WAVE, data.bestWave + 5)
 			DataService.markDirty(player)
 			ZoneService.updateBestWave(player)
+			BaseService.refresh(player)
 			BattleService.refresh(player)
 		end
 	end,
-	-- Vague de Campagne à jouer : la suivante (appliquée au prochain lancement ; après la 31, retour à la 1)
+	-- Vague de Campagne à jouer : la suivante (appliquée au prochain lancement ; après la dernière, retour à la 1)
 	NextWave = function(player)
 		local data = DataService.get(player)
 		if data then
-			data.campaign.wave = if data.campaign.wave >= 41 then 1 else data.campaign.wave + 1
+			data.campaign.wave = if data.campaign.wave >= CampaignConfig.LAST_WAVE then 1 else data.campaign.wave + 1
 			DataService.markDirty(player)
 			BattleService.refresh(player)
 		end
+	end,
+	-- Écran de fin de Campagne avec le vrai bilan du joueur : rien n'est gagné ni sauvegardé
+	CampaignEnding = function(player)
+		CampaignMode.sendEnding(player, 0, true)
 	end,
 	UnlockZones = function(player)
 		local data = DataService.get(player)
@@ -253,6 +299,21 @@ local ACTIONS: { [string]: (Player) -> () } = {
 		local index = table.find(PetConfig.PET_ORDER, if typeof(current) == "string" then current else "") or 0
 		player:SetAttribute(Constants.ATTRIBUTES.EQUIPPED_PET, PetConfig.PET_ORDER[index + 1] or "")
 	end,
+	-- Donne tous les familiers (vraie possession : menu Compagnons, bonus, flair)
+	AllPets = function(player)
+		for _, petId in PetConfig.PET_ORDER do
+			if not PetService.owns(player, petId) then
+				PetService.add(player, petId)
+			end
+		end
+		PetService.refresh(player)
+	end,
+	-- +30 points de lien au familier actif
+	PetBond = function(player)
+		for _ = 1, 10 do
+			PetService.rewardCapture(player, true)
+		end
+	end,
 	-- Toutes les mutations des espèces déjà capturées
 	Mutations = MutationService.debugGrantAll,
 	-- Passe l'objectif guidé en cours, sans prime (GuideService envoie le suivant dans la seconde)
@@ -263,12 +324,25 @@ local ACTIONS: { [string]: (Player) -> () } = {
 			DataService.markDirty(player)
 		end
 	end,
-	FreeSpin = function(player)
+	-- Remplit les missions du jour et de la semaine (à réclamer dans Quêtes)
+	Missions = MissionService.debugFill,
+	-- Calendrier de connexion : la récompense suivante est prête
+	DailyReward = DailyRewardService.debugNextDay,
+	-- Un ami simulé de plus (0 à 4) : bonus de capture
+	Friends = FriendService.debugCycle,
+	-- Game Passes simulés : activer / couper
+	PassCoins = function(player)
+		PassService.debugToggle(player, "Coins2x")
+	end,
+	PassXp = function(player)
+		PassService.debugToggle(player, "Xp2x")
+	end,
+	-- Un œuf gratuit, et la jauge d'une capture Légendaire
+	FreeEgg = function(player)
 		local data = DataService.get(player)
 		if data then
-			data.freeSpinAt = 0
-			DataService.markDirty(player)
-			GachaService.refresh(player)
+			data.freeEggs += 1
+			GachaService.addCapture(player, "Legendary")
 		end
 	end,
 }

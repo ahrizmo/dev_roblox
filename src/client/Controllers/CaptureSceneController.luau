@@ -23,13 +23,15 @@ local GrappleController = require(script.Parent.GrappleController)
 local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
 local MonsterVisualsController = require(script.Parent.MonsterVisualsController)
 local MutationLogic = require(ReplicatedStorage.Shared.Modules.MutationLogic)
-local RarityConfig = require(ReplicatedStorage.Shared.Config.RarityConfig)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local RopeFx = require(script.Parent.Parent.Effects.RopeFx)
+local SkinHead = require(script.Parent.Parent.Effects.SkinHead)
 local SprintConfig = require(ReplicatedStorage.Shared.Config.SprintConfig)
 
 local CaptureSceneController = {}
 
 local BIND_NAME = "HookHuntersCaptureScene"
+local HEAD_OUTSIDE = 0.6 -- la tête d'un skin, plus grosse que des griffes, reste visible devant le corps (studs)
 local CABLE_POINTS = 24
 local CABLE_WIDTH = 0.14
 local CLIPS: { CaptureMotion.ClipName } =
@@ -57,7 +59,12 @@ type Stage = {
 	grip: Weld,
 	gripC1: CFrame,
 	claws: { Claw },
+	skinHead: SkinHead.SkinHead?, -- skin de grappin : sa tête, à la place des griffes
+	rope: Attachment?, -- et la sortie du câble (bout de la canne à pêche)
 	cable: { BasePart },
+	ropeStyle: string?,
+	ropeFx: RopeFx.RopeFx?, -- effets du style de corde équipé
+	struck: boolean, -- l'éclat à l'arrivée du grappin a été joué
 	folder: Folder,
 	hidden: { [Model]: { BillboardGui } }, -- monstres masqués parce qu'ils traversaient la scène, et leurs étiquettes
 	hideAt: number, -- prochaine vérification
@@ -310,6 +317,7 @@ local function context(s: Stage, camera: CFrame, mouth: Vector3, ring: Vector3):
 	end
 	local left, right = at("LeftFoot", -0.2), at("RightFoot", -0.2)
 	local under = Vector3.zero
+	local feet = (left + right) / 2
 	for _, paw in paws do
 		under += paw / #paws
 	end
@@ -318,7 +326,8 @@ local function context(s: Stage, camera: CFrame, mouth: Vector3, ring: Vector3):
 		points = {
 			LF = left,
 			RF = right,
-			PFEET = (left + right) / 2,
+			PFEET = feet,
+			PGROUND = Vector3.new(feet.X, s.origin.Position.Y, feet.Z), -- penché en arrière, ses pieds passent sous le sol
 			BODY = at("LowerTorso", 0),
 			PHEAD = at("Head", 0),
 			HOOK = CaptureMotion.collar(s.rig, s.sample),
@@ -337,6 +346,9 @@ end
 
 -- ===================================================================== début et fin
 local function hideCable(s: Stage)
+	if s.ropeFx then
+		s.ropeFx:hide()
+	end
 	for _, part in s.cable do
 		part.Transparency = 1
 	end
@@ -344,6 +356,14 @@ local function hideCable(s: Stage)
 		claw.copy.Transparency = 1
 		claw.original.LocalTransparencyModifier = 0
 	end
+	if s.skinHead then
+		s.skinHead:setAway(false)
+	end
+end
+
+-- Sortie du câble : bout de l'objet pour un skin, entre les griffes sinon.
+local function mouthOf(s: Stage): Vector3
+	return if s.rope then s.rope.WorldPosition else s.handle.CFrame * CaptureMotion.MOUTH
 end
 
 -- Rend le grappin, le monstre et le corps du joueur. La caméra revient ensuite en douceur (mode « Out »).
@@ -410,6 +430,9 @@ local function release(s: Stage)
 	for _, track in s.tracks do
 		track:Stop(CaptureMotion.FADE)
 	end
+	if s.skinHead then
+		s.skinHead:destroy()
+	end
 	s.fx:destroy()
 	if s.epic then
 		s.epic:destroy()
@@ -460,15 +483,26 @@ local function onRender(dt: number)
 	s.fovLast = s.fovFrom + (sample.fov - s.fovFrom) * smooth
 	camera.CFrame = s.cameraLast
 	camera.FieldOfView = s.fovLast
-	if s.mode == "Reeling" or s.handle.Parent == nil then
+	if s.mode == "Reeling" then
+		s.fx:update(dt)
+		return
+	elseif s.handle.Parent == nil then
 		return
 	end
 
 	hidePassersBy(s)
-	local mouth = s.handle.CFrame * CaptureMotion.MOUTH
+	local mouth = mouthOf(s)
 	local flying = sample.fly > 0.1
 	local frame, scale, ring = CaptureMotion.hook(s.handle.CFrame, CaptureMotion.collar(s.rig, sample), sample)
-	if #s.claws == 0 then
+	local skinHead = s.skinHead
+	if skinHead then
+		-- La pointe de la tête arrive là où arriverait celle des griffes ; le câble s'attache derrière elle
+		local outside = if flying then HEAD_OUTSIDE else 0
+		local back = frame * CFrame.new(0, 0, outside - (CaptureMotion.HOOK_REACH - skinHead.reach) * scale)
+		ring = back.Position
+		skinHead:setAway(flying)
+		skinHead:place(back, scale, if flying then 1 else 0, dt)
+	elseif #s.claws == 0 then
 		ring = CaptureMotion.collar(s.rig, sample) -- grappin sans griffes : le câble va jusqu'au monstre
 	end
 	for _, claw in s.claws do
@@ -486,6 +520,18 @@ local function onRender(dt: number)
 			part.Size = Vector3.new(CABLE_WIDTH, CABLE_WIDTH, length + 0.03)
 			part.CFrame = CFrame.lookAt((a + b) / 2, b)
 		end
+	end
+	local ropeFx = s.ropeFx
+	if ropeFx then
+		if flying then
+			ropeFx:update(points, ring)
+		else
+			ropeFx:hide()
+		end
+	end
+	if not s.struck and sample.fly > 0.98 then
+		s.struck = true
+		RopeFx.burst(s.ropeStyle, ring, 0.8)
 	end
 	s.fx:update(dt, context(s, camera.CFrame, mouth, ring))
 end
@@ -553,7 +599,7 @@ local function onSimulation()
 	local started = CaptureMotion.effects(s.clip, s.lastFx, elapsed)
 	s.lastFx = elapsed
 	if #started > 0 then
-		local mouth = s.handle.CFrame * CaptureMotion.MOUTH
+		local mouth = mouthOf(s)
 		local points = context(s, s.cameraLast, mouth, CaptureMotion.collar(s.rig, sample))
 		for _, effect in started do
 			if s.epic and (effect.kind == "flash" or effect.kind == "roar" or effect.kind == "quake") then
@@ -633,6 +679,7 @@ local function begin(target: Model)
 	folder.Parent = Workspace
 	local cable: { BasePart } = {}
 	local color = GrappleController.getLocalRopeColor()
+	local ropeStyle = GrappleController.getLocalRopeStyle()
 	for i = 1, CABLE_POINTS - 1 do
 		cable[i] = makePart(folder, color)
 	end
@@ -650,6 +697,9 @@ local function begin(target: Model)
 			table.insert(claws, { original = original, copy = copy, offset = joint.C0 * joint.C1:Inverse() })
 		end
 	end
+
+	local skinHead = SkinHead.new(tool, folder)
+	local rope = if skinHead then handle:FindFirstChild("RopeAttachment") else nil
 
 	local home = rig.root.CFrame
 	rig.root.CFrame = place
@@ -669,16 +719,16 @@ local function begin(target: Model)
 		grip = grip,
 		gripC1 = grip.C1,
 		claws = claws,
+		skinHead = skinHead,
+		rope = if rope and rope:IsA("Attachment") then rope else nil,
 		cable = cable,
+		ropeStyle = ropeStyle,
+		ropeFx = RopeFx.new(folder, ropeStyle),
+		struck = false,
 		folder = folder,
 		hidden = {},
 		hideAt = 0,
-		fx = CaptureFx.new(
-			folder,
-			playerGui,
-			if secret then secret.edge else RarityConfig.get(def.rarity).color,
-			secret
-		),
+		fx = CaptureFx.new(folder, playerGui, def.rarity, secret),
 		epic = if secret then CaptureEpic.new(playerGui, def.displayName, secret.glow) else nil,
 		tracks = tracks,
 		track = nil,
@@ -737,6 +787,7 @@ local function onCaptureEvent(kind: unknown, ...: unknown)
 			s.mode, s.modeAt = "Reeling", os.clock()
 			hideCable(s)
 			s.fx:release()
+			s.fx:endAura()
 			if s.epic then
 				s.epic:flash()
 			end
@@ -753,6 +804,11 @@ local function onSnapshot(snapshot: unknown)
 	end
 	local data = snapshot :: Remotes.CaptureSnapshot
 	gauge, phase = data.gauge, data.phase
+end
+
+-- Vrai tant que la scène tient la caméra, retour derrière le joueur compris.
+function CaptureSceneController.isActive(): boolean
+	return stage ~= nil
 end
 
 function CaptureSceneController.init() end

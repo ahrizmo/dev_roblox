@@ -40,6 +40,30 @@ function CaptureLogic.effort(difficulty: CaptureConfig.Difficulty, power: Power)
 	return loss / (CaptureConfig.CLICK_GAIN * CaptureConfig.MAX_COUNTED_CLICKS_PER_SECOND * power.clickPower)
 end
 
+-- Un joueur parfait (rythme maximal compté tenu sans relâche, aucune touche ratée) peut-il remplir la jauge à temps ?
+-- Mêmes règles que CaptureService. Non = IMPOSSIBLE : la CI vérifie que même le joueur expert simulé échoue toujours.
+function CaptureLogic.isPossible(difficulty: CaptureConfig.Difficulty, power: Power): boolean
+	local clicks = CaptureConfig.CLICK_GAIN * CaptureConfig.MAX_COUNTED_CLICKS_PER_SECOND * power.clickPower
+	local perSecond = clicks - difficulty.decayPerSecond / power.pullPower
+	local qteGain = math.max(1, difficulty.qtePrompts) * difficulty.qteSuccessBonus + CaptureConfig.PERFECT_BONUS
+	local reel = math.max(0.5, difficulty.reelDuration) -- réglage Studio à 0 : pas de boucle sans fin
+	local gauge, left = CaptureConfig.START_GAUGE, difficulty.maxDuration
+	while left > 0 do
+		gauge += perSecond * math.min(reel, left)
+		left -= reel
+		if gauge <= 0 then
+			return false
+		end
+		if left > 0 then
+			gauge += qteGain -- résistance : jauge et chrono en pause, que des bonus
+		end
+		if gauge >= 1 then
+			return true
+		end
+	end
+	return false
+end
+
 function CaptureLogic.levelFor(difficulty: CaptureConfig.Difficulty, power: Power): CaptureConfig.DifficultyLevel
 	local effort = CaptureLogic.effort(difficulty, power)
 	local levels = CaptureConfig.DIFFICULTY_LEVELS
@@ -49,6 +73,51 @@ function CaptureLogic.levelFor(difficulty: CaptureConfig.Difficulty, power: Powe
 		end
 	end
 	return levels[#levels]
+end
+
+-- Niveau affiché : comme levelFor, mais IMPOSSIBLE quand même un joueur parfait échouerait.
+function CaptureLogic.shownLevelFor(difficulty: CaptureConfig.Difficulty, power: Power): CaptureConfig.DifficultyLevel
+	local level = CaptureLogic.levelFor(difficulty, power)
+	if level.maxEffort == math.huge and not CaptureLogic.isPossible(difficulty, power) then
+		return CaptureConfig.IMPOSSIBLE_LEVEL
+	end
+	return level
+end
+
+export type Advice = { grappleId: string, level: number }
+
+-- Grappin conseillé contre un monstre trop fort : le plus petit effort du joueur qui ramène la capture à DIFFICILE ou
+-- moins. D'abord son grappin actuel amélioré, sinon le premier grappin plus puissant qui suffit, au niveau le plus bas.
+-- nil = aucun grappin ne suffit.
+function CaptureLogic.adviceFor(
+	difficulty: CaptureConfig.Difficulty,
+	zoneId: unknown,
+	monsterId: unknown,
+	grappleId: string,
+	level: number
+): Advice?
+	local function firstLevel(id: string, from: number): number?
+		for candidate = from, GrappleConfig.UPGRADE.MAX_LEVEL do
+			local power = CaptureLogic.powerAgainst(GrappleConfig.getStats(id, candidate), zoneId, monsterId)
+			if CaptureLogic.levelFor(difficulty, power).maxEffort < math.huge then
+				return candidate
+			end
+		end
+		return nil
+	end
+	local upgraded = firstLevel(grappleId, level + 1)
+	if upgraded then
+		return { grappleId = grappleId, level = upgraded }
+	end
+	local current = table.find(GrappleConfig.GRAPPLE_ORDER, grappleId) or 0
+	for index = current + 1, #GrappleConfig.GRAPPLE_ORDER do
+		local id = GrappleConfig.GRAPPLE_ORDER[index]
+		local needed = firstLevel(id, 1)
+		if needed then
+			return { grappleId = id, level = needed }
+		end
+	end
+	return nil
 end
 
 -- Fuite due au grappin ? Oui s'il est trop faible ET que le joueur a cliqué (clicks : clics comptés ; reelTime : s).

@@ -3,8 +3,8 @@
 -- Toutes les valeurs sont ici ; le serveur seul les applique (CurrencyService, RewardService).
 
 local EconomyConfig = {
-	CURRENCY_NAME = "Pièces",
-	CURRENCY_ICON = "💰",
+	CURRENCY_NAME = "Coins",
+	CURRENCY_ICON = ":coin:",
 
 	-- Pièces gagnées par capture, selon la rareté du monstre (× ZoneConfig.coinMultiplier de sa zone)
 	CAPTURE_REWARDS = table.freeze({
@@ -32,8 +32,16 @@ local EconomyConfig = {
 	FIRST_SPECIES_BONUS = 1,
 	FIRST_MUTATION_BONUS = 1,
 
+	-- Amis Roblox présents sur le même serveur : +10 % de pièces et d'EXP de capture par ami, plafonné à +30 %
+	FRIEND_BONUS_PER_FRIEND = 0.1,
+	FRIEND_BONUS_MAX = 0.3,
+
+	-- Étoiles des captures (Modules/StarFarm) : 1 par capture réussie, au plus PER_HOUR par heure. BURST = Étoiles
+	-- d'avance au plus, pour ne pas pénaliser deux captures rapprochées.
+	CAPTURE_STARS = table.freeze({ PER_HOUR = 50, BURST = 3 }),
+
 	-- Plafond de sécurité : aucun gain unique ne peut dépasser ce montant (protège contre un bug de config)
-	MAX_SINGLE_GAIN = 1_000_000,
+	MAX_SINGLE_GAIN = 5_000_000,
 }
 
 -- Bonus d'une capture parfaite. perfectStreak = captures parfaites d'affilée, celle-ci comprise (0 = pas parfaite).
@@ -45,6 +53,11 @@ function EconomyConfig.getPerfectBonus(perfectStreak: number): number
 		EconomyConfig.PERFECT_BONUS_MAX,
 		EconomyConfig.PERFECT_BONUS_BASE + (perfectStreak - 1) * EconomyConfig.PERFECT_BONUS_PER_LEVEL
 	)
+end
+
+-- Bonus de capture pour `count` amis présents sur le serveur
+function EconomyConfig.getFriendBonus(count: number): number
+	return math.min(EconomyConfig.FRIEND_BONUS_MAX, math.max(0, count) * EconomyConfig.FRIEND_BONUS_PER_FRIEND)
 end
 
 -- Part du gain de base versée en plus pour une première capture (0 = rien de nouveau)

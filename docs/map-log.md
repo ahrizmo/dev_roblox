@@ -4,6 +4,11 @@ Sorti de `CLAUDE.md` le 21/12/2026 pour alléger le contexte chargé à chaque s
 À lire avant tout travail sur la map ; à compléter à chaque étape (voir la skill `map-building`).
 Le résumé et les règles à connaître sans ouvrir ce fichier restent dans `CLAUDE.md` (section « Nouvelle map »).
 
+## Panneaux et PNJ en anglais (26/12/2026, version de place 564)
+- 190 textes et attributs de `Workspace.Map` traduits (enseignes, portails, noms d'îles, bases, PNJ). Aucune géométrie modifiée ; pour revenir en arrière, reprendre une version de place antérieure à la 564.
+- Restent en français : les panneaux cachés de `ServerStorage.HubChantier` (inutilisés). Les générateurs de `tools/studio/` écrivent maintenant en anglais.
+- Vu en Play (1 joueur, MCP), à valider par le porteur.
+
 ## Nouvelle map : chantier « Map » (plan général validé le 19/12/2026)
 Remplace à terme le camp, l'île flottante et les zones actuelles. Hors des 11 étapes : seuls les **décors** sont construits
 (aucun système de combat, de boss, de boutique ou de mission pendant ce chantier).
@@ -1064,6 +1069,8 @@ Remplace à terme le camp, l'île flottante et les zones actuelles. Hors des 11 
     pièces, accordé (-12 000) ; checkpoints 0 à 7 dans l'ordre (réapparition sur chacun) = +900. Non testé : voyage par le portail.
     **Son** : `GeyserRumble` publié sur le compte du porteur (asset 115668344967750), joué à moins de 70 studs.
   - **Montagnes glacées, Îles célestes, Dimension (23/12/2026, version de place 361 ; avant : 351)** — à valider par le porteur.
+    **Étang gelé du camp (`FrozenPond`) corrigé le 26/12/2026** (signalé par le porteur, à valider) : trois plaques empilées à 0,03 stud
+    d'écart scintillaient ; remplacées par 5 bandes côte à côte, même dessin, aucun recouvrement (générateur à jour).
     `Worlds/<Id>/Island` + `Parkour` : 5 325 / 5 285 / 3 712 pièces, 36 / 28 / 47 lumières ; parcours 259 / 238 / 279 pièces, 540 / 540 / 570 studs,
     5 checkpoints chacun. Outils : `build_upper_worlds.luau`, `build_parkour.luau`. Anciens ponts : `assets/map-backups/UpperWorlds_HubBridges.rbxm`
     (tags dans `_BackupTags`, relue avec Lune). Secrets : `FrozenHeart`, `HiddenObservatory`, `DreamVault`.
@@ -1076,6 +1083,98 @@ Remplace à terme le camp, l'île flottante et les zones actuelles. Hors des 11 
     étang aux contours arrondis (45 pièces sans collision, ~31 × 37 : berge, eau claire et profonde, galets, nénuphars), même endroit.
     Outil : `buildPond` dans `build_upper_worlds.luau`. Attributs `CenterWorld` / `Radius` ajoutés à 4 îlots (Sanctuaire, Derrick,
     belvédères du Désert et de Glace) pour le ciel et la musique.
+  - **Grappins exposés au magasin (24/12/2026, version de place 454 ; avant : 440)** — testés en Play (1 joueur, MCP), à valider par le porteur :
+    les 7 modèles de `Shops.Hall_GrappleStore` (`Grapple_<Id>` et `Giant` sur le toit) sont remplacés par les nouveaux, construits depuis
+    `GrappleModelData` (58 pièces, sans collision). Même place, noms, tags et attributs ; aucun contact avec le décor ; `Grapple_Vine` tourné de 180°
+    (fleur vers l'allée). Vérifié : fiches de stats, rotation du géant, vitrines du magasin et de l'atelier.
+    Anciens modèles : `ServerStorage.HubKit`. **Relancer `build_hub_town` remettrait les anciens** : mettre `HubKit` à jour avant.
+  - **Silhouettes SLIM (25/12/2026 ; état d'avant = version de place 460)** — à valider par le porteur : les six `Worlds/<Id>/Island` en
+    `LevelOfDetail = SLIM`, décors animés déplacés dans `Worlds/<Id>/Live` (12 / 48 / 24 / 2 / 7 / 51 enfants, attribut `SlimFrom`), sans changer
+    leur position. 3 reliques des Îles célestes dans `Backdrop/Live`. Outil : `tools/studio/apply_slim.luau` ; avant de régénérer un lieu, `removeLive(monde, lieu)`,
+    puis `apply()`. Mesures : `CLAUDE.md`, « Silhouettes au loin ».
+  - **Spawn du hub refait deux fois (25 et 26/12/2026 ; première refonte = version de place 494)**, demandes du porteur (« 2x mieux », puis « refais
+    de 0 en gardant la même idée ») — testé en Play (1 joueur, MCP), **à valider par le porteur**. `Hub.Spawn` : 571 pièces, 4 lumières. Même
+    emplacement (0, 162), même axe vers la place. `Rosette` : carapace de 7 écailles en relief, dessin en pixels du monde sur chacune, canal d'eau autour ;
+    2 `TurtleFountain` (la ville en miniature sur le dos) qui remplissent le canal ; 2 `HarborClaw` (griffe courbe, cristal `DecorSpin`, planches en
+    flèche du quai à son pied) ; `HarborGate` (z 177,3 : « HOOK HUNTERS » côté rosace, « PORT-ÉCAILLE » côté quais, fanions des mondes) ; 2 `FlowerTubs` (bancs retirés le 26/12/2026, demande du porteur),
+    `Paving` en écailles, `Petals` (émetteur), PNJ Nino. `HubSpawn` invisible, 6 × 6, pour que la caméra reste devant la porte.
+    Outil : `Town.buildSpawn()` de `build_hub_town.luau` (spawn d'origine : commit ef02026, pas de copie `.rbxm`).
+    **Contrôles** : aucune face horizontale confondue gênante ; à pied, avatar max : place, porte, escaliers sud et de côté, abords des deux boutiques,
+    déversoirs. Non testé : mobile, plusieurs joueurs. **Pièges** : ➜ ne s'affiche pas ; un dessin clair au soleil éblouit (Bloom).
+  - **Île du hub refaite (26/12/2026, version de place 500 ; avant : 498)**, demande du porteur (« refais l'île du spawn / le hub en mieux ») — testé en
+    Play (1 joueur, MCP), **à valider par le porteur**. Même tortue, mêmes emplacements, tags, niveaux et raccords ; boutiques et portails gardés et
+    habillés par-dessus. Hub + boutiques + portails : 9 684 pièces (6 302 avant).
+    `Turtle.Rim` : couronne continue de 44 écailles à deux rangs (avant : planches éparses). `Scutes` : 19 petites écailles par grande (place, avenues,
+    quais), joints verts autour du cœur, or patiné ailleurs, escaliers à main courante, `Edges` (lierre, bacs fleuris). `FirstHook` : griffes lissées, or
+    bruni, éclats de carapace. `Life` : 4 maisons à colombages, 4 `TurtleHouse`, potagers, `Lighthouse` (113, 186 ; faisceau `DecorSpin`), `Balloon`
+    (-113, 186), étangs (rochers, roseaux, garde-corps), arbres refaits, sous-bois ; bancs de la place remplacés par des lanternes sur bac.
+    `Facade` dans 6 boutiques (`Town.dressShops`) et `Arch` dans les 6 portails (`Town.dressPortals`) : refaits sans toucher au reste, donc sans `HubKit`.
+    **Contrôles** : à pied, avatar max : abords de 4 boutiques et des classements, 6 portails, 4 hameaux, étangs, phare, ballon, pontons du Désert, du Volcan, de la Glace et des bases (
+    queue), belvédère. Studio, place du hub : 47 images/s, 405 appels de dessin (non mesuré avant). Non testé : mobile, plusieurs joueurs, abords de Missions, Cosmétiques et Invocation, pontons du Ciel, de la Forêt et de la
+    Dimension. **Piège** : le calcul de chemin de Roblox échoue vers la queue, alors qu'elle se marche.
+  - **Tortue et pontons détaillés (26/12/2026, version de place 502 ; avant : 500)**, demande du porteur (« je soigne la tête et les pontons, sans
+    toucher à la ville ») — testé en Play (1 joueur, MCP), **à valider par le porteur**. Raccords, hauteurs et largeur des pontons inchangés.
+    `Turtle` : 2 737 pièces (~1 720 avant). Tête (`Head.Detail`) : bec corne à crochet et arête, naseaux visibles, écailles hexagonales sur les joues et le cou,
+    paupières, balanes, frange de mousse, coraux, barbe d'algues (`DecorSway`) ; crâne : pont d'observation à rose des vents et garde-corps, pas japonais.
+    Pattes (`Flipper…Scales`) : écailles à cœur clair, taches, balanes ; queue : écailles de flanc et épines.
+    `Piers` : 2 278 pièces, 18 lumières. Un `PierGate` par monde (nom et couleur, table `PIERS`), lattes de trois bois, poteaux coiffés, deux cordes,
+    `PierLantern` à potence, traverses et contrefiches au-dessus du vide, une barque `Skiff` (`DecorSpin`) aux pontons du Désert et du Volcan.
+    Outil : `Hub.buildTurtle()` et `Hub.buildDecks()` seulement (ils refont aussi bancs, longue-vue et fanion du crâne).
+    **Contrôles** : aucune nouvelle face confondue ; rien sous 8 studs au-dessus des tabliers ; à pied, avatar max : les 6 pontons des mondes, la queue, la nuque et
+    le belvédère. Studio : 52 images/s face à la tête. Non testé : mobile, plusieurs joueurs. Le portique de la Dimension frôle les feuilles d'un arbre
+    de la ville. **Piège** : `Humanoid:MoveTo` abandonne après 8 s, relancer l'ordre sur un long trajet.
+  - **Bâtiments du hub détaillés (26/12/2026, version de place 504 ; avant : 502)**, demande du porteur (« améliore les bâtiments avec les
+    suggestions ») — testé en Play (1 joueur, MCP), **à valider par le porteur**.
+    - **Boutiques** : `Town.detailShops()` pose un sous-modèle `Details` dans chacune des 8 (1 080 pièces en tout), refaisable sans reconstruire la
+      boutique (**ne pas relancer `buildShops`** : `HubKit` contient les anciens grappins). Commun : toit bordé d'écailles et cornes d'or, enseigne
+      encadrée (avancée devant le plafond, qui coupait les lettres), chapiteaux, colombages et fenêtres sur les côtés, tapis, comptoir à panneaux. Propre
+      à chacune : cordes et crochets, engrenage et outils, miroir et mannequin, flèches et fanions, plume géante et pupitre, ballons et cadeaux,
+      arches, griffes et runes de l'œuf, statues et tapis rouge des classements.
+    - **Hameaux** (`Town.buildLife()`, même tirage) : porche, lanterne, lucarne, tuiles, lierre et fumée pour les maisons ; pattes, colombages et cheminée
+      pour les maisons-tortues ; étals garnis. L'arbre du portique de la Dimension est reculé de 6 studs.
+    - **Pontons** : une barque à chacun des six (`PIERS.boat` = place le long du ponton) ; au-dessus d'une patte, elle flotte plus haut.
+    - **Tortue** : elle ronronne et ferme à demi les yeux quand un joueur monte sur sa tête (`TitanEye`, son `TitanPurr`, 25 s entre deux, légère
+      secousse désactivable), sur son écran seulement. Aucun nouveau tag.
+    - Vérifié avec l'avatar max (HipHeight 2,77) : comptoir et deux côtés des 8 boutiques ; ronronnement en montant à pied, une seule fois ; 49 images/s et
+      440 appels de dessin depuis la tête, dans Studio. Superpositions restantes dans les ajouts : faces cachées seulement (toits, dos du panneau
+      d'outils). Non testé : mobile, plusieurs joueurs, abords des maisons à pied, son jamais écouté.
+  - **Portique « LES BASES » agrandi, podium et bruits des boutiques (26/12/2026, version de place 507 ; avant : 504)**, demande du porteur —
+    testé en Play (1 joueur, MCP), **à valider par le porteur**.
+    - `BaseGate` (`Town.buildLife`) : piliers à x ±14,5 (±10 avant), ~25 de haut au lieu de 14, enseigne 21 × 4,6, écu aux épées croisées, étendards des deux
+      côtés, vasques à griffes, deux lanternes. Passage de 22 de large, 10,6 de haut sous les lanternes. Aucun contact avec le décor voisin.
+    - Podium : trois repères `PodiumSpot` (attribut `Rank`) ; `LobbyService` y écrit `PodiumUserId` (captures totales, 0 = place vide) et
+      `Effects/PodiumStars` y pose l'avatar, sur chaque écran (pas en mode Performance). La coupe est montée au-dessus de l'enseigne.
+    - Vérifié : portique vu des deux côtés et traversé avec l'avatar max ; bruit entendu (niveau mesuré) aux 7 boutiques ; joueur posé au rang 1 après
+      des captures du menu Test, animé, pieds sur la marche ; rangs 2 et 3 avec des comptes simulés. **Non vérifié** (Studio n'affichait plus la 3D) :
+      rendu du podium et de la coupe, texte « PORT-ÉCAILLE » au dos, fluidité sur téléphone. Bruits jamais écoutés, deux volumes retouchés après mesure.
+    - Bruits de métier au comptoir proche : `Effects/ShopAmbience`, sons et rythme dans `SoundConfig.SHOP_CALLS` (Pro Sound Effects).
+  - **Stand de la Boutique à la place du Pavillon des événements (26/12/2026 ; avant : version de place 581)**, demande du porteur —
+    testé en Play (1 joueur, MCP, PC), **à valider par le porteur**.
+    - `Shops.Hall_Shop`, même emplacement que `Hall_Events` (277 pièces, 2 lumières) : pavillon violet, étoile géante qui tourne sur le toit, mur étoilé,
+      comptoir de Stella. `ExclusivePodium` : Astral-Nexus de face (7,6 de haut, 14,9 de large), nom et prix sur le pupitre. Trois skins
+      sur socles (`Kraken`, `Dragonet`, `CosmicYoyo`, 4,3 de haut).
+    - Les modèles ne sont pas dans la place : repères `ModelShowcase` (`PreviewFolder`, `PreviewModel`, `PreviewHeight`, `PriceSign`), remplis par
+      `HubDecorController` depuis les aperçus publiés. Le prix suit l'offre de lancement (`PaidMonster.priceAt`). Changer de vedette = changer
+      `PreviewModel` et le nom du pupitre ; le prix reste celui du monstre payant.
+    - Deux `ShopCounter` (`Shop`, `Shop:Monster`) : les deux ouvrent la Boutique. L'événement de la semaine est passé dans la fenêtre Quêtes.
+    - Outil : `Town.buildShop("Hall_Shop")` refait une seule boutique. Ancien stand : `assets/map-backups/Hall_Events_generator.luau`.
+    - Vérifié avec l'avatar max (HipHeight 2,77) : podium, comptoir, socles, sortie ; les deux invites ; aucune superposition visible. Non testé :
+      mobile, plusieurs joueurs, fin de l'offre sur le pupitre, bruits à l'oreille.
+  - **Podium du monstre du calendrier (27/12/2026, version de place 611 ; avant : 610)**, demande du porteur — testé en Play (1 joueur, MCP, PC),
+    **à valider par le porteur**.
+    - `Shops.Hall_Shop.DailyPodium` (21 pièces, aucune lumière), sur le parvis, à gauche en arrivant : repère de la boutique (14, 0, −5,6), tourné de 30°
+      vers l'escalier. Socle rond de 8,6 en cadran (douze heures), Chrono-Kraken de 6,4 de haut (`ModelShowcase`), pupitre « FREE · DAY 7 LOGIN REWARD ».
+    - `ShopCounter` `Missions` / `Login` : l'invite ouvre la fenêtre Quêtes sur l'onglet Login.
+    - Outil : `Town.buildDailyPodium()` le refait seul (`buildShop("Hall_Shop")` aussi).
+    - Vérifié : aucun contact avec le décor, approche à pied, invite, animation, 51 images/s dans Studio. Non testé : avatar max, mobile, plusieurs joueurs.
+  - **Aile « Endless » du monument des Classements (27/12/2026)**, demande du porteur — posée en Edit, **jamais vue à l'écran ni testée à pied, à valider**.
+    - `Shops.Monument_Leaderboards.EndlessWing` (6 pièces, aucune lumière) : mur violet de 10,2 × 14, juste après le pilier est, tourné de 40° vers le podium ;
+      `Panel_endless` (−27,5, 26,92, −32,66), tag `LeaderboardPanel`, `Stat` = `endless`.
+    - Enseigne du monument : « WORLD TOP HUNTERS » (classements mondiaux).
+    - Outil : `Town.buildEndlessWing()` la refait seule. Aucun contact avec le décor, sauf le pied enfoncé dans le sol (voulu).
+- **Emojis des panneaux remplacés** (26/12/2026) : `BaseGate.GateSign`, `Monument_Leaderboards` (enseigne et 3 titres) et les titres
+  `ServerStorage.HubKit.Board_*` portent des noms d'icônes (`:trophy:`…) et le tag `IconText`. Les 22 panneaux de `ServerStorage.HubChantier` gardent
+  leurs emojis (réserve, pas affichés).
 - Explorer : `Workspace.Map` → `Hub`, `BattleArena`, `Bases`, `Portals`, `Shops`, `Worlds`.
   Repères utiles aux systèmes futurs (emplacements, apparitions, lignes de défense) à taguer (`CollectionService`).
 - **La map construite à la main vit dans le fichier de place** (pas dans Rojo) : sauvegarder la place souvent et exporter

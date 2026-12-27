@@ -34,7 +34,8 @@ end
 
 -- Ajoute des pièces. reason : texte court affiché au joueur (« Capture : Mousselin »). Renvoie vrai si appliqué.
 -- quiet : pas de texte volant (le gain est affiché ailleurs, comme la carte d'une capture).
-function CurrencyService.add(player: Player, amount: number, reason: string, quiet: boolean?): boolean
+-- silent : texte volant sans bruit de pièces (versements répétés du mode Infini).
+function CurrencyService.add(player: Player, amount: number, reason: string, quiet: boolean?, silent: boolean?): boolean
 	local data = DataService.get(player)
 	if data == nil or not isValidAmount(amount) then
 		return false
@@ -42,7 +43,7 @@ function CurrencyService.add(player: Player, amount: number, reason: string, qui
 	data.coins += amount
 	DataService.markDirty(player)
 	publish(player, data.coins)
-	currencyEvent:FireClient(player, "Gained", amount, reason, data.coins, quiet == true)
+	currencyEvent:FireClient(player, "Gained", amount, reason, data.coins, quiet == true, silent == true)
 	return true
 end
 

@@ -32,8 +32,7 @@ celles utilisées par le serveur**. Cela tient parce que serveur et interface ap
 3. `pity = { threshold, rarities }` : au moins un objet de la bannière doit avoir une rareté de `pity.rarities`.
    Le compteur de pity est sauvegardé par bannière (`gachaPity`) : changer l'`id` d'une bannière remet les compteurs
    à zéro pour tout le monde. Le dire à l'utilisateur.
-4. Gratuit : chaque objet a un prix dans `FRAGMENT_PRICES` (alternative sans hasard) et sa rareté dans
-   `DUPLICATE_FRAGMENTS`.
+4. Œufs : un doublon donne du lien au familier (`PetConfig.BOND_DUPLICATE`), jamais d'Étoiles.
 5. Premium : chaque rareté a un remboursement de doublon > 0 (`DUPLICATE_REFUND`) et chaque style reste achetable
    directement (alternative pour les joueurs `ArePaidRandomItemsRestricted`). Coût en Étoiles (`costStars`) dans
    la config, jamais dans le code.
@@ -57,7 +56,7 @@ Donner le tableau complet de la zone. Les chances exactes s'affichent aussi dans
 
 1. `lune run tests/run` (ou `roblox-preflight`). Les tests vérifient pour **chaque** bannière, sans rien ajouter :
    probabilités = poids / somme, fréquences sur 200 000 tirages à 5 écarts-types, pity garanti au seuil,
-   remise à zéro du compteur, fragments / remboursements présents.
+   remise à zéro du compteur, remboursements présents.
 2. Nouvelle règle (ex. pity progressif, bannière limitée) : ajouter son test dans `tests/run.luau` avant de coder.
    Ne jamais assouplir une tolérance pour faire passer un test.
 3. Mettre à jour les pourcentages, seuils et prix cités dans `CLAUDE.md` (étapes 7 et 8).

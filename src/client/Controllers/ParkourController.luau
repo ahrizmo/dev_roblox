@@ -16,6 +16,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Constants = require(ReplicatedStorage.Shared.Constants)
+local Culling = require(script.Parent.Parent.Effects.Culling)
 local ParkourHazards = require(script.Parent.Parent.Effects.ParkourHazards)
 local ParkourPlatforms = require(script.Parent.Parent.Effects.ParkourPlatforms)
 local QualityManager = require(script.Parent.Parent.Effects.QualityManager)
@@ -38,6 +39,7 @@ local FALL_TIME = 0.7
 local FALL_GRAVITY = 120
 local DUST = 26
 local WARNING_DUST = 8 -- dès le premier pas
+local NEARBY = 60 -- studs autour de la caméra : pièces dont le contact est testé
 
 type Tile = { model: Model, base: CFrame?, steppedAt: number, fallen: boolean }
 type Pad = { model: Model, base: CFrame?, squashedAt: number }
@@ -45,7 +47,17 @@ type Pad = { model: Model, base: CFrame?, squashedAt: number }
 local player = Players.LocalPlayer
 local pads: { [Instance]: Pad } = {}
 local tiles: { [Instance]: Tile } = {}
+-- En mouvement : seuls eux sont animés, jusqu'au bout même si le joueur s'éloigne
+local squashed: { [Instance]: Pad } = {}
+local falling: { [Instance]: Tile } = {}
 local lastBounce = -math.huge
+
+local nearbyPads = Culling.nearby(pads, function(pad: Pad): Vector3
+	return pad.model:GetPivot().Position
+end, NEARBY)
+local nearbyTiles = Culling.nearby(tiles, function(tile: Tile): Vector3
+	return tile.model:GetPivot().Position
+end, NEARBY)
 
 local function addPad(instance: Instance)
 	if instance:IsA("Model") and pads[instance] == nil then
@@ -55,6 +67,7 @@ end
 
 local function removePad(instance: Instance)
 	pads[instance] = nil
+	squashed[instance] = nil
 end
 
 local function bounce(pad: Pad, cap: BasePart, root: BasePart, humanoid: Humanoid)
@@ -69,6 +82,7 @@ local function bounce(pad: Pad, cap: BasePart, root: BasePart, humanoid: Humanoi
 		pad.base = pad.model:GetPivot()
 	end
 	pad.squashedAt = os.clock()
+	squashed[pad.model] = pad
 	SoundPlayer.play("MushroomBounce", cap)
 	local spores = cap:FindFirstChildOfClass("ParticleEmitter")
 	if spores then
@@ -77,7 +91,7 @@ local function bounce(pad: Pad, cap: BasePart, root: BasePart, humanoid: Humanoi
 end
 
 local function animate(now: number)
-	for _, pad in pads do
+	for instance, pad in squashed do
 		local base = pad.base
 		if base == nil then
 			continue
@@ -86,6 +100,7 @@ local function animate(now: number)
 		if progress >= 1 then
 			pad.model:PivotTo(base)
 			pad.base = nil
+			squashed[instance] = nil
 		else
 			pad.model:PivotTo(base - Vector3.new(0, math.sin(progress * math.pi) * SQUASH_DEPTH, 0))
 		end
@@ -100,6 +115,7 @@ end
 
 local function removeTile(instance: Instance)
 	tiles[instance] = nil
+	falling[instance] = nil
 end
 
 local function duration(model: Model, name: string, default: number): number
@@ -128,7 +144,7 @@ local function isBlocked(slab: BasePart, base: CFrame, root: BasePart?): boolean
 end
 
 local function animateTiles(now: number, root: BasePart?)
-	for _, tile in tiles do
+	for instance, tile in falling do
 		local base, slab = tile.base, tile.model.PrimaryPart
 		if base == nil or slab == nil then
 			continue
@@ -140,7 +156,7 @@ local function animateTiles(now: number, root: BasePart?)
 			tile.model:PivotTo(base * CFrame.new(math.sin(now * 61) * strength, 0, math.cos(now * 53) * strength))
 			continue
 		end
-		local falling = elapsed - delay
+		local fallTime = elapsed - delay
 		if not tile.fallen then
 			tile.fallen = true
 			slab.CanCollide = false
@@ -149,13 +165,13 @@ local function animateTiles(now: number, root: BasePart?)
 				dust:Emit(QualityManager.burstCount(DUST))
 			end
 		end
-		if falling < FALL_TIME then
+		if fallTime < FALL_TIME then
 			tile.model:PivotTo(
 				base
-					* CFrame.new(0, -FALL_GRAVITY / 2 * falling * falling, 0)
-					* CFrame.Angles(falling * 0.5, 0, falling * 0.3)
+					* CFrame.new(0, -FALL_GRAVITY / 2 * fallTime * fallTime, 0)
+					* CFrame.Angles(fallTime * 0.5, 0, fallTime * 0.3)
 			)
-		elseif falling < duration(tile.model, "Respawn", DEFAULT_RESPAWN) or isBlocked(slab, base, root) then
+		elseif fallTime < duration(tile.model, "Respawn", DEFAULT_RESPAWN) or isBlocked(slab, base, root) then
 			setHidden(tile.model, true)
 		else
 			tile.model:PivotTo(base)
@@ -163,6 +179,7 @@ local function animateTiles(now: number, root: BasePart?)
 			slab.CanCollide = true
 			tile.fallen = false
 			tile.base = nil
+			falling[instance] = nil
 		end
 	end
 end
@@ -200,11 +217,12 @@ local function step(deltaTime: number)
 	if root.AssemblyLinearVelocity.Y > 5 then
 		return -- en train de monter (saut ou rebond)
 	end
-	for _, tile in tiles do
-		local slab = tile.model.PrimaryPart
-		if slab and tile.base == nil and isStandingOn(slab, feet) then
+	for instance, tile in nearbyTiles() do
+		local slab = if tile.base == nil then tile.model.PrimaryPart else nil
+		if slab and isStandingOn(slab, feet) then
 			tile.base = tile.model:GetPivot()
 			tile.steppedAt = now
+			falling[instance] = tile
 			SoundPlayer.play("TileCrumble", slab)
 			local dust = slab:FindFirstChildOfClass("ParticleEmitter")
 			if dust then
@@ -215,7 +233,7 @@ local function step(deltaTime: number)
 	if now - lastBounce < COOLDOWN then
 		return
 	end
-	for _, pad in pads do
+	for _, pad in nearbyPads() do
 		local cap = pad.model.PrimaryPart -- nil tant que le chapeau n'est pas arrivé (StreamingEnabled)
 		if cap and isStandingOn(cap, feet) then
 			lastBounce = now

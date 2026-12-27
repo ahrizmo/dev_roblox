@@ -30,14 +30,16 @@ local LobbyConfig = {
 	-- Comptoirs des boutiques de la nouvelle map (tag ShopCounter) : clé = ShopId, ou "ShopId:Wing" pour un
 	-- bâtiment à deux comptoirs. menu = fenêtre ouverte côté client (MenuController) ; textes de l'invite.
 	SHOP_COUNTERS = table.freeze({
-		GrappleStore = { menu = "grappleStore", actionText = "Parcourir", objectText = "Magasin de grappins" },
-		Upgrades = { menu = "upgrades", actionText = "Améliorer", objectText = "Atelier" },
-		["Summoning:Free"] = { menu = "gacha", actionText = "Invoquer", objectText = "Invocation" },
-		["Summoning:Premium"] = { menu = "shop", actionText = "Boutique", objectText = "Invocation étoilée" },
-		Cosmetics = { menu = "cosmetics", actionText = "Parcourir", objectText = "Boutique cosmétique" },
-		Missions = { menu = "missions", actionText = "Missions", objectText = "Bureau des missions" },
-		Events = { menu = "events", actionText = "Événement", objectText = "Pavillon des événements" },
-		Bestiary = { menu = "bestiary", actionText = "Consulter", objectText = "Archives du bestiaire" },
+		GrappleStore = { menu = "grappleStore", actionText = "Browse", objectText = "Grapple Shop" },
+		Upgrades = { menu = "upgrades", actionText = "Upgrade", objectText = "Workshop" },
+		["Summoning:Free"] = { menu = "gacha", actionText = "Summon", objectText = "Summon" },
+		["Summoning:Premium"] = { menu = "shop", actionText = "Shop", objectText = "Star Summon" },
+		Cosmetics = { menu = "cosmetics", actionText = "Browse", objectText = "Cosmetic Shop" },
+		Missions = { menu = "missions", actionText = "Missions", objectText = "Mission Office" },
+		["Missions:Login"] = { menu = "missions", actionText = "View", objectText = "Chrono-Kraken" }, -- podium du 7e jour
+		Shop = { menu = "shop", actionText = "Browse", objectText = "Shop" },
+		["Shop:Monster"] = { menu = "shop", actionText = "View", objectText = "Astral-Nexus" },
+		Bestiary = { menu = "bestiary", actionText = "Read", objectText = "Bestiary Archives" },
 	}) :: { [string]: { menu: string, actionText: string, objectText: string } },
 
 	ALTAR_OFFSET = Vector3.new(-17, 0, 6), -- autel d'invocation (gacha)

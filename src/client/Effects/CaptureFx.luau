@@ -2,15 +2,17 @@
 -- CaptureFx : effets manga de la scène de capture (poussière, éclats, lignes de vitesse, énergie du câble...).
 -- Refaits d'après tools/blender/capture/effects.py ; les dates viennent des clips de CaptureMotion.
 -- Une réserve fixe de pièces locales est redessinée à chaque image : rien n'est créé ni détruit pendant la scène.
--- Effets réduits : moins de traits, pas d'aura ni d'éclairs.
+-- Effets réduits : moins de traits, aura légère, pas d'éclairs ; aucune aura en Performance.
 
+local CaptureAura = require(script.Parent.CaptureAura)
 local QualityManager = require(script.Parent.QualityManager)
+local RarityConfig = require(game:GetService("ReplicatedStorage").Shared.Config.RarityConfig)
 
 local CaptureFx = {}
 
 export type Context = {
 	camera: CFrame,
-	points: { [string]: Vector3 }, -- LF, RF, PFEET, BODY, PHEAD, HOOK, MFEET, MHEAD, MBODY
+	points: { [string]: Vector3 }, -- LF, RF, PFEET, PGROUND, BODY, PHEAD, HOOK, MFEET, MHEAD, MBODY
 	paws: { Vector3 },
 	from: Vector3, -- câble : sortie du grappin
 	to: Vector3, -- câble : anneau des griffes
@@ -23,7 +25,9 @@ export type Giant = { glow: Color3, edge: Color3, debris: { Color3 }, radius: nu
 export type CaptureFx = {
 	fire: (self: CaptureFx, kind: string, anchor: string, power: number, held: number, context: Context) -> (),
 	release: (self: CaptureFx) -> (), -- le clip change : les effets tenus s'éteignent
-	update: (self: CaptureFx, dt: number, context: Context) -> (),
+	-- context absent : la scène est finie, les effets se terminent là où ils étaient
+	update: (self: CaptureFx, dt: number, context: Context?) -> (),
+	endAura: (self: CaptureFx) -> (), -- capture réussie : l'aura s'éteint en douceur
 	destroy: (self: CaptureFx) -> (),
 }
 
@@ -55,6 +59,10 @@ local MAX_LINES = 36
 local REDRAW_RATE = 15 -- dessins par seconde : le trait « saute » comme dans un dessin animé
 local CLEAR = 16 -- pas de gros débris entre la caméra et le joueur (studs)
 local SKID_STEP = 0.1
+local AURA_LIFT = 0.08 -- anneaux de l'aura juste au-dessus du sol
+local AURA_DELAY = 0.35 -- elle s'ouvre quand la caméra est en place (CaptureSceneConfig.CAMERA_IN)
+local AURA_CALM = 0.8 -- force pendant toute la capture ; 1 pendant la traction finale
+local AURA_SPEED = 4 -- variation de force par seconde
 local SKID_LIFE = 13 / 30
 local HIDDEN = CFrame.new(0, -5000, 0)
 local LIFE: { [string]: number } = {
@@ -76,16 +84,16 @@ local function ease(t: number): number
 	return 1 - (1 - t) ^ 3
 end
 
--- aura : couleur de la rareté du monstre, avec un cœur plus clair. giant : monstre Secret (nil pour les autres).
-function CaptureFx.new(parent: Instance, playerGui: Instance, aura: Color3, giant: Giant?): CaptureFx
-	local auraCore = aura:Lerp(WHITE, 0.45)
-	local auraEdge = aura:Lerp(Color3.new(), 0.45) -- le Neon éclaircit beaucoup : sans cela, le bleu « Rare » vire au cyan
+-- rarity : rareté du monstre, qui choisit l'aura du joueur (CaptureAura). giant : monstre Secret (nil pour les autres).
+function CaptureFx.new(parent: Instance, playerGui: Instance, rarity: RarityConfig.RarityId, giant: Giant?): CaptureFx
 	local limit = if QualityManager.isLow() then MAX_PARTS_LOW else MAX_PARTS
 	if giant then
 		limit = if QualityManager.isLow() then MAX_PARTS_GIANT_LOW else MAX_PARTS_GIANT
 	end
 	local density = if QualityManager.isLow() then 0.4 else 1
 	local low = QualityManager.isLow()
+	local aura = if QualityManager.getLevel() == "minimal" then nil else CaptureAura.new(parent, rarity, low)
+	local auraPower, auraFull, auraEnded = 0, false, false
 
 	local parts: { BasePart } = {}
 	local meshes: { SpecialMesh } = {}
@@ -473,35 +481,24 @@ function CaptureFx.new(parent: Instance, playerGui: Instance, aura: Color3, gian
 		end
 	end
 
-	-- Traction puissante : flammes derrière la silhouette, éclats qui montent autour
-	function helds.aura(g, _k, rng, fixed, age)
-		if low then
+	-- Traction puissante : l'aura, déjà présente, passe à pleine force
+	function helds.aura(_g, _k, _rng, _fixed, _age)
+		auraFull = true
+	end
+
+	-- L'aura de la rareté entoure le joueur pendant toute la capture (ses pièces sont à part, dans CaptureAura)
+	local function drawAura(dt: number)
+		if aura == nil or clock < AURA_DELAY then
 			return
 		end
-		local body = view.points.BODY
-		local lean = view.points.PHEAD - body
-		local axis = Vector2.new(lean:Dot(view.camera.RightVector), lean:Dot(view.camera.UpVector))
-		local up = if axis.Magnitude > 0.1 then axis.Unit else Vector2.yAxis
-		local side = Vector2.new(-up.Y, up.X)
-		for i = 0, 12 do
-			local angle = i / 12 * math.pi * 1.4 - math.pi * 0.2
-			local r = 1.35 * math.sqrt(g)
-			local from = side * (-math.cos(angle) * r) + up * (math.sin(angle) * r * 1.2 + axis.Magnitude * 0.5)
-			local height = (0.8 + 1.3 * math.max(0, math.sin(angle)) + rng:NextNumber(-0.2, 0.4)) * g
-			local to = from + Vector2.new(from.X * 0.12, height)
-			local a, b = face(body, from.X, from.Y - 0.3, -1.6), face(body, to.X, to.Y, -1.6)
-			needle(a, b, 0.42 * g, auraEdge)
-			needle(a:Lerp(b, 0.05), a:Lerp(b, 0.72), 0.27 * g, auraCore)
+		local wanted = if auraEnded then 0 elseif auraFull then 1 else AURA_CALM
+		auraPower += math.clamp(wanted - auraPower, -AURA_SPEED * dt, AURA_SPEED * dt)
+		if auraPower <= 0 then
+			aura:hide()
+			return
 		end
-		for _ = 1, 12 do
-			local angle, speed, phase =
-				fixed:NextNumber(0, 2 * math.pi), fixed:NextNumber(1.35, 2.55), fixed:NextNumber()
-			local t = (age * speed + phase) % 1
-			local r = 1.5 + fixed:NextNumber(0, 0.9)
-			local size = g * math.sin(math.pi * t)
-			local at = view.points.PFEET + Vector3.new(math.cos(angle) * r, 0.1 + 4.6 * t, math.sin(angle) * r)
-			needle(at, at + Vector3.yAxis * 0.75 * size, 0.05 * size, auraCore)
-		end
+		local feet = view.points.PGROUND + Vector3.yAxis * AURA_LIFT
+		aura:update(feet, view.points.MFEET, view.camera, auraPower, clock - AURA_DELAY)
 	end
 
 	-- Chaînes d'énergie qui clouent un Secret au sol, dans un cercle de lumière brisé
@@ -601,10 +598,19 @@ function CaptureFx.new(parent: Instance, playerGui: Instance, aura: Color3, gian
 		end
 	end
 
-	function self.update(_self: CaptureFx, dt: number, context: Context)
+	function self.endAura(_self: CaptureFx)
+		auraEnded = true
+	end
+
+	function self.update(_self: CaptureFx, dt: number, latest: Context?)
+		local context = latest or view
+		if context == nil then
+			return
+		end
 		view = context
 		clock += dt
 		used, usedLines = 0, 0
+		auraFull = false
 		local drawing = math.floor(clock * REDRAW_RATE)
 		for i = #actives, 1, -1 do
 			local active = actives[i]
@@ -642,6 +648,7 @@ function CaptureFx.new(parent: Instance, playerGui: Instance, aura: Color3, gian
 				shots[active.kind](at, t, k, rng, fixed, active.anchor)
 			end
 		end
+		drawAura(dt)
 		if giant then
 			embers(giant)
 		end
@@ -660,6 +667,9 @@ function CaptureFx.new(parent: Instance, playerGui: Instance, aura: Color3, gian
 	function self.destroy(_self: CaptureFx)
 		for _, part in parts do
 			part:Destroy()
+		end
+		if aura then
+			aura:destroy()
 		end
 		gui:Destroy()
 		table.clear(actives)

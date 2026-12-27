@@ -1,0 +1,1615 @@
+﻿id;type;nom;proprietaire;origine;emplacement
+114973808184621;Animation;Player_Finish;UnPseudoOHasard;code;src/shared/Config/CaptureSceneConfig.luau
+113504758262935;Animation;Player_Hold;UnPseudoOHasard;code;src/shared/Config/CaptureSceneConfig.luau
+81313751901788;Animation;Player_Launch;UnPseudoOHasard;code;src/shared/Config/CaptureSceneConfig.luau
+125213922545035;Animation;Player_OffBalance;UnPseudoOHasard;code;src/shared/Config/CaptureSceneConfig.luau
+120552401105993;Animation;Player_PowerPull;UnPseudoOHasard;code;src/shared/Config/CaptureSceneConfig.luau
+122116758774958;Animation;Player_Pull_1;UnPseudoOHasard;code;src/shared/Config/CaptureSceneConfig.luau
+78434267216077;Animation;Player_Pull_2;UnPseudoOHasard;code;src/shared/Config/CaptureSceneConfig.luau
+139576420409100;Animation;Player_Pull_3;UnPseudoOHasard;code;src/shared/Config/CaptureSceneConfig.luau
+122470452046514;Image; — Dimension mystérieuse;UnPseudoOHasard;code;src/client/UI/LoadingScreen.luau
+73065940354391;Image; — Désert mystérieux;UnPseudoOHasard;code;src/client/UI/LoadingScreen.luau
+120481743640794;Image; — Forêt enchantée;UnPseudoOHasard;code;src/client/UI/LoadingScreen.luau
+117843888692553;Image; — Montagnes glacées;UnPseudoOHasard;code;src/client/UI/LoadingScreen.luau
+120058025740759;Image; — Volcan;UnPseudoOHasard;code;src/client/UI/LoadingScreen.luau
+91771064736443;Image; — Îles célestes;UnPseudoOHasard;code;src/client/UI/LoadingScreen.luau
+99608489989282;Image;AetherOwl (atlas);UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+114000311946778;Image;AstralNexus (atlas);UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+77159867041435;Image;AuroraPhoenix (atlas);UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+114765311861367;Image;BasaltCrab (atlas);UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+119016154006987;Image;BrambleBunny (atlas);UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+79625669944766;Image;BrierBoar (atlas);UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+103851937212157;Image;BrimstoneHound (atlas);UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+120644312643050;Image;CactusPug (atlas);UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+79116084716998;Image;CinderPuff (atlas);UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+82359395019422;Image;CipherLeviathan (atlas);UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+118423944157360;Image;CloudLamb (atlas);UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+111325633801386;Image;ConstellationSeraph (atlas);UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+140565276607139;Image;CraterGolem (atlas);UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+101746960151462;Image;DailyChampion (atlas);UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+114173227672826;Image;DuneScarab (atlas);UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+72706724673940;Image;DuneSphinx (atlas);UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+88208928379521;Image;EchoJelly (atlas);UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+128580985920283;Image;EclipseJackal (atlas);UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+96026602848016;Image;ElderwoodStag (atlas);UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+118904688354730;Image;EmberSalamander (atlas);UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+137770598219010;Image;Falotin (atlas);UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+123151317570660;Image;FrostCorsair (atlas);UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+73352979263563;Image;FrostFox (atlas);UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+128928118955656;Image;FrostPangolin (atlas);UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+112563171702407;Image;FrostYeti (atlas);UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+99201659170679;Image;FrostfireLich (atlas);UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+88028067603851;Image;GalaxyDragon (atlas);UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+117332674945236;Image;GaleGryph (atlas);UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+122736881671869;Image;GlacierMammoth (atlas);UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+138076268233806;Image;GlacierRam (atlas);UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+126356854356158;Image;Grimopaille (atlas);UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+83862136291489;Image;HourglassStag (atlas);UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+71385846419746;Image;MagmaHound (atlas);UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+138580862480210;Image;MagmaToad (atlas);UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+84755507854881;Image;MarbleLion (atlas);UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+81127488890209;Image;MeteorHydra (atlas);UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+96317293341558;Image;MirageCobra (atlas);UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+116979569592323;Image;NimbusChirp (atlas);UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+85151481354850;Image;ObsidianImp (atlas);UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+113141476472536;Image;ParadoxWyrm (atlas);UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+72214119625189;Image;PrimordialWyrm (atlas);UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+123581448462566;Image;PyramidWyrm (atlas);UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+84345945515017;Image;RiftMantis (atlas);UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+90059835657393;Image;RuneOwl (atlas);UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+108279289624402;Image;SandPuff (atlas);UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+116759065803828;Image;SandstormScorpion (atlas);UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+114359008163608;Image;SaplingTurtle (atlas);UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+103130891200511;Image;SarcophagusCobra (atlas);UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+114033139913434;Image;ShardChameleon (atlas);UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+124646262270963;Image;SkyWyrm (atlas);UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+73140260436074;Image;SnowSeal (atlas);UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+108870560869987;Image;SnowballPenguin (atlas);UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+121415338373657;Image;SporeFox (atlas);UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+94286394016992;Image;StalagmiteBear (atlas);UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+74364414729937;Image;SunScarab (atlas);UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+100868360370054;Image;SunbeamDove (atlas);UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+90031715268935;Image;SylvaStag (atlas);UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+113914460416561;Image;TempestPegasus (atlas);UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+119799959195110;Image;VoidLarva (atlas);UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+89347165457762;Image;VoidSentinel (atlas);UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+105347982338363;Image;VoidSovereign (atlas);UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+109901811097959;Image;WarpAxolotl (atlas);UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+107872150282210;Image;Ambermoon (atlas);UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+105489067566295;Image;Crystalou (atlas);UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+83135154877677;Image;Droplet (atlas);UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+133347401644549;Image;Nightwisp (atlas);UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+96763082883503;Image;Sprig (atlas);UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+87687766216349;Image;Sunling (atlas);UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+93398068077829;Image;CosmicYoyo (atlas);UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+134544865979680;Image;Dragonet (atlas);UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+115950133648224;Image;FishingRod (atlas);UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+91039551145558;Image;Kraken (atlas);UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+92108897142510;Image;Magnet (atlas);UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+115382219137838;Image;Plunger (atlas);UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+76202695739707;Image;SpringGlove (atlas);UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+70693303920371;Image;Umbrella (atlas);UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+79118922667920;Image;Planche d'icônes;UnPseudoOHasard;code;src/shared/Config/IconConfig.luau
+116078195116783;Image;Planche d'icônes;UnPseudoOHasard;code;src/shared/Config/IconConfig.luau
+99256464453056;Image;TEXTURE;UnPseudoOHasard;code;src/shared/Config/KrakenFxData.luau
+118510092915901;Image;TEXTURE;UnPseudoOHasard;code;src/shared/Config/NexusFxData.luau
+110764687830727;Image;AncientDesert.back;UnPseudoOHasard;code;src/shared/Config/SkyConfig.luau
+104360462401712;Image;AncientDesert.down;UnPseudoOHasard;code;src/shared/Config/SkyConfig.luau
+83014887742871;Image;AncientDesert.left;UnPseudoOHasard;code;src/shared/Config/SkyConfig.luau
+127743269407310;Image;AncientDesert.right;UnPseudoOHasard;code;src/shared/Config/SkyConfig.luau
+81945627009540;Image;AncientDesert.up;UnPseudoOHasard;code;src/shared/Config/SkyConfig.luau
+137145351569526;Image;CursedVolcano.back;UnPseudoOHasard;code;src/shared/Config/SkyConfig.luau
+105815901634253;Image;CursedVolcano.down;UnPseudoOHasard;code;src/shared/Config/SkyConfig.luau
+104954982033733;Image;CursedVolcano.left;UnPseudoOHasard;code;src/shared/Config/SkyConfig.luau
+79561570291882;Image;CursedVolcano.right;UnPseudoOHasard;code;src/shared/Config/SkyConfig.luau
+112923771610990;Image;CursedVolcano.up;UnPseudoOHasard;code;src/shared/Config/SkyConfig.luau
+102856436104590;Image;DEFAULT.back;UnPseudoOHasard;code;src/shared/Config/SkyConfig.luau
+103577129027660;Image;DEFAULT.down;UnPseudoOHasard;code;src/shared/Config/SkyConfig.luau
+76418015076999;Image;DEFAULT.front;UnPseudoOHasard;code;src/shared/Config/SkyConfig.luau
+102169108642336;Image;DEFAULT.left;UnPseudoOHasard;code;src/shared/Config/SkyConfig.luau
+134658482286255;Image;DEFAULT.right;UnPseudoOHasard;code;src/shared/Config/SkyConfig.luau
+74002874696376;Image;DEFAULT.up;UnPseudoOHasard;code;src/shared/Config/SkyConfig.luau
+86951121799872;Image;EnchantedForest.back;UnPseudoOHasard;code;src/shared/Config/SkyConfig.luau
+110817865710148;Image;EnchantedForest.down;UnPseudoOHasard;code;src/shared/Config/SkyConfig.luau
+108469238524763;Image;EnchantedForest.left;UnPseudoOHasard;code;src/shared/Config/SkyConfig.luau
+96691064586282;Image;EnchantedForest.right;UnPseudoOHasard;code;src/shared/Config/SkyConfig.luau
+111973649322545;Image;EnchantedForest.up;UnPseudoOHasard;code;src/shared/Config/SkyConfig.luau
+89184963720049;Image;ForgottenDimension.back;UnPseudoOHasard;code;src/shared/Config/SkyConfig.luau
+102101762383183;Image;ForgottenDimension.down;UnPseudoOHasard;code;src/shared/Config/SkyConfig.luau
+83204066895731;Image;ForgottenDimension.left;UnPseudoOHasard;code;src/shared/Config/SkyConfig.luau
+77089192662686;Image;ForgottenDimension.right;UnPseudoOHasard;code;src/shared/Config/SkyConfig.luau
+86885486067027;Image;ForgottenDimension.up;UnPseudoOHasard;code;src/shared/Config/SkyConfig.luau
+130770962168166;Image;FrozenMountains.back;UnPseudoOHasard;code;src/shared/Config/SkyConfig.luau
+106913787166109;Image;FrozenMountains.down;UnPseudoOHasard;code;src/shared/Config/SkyConfig.luau
+80944956342893;Image;FrozenMountains.left;UnPseudoOHasard;code;src/shared/Config/SkyConfig.luau
+120873283329101;Image;FrozenMountains.right;UnPseudoOHasard;code;src/shared/Config/SkyConfig.luau
+111425188620878;Image;FrozenMountains.up;UnPseudoOHasard;code;src/shared/Config/SkyConfig.luau
+75655936597454;Image;SkyIslands.back;UnPseudoOHasard;code;src/shared/Config/SkyConfig.luau
+123688727968107;Image;SkyIslands.down;UnPseudoOHasard;code;src/shared/Config/SkyConfig.luau
+72568311936015;Image;SkyIslands.left;UnPseudoOHasard;code;src/shared/Config/SkyConfig.luau
+103191491633548;Image;SkyIslands.right;UnPseudoOHasard;code;src/shared/Config/SkyConfig.luau
+89100824654449;Image;SkyIslands.up;UnPseudoOHasard;code;src/shared/Config/SkyConfig.luau
+124622523464105;Image;CHEST — coffre fermé (512 × 512);UnPseudoOHasard;code;src/shared/Config/SummonArtConfig.luau
+122749270577801;Image;CHEST_GLOW — lumière des fentes, à teinter;UnPseudoOHasard;code;src/shared/Config/SummonArtConfig.luau
+89182644807832;Image;CHEST_OPEN — coffre ouvert;UnPseudoOHasard;code;src/shared/Config/SummonArtConfig.luau
+85106545718354;Image;EGG — œuf, fond transparent (384 × 512);UnPseudoOHasard;code;src/shared/Config/SummonArtConfig.luau
+75920443386577;Image;EGG_BOTTOM — bas de l'œuf;UnPseudoOHasard;code;src/shared/Config/SummonArtConfig.luau
+74985924704248;Image;EGG_CRACKS — fissures blanches, teintées par la rareté;UnPseudoOHasard;code;src/shared/Config/SummonArtConfig.luau
+84498980320479;Image;EGG_TOP — séquence d'ouverture : haut de l'œuf (même cadrage que EGG);UnPseudoOHasard;code;src/shared/Config/SummonArtConfig.luau
+98434270361286;Image;GLOW — halo blanc, à teinter;UnPseudoOHasard;code;src/shared/Config/SummonArtConfig.luau
+112226801313364;Image;NEST — nid, fond transparent (512 × 256);UnPseudoOHasard;code;src/shared/Config/SummonArtConfig.luau
+87420258330655;Image;RAYS — faisceaux blancs, à teinter;UnPseudoOHasard;code;src/shared/Config/SummonArtConfig.luau
+135044024770086;Image;STAGE — grotte de cristal (1024 × 320);UnPseudoOHasard;code;src/shared/Config/SummonArtConfig.luau
+117671037656094;Mesh;Desert_Bands;UnPseudoOHasard;map;ServerStorage.HubKit (anciens grappins)
+128448660971437;Mesh;Desert_Body;UnPseudoOHasard;map;ServerStorage.HubKit (anciens grappins)
+137969597816600;Mesh;Desert_ClawL;UnPseudoOHasard;map;ServerStorage.HubKit (anciens grappins)
+113251683183949;Mesh;Desert_ClawR;UnPseudoOHasard;map;ServerStorage.HubKit (anciens grappins)
+72604281864584;Mesh;Desert_Medal;UnPseudoOHasard;map;ServerStorage.HubKit (anciens grappins)
+84767287303853;Mesh;Desert_MedalInner;UnPseudoOHasard;map;ServerStorage.HubKit (anciens grappins)
+75572204955507;Mesh;Desert_Plate;UnPseudoOHasard;map;ServerStorage.HubKit (anciens grappins)
+111410690514427;Mesh;Forest_ClawL;UnPseudoOHasard;map;ServerStorage.HubKit (anciens grappins)
+109500462165401;Mesh;Forest_ClawR;UnPseudoOHasard;map;ServerStorage.HubKit (anciens grappins)
+100240505258361;Mesh;Forest_Core;UnPseudoOHasard;map;ServerStorage.HubKit (anciens grappins)
+72305045043078;Mesh;Forest_Gem;UnPseudoOHasard;map;ServerStorage.HubKit (anciens grappins)
+120513604035940;Mesh;Forest_Leaves;UnPseudoOHasard;map;ServerStorage.HubKit (anciens grappins)
+115648556732706;Mesh;Forest_Vines;UnPseudoOHasard;map;ServerStorage.HubKit (anciens grappins)
+126198816398491;Mesh;Forest_VinesDark;UnPseudoOHasard;map;ServerStorage.HubKit (anciens grappins)
+116352385885827;Mesh;Industrial_Brass;UnPseudoOHasard;map;ServerStorage.HubKit (anciens grappins)
+116538508406722;Mesh;Industrial_ClawCapL;UnPseudoOHasard;map;ServerStorage.HubKit (anciens grappins)
+108044215379250;Mesh;Industrial_ClawCapR;UnPseudoOHasard;map;ServerStorage.HubKit (anciens grappins)
+99602089872982;Mesh;Industrial_ClawL;UnPseudoOHasard;map;ServerStorage.HubKit (anciens grappins)
+77141836992435;Mesh;Industrial_ClawM;UnPseudoOHasard;map;ServerStorage.HubKit (anciens grappins)
+88882424229134;Mesh;Industrial_ClawR;UnPseudoOHasard;map;ServerStorage.HubKit (anciens grappins)
+137061779655809;Mesh;Industrial_Iron;UnPseudoOHasard;map;ServerStorage.HubKit (anciens grappins)
+87679503886366;Mesh;Industrial_Lamp;UnPseudoOHasard;map;ServerStorage.HubKit (anciens grappins)
+82107885787321;Mesh;Industrial_Lights;UnPseudoOHasard;map;ServerStorage.HubKit (anciens grappins)
+103647346466916;Mesh;Industrial_Loop;UnPseudoOHasard;map;ServerStorage.HubKit (anciens grappins)
+117597030907287;Mesh;Industrial_Rope;UnPseudoOHasard;map;ServerStorage.HubKit (anciens grappins)
+70873833682131;Mesh;Amber_Bands;UnPseudoOHasard;code;src/server/World/GrappleModelData.luau
+121445919230781;Mesh;Amber_Claw1;UnPseudoOHasard;code;src/server/World/GrappleModelData.luau
+123017395294819;Mesh;Amber_Claw2;UnPseudoOHasard;code;src/server/World/GrappleModelData.luau
+126615265905665;Mesh;Amber_Crystal;UnPseudoOHasard;code;src/server/World/GrappleModelData.luau
+107557600836485;Mesh;Amber_Gold;UnPseudoOHasard;code;src/server/World/GrappleModelData.luau
+101601317992607;Mesh;Amber_Shaft;UnPseudoOHasard;code;src/server/World/GrappleModelData.luau
+102337517049535;Mesh;Amber_Vein;UnPseudoOHasard;code;src/server/World/GrappleModelData.luau
+134275061269758;Mesh;Astral_Arm1;UnPseudoOHasard;code;src/server/World/GrappleModelData.luau
+125376841793319;Mesh;Astral_Arm2;UnPseudoOHasard;code;src/server/World/GrappleModelData.luau
+140381751151994;Mesh;Astral_Fluke1;UnPseudoOHasard;code;src/server/World/GrappleModelData.luau
+88829569234098;Mesh;Astral_Fluke2;UnPseudoOHasard;code;src/server/World/GrappleModelData.luau
+92267275297055;Mesh;Astral_Orbit;UnPseudoOHasard;code;src/server/World/GrappleModelData.luau
+102821342435006;Mesh;Astral_Shank;UnPseudoOHasard;code;src/server/World/GrappleModelData.luau
+81679751633297;Mesh;Astral_Star;UnPseudoOHasard;code;src/server/World/GrappleModelData.luau
+79407918879754;Mesh;Astral_Trim;UnPseudoOHasard;code;src/server/World/GrappleModelData.luau
+134782259516975;Mesh;Destiny_Feather1;UnPseudoOHasard;code;src/server/World/GrappleModelData.luau
+106953917030731;Mesh;Destiny_Feather2;UnPseudoOHasard;code;src/server/World/GrappleModelData.luau
+77448774679947;Mesh;Destiny_Feather3;UnPseudoOHasard;code;src/server/World/GrappleModelData.luau
+111090472839321;Mesh;Destiny_Feather4;UnPseudoOHasard;code;src/server/World/GrappleModelData.luau
+120901584334080;Mesh;Destiny_Joint1;UnPseudoOHasard;code;src/server/World/GrappleModelData.luau
+138967049889756;Mesh;Destiny_Joint2;UnPseudoOHasard;code;src/server/World/GrappleModelData.luau
+103092719596361;Mesh;Destiny_Joint3;UnPseudoOHasard;code;src/server/World/GrappleModelData.luau
+135770186026585;Mesh;Destiny_Joint4;UnPseudoOHasard;code;src/server/World/GrappleModelData.luau
+83399627432860;Mesh;Destiny_Needle;UnPseudoOHasard;code;src/server/World/GrappleModelData.luau
+130556173936915;Mesh;Destiny_Silk;UnPseudoOHasard;code;src/server/World/GrappleModelData.luau
+89630529185869;Mesh;Destiny_Thread;UnPseudoOHasard;code;src/server/World/GrappleModelData.luau
+93707096346902;Mesh;Ember_Crack1;UnPseudoOHasard;code;src/server/World/GrappleModelData.luau
+117399049900455;Mesh;Ember_Crack2;UnPseudoOHasard;code;src/server/World/GrappleModelData.luau
+112468334048729;Mesh;Ember_Eyes;UnPseudoOHasard;code;src/server/World/GrappleModelData.luau
+93799293192618;Mesh;Ember_Horns;UnPseudoOHasard;code;src/server/World/GrappleModelData.luau
+114842600363976;Mesh;Ember_Iron;UnPseudoOHasard;code;src/server/World/GrappleModelData.luau
+116670017021917;Mesh;Ember_Jaw1;UnPseudoOHasard;code;src/server/World/GrappleModelData.luau
+111593315781144;Mesh;Ember_Jaw2;UnPseudoOHasard;code;src/server/World/GrappleModelData.luau
+76954453391525;Mesh;Ember_Skull;UnPseudoOHasard;code;src/server/World/GrappleModelData.luau
+104309773214266;Mesh;Ember_Teeth1;UnPseudoOHasard;code;src/server/World/GrappleModelData.luau
+118289834388403;Mesh;Ember_Teeth2;UnPseudoOHasard;code;src/server/World/GrappleModelData.luau
+127654054472253;Mesh;Frost_Claw1;UnPseudoOHasard;code;src/server/World/GrappleModelData.luau
+93871153662423;Mesh;Frost_Claw2;UnPseudoOHasard;code;src/server/World/GrappleModelData.luau
+83660355097593;Mesh;Frost_Claw3;UnPseudoOHasard;code;src/server/World/GrappleModelData.luau
+82733641993565;Mesh;Frost_Core;UnPseudoOHasard;code;src/server/World/GrappleModelData.luau
+125907118114796;Mesh;Frost_Glow;UnPseudoOHasard;code;src/server/World/GrappleModelData.luau
+138747874322961;Mesh;Frost_Shards;UnPseudoOHasard;code;src/server/World/GrappleModelData.luau
+114007824653590;Mesh;Frost_Snowflake;UnPseudoOHasard;code;src/server/World/GrappleModelData.luau
+139130140378350;Mesh;Starter_Bead;UnPseudoOHasard;code;src/server/World/GrappleModelData.luau
+106032842794984;Mesh;Starter_Claw1;UnPseudoOHasard;code;src/server/World/GrappleModelData.luau
+71846576760957;Mesh;Starter_Claw2;UnPseudoOHasard;code;src/server/World/GrappleModelData.luau
+116904187322357;Mesh;Starter_Claw3;UnPseudoOHasard;code;src/server/World/GrappleModelData.luau
+108189725781031;Mesh;Starter_Iron;UnPseudoOHasard;code;src/server/World/GrappleModelData.luau
+121079710382022;Mesh;Starter_Rope;UnPseudoOHasard;code;src/server/World/GrappleModelData.luau
+127101099358156;Mesh;Starter_Shaft;UnPseudoOHasard;code;src/server/World/GrappleModelData.luau
+98749094917581;Mesh;Vine_Bark;UnPseudoOHasard;code;src/server/World/GrappleModelData.luau
+83975656285593;Mesh;Vine_Claw1;UnPseudoOHasard;code;src/server/World/GrappleModelData.luau
+102989744674975;Mesh;Vine_Claw2;UnPseudoOHasard;code;src/server/World/GrappleModelData.luau
+123893637472180;Mesh;Vine_Claw3;UnPseudoOHasard;code;src/server/World/GrappleModelData.luau
+95169851199581;Mesh;Vine_Claw4;UnPseudoOHasard;code;src/server/World/GrappleModelData.luau
+88049889891350;Mesh;Vine_Flower;UnPseudoOHasard;code;src/server/World/GrappleModelData.luau
+122775327361385;Mesh;Vine_Leaves;UnPseudoOHasard;code;src/server/World/GrappleModelData.luau
+72183156297614;Mesh;Vine_Seed;UnPseudoOHasard;code;src/server/World/GrappleModelData.luau
+116661408400942;Mesh;AetherOwl_Head;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+109451282428816;Mesh;AetherOwl_Head_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+119957903793894;Mesh;AetherOwl_Head_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+119390391280402;Mesh;AetherOwl_Head_Glow3;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+126634752282455;Mesh;AetherOwl_Head_Glow4;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+122519390595279;Mesh;AetherOwl_Lantern;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+97869110919037;Mesh;AetherOwl_Lantern_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+121569199421124;Mesh;AetherOwl_Legs;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+106420989489257;Mesh;AetherOwl_Motes_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+123358887415294;Mesh;AetherOwl_Motes_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+131097537640203;Mesh;AetherOwl_Motes_Glow3;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+75246656759589;Mesh;AetherOwl_Tail;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+139384964877530;Mesh;AetherOwl_Torso;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+120863813010780;Mesh;AetherOwl_Torso_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+78038570063137;Mesh;AetherOwl_WingL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+107486697569548;Mesh;AetherOwl_WingL_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+126654057282365;Mesh;AetherOwl_WingR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+93394158161940;Mesh;AetherOwl_WingR_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+128632276308248;Mesh;AstralNexus_ArmL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+124676340592322;Mesh;AstralNexus_ArmL_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+86487766815342;Mesh;AstralNexus_ArmR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+126443635401667;Mesh;AstralNexus_ArmR_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+112119788102387;Mesh;AstralNexus_Halo;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+97223993289585;Mesh;AstralNexus_Halo_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+118532516073932;Mesh;AstralNexus_Head;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+140663899478273;Mesh;AstralNexus_Head_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+116060435510725;Mesh;AstralNexus_LowL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+110379089560341;Mesh;AstralNexus_LowL_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+118436134107330;Mesh;AstralNexus_LowR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+103425640247136;Mesh;AstralNexus_LowR_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+80580584110645;Mesh;AstralNexus_Orbit;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+138422896156770;Mesh;AstralNexus_Orbit_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+114538032015998;Mesh;AstralNexus_Tail;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+80484924213682;Mesh;AstralNexus_Tail_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+124874939930543;Mesh;AstralNexus_Torso;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+87500815852335;Mesh;AstralNexus_Torso_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+124882716244465;Mesh;AstralNexus_Torso_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+81560878507077;Mesh;AstralNexus_WingL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+140473296981572;Mesh;AstralNexus_WingL_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+125316056400329;Mesh;AstralNexus_WingR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+109490088671704;Mesh;AstralNexus_WingR_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+100027449477939;Mesh;AuroraPhoenix_Head;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+87107581925845;Mesh;AuroraPhoenix_Head_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+128850010936606;Mesh;AuroraPhoenix_Legs;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+90005772127406;Mesh;AuroraPhoenix_Motes_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+113324895959633;Mesh;AuroraPhoenix_Motes_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+82230672305144;Mesh;AuroraPhoenix_Motes_Glow3;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+117790679234862;Mesh;AuroraPhoenix_Tail0;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+127230054715048;Mesh;AuroraPhoenix_Tail0_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+75753386384895;Mesh;AuroraPhoenix_Tail1;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+132817321647124;Mesh;AuroraPhoenix_Tail1_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+95646684791985;Mesh;AuroraPhoenix_Torso;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+113294616707941;Mesh;AuroraPhoenix_WingL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+106276553324237;Mesh;AuroraPhoenix_WingL_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+97663501622539;Mesh;AuroraPhoenix_WingL_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+105012649581290;Mesh;AuroraPhoenix_WingR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+79146917639109;Mesh;AuroraPhoenix_WingR_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+80211912643139;Mesh;AuroraPhoenix_WingR_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+129419609148686;Mesh;BasaltCrab_ClawL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+78037688229068;Mesh;BasaltCrab_ClawL_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+112905555216591;Mesh;BasaltCrab_ClawR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+124510433252682;Mesh;BasaltCrab_ClawR_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+71804457848443;Mesh;BasaltCrab_Head;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+120183339652586;Mesh;BasaltCrab_Head_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+139041459760784;Mesh;BasaltCrab_Head_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+94921806117480;Mesh;BasaltCrab_LegBL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+94331459984267;Mesh;BasaltCrab_LegBL_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+131135267646841;Mesh;BasaltCrab_LegBR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+86512419133867;Mesh;BasaltCrab_LegBR_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+75849159057643;Mesh;BasaltCrab_LegFL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+70802660991290;Mesh;BasaltCrab_LegFL_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+89981874218349;Mesh;BasaltCrab_LegFR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+138448045880126;Mesh;BasaltCrab_LegFR_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+75030990034374;Mesh;BasaltCrab_LegML;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+90637660859013;Mesh;BasaltCrab_LegML_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+132500650966426;Mesh;BasaltCrab_LegMR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+75704531288863;Mesh;BasaltCrab_LegMR_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+82046799666974;Mesh;BasaltCrab_Torso;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+123417779600680;Mesh;BasaltCrab_Torso_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+109040045088101;Mesh;BrambleBunny_Head;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+101249309457541;Mesh;BrambleBunny_LegBL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+91254475942381;Mesh;BrambleBunny_LegBR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+111533349756184;Mesh;BrambleBunny_LegFL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+118041793660631;Mesh;BrambleBunny_LegFR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+110090426327301;Mesh;BrambleBunny_Tail;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+125735488612194;Mesh;BrambleBunny_Torso;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+132658560478533;Mesh;BrierBoar_Head;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+136361134150774;Mesh;BrierBoar_Head_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+126781819654337;Mesh;BrierBoar_Head_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+120362492473111;Mesh;BrierBoar_LegBL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+75434197800679;Mesh;BrierBoar_LegBR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+99754416804648;Mesh;BrierBoar_LegFL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+95886255079939;Mesh;BrierBoar_LegFR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+80038324354134;Mesh;BrierBoar_Tail;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+105069581408171;Mesh;BrierBoar_Thorns;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+80740390704066;Mesh;BrierBoar_Torso;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+84935087124144;Mesh;BrimstoneHound_Head;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+116605090486083;Mesh;BrimstoneHound_Head_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+126356308305818;Mesh;BrimstoneHound_Head_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+96967289102130;Mesh;BrimstoneHound_LegBL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+85870717059092;Mesh;BrimstoneHound_LegBL_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+102128824901795;Mesh;BrimstoneHound_LegBR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+131743035389677;Mesh;BrimstoneHound_LegBR_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+122107336684283;Mesh;BrimstoneHound_LegFL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+109162375324625;Mesh;BrimstoneHound_LegFL_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+139849375588403;Mesh;BrimstoneHound_LegFR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+93287824729555;Mesh;BrimstoneHound_LegFR_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+117478575302809;Mesh;BrimstoneHound_Tail0;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+124772588828172;Mesh;BrimstoneHound_Tail1;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+127014170306066;Mesh;BrimstoneHound_Tail1_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+133776707161435;Mesh;BrimstoneHound_Tail1_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+88594841524736;Mesh;BrimstoneHound_Torso;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+114840490836365;Mesh;BrimstoneHound_Torso_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+126628475438186;Mesh;BrimstoneHound_Torso_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+114389538018594;Mesh;CactusPug_Head;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+119222417753814;Mesh;CactusPug_LegBL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+75373246108549;Mesh;CactusPug_LegBR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+98210217597684;Mesh;CactusPug_LegFL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+121695800433644;Mesh;CactusPug_LegFR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+103057450252662;Mesh;CactusPug_Tail;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+90098366841373;Mesh;CactusPug_Torso;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+100577309320699;Mesh;CinderPuff_ArmL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+133506434420924;Mesh;CinderPuff_ArmR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+70888670169418;Mesh;CinderPuff_Head;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+96141729511798;Mesh;CinderPuff_Head_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+103902001335336;Mesh;CinderPuff_Head_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+121144948385251;Mesh;CinderPuff_LegL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+95714315554505;Mesh;CinderPuff_LegR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+120754346394658;Mesh;CinderPuff_Motes_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+112982985406853;Mesh;CinderPuff_Tail;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+118367746656340;Mesh;CinderPuff_Tail_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+92356374467398;Mesh;CinderPuff_Tail_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+105404219824977;Mesh;CinderPuff_Torso;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+106010759024185;Mesh;CinderPuff_Torso_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+124074733959397;Mesh;CinderPuff_Torso_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+129995139668961;Mesh;CipherLeviathan_Chain_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+75122065110937;Mesh;CipherLeviathan_Head;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+122058209752336;Mesh;CipherLeviathan_Head_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+110253017063330;Mesh;CipherLeviathan_Head_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+127049440968402;Mesh;CipherLeviathan_Tail0;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+80535691281286;Mesh;CipherLeviathan_Tail0_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+115287137393433;Mesh;CipherLeviathan_Tail1;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+128944581167913;Mesh;CipherLeviathan_Tail1_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+134810086059686;Mesh;CipherLeviathan_Tail2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+97540619094287;Mesh;CipherLeviathan_Tail2_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+109956746760411;Mesh;CipherLeviathan_Tail3;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+74461562880354;Mesh;CipherLeviathan_Tail4;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+84983777090827;Mesh;CipherLeviathan_Torso;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+129770890641276;Mesh;CipherLeviathan_Torso_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+129940038751993;Mesh;CipherLeviathan_Torso_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+93660310815848;Mesh;CipherLeviathan_WingL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+131652263815804;Mesh;CipherLeviathan_WingL_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+116928890847235;Mesh;CipherLeviathan_WingR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+120438333908410;Mesh;CipherLeviathan_WingR_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+110953770811307;Mesh;CloudLamb_EarL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+77065441496503;Mesh;CloudLamb_EarR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+131844877369616;Mesh;CloudLamb_Head;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+97854850299977;Mesh;CloudLamb_LegBL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+131575929158757;Mesh;CloudLamb_LegBR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+84236297280827;Mesh;CloudLamb_LegFL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+130905428874414;Mesh;CloudLamb_LegFR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+103868204971689;Mesh;CloudLamb_Sparks_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+128618904627921;Mesh;CloudLamb_Tail;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+83781844540210;Mesh;CloudLamb_Torso;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+90964296744837;Mesh;ConstellationSeraph_ArmL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+140545879117982;Mesh;ConstellationSeraph_ArmL_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+131217872243470;Mesh;ConstellationSeraph_ArmR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+135987121500198;Mesh;ConstellationSeraph_ArmR_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+99317368156181;Mesh;ConstellationSeraph_Halo_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+132691926168846;Mesh;ConstellationSeraph_Halo_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+87295913773105;Mesh;ConstellationSeraph_Head;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+97492160804986;Mesh;ConstellationSeraph_Head_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+93821365310268;Mesh;ConstellationSeraph_Legs;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+77694019034136;Mesh;ConstellationSeraph_Legs_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+98293223107831;Mesh;ConstellationSeraph_LowL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+101088902922610;Mesh;ConstellationSeraph_LowL_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+128284270503700;Mesh;ConstellationSeraph_LowL_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+114496955059632;Mesh;ConstellationSeraph_LowR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+77566885467824;Mesh;ConstellationSeraph_LowR_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+102863568784135;Mesh;ConstellationSeraph_LowR_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+74927018955314;Mesh;ConstellationSeraph_Orbit_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+140255032734685;Mesh;ConstellationSeraph_Orbit_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+92499217367959;Mesh;ConstellationSeraph_Tail;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+125565836925707;Mesh;ConstellationSeraph_Tail_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+103647634835363;Mesh;ConstellationSeraph_Torso;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+88470399351600;Mesh;ConstellationSeraph_Torso_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+104734985273345;Mesh;ConstellationSeraph_Torso_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+128772880235607;Mesh;ConstellationSeraph_WingL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+104983482831381;Mesh;ConstellationSeraph_WingL_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+98087655553194;Mesh;ConstellationSeraph_WingL_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+102905894173134;Mesh;ConstellationSeraph_WingR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+74728487930393;Mesh;ConstellationSeraph_WingR_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+115353287506376;Mesh;ConstellationSeraph_WingR_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+101356869060994;Mesh;CraterGolem_ArmL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+119269506125050;Mesh;CraterGolem_ArmL_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+89919887136383;Mesh;CraterGolem_ArmR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+130160172382853;Mesh;CraterGolem_ArmR_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+83241983465609;Mesh;CraterGolem_FistL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+91312618104342;Mesh;CraterGolem_FistL_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+109336413363798;Mesh;CraterGolem_FistL_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+133676439759753;Mesh;CraterGolem_FistR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+99552029882106;Mesh;CraterGolem_FistR_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+100760010273345;Mesh;CraterGolem_FistR_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+116667392528102;Mesh;CraterGolem_Head;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+70574724955508;Mesh;CraterGolem_Head_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+90968363306651;Mesh;CraterGolem_LegL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+92667571132998;Mesh;CraterGolem_LegL_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+112436657187039;Mesh;CraterGolem_LegR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+80010809132958;Mesh;CraterGolem_LegR_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+96437335494998;Mesh;CraterGolem_Torso;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+92388414297243;Mesh;CraterGolem_Torso_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+77122468071634;Mesh;CraterGolem_Torso_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+72675188849014;Mesh;CraterGolem_Torso_Glow3;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+75354532171806;Mesh;DailyChampion_ArmL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+115788760591752;Mesh;DailyChampion_ArmL_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+104689309961538;Mesh;DailyChampion_ArmR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+83775895274226;Mesh;DailyChampion_ArmR_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+106937139850563;Mesh;DailyChampion_Halo;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+115661692457059;Mesh;DailyChampion_Halo_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+98208841003382;Mesh;DailyChampion_Halo_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+92146917887298;Mesh;DailyChampion_HangB;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+119227567005728;Mesh;DailyChampion_HangB_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+134577887775733;Mesh;DailyChampion_HangF;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+80432980863944;Mesh;DailyChampion_HangF_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+101765271207055;Mesh;DailyChampion_Head;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+131093798270643;Mesh;DailyChampion_Head_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+84581343549497;Mesh;DailyChampion_Head_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+123073598939959;Mesh;DailyChampion_Hour;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+83455635373643;Mesh;DailyChampion_JawL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+94044884422514;Mesh;DailyChampion_JawL_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+114352049283981;Mesh;DailyChampion_JawR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+105085806784016;Mesh;DailyChampion_JawR_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+109471130718115;Mesh;DailyChampion_LegBL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+74032665847442;Mesh;DailyChampion_LegBL_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+87235748371153;Mesh;DailyChampion_LegBR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+110930091155678;Mesh;DailyChampion_LegBR_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+109280826425819;Mesh;DailyChampion_LegFL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+89853313589821;Mesh;DailyChampion_LegFL_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+126143443492663;Mesh;DailyChampion_LegFR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+124563544092307;Mesh;DailyChampion_LegFR_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+138053291651898;Mesh;DailyChampion_Minute;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+129666150544117;Mesh;DailyChampion_Orbit;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+111793911927295;Mesh;DailyChampion_Orbit_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+72355814558463;Mesh;DailyChampion_PendL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+129143409066989;Mesh;DailyChampion_PendL_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+122690544893084;Mesh;DailyChampion_PendR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+72105602010139;Mesh;DailyChampion_PendR_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+138125316616951;Mesh;DailyChampion_PortL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+81598098321900;Mesh;DailyChampion_PortL_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+75391073199055;Mesh;DailyChampion_PortR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+110841438128980;Mesh;DailyChampion_PortR_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+84923675366181;Mesh;DailyChampion_Torso;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+116114011844991;Mesh;DailyChampion_Torso_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+136739609931759;Mesh;DailyChampion_Torso_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+125851552693026;Mesh;DuneScarab_Head;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+80324461988865;Mesh;DuneScarab_Head_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+133170824837018;Mesh;DuneScarab_Head_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+134146403591672;Mesh;DuneScarab_LegBL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+126650002939831;Mesh;DuneScarab_LegBR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+81142702854186;Mesh;DuneScarab_LegFL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+90402094868979;Mesh;DuneScarab_LegFR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+138692433497889;Mesh;DuneScarab_LegML;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+109052076429662;Mesh;DuneScarab_LegMR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+128012266190672;Mesh;DuneScarab_Torso;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+126751983094799;Mesh;DuneSphinx_Halo;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+136216343308913;Mesh;DuneSphinx_Halo_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+118206004379279;Mesh;DuneSphinx_Head;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+138708992189349;Mesh;DuneSphinx_Head_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+103970625488926;Mesh;DuneSphinx_LegFL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+118152589437863;Mesh;DuneSphinx_LegFR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+99885320886361;Mesh;DuneSphinx_Tail;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+136396301115579;Mesh;DuneSphinx_TailTip;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+77302425779300;Mesh;DuneSphinx_Torso;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+91915350009861;Mesh;DuneSphinx_Torso_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+117844441802235;Mesh;DuneSphinx_WingL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+100959636597246;Mesh;DuneSphinx_WingR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+80278003933407;Mesh;EchoJelly_Head;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+129084588094152;Mesh;EchoJelly_Head_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+121187019702598;Mesh;EchoJelly_Head_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+90633070808397;Mesh;EchoJelly_Head_Glow3;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+92222675311639;Mesh;EchoJelly_Head_Glow4;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+91378271831433;Mesh;EchoJelly_TentBL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+86570370464062;Mesh;EchoJelly_TentBR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+76799555684643;Mesh;EchoJelly_TentFL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+92335146588932;Mesh;EchoJelly_TentFR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+122120555216245;Mesh;EchoJelly_Torso;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+87191706172813;Mesh;EclipseJackal_Eclipse;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+127461317304879;Mesh;EclipseJackal_Eclipse_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+110688061906403;Mesh;EclipseJackal_Head;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+93750795631095;Mesh;EclipseJackal_Head_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+75856024034006;Mesh;EclipseJackal_Head_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+72681207297943;Mesh;EclipseJackal_LegBL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+83844289695041;Mesh;EclipseJackal_LegBL_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+133766547619953;Mesh;EclipseJackal_LegBR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+90080591259072;Mesh;EclipseJackal_LegBR_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+95884446331800;Mesh;EclipseJackal_LegFL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+79213037647261;Mesh;EclipseJackal_LegFL_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+77851943753886;Mesh;EclipseJackal_LegFR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+125874761366287;Mesh;EclipseJackal_LegFR_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+71728412323622;Mesh;EclipseJackal_Smoke;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+124138963474075;Mesh;EclipseJackal_Tail0;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+86133082674983;Mesh;EclipseJackal_Tail1;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+71184668939856;Mesh;EclipseJackal_Torso;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+81900692048847;Mesh;EclipseJackal_Torso_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+140712244746459;Mesh;ElderwoodStag_Fireflies_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+138513558808254;Mesh;ElderwoodStag_Head;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+80600152509583;Mesh;ElderwoodStag_Head_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+94983879112303;Mesh;ElderwoodStag_Head_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+107309849589197;Mesh;ElderwoodStag_Head_Glow3;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+91862215326512;Mesh;ElderwoodStag_Head_Glow4;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+74082068125829;Mesh;ElderwoodStag_LegBL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+83644405556863;Mesh;ElderwoodStag_LegBL_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+106220212078350;Mesh;ElderwoodStag_LegBR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+94164293883083;Mesh;ElderwoodStag_LegBR_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+70790576172396;Mesh;ElderwoodStag_LegFL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+132159875681239;Mesh;ElderwoodStag_LegFR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+129538687529748;Mesh;ElderwoodStag_Tail;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+117087829318996;Mesh;ElderwoodStag_Torso;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+136686894173327;Mesh;ElderwoodStag_Torso_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+98507436458996;Mesh;EmberSalamander_Head;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+112894164139553;Mesh;EmberSalamander_Head_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+110441596701626;Mesh;EmberSalamander_Head_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+77691251390864;Mesh;EmberSalamander_LegBL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+95814053295545;Mesh;EmberSalamander_LegBL_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+123328378653136;Mesh;EmberSalamander_LegBR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+135377021553083;Mesh;EmberSalamander_LegBR_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+77182472113022;Mesh;EmberSalamander_LegFL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+106461710431672;Mesh;EmberSalamander_LegFL_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+79278628349689;Mesh;EmberSalamander_LegFR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+108979099416116;Mesh;EmberSalamander_LegFR_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+124167019898168;Mesh;EmberSalamander_Tail0;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+105628780721082;Mesh;EmberSalamander_Tail0_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+76114008969272;Mesh;EmberSalamander_Tail0_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+97129771132519;Mesh;EmberSalamander_Tail0_Glow3;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+111186698204023;Mesh;EmberSalamander_Tail1;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+70695052368585;Mesh;EmberSalamander_Tail1_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+123310288427743;Mesh;EmberSalamander_Tail1_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+83242375042841;Mesh;EmberSalamander_Tail1_Glow3;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+132963593176134;Mesh;EmberSalamander_Tail2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+87558902392440;Mesh;EmberSalamander_Tail2_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+130748130775072;Mesh;EmberSalamander_Tail2_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+98515010386514;Mesh;EmberSalamander_Tail2_Glow3;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+121416821985181;Mesh;EmberSalamander_Torso;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+127730564210173;Mesh;EmberSalamander_Torso_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+75899630352760;Mesh;EmberSalamander_Torso_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+99284690030453;Mesh;EmberSalamander_Torso_Glow3;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+96174278969047;Mesh;Falotin_Extras;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+115553519197381;Mesh;Falotin_Extras_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+138546513078913;Mesh;Falotin_Extras_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+71729687118703;Mesh;Falotin_Eyes_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+111779991613495;Mesh;Falotin_Head;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+101421912420771;Mesh;Falotin_Head_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+104453639737787;Mesh;Falotin_Legs;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+101758008709825;Mesh;Falotin_Torso;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+133148837405752;Mesh;FrostCorsair_ArmL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+130087817157161;Mesh;FrostCorsair_ArmL_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+114245842733849;Mesh;FrostCorsair_ArmR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+103287511167655;Mesh;FrostCorsair_ArmR_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+130655465634891;Mesh;FrostCorsair_Cape;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+98907057396483;Mesh;FrostCorsair_Head;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+73208250797186;Mesh;FrostCorsair_Head_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+85222512109469;Mesh;FrostCorsair_LegL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+100855822409853;Mesh;FrostCorsair_LegR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+106305478414723;Mesh;FrostCorsair_Torso;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+84112051757634;Mesh;FrostFox_Head;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+97327207759774;Mesh;FrostFox_Head_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+103067926682276;Mesh;FrostFox_Head_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+108440269563648;Mesh;FrostFox_LegBL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+123135038115506;Mesh;FrostFox_LegBR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+106756239092182;Mesh;FrostFox_LegFL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+76396130151037;Mesh;FrostFox_LegFR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+107266045361753;Mesh;FrostFox_Tail0;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+88923522301486;Mesh;FrostFox_Tail1;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+134648738351113;Mesh;FrostFox_Tail1_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+130840845582478;Mesh;FrostFox_Torso;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+98960749212688;Mesh;FrostFox_Torso_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+134290225198950;Mesh;FrostPangolin_Head;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+122626039848557;Mesh;FrostPangolin_Head_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+125763730341540;Mesh;FrostPangolin_Head_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+120999167349214;Mesh;FrostPangolin_LegBL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+118419968575700;Mesh;FrostPangolin_LegBR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+101968374419393;Mesh;FrostPangolin_LegFL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+113215970336122;Mesh;FrostPangolin_LegFR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+125197190656661;Mesh;FrostPangolin_Tail0;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+133452091807715;Mesh;FrostPangolin_Tail1;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+101743140085010;Mesh;FrostPangolin_Tail2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+125200613755190;Mesh;FrostPangolin_Torso;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+93230116575913;Mesh;FrostYeti_ArmL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+93289844836306;Mesh;FrostYeti_ArmR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+84947121140962;Mesh;FrostYeti_Head;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+133906563533113;Mesh;FrostYeti_Head_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+81612346383055;Mesh;FrostYeti_Head_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+108714284815623;Mesh;FrostYeti_LegL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+89647623495474;Mesh;FrostYeti_LegR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+118266523062152;Mesh;FrostYeti_Motes_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+121120302086006;Mesh;FrostYeti_Tail;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+109439445070819;Mesh;FrostYeti_Torso;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+80570103994043;Mesh;FrostfireLich_ArmL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+113992121724342;Mesh;FrostfireLich_ArmL_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+91485172125087;Mesh;FrostfireLich_ArmR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+97510890981385;Mesh;FrostfireLich_ArmR_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+80040499098518;Mesh;FrostfireLich_Cape;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+135304495813527;Mesh;FrostfireLich_Disc;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+92912211464691;Mesh;FrostfireLich_Disc_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+86290780891582;Mesh;FrostfireLich_Head;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+134170414682335;Mesh;FrostfireLich_Head_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+123496618097845;Mesh;FrostfireLich_Head_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+104879767843006;Mesh;FrostfireLich_LegL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+98100954947477;Mesh;FrostfireLich_LegL_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+111363592145729;Mesh;FrostfireLich_LegR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+78797337291933;Mesh;FrostfireLich_LegR_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+132516903397336;Mesh;FrostfireLich_Loin;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+80760300269297;Mesh;FrostfireLich_Staff;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+107040236439683;Mesh;FrostfireLich_Staff_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+137967644976023;Mesh;FrostfireLich_Torso;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+91973367477947;Mesh;FrostfireLich_Torso_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+125924822297748;Mesh;FrostfireLich_Torso_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+102107386978249;Mesh;GalaxyDragon_Comets;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+89483881284354;Mesh;GalaxyDragon_Comets_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+113886240760628;Mesh;GalaxyDragon_Galaxy;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+105171455033851;Mesh;GalaxyDragon_Galaxy_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+91741564991596;Mesh;GalaxyDragon_Galaxy_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+133844836821642;Mesh;GalaxyDragon_Head;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+87575226433485;Mesh;GalaxyDragon_Head_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+139786431665470;Mesh;GalaxyDragon_Head_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+110495000709334;Mesh;GalaxyDragon_LegBL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+108030630156472;Mesh;GalaxyDragon_LegBL_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+135456180448654;Mesh;GalaxyDragon_LegBL_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+108555592577606;Mesh;GalaxyDragon_LegBR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+115009071944776;Mesh;GalaxyDragon_LegBR_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+138377508195199;Mesh;GalaxyDragon_LegBR_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+117728904965215;Mesh;GalaxyDragon_LegFL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+126215512865499;Mesh;GalaxyDragon_LegFR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+78223476852506;Mesh;GalaxyDragon_Neck;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+82494299833886;Mesh;GalaxyDragon_Neck_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+101042223669459;Mesh;GalaxyDragon_Neck_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+72293164891555;Mesh;GalaxyDragon_Tail0;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+72005592045742;Mesh;GalaxyDragon_Tail0_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+97117626774856;Mesh;GalaxyDragon_Tail0_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+106139420678351;Mesh;GalaxyDragon_Tail1;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+130026159032703;Mesh;GalaxyDragon_Tail1_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+79774349878547;Mesh;GalaxyDragon_Tail1_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+73248925506858;Mesh;GalaxyDragon_Tail2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+104950671327711;Mesh;GalaxyDragon_Tail2_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+88361856816883;Mesh;GalaxyDragon_Tail2_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+119193782434371;Mesh;GalaxyDragon_Torso;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+91450726773487;Mesh;GalaxyDragon_Torso_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+111192613304585;Mesh;GalaxyDragon_Torso_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+89851071456114;Mesh;GaleGryph_Head;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+109479332520522;Mesh;GaleGryph_Head_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+77751510447438;Mesh;GaleGryph_LegBL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+97049683898661;Mesh;GaleGryph_LegBR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+83384545364669;Mesh;GaleGryph_LegFL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+136817789898901;Mesh;GaleGryph_LegFR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+119669283457968;Mesh;GaleGryph_Tail;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+80284468539950;Mesh;GaleGryph_Torso;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+104832584215152;Mesh;GaleGryph_Wind_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+80425510233774;Mesh;GaleGryph_WingL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+77789921090003;Mesh;GaleGryph_WingR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+75533671175427;Mesh;GlacierMammoth_Head;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+96416628281687;Mesh;GlacierMammoth_Head_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+82427169293186;Mesh;GlacierMammoth_LegBL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+88900791832973;Mesh;GlacierMammoth_LegBL_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+125599734884608;Mesh;GlacierMammoth_LegBR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+105320717998136;Mesh;GlacierMammoth_LegBR_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+77961770549455;Mesh;GlacierMammoth_LegFL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+122878559726172;Mesh;GlacierMammoth_LegFL_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+88240125756127;Mesh;GlacierMammoth_LegFR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+84659783268739;Mesh;GlacierMammoth_LegFR_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+117453408680979;Mesh;GlacierMammoth_Tail;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+131491700085891;Mesh;GlacierMammoth_Torso;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+116453094769007;Mesh;GlacierMammoth_Torso_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+124918845281705;Mesh;GlacierMammoth_Trunk;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+89545642325638;Mesh;GlacierMammoth_Trunk_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+99148587436185;Mesh;GlacierRam_Head;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+86932633765033;Mesh;GlacierRam_Head_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+140331704550007;Mesh;GlacierRam_Head_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+72316963873763;Mesh;GlacierRam_LegBL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+129949002843385;Mesh;GlacierRam_LegBR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+110349762400193;Mesh;GlacierRam_LegFL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+132591027550285;Mesh;GlacierRam_LegFR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+121036750772382;Mesh;GlacierRam_Tail;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+120988927280223;Mesh;GlacierRam_Torso;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+104165594153586;Mesh;Grimopaille_ArmL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+140474794305425;Mesh;Grimopaille_ArmR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+103010660669888;Mesh;Grimopaille_BookL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+135365094694326;Mesh;Grimopaille_BookL_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+123825908213747;Mesh;Grimopaille_BookR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+118426748292752;Mesh;Grimopaille_BookR_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+77136804069411;Mesh;Grimopaille_Disc;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+132540773796736;Mesh;Grimopaille_Disc_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+88996456780636;Mesh;Grimopaille_Ghost;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+87416253492143;Mesh;Grimopaille_Ghost_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+130162388864755;Mesh;Grimopaille_Ghost_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+105777171648152;Mesh;Grimopaille_Head;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+77734337322356;Mesh;Grimopaille_Head_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+129267601259427;Mesh;Grimopaille_Head_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+94534855209656;Mesh;Grimopaille_Head_Glow3;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+107319587750832;Mesh;Grimopaille_Head_Glow4;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+83983232999820;Mesh;Grimopaille_Legs;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+73804882290110;Mesh;Grimopaille_Tail;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+99619303213304;Mesh;Grimopaille_TailLamp;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+85384922449583;Mesh;Grimopaille_TailLamp_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+123199256087910;Mesh;Grimopaille_Torso;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+93617543933319;Mesh;Grimopaille_Torso_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+103849639906063;Mesh;HourglassStag_Halo_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+122804164186419;Mesh;HourglassStag_Halo_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+75082241071009;Mesh;HourglassStag_Head;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+118028442618285;Mesh;HourglassStag_Head_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+74717976495369;Mesh;HourglassStag_LegBL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+76938344772361;Mesh;HourglassStag_LegBR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+113874084566023;Mesh;HourglassStag_LegFL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+132324269048895;Mesh;HourglassStag_LegFR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+120078379884241;Mesh;HourglassStag_Tail;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+118993485527967;Mesh;HourglassStag_Tail_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+110917591099538;Mesh;HourglassStag_Tail_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+78827888355752;Mesh;HourglassStag_Tail_Glow3;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+107801202082650;Mesh;HourglassStag_Torso;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+95818163456667;Mesh;HourglassStag_Torso_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+88980400352269;Mesh;HourglassStag_Torso_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+138085641269848;Mesh;MagmaHound_Head;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+82357350271879;Mesh;MagmaHound_Head_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+130448951654815;Mesh;MagmaHound_Head_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+109335464333291;Mesh;MagmaHound_LegBL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+82612115068429;Mesh;MagmaHound_LegBL_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+118678922939569;Mesh;MagmaHound_LegBR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+109792640969800;Mesh;MagmaHound_LegBR_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+122864975026836;Mesh;MagmaHound_LegFL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+86288555171372;Mesh;MagmaHound_LegFL_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+99141397558432;Mesh;MagmaHound_LegFR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+76380159575244;Mesh;MagmaHound_LegFR_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+129327680910684;Mesh;MagmaHound_Tail0;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+105214850536527;Mesh;MagmaHound_Tail1;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+84094985246281;Mesh;MagmaHound_Tail1_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+85006364500969;Mesh;MagmaHound_Tail1_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+87145611418543;Mesh;MagmaHound_Torso;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+81726871013908;Mesh;MagmaHound_Torso_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+126389018699872;Mesh;MagmaHound_Torso_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+128660504992002;Mesh;MagmaHound_Torso_Glow3;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+130716816854198;Mesh;MagmaToad_Head;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+138795231495942;Mesh;MagmaToad_Head_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+115299040328548;Mesh;MagmaToad_Head_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+116736106580647;Mesh;MagmaToad_LegBL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+132538497442701;Mesh;MagmaToad_LegBL_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+133289579405569;Mesh;MagmaToad_LegBR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+87789896767230;Mesh;MagmaToad_LegBR_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+87509634648556;Mesh;MagmaToad_LegFL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+106872136269833;Mesh;MagmaToad_LegFL_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+137304487413574;Mesh;MagmaToad_LegFR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+85368670610448;Mesh;MagmaToad_LegFR_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+130724303849295;Mesh;MagmaToad_Pouch;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+71709355821299;Mesh;MagmaToad_Pouch_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+127692716000753;Mesh;MagmaToad_Torso;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+111785557235436;Mesh;MagmaToad_Torso_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+72774125896708;Mesh;MarbleLion_Head;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+70396960826064;Mesh;MarbleLion_Head_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+74541875825552;Mesh;MarbleLion_LegBL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+95001980751861;Mesh;MarbleLion_LegBR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+95053426767905;Mesh;MarbleLion_LegFL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+113605937087484;Mesh;MarbleLion_LegFR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+86972665115627;Mesh;MarbleLion_Tail0;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+124883940325665;Mesh;MarbleLion_Tail1;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+91079923694876;Mesh;MarbleLion_Torso;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+121086656509254;Mesh;MeteorHydra_Head;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+73371317047080;Mesh;MeteorHydra_HeadL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+80269390474779;Mesh;MeteorHydra_HeadL_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+92949170686110;Mesh;MeteorHydra_HeadL_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+75646039835067;Mesh;MeteorHydra_HeadL_Glow3;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+129370312133542;Mesh;MeteorHydra_HeadR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+74105764626393;Mesh;MeteorHydra_HeadR_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+107258249255918;Mesh;MeteorHydra_HeadR_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+73243279238949;Mesh;MeteorHydra_HeadR_Glow3;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+140650386876585;Mesh;MeteorHydra_Head_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+101246584243876;Mesh;MeteorHydra_Head_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+90422094100173;Mesh;MeteorHydra_Head_Glow3;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+103558887602137;Mesh;MeteorHydra_LegBL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+94887435520612;Mesh;MeteorHydra_LegBL_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+76955429805253;Mesh;MeteorHydra_LegBR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+110920389139201;Mesh;MeteorHydra_LegBR_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+110844325734930;Mesh;MeteorHydra_LegFL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+92835863835745;Mesh;MeteorHydra_LegFL_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+139456180126201;Mesh;MeteorHydra_LegFR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+140518104237438;Mesh;MeteorHydra_LegFR_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+72616279949163;Mesh;MeteorHydra_Meteors;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+84362522259362;Mesh;MeteorHydra_Meteors_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+99250910382898;Mesh;MeteorHydra_Meteors_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+97389828867002;Mesh;MeteorHydra_Tail0;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+72478987132041;Mesh;MeteorHydra_Tail0_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+118327637741634;Mesh;MeteorHydra_Tail1;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+98510139198414;Mesh;MeteorHydra_Tail1_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+134867267322973;Mesh;MeteorHydra_Tail2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+91409020873030;Mesh;MeteorHydra_Tail2_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+137625877454885;Mesh;MeteorHydra_Torso;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+99501811082724;Mesh;MeteorHydra_Torso_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+117746947096846;Mesh;MeteorHydra_Torso_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+85168299487511;Mesh;MirageCobra_Coil;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+133487127258796;Mesh;MirageCobra_Gem;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+81924029328413;Mesh;MirageCobra_Gem_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+97587240213832;Mesh;MirageCobra_Head;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+87463403899193;Mesh;MirageCobra_Head_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+100517365929260;Mesh;MirageCobra_Neck;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+91151772995003;Mesh;MirageCobra_Neck_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+85307553967566;Mesh;MirageCobra_Sand;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+89005895228932;Mesh;MirageCobra_Tail;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+132770202496592;Mesh;MirageCobra_Tail_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+103929040101934;Mesh;MirageCobra_Tail_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+109081620956077;Mesh;NimbusChirp_Head;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+103582113015520;Mesh;NimbusChirp_Head_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+120045252543544;Mesh;NimbusChirp_Legs;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+72039116409432;Mesh;NimbusChirp_Swirl_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+99028541331635;Mesh;NimbusChirp_Tail;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+127031233715650;Mesh;NimbusChirp_Torso;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+91036134145470;Mesh;NimbusChirp_WingL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+138355915527528;Mesh;NimbusChirp_WingR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+82554785477054;Mesh;ObsidianImp_ArmL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+78133442722083;Mesh;ObsidianImp_ArmR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+110283610185594;Mesh;ObsidianImp_Head;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+104960114970583;Mesh;ObsidianImp_Head_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+96664349871893;Mesh;ObsidianImp_Head_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+119506049724771;Mesh;ObsidianImp_Head_Glow3;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+75648486227077;Mesh;ObsidianImp_LegL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+84734051536287;Mesh;ObsidianImp_LegR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+99476637862183;Mesh;ObsidianImp_Tail;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+99565880365881;Mesh;ObsidianImp_Tip;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+127427267970348;Mesh;ObsidianImp_Tip_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+107812231226075;Mesh;ObsidianImp_Tip_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+89762455388660;Mesh;ObsidianImp_Torso;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+74344079270099;Mesh;ObsidianImp_Torso_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+119731050586550;Mesh;ObsidianImp_Torso_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+133712063406636;Mesh;ObsidianImp_WingL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+126860599497124;Mesh;ObsidianImp_WingR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+90277317274613;Mesh;ParadoxWyrm_Astro;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+133734347428426;Mesh;ParadoxWyrm_Astro_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+96672542904279;Mesh;ParadoxWyrm_Beard;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+137133354315869;Mesh;ParadoxWyrm_Core;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+98730572770258;Mesh;ParadoxWyrm_Core_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+140502712112077;Mesh;ParadoxWyrm_Debris;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+72514593241056;Mesh;ParadoxWyrm_Debris_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+97601302230179;Mesh;ParadoxWyrm_DialL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+124645061710100;Mesh;ParadoxWyrm_DialL_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+84344411441800;Mesh;ParadoxWyrm_DialL_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+96522859914830;Mesh;ParadoxWyrm_DialR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+107307576393581;Mesh;ParadoxWyrm_DialR_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+103626513610718;Mesh;ParadoxWyrm_DialR_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+107509421687472;Mesh;ParadoxWyrm_GearL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+93712153894784;Mesh;ParadoxWyrm_GearR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+136142893141844;Mesh;ParadoxWyrm_Halo;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+101874685916482;Mesh;ParadoxWyrm_HaloIn;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+108124667577157;Mesh;ParadoxWyrm_Halo_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+111503719007892;Mesh;ParadoxWyrm_Head;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+127955643166887;Mesh;ParadoxWyrm_Head_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+100624390082833;Mesh;ParadoxWyrm_Neck;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+86702819678241;Mesh;ParadoxWyrm_ScytheL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+125341741813650;Mesh;ParadoxWyrm_ScytheL_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+73278733590858;Mesh;ParadoxWyrm_ScytheL_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+108515815575673;Mesh;ParadoxWyrm_ScytheR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+88214451016384;Mesh;ParadoxWyrm_ScytheR_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+121541781877745;Mesh;ParadoxWyrm_ScytheR_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+96881436446396;Mesh;ParadoxWyrm_Tail0;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+102838788258319;Mesh;ParadoxWyrm_Tail1;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+133736577329187;Mesh;ParadoxWyrm_Tail2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+108077430357460;Mesh;ParadoxWyrm_Torso;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+110899629797957;Mesh;ParadoxWyrm_Torso_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+106054671894725;Mesh;ParadoxWyrm_Torso_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+71696522945152;Mesh;ParadoxWyrm_Torso_Glow3;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+135810577571963;Mesh;ParadoxWyrm_WingL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+127179323994151;Mesh;ParadoxWyrm_WingL_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+126543077158147;Mesh;ParadoxWyrm_WingR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+75199745303048;Mesh;ParadoxWyrm_WingR_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+140421412339589;Mesh;PrimordialWyrm_Head;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+84625722058153;Mesh;PrimordialWyrm_Head_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+70905102274103;Mesh;PrimordialWyrm_Head_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+113429260630234;Mesh;PrimordialWyrm_Legs;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+108837257300960;Mesh;PrimordialWyrm_Legs_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+119822369034165;Mesh;PrimordialWyrm_Tail0;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+140084689466534;Mesh;PrimordialWyrm_Tail0_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+96383583498247;Mesh;PrimordialWyrm_Tail1;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+105221507049891;Mesh;PrimordialWyrm_Tail2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+84525832075204;Mesh;PrimordialWyrm_Tail3;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+101162610501020;Mesh;PrimordialWyrm_Tail4;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+70711207195495;Mesh;PrimordialWyrm_Tail5;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+114310931727637;Mesh;PrimordialWyrm_Tail5_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+113308973417706;Mesh;PrimordialWyrm_Torso;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+121620403102669;Mesh;PrimordialWyrm_Torso_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+120801598882307;Mesh;PrimordialWyrm_WingL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+71070426361188;Mesh;PrimordialWyrm_WingL_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+134779874994747;Mesh;PrimordialWyrm_WingR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+100816163013835;Mesh;PrimordialWyrm_WingR_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+115332135859381;Mesh;PyramidWyrm_Cap;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+73770608400957;Mesh;PyramidWyrm_Cap_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+86007747186136;Mesh;PyramidWyrm_Cap_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+125119121586443;Mesh;PyramidWyrm_Head;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+105115046496907;Mesh;PyramidWyrm_Head_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+72321580503356;Mesh;PyramidWyrm_Sand;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+84373731696040;Mesh;PyramidWyrm_Seg0;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+128976162740170;Mesh;PyramidWyrm_Seg0_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+96766305268702;Mesh;PyramidWyrm_Seg1;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+73354545407268;Mesh;PyramidWyrm_Seg1_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+70510782681509;Mesh;PyramidWyrm_Seg2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+108927250192704;Mesh;PyramidWyrm_Seg2_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+132183205925651;Mesh;PyramidWyrm_Shard;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+95032769232137;Mesh;PyramidWyrm_Shard_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+131719067536828;Mesh;PyramidWyrm_Storm;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+129336711468918;Mesh;PyramidWyrm_Tip;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+106839153037083;Mesh;PyramidWyrm_Torso;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+113011122672956;Mesh;PyramidWyrm_Torso_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+137636398154168;Mesh;RiftMantis_Abdomen;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+87229570566001;Mesh;RiftMantis_ArmL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+110478189420805;Mesh;RiftMantis_ArmL_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+98323328982231;Mesh;RiftMantis_ArmL_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+133094411994880;Mesh;RiftMantis_ArmR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+118497864949324;Mesh;RiftMantis_ArmR_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+96331204013602;Mesh;RiftMantis_ArmR_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+123565560494642;Mesh;RiftMantis_Head;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+87834040754157;Mesh;RiftMantis_Head_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+87635825092089;Mesh;RiftMantis_Head_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+137648861817731;Mesh;RiftMantis_LegBL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+135682545335244;Mesh;RiftMantis_LegBR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+93133444014865;Mesh;RiftMantis_LegFL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+101429981583918;Mesh;RiftMantis_LegFR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+136045574718265;Mesh;RiftMantis_Ring;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+99104981307189;Mesh;RiftMantis_Ring_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+130264699598287;Mesh;RiftMantis_Ring_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+94849189965274;Mesh;RiftMantis_Ring_Glow3;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+133412253516820;Mesh;RiftMantis_Torso;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+126053239526591;Mesh;RuneOwl_Eyes;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+111746951469562;Mesh;RuneOwl_Eyes_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+98465139002774;Mesh;RuneOwl_Head;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+89849246030406;Mesh;RuneOwl_Head_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+78087681599203;Mesh;RuneOwl_Legs;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+85665005924799;Mesh;RuneOwl_Tail;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+104033862493606;Mesh;RuneOwl_Torso;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+136673913911217;Mesh;RuneOwl_Torso_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+72926050387504;Mesh;RuneOwl_WingL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+103815021442679;Mesh;RuneOwl_WingR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+76969200370566;Mesh;SandPuff_ArmL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+116433866522273;Mesh;SandPuff_ArmR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+73745910074193;Mesh;SandPuff_EarL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+129854862917270;Mesh;SandPuff_EarR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+78785417223994;Mesh;SandPuff_Head;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+94550902261239;Mesh;SandPuff_LegL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+108507373288506;Mesh;SandPuff_LegR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+70723692119345;Mesh;SandPuff_Puff;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+94473307207986;Mesh;SandPuff_Tail;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+70393664589265;Mesh;SandPuff_Torso;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+135398223256283;Mesh;SandstormScorpion_ClawL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+118997983486517;Mesh;SandstormScorpion_ClawL_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+128597952008193;Mesh;SandstormScorpion_ClawL_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+114228362098823;Mesh;SandstormScorpion_ClawR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+96531972202901;Mesh;SandstormScorpion_ClawR_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+94657559475734;Mesh;SandstormScorpion_ClawR_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+84239794818140;Mesh;SandstormScorpion_Dust;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+128822669220438;Mesh;SandstormScorpion_Head;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+71497500070814;Mesh;SandstormScorpion_Head_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+79255496652313;Mesh;SandstormScorpion_LegBL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+102860729453411;Mesh;SandstormScorpion_LegBR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+109266092403228;Mesh;SandstormScorpion_LegFL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+93769577566717;Mesh;SandstormScorpion_LegFR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+135679663988194;Mesh;SandstormScorpion_LegML;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+85592199285822;Mesh;SandstormScorpion_LegMR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+118670839931116;Mesh;SandstormScorpion_Storm;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+92058941998817;Mesh;SandstormScorpion_Tail0;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+118746595562437;Mesh;SandstormScorpion_Tail1;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+133858105452290;Mesh;SandstormScorpion_Tail2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+79383268116188;Mesh;SandstormScorpion_Tail2_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+76520326921290;Mesh;SandstormScorpion_Tail3;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+93317744065050;Mesh;SandstormScorpion_Tail3_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+128362543788395;Mesh;SandstormScorpion_Tail4;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+109706353325795;Mesh;SandstormScorpion_Tail4_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+126856301316483;Mesh;SandstormScorpion_Tail5;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+137669951056272;Mesh;SandstormScorpion_Tail5_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+138600837796986;Mesh;SandstormScorpion_Tail5_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+72162789625390;Mesh;SandstormScorpion_Torso;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+78637085315563;Mesh;SandstormScorpion_Torso_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+82793150474129;Mesh;SaplingTurtle_Fireflies;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+131477113697657;Mesh;SaplingTurtle_Fireflies_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+112488545309990;Mesh;SaplingTurtle_Head;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+110400334964140;Mesh;SaplingTurtle_Head_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+129460654441165;Mesh;SaplingTurtle_Head_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+137843211574868;Mesh;SaplingTurtle_LegBL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+90310239713445;Mesh;SaplingTurtle_LegBR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+79136546219640;Mesh;SaplingTurtle_LegFL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+74768811237485;Mesh;SaplingTurtle_LegFR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+125450341131445;Mesh;SaplingTurtle_Tail;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+109716532854134;Mesh;SaplingTurtle_Torso;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+79332248870604;Mesh;SaplingTurtle_Tree;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+78734428133506;Mesh;SarcophagusCobra_Coil;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+72585475469738;Mesh;SarcophagusCobra_Coil_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+132807984616394;Mesh;SarcophagusCobra_Head;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+135328880876252;Mesh;SarcophagusCobra_Head_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+76031647863143;Mesh;SarcophagusCobra_Neck;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+115531051461346;Mesh;SarcophagusCobra_Neck_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+71138207704415;Mesh;ShardChameleon_Head;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+106641606015890;Mesh;ShardChameleon_Head_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+128685496747978;Mesh;ShardChameleon_LegBL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+127572255315157;Mesh;ShardChameleon_LegBR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+97021408608197;Mesh;ShardChameleon_LegFL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+102500481378267;Mesh;ShardChameleon_LegFR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+88979598718610;Mesh;ShardChameleon_Tail0;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+119317434703343;Mesh;ShardChameleon_Tail1;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+75388404596718;Mesh;ShardChameleon_Torso;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+120117860611057;Mesh;SkyWyrm_Head;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+102111429439897;Mesh;SkyWyrm_Head_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+133439500161786;Mesh;SkyWyrm_LegBL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+123325101208196;Mesh;SkyWyrm_LegBR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+82324617364692;Mesh;SkyWyrm_LegFL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+112018531731827;Mesh;SkyWyrm_LegFR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+89877051265189;Mesh;SkyWyrm_Motes_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+79915247452674;Mesh;SkyWyrm_Tail0;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+72378933020724;Mesh;SkyWyrm_Tail1;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+113543027145813;Mesh;SkyWyrm_Torso;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+99152659210937;Mesh;SnowSeal_ArmL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+136018517560249;Mesh;SnowSeal_ArmR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+79345479658425;Mesh;SnowSeal_Head;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+121959166521605;Mesh;SnowSeal_Head_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+132560641742818;Mesh;SnowSeal_Tail;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+135517240619699;Mesh;SnowSeal_Torso;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+77342638460053;Mesh;SnowballPenguin_Head;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+101028602840628;Mesh;SnowballPenguin_LegL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+76815838273957;Mesh;SnowballPenguin_LegR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+117789366434906;Mesh;SnowballPenguin_Tail;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+75806877632369;Mesh;SnowballPenguin_Torso;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+96574124496560;Mesh;SnowballPenguin_WingL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+75180136990989;Mesh;SnowballPenguin_WingR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+113369417979032;Mesh;SporeFox_Head;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+135850826271847;Mesh;SporeFox_Head_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+79549811379037;Mesh;SporeFox_Head_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+98742361099565;Mesh;SporeFox_LegBL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+103471720468340;Mesh;SporeFox_LegBR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+114031841871918;Mesh;SporeFox_LegFL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+83937668801235;Mesh;SporeFox_LegFR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+106151185648082;Mesh;SporeFox_Tail;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+95519765152130;Mesh;SporeFox_Tail_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+113713648424151;Mesh;SporeFox_Torso;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+136470263208969;Mesh;SporeFox_Torso_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+92946638407468;Mesh;StalagmiteBear_Head;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+95396786184324;Mesh;StalagmiteBear_Head_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+78872068916267;Mesh;StalagmiteBear_LegBL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+79529297287294;Mesh;StalagmiteBear_LegBR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+71627519705836;Mesh;StalagmiteBear_LegFL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+106969212069393;Mesh;StalagmiteBear_LegFR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+70948944486048;Mesh;StalagmiteBear_Tail;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+125612009015568;Mesh;StalagmiteBear_Torso;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+105850598266879;Mesh;SunScarab_Head;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+98729916960244;Mesh;SunScarab_LegBL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+88205949305373;Mesh;SunScarab_LegBR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+80027256798135;Mesh;SunScarab_LegFL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+102820712661784;Mesh;SunScarab_LegFR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+76398589123964;Mesh;SunScarab_LegML;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+113545805364126;Mesh;SunScarab_LegMR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+101338753578632;Mesh;SunScarab_Orb;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+129606862151388;Mesh;SunScarab_Orb_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+91667889220253;Mesh;SunScarab_Orb_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+85797725917914;Mesh;SunScarab_Torso;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+131243419052362;Mesh;SunbeamDove_Head;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+89208402245272;Mesh;SunbeamDove_Head_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+101289926926401;Mesh;SunbeamDove_Head_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+122336718003911;Mesh;SunbeamDove_Legs;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+136377653219597;Mesh;SunbeamDove_Motes_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+124309442597795;Mesh;SunbeamDove_Tail;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+104169873557839;Mesh;SunbeamDove_Torso;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+91198664446893;Mesh;SunbeamDove_WingL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+77213639049950;Mesh;SunbeamDove_WingR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+102948824725974;Mesh;SylvaStag_Head;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+131845057627399;Mesh;SylvaStag_Head_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+100704148176851;Mesh;SylvaStag_Head_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+100995991334574;Mesh;SylvaStag_Head_Glow3;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+133072929764473;Mesh;SylvaStag_Head_Glow4;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+87304004653512;Mesh;SylvaStag_LegBL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+94866727574130;Mesh;SylvaStag_LegBL_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+129786823250364;Mesh;SylvaStag_LegBR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+112014003001102;Mesh;SylvaStag_LegBR_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+130811071143734;Mesh;SylvaStag_LegFL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+110174665008567;Mesh;SylvaStag_LegFL_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+87187539390271;Mesh;SylvaStag_LegFR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+118110209092685;Mesh;SylvaStag_LegFR_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+70763602567212;Mesh;SylvaStag_Motes_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+85369992071485;Mesh;SylvaStag_Tail;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+116800398941827;Mesh;SylvaStag_Tail_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+135945956179355;Mesh;SylvaStag_Torso;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+83710363430144;Mesh;SylvaStag_Torso_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+117907068190329;Mesh;TempestPegasus_Head;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+136227057629387;Mesh;TempestPegasus_Head_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+133513125176282;Mesh;TempestPegasus_LegBL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+94241249285879;Mesh;TempestPegasus_LegBL_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+78392050927228;Mesh;TempestPegasus_LegBR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+136848931135823;Mesh;TempestPegasus_LegBR_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+120174509182417;Mesh;TempestPegasus_LegFL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+72946506145364;Mesh;TempestPegasus_LegFL_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+85525494269262;Mesh;TempestPegasus_LegFR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+72785032990631;Mesh;TempestPegasus_LegFR_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+123659132572864;Mesh;TempestPegasus_Tail0;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+83480102440323;Mesh;TempestPegasus_Tail1;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+77158481302926;Mesh;TempestPegasus_Tail1_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+136351202622564;Mesh;TempestPegasus_Torso;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+72622919491419;Mesh;TempestPegasus_Torso_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+117104729011985;Mesh;TempestPegasus_WingL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+103706068740182;Mesh;TempestPegasus_WingL_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+129009621124762;Mesh;TempestPegasus_WingR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+128861563415714;Mesh;TempestPegasus_WingR_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+121907321601188;Mesh;VoidLarva_Flame;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+140206404278645;Mesh;VoidLarva_Flame_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+125979799400454;Mesh;VoidLarva_Flame_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+119971253341683;Mesh;VoidLarva_Flame_Glow3;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+121815071579178;Mesh;VoidLarva_Head;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+113829196684967;Mesh;VoidLarva_Head_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+88385158337493;Mesh;VoidLarva_Head_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+136774624966398;Mesh;VoidLarva_Head_Glow3;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+123906991225776;Mesh;VoidLarva_Head_Glow4;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+128651427941256;Mesh;VoidLarva_Motes;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+73911803028377;Mesh;VoidLarva_Motes_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+95475201459756;Mesh;VoidLarva_Motes_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+110646653604332;Mesh;VoidLarva_Motes_Glow3;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+97313311539960;Mesh;VoidLarva_Tail0;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+104124222656376;Mesh;VoidLarva_Tail0_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+108828957369886;Mesh;VoidLarva_Tail1;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+104260335585332;Mesh;VoidLarva_Tail1_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+125115893405759;Mesh;VoidLarva_Tail2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+79486869541521;Mesh;VoidLarva_Tail2_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+93130314239062;Mesh;VoidLarva_Tail3;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+117799434241198;Mesh;VoidLarva_Tail3_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+105370084166965;Mesh;VoidLarva_Torso;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+135470337770240;Mesh;VoidLarva_Torso_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+107561858291803;Mesh;VoidSentinel_FistL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+85716842189580;Mesh;VoidSentinel_FistL_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+127059606777652;Mesh;VoidSentinel_FistL_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+73992127759675;Mesh;VoidSentinel_FistR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+94896635136741;Mesh;VoidSentinel_FistR_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+105977776336404;Mesh;VoidSentinel_FistR_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+72035054004667;Mesh;VoidSentinel_Head;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+130928597703237;Mesh;VoidSentinel_Head_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+120313642694897;Mesh;VoidSentinel_Head_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+116853367517760;Mesh;VoidSentinel_Rocks;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+93683473227073;Mesh;VoidSentinel_Torso;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+126479838847708;Mesh;VoidSentinel_Torso_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+108150281224662;Mesh;VoidSentinel_Torso_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+115008516995216;Mesh;VoidSovereign_ArmL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+92169603108850;Mesh;VoidSovereign_ArmL_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+91009442148640;Mesh;VoidSovereign_ArmR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+137697502808569;Mesh;VoidSovereign_ArmR_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+128144771900697;Mesh;VoidSovereign_Halo;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+128686971799265;Mesh;VoidSovereign_Halo_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+101769821955208;Mesh;VoidSovereign_Halo_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+136967118881073;Mesh;VoidSovereign_Halo_Glow3;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+87819383334689;Mesh;VoidSovereign_Halo_Glow4;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+101847804947902;Mesh;VoidSovereign_HandL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+118041417779515;Mesh;VoidSovereign_HandR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+125685333981479;Mesh;VoidSovereign_Head;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+86588905990556;Mesh;VoidSovereign_Head_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+72958482471708;Mesh;VoidSovereign_Motes;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+84700213112384;Mesh;VoidSovereign_Motes_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+82074529907220;Mesh;VoidSovereign_OrbAL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+99089182589334;Mesh;VoidSovereign_OrbAL_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+81142599439109;Mesh;VoidSovereign_OrbAL_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+133716660241053;Mesh;VoidSovereign_OrbAR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+78655290040595;Mesh;VoidSovereign_OrbAR_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+91665192897983;Mesh;VoidSovereign_OrbAR_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+97587255817342;Mesh;VoidSovereign_OrbBL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+92274842813712;Mesh;VoidSovereign_OrbBL_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+121778805715929;Mesh;VoidSovereign_OrbBL_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+71163468552411;Mesh;VoidSovereign_OrbBR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+93310032564641;Mesh;VoidSovereign_OrbBR_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+87123680429913;Mesh;VoidSovereign_OrbBR_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+79453243809478;Mesh;VoidSovereign_Swirl;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+77149236616093;Mesh;VoidSovereign_Torso;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+91867538567947;Mesh;VoidSovereign_Torso_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+138854641779758;Mesh;VoidSovereign_Torso_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+76021185959862;Mesh;WarpAxolotl_EarL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+134153100777204;Mesh;WarpAxolotl_EarR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+119412154575656;Mesh;WarpAxolotl_Head;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+88051584358469;Mesh;WarpAxolotl_Head_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+113435600500250;Mesh;WarpAxolotl_Head_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+136841300838466;Mesh;WarpAxolotl_Head_Glow3;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+116306146154853;Mesh;WarpAxolotl_LegBL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+90207784592687;Mesh;WarpAxolotl_LegBR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+88523139127647;Mesh;WarpAxolotl_LegFL;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+136083221305198;Mesh;WarpAxolotl_LegFR;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+75458615843245;Mesh;WarpAxolotl_Motes_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+108362052290185;Mesh;WarpAxolotl_Motes_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+114689203925831;Mesh;WarpAxolotl_Tail0;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+124331212028701;Mesh;WarpAxolotl_Tail0_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+122723069285450;Mesh;WarpAxolotl_Tail0_Glow2;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+72128354269575;Mesh;WarpAxolotl_Tail1;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+98485471561655;Mesh;WarpAxolotl_Tail1_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+140381856939963;Mesh;WarpAxolotl_Torso;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+136093413161350;Mesh;WarpAxolotl_Torso_Glow;UnPseudoOHasard;code;src/server/World/MonsterMeshData.luau
+71106818802891;Mesh;Ambermoon_EarL;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+87957112705578;Mesh;Ambermoon_EarR;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+111368041866648;Mesh;Ambermoon_Head;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+110981417156754;Mesh;Ambermoon_Head_Glow;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+95325465337758;Mesh;Ambermoon_Head_Glow2;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+140246517860877;Mesh;Ambermoon_Head_Glow3;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+108147455653477;Mesh;Ambermoon_LegBL;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+125182547041118;Mesh;Ambermoon_LegBR;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+101325611369252;Mesh;Ambermoon_LegFL;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+79826681085447;Mesh;Ambermoon_LegFR;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+103397907074138;Mesh;Ambermoon_Moon;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+140084904599251;Mesh;Ambermoon_Moon_Glow;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+85301732184696;Mesh;Ambermoon_TailA;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+124084774141359;Mesh;Ambermoon_TailA_Glow;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+73889532969755;Mesh;Ambermoon_TailB;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+98407249674816;Mesh;Ambermoon_TailB_Glow;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+101438930319018;Mesh;Ambermoon_Torso;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+91625824782103;Mesh;Ambermoon_WingL;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+90207131520178;Mesh;Ambermoon_WingL_Glow;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+127583863948694;Mesh;Ambermoon_WingR;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+87195594107251;Mesh;Ambermoon_WingR_Glow;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+92910709273174;Mesh;Crystalou_Head;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+86422498336477;Mesh;Crystalou_Head_Glow;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+116774862738319;Mesh;Crystalou_Head_Glow2;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+118771458878402;Mesh;Crystalou_Head_Glow3;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+86343184168898;Mesh;Crystalou_LegBL;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+87862682509123;Mesh;Crystalou_LegBR;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+122341077475831;Mesh;Crystalou_LegFL;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+76193493058560;Mesh;Crystalou_LegFR;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+127795541500841;Mesh;Crystalou_Tail;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+129503836640672;Mesh;Crystalou_Torso;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+104367458706483;Mesh;Droplet_Body;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+130381671747336;Mesh;Droplet_Curl;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+118873281042830;Mesh;Droplet_FinL;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+92817134926174;Mesh;Droplet_FinR;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+96628121165391;Mesh;Nightwisp_Halo;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+88183853367618;Mesh;Nightwisp_Halo_Glow;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+92938219177006;Mesh;Nightwisp_Halo_Glow2;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+135295588481072;Mesh;Nightwisp_Halo_Glow3;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+105179159606643;Mesh;Nightwisp_Head;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+121107870278471;Mesh;Nightwisp_Head_Glow;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+100406349349875;Mesh;Nightwisp_Head_Glow2;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+96395407776891;Mesh;Nightwisp_Head_Glow3;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+120644904810209;Mesh;Nightwisp_Head_Glow4;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+70667024479176;Mesh;Nightwisp_LegL;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+106425638343536;Mesh;Nightwisp_LegR;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+122426970234808;Mesh;Nightwisp_Tail;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+138955132288744;Mesh;Nightwisp_Torso;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+128232954420517;Mesh;Nightwisp_WingL;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+102252245236558;Mesh;Nightwisp_WingR;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+112078874944791;Mesh;Sprig_EarL;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+92940583322170;Mesh;Sprig_EarR;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+117414321592047;Mesh;Sprig_Head;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+117367476838981;Mesh;Sprig_Head_Glow;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+81125780097449;Mesh;Sprig_Head_Glow2;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+112022027145942;Mesh;Sprig_Head_Glow3;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+109533406021708;Mesh;Sprig_LegBL;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+117297193578411;Mesh;Sprig_LegBR;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+126641556879470;Mesh;Sprig_LegFL;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+120915033678656;Mesh;Sprig_LegFR;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+85789217573370;Mesh;Sprig_Tail;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+132637261501958;Mesh;Sprig_Torso;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+99940360025865;Mesh;Sunling_AngelL;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+83847162643662;Mesh;Sunling_AngelL_Glow;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+124756518441275;Mesh;Sunling_AngelR;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+102936124209789;Mesh;Sunling_AngelR_Glow;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+117109769971804;Mesh;Sunling_Halo_Glow;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+101999184853288;Mesh;Sunling_Halo_Glow2;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+90208674450217;Mesh;Sunling_Head;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+140031072837192;Mesh;Sunling_Head_Glow;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+131614694403943;Mesh;Sunling_Head_Glow2;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+95003767176752;Mesh;Sunling_LegBL;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+123148579983894;Mesh;Sunling_LegBR;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+125670877015672;Mesh;Sunling_LegFL;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+79901112829037;Mesh;Sunling_LegFR;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+131772276108623;Mesh;Sunling_Sun;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+100710680371492;Mesh;Sunling_Sun_Glow;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+96195941914597;Mesh;Sunling_Sun_Glow2;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+115211665870338;Mesh;Sunling_Sun_Glow3;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+139197607514919;Mesh;Sunling_Tail;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+114866915821355;Mesh;Sunling_Torso;UnPseudoOHasard;code;src/server/World/PetMeshData.luau
+82452152967386;Mesh;CosmicYoyo_Handle;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+131142354343732;Mesh;CosmicYoyo_Handle_Glow;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+72465163257520;Mesh;CosmicYoyo_Handle_Glow2;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+136852824192533;Mesh;CosmicYoyo_Head;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+130434709834829;Mesh;CosmicYoyo_Head_Glow;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+121473284606337;Mesh;CosmicYoyo_Orbit;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+73919333104010;Mesh;CosmicYoyo_Orbit_Glow;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+113142844833815;Mesh;Dragonet_Handle;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+98229477749882;Mesh;Dragonet_Head;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+71020803843156;Mesh;Dragonet_Head_Glow;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+128338998492157;Mesh;Dragonet_Head_Glow2;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+117545608508685;Mesh;Dragonet_Jaw;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+86147425713864;Mesh;Dragonet_WingL;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+122542238287589;Mesh;Dragonet_WingR;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+121873896204628;Mesh;FishingRod_Charm;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+95892902147474;Mesh;FishingRod_Handle;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+137005538306933;Mesh;FishingRod_Head;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+95314396861736;Mesh;FishingRod_Head_Glow;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+83388218293253;Mesh;FishingRod_Reel;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+112349423656090;Mesh;FishingRod_Rod1;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+137798309731059;Mesh;FishingRod_Rod2;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+125667546661960;Mesh;FishingRod_Rod3;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+84484262481169;Mesh;Kraken_Arm1;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+120016532137204;Mesh;Kraken_Arm2;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+94976666464254;Mesh;Kraken_Arm3;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+73155095260926;Mesh;Kraken_Arm4;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+103411621465317;Mesh;Kraken_Arm5;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+132596605769875;Mesh;Kraken_Arm6;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+96257804717068;Mesh;Kraken_Handle;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+88159294014716;Mesh;Kraken_Handle_Glow;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+83184486147840;Mesh;Kraken_Head;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+132616836054592;Mesh;Kraken_Tip1;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+100750025193877;Mesh;Kraken_Tip2;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+102094190041940;Mesh;Kraken_Tip3;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+94957320058304;Mesh;Kraken_Tip4;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+125523810004912;Mesh;Kraken_Tip5;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+124286180935639;Mesh;Kraken_Tip6;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+107923140381832;Mesh;Magnet_Arc1_Glow;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+77249770123238;Mesh;Magnet_Arc2_Glow;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+102279137901127;Mesh;Magnet_Gear;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+112516294291393;Mesh;Magnet_Handle;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+70427348472238;Mesh;Magnet_Handle_Glow;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+107361254473637;Mesh;Magnet_Head;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+127846165557700;Mesh;Magnet_Head_Glow;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+124050727950061;Mesh;Plunger_Drops_Glow;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+109572806750386;Mesh;Plunger_EyeL;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+108886675657125;Mesh;Plunger_EyeR;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+102700155588554;Mesh;Plunger_Handle;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+117442682963664;Mesh;Plunger_Head;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+135734133528856;Mesh;SpringGlove_Coil1;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+89727461984044;Mesh;SpringGlove_Coil2;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+86451535119579;Mesh;SpringGlove_Coil3;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+90861217240632;Mesh;SpringGlove_Coil4;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+133983707526156;Mesh;SpringGlove_Coil5;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+95932683497281;Mesh;SpringGlove_Coil6;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+107395244574935;Mesh;SpringGlove_Crank;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+82421940878801;Mesh;SpringGlove_Finger1;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+117456245898521;Mesh;SpringGlove_Finger2;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+119759039241717;Mesh;SpringGlove_Finger3;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+106543928166841;Mesh;SpringGlove_Finger4;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+102928932090445;Mesh;SpringGlove_Handle;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+113959031656826;Mesh;SpringGlove_Handle_Glow;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+140538140238432;Mesh;SpringGlove_Head;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+114647749738587;Mesh;Umbrella_Handle;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+73646944187284;Mesh;Umbrella_Head;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+140046137110467;Mesh;Umbrella_Head_Glow;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+111886866378717;Mesh;Umbrella_Rib1;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+105354536934128;Mesh;Umbrella_Rib2;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+92052017437879;Mesh;Umbrella_Rib3;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+71926031137115;Mesh;Umbrella_Rib4;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+76529455868817;Mesh;Umbrella_Rib5;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+107415069766652;Mesh;Umbrella_Rib6;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+126141140604788;Mesh;Umbrella_Rib7;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+130145729267754;Mesh;Umbrella_Rib8;UnPseudoOHasard;code;src/server/World/SkinMeshData.luau
+75333061709408;Mesh;Broken — un quart d'anneau cranté, centré sur l'anneau entier;UnPseudoOHasard;code;src/shared/Config/KrakenFxData.luau
+72961777962316;Mesh;Dial — cadran ajouré à douze chiffres;UnPseudoOHasard;code;src/shared/Config/KrakenFxData.luau
+74554645048853;Mesh;Energy — un tour de filet lumineux;UnPseudoOHasard;code;src/shared/Config/KrakenFxData.luau
+117754207586951;Mesh;Gear — rouage à cœur de cristal;UnPseudoOHasard;code;src/shared/Config/KrakenFxData.luau
+134486603673357;Mesh;Hand — aiguille vers +Y, axe au centre;UnPseudoOHasard;code;src/shared/Config/KrakenFxData.luau
+79759083011281;Mesh;NumI;UnPseudoOHasard;code;src/shared/Config/KrakenFxData.luau
+112792423737340;Mesh;NumIII;UnPseudoOHasard;code;src/shared/Config/KrakenFxData.luau
+121896608504527;Mesh;NumV;UnPseudoOHasard;code;src/shared/Config/KrakenFxData.luau
+74709366754232;Mesh;NumVII;UnPseudoOHasard;code;src/shared/Config/KrakenFxData.luau
+120144101490802;Mesh;NumX;UnPseudoOHasard;code;src/shared/Config/KrakenFxData.luau
+74632398593947;Mesh;NumXII;UnPseudoOHasard;code;src/shared/Config/KrakenFxData.luau
+78196946252485;Mesh;Pendulum — masse du balancier;UnPseudoOHasard;code;src/shared/Config/KrakenFxData.luau
+121926356611902;Mesh;Ribbon — un tour de ruban denté (pas de 2, raccordable);UnPseudoOHasard;code;src/shared/Config/KrakenFxData.luau
+89276051104123;Mesh;Segment — anneau de tentacule, dos vers +Y;UnPseudoOHasard;code;src/shared/Config/KrakenFxData.luau
+87283786496184;Mesh;Tip — dard, pointe vers +Z;UnPseudoOHasard;code;src/shared/Config/KrakenFxData.luau
+122586512040819;Mesh;Toothed — grand anneau fin cranté;UnPseudoOHasard;code;src/shared/Config/KrakenFxData.luau
+82961448540678;Mesh;Burst — explosion de cristaux;UnPseudoOHasard;code;src/shared/Config/NexusFxData.luau
+139381413718031;Mesh;Cluster — couronne de cristaux qui sort du sol;UnPseudoOHasard;code;src/shared/Config/NexusFxData.luau
+93253940364154;Mesh;Cog — roue dentée d'or;UnPseudoOHasard;code;src/shared/Config/NexusFxData.luau
+128012745633592;Mesh;Cracks;UnPseudoOHasard;code;src/shared/Config/NexusFxData.luau
+100802416320766;Mesh;Cube — obsidienne en 8 blocs;UnPseudoOHasard;code;src/shared/Config/NexusFxData.luau
+101233035066971;Mesh;Dome;UnPseudoOHasard;code;src/shared/Config/NexusFxData.luau
+74649494641247;Mesh;DomeCracks;UnPseudoOHasard;code;src/shared/Config/NexusFxData.luau
+93674327542342;Mesh;Flame — croissant de flammes;UnPseudoOHasard;code;src/shared/Config/NexusFxData.luau
+135096432470908;Mesh;Halo;UnPseudoOHasard;code;src/shared/Config/NexusFxData.luau
+125290488080524;Mesh;Helix — un tour de double hélice (pas de 2, raccordable);UnPseudoOHasard;code;src/shared/Config/NexusFxData.luau
+129581742921297;Mesh;Orb;UnPseudoOHasard;code;src/shared/Config/NexusFxData.luau
+107720144241597;Mesh;Ring — anneau d'or à blocs;UnPseudoOHasard;code;src/shared/Config/NexusFxData.luau
+75654533738054;Mesh;Segments — anneau rouge en morceaux;UnPseudoOHasard;code;src/shared/Config/NexusFxData.luau
+98890338856910;Mesh;Shard — cristal, pointe vers -Z;UnPseudoOHasard;code;src/shared/Config/NexusFxData.luau
+86081989769642;Mesh;Star;UnPseudoOHasard;code;src/shared/Config/NexusFxData.luau
+106627970006844;Mesh;SunRing — cercle à rayons;UnPseudoOHasard;code;src/shared/Config/NexusFxData.luau
+85374711091871;Son;AttackImpact.id;UnPseudoOHasard;code;src/shared/Config/SoundConfig.luau
+123740714179123;Son;BaseDamage;UnPseudoOHasard;code;src/shared/Config/SoundConfig.luau
+111236147044829;Son;BaseDestroyed;UnPseudoOHasard;code;src/shared/Config/SoundConfig.luau
+71822981186372;Son;BaseUpgrade;UnPseudoOHasard;code;src/shared/Config/SoundConfig.luau
+116896296164267;Son;BossAnnounce;UnPseudoOHasard;code;src/shared/Config/SoundConfig.luau
+135663849105089;Son;Laser;UnPseudoOHasard;code;src/shared/Config/SoundConfig.luau
+94346278072243;Son;LaserLong;UnPseudoOHasard;code;src/shared/Config/SoundConfig.luau
+71372483502081;Son;MonsterPlace;UnPseudoOHasard;code;src/shared/Config/SoundConfig.luau
+86103285110319;Son;SlimeDeath.id;UnPseudoOHasard;code;src/shared/Config/SoundConfig.luau
+129971218372047;Son;WaveStart;UnPseudoOHasard;code;src/shared/Config/SoundConfig.luau
+135366892088772;Modèle;Ancien grappin Amber;UnPseudoOHasard;source;non chargé en jeu
+98889755546134;Modèle;Ancien grappin Ember;UnPseudoOHasard;source;non chargé en jeu
+114553390645097;Modèle;Ancien grappin Vine;UnPseudoOHasard;source;non chargé en jeu
+127249176731295;Modèle;AstralNexus;UnPseudoOHasard;source;non chargé en jeu : modèle publié dont viennent les meshes
+86343600719973;Modèle;AuroraPhoenix;UnPseudoOHasard;source;non chargé en jeu : modèle publié dont viennent les meshes
+118784626268914;Modèle;BasaltCrab;UnPseudoOHasard;source;non chargé en jeu : modèle publié dont viennent les meshes
+112095817799048;Modèle;BrambleBunny;UnPseudoOHasard;source;non chargé en jeu : modèle publié dont viennent les meshes
+91334972786096;Modèle;BrierBoar;UnPseudoOHasard;source;non chargé en jeu : modèle publié dont viennent les meshes
+72848614063459;Modèle;BrimstoneHound;UnPseudoOHasard;source;non chargé en jeu : modèle publié dont viennent les meshes
+92400601701871;Modèle;ChronoKraken;UnPseudoOHasard;source;non chargé en jeu : modèle publié dont viennent les meshes
+91869576917733;Modèle;CinderPuff;UnPseudoOHasard;source;non chargé en jeu : modèle publié dont viennent les meshes
+89132422141969;Modèle;CipherLeviathan;UnPseudoOHasard;source;non chargé en jeu : modèle publié dont viennent les meshes
+123009195644217;Modèle;CloudLamb;UnPseudoOHasard;source;non chargé en jeu : modèle publié dont viennent les meshes
+123401316124686;Modèle;ConstellationSeraph;UnPseudoOHasard;source;non chargé en jeu : modèle publié dont viennent les meshes
+129312088022028;Modèle;CraterGolem;UnPseudoOHasard;source;non chargé en jeu : modèle publié dont viennent les meshes
+125203068345589;Modèle;ElderwoodStag;UnPseudoOHasard;source;non chargé en jeu : modèle publié dont viennent les meshes
+115167641121056;Modèle;EmberSalamander;UnPseudoOHasard;source;non chargé en jeu : modèle publié dont viennent les meshes
+77719409950997;Modèle;Falotin;UnPseudoOHasard;source;non chargé en jeu : modèle publié dont viennent les meshes
+91445203115692;Modèle;FrostCorsair;UnPseudoOHasard;source;non chargé en jeu : modèle publié dont viennent les meshes
+117331526756188;Modèle;FrostFox;UnPseudoOHasard;source;non chargé en jeu : modèle publié dont viennent les meshes
+92503857748301;Modèle;FrostfireLich;UnPseudoOHasard;source;non chargé en jeu : modèle publié dont viennent les meshes
+88745385251039;Modèle;GalaxyDragon;UnPseudoOHasard;source;non chargé en jeu : modèle publié dont viennent les meshes
+113422655786453;Modèle;GlacierMammoth;UnPseudoOHasard;source;non chargé en jeu : modèle publié dont viennent les meshes
+136610276885555;Modèle;Grimopaille;UnPseudoOHasard;source;non chargé en jeu : modèle publié dont viennent les meshes
+121186468061666;Modèle;HH Pet Ambermoon;UnPseudoOHasard;source;non chargé en jeu : modèle publié dont viennent les meshes
+106133615529759;Modèle;HH Pet Crystalou;UnPseudoOHasard;source;non chargé en jeu : modèle publié dont viennent les meshes
+106310214812132;Modèle;HH Pet Droplet;UnPseudoOHasard;source;non chargé en jeu : modèle publié dont viennent les meshes
+110783690906166;Modèle;HH Pet Nightwisp;UnPseudoOHasard;source;non chargé en jeu : modèle publié dont viennent les meshes
+99469624206193;Modèle;HH Pet Sprig;UnPseudoOHasard;source;non chargé en jeu : modèle publié dont viennent les meshes
+134694264598714;Modèle;KrakenAttacks;UnPseudoOHasard;source;non chargé en jeu : modèle publié dont viennent les meshes
+84887120120992;Modèle;MagmaHound;UnPseudoOHasard;source;non chargé en jeu : modèle publié dont viennent les meshes
+122928099642616;Modèle;MagmaToad;UnPseudoOHasard;source;non chargé en jeu : modèle publié dont viennent les meshes
+131158169139275;Modèle;MarbleLion;UnPseudoOHasard;source;non chargé en jeu : modèle publié dont viennent les meshes
+117474720849729;Modèle;MeteorHydra;UnPseudoOHasard;source;non chargé en jeu : modèle publié dont viennent les meshes
+129605839359179;Modèle;NexusAttacks;UnPseudoOHasard;source;non chargé en jeu : modèle publié dont viennent les meshes
+108905477920729;Modèle;ObsidianImp;UnPseudoOHasard;source;non chargé en jeu : modèle publié dont viennent les meshes
+135261943047835;Modèle;ParadoxWyrm;UnPseudoOHasard;source;non chargé en jeu : modèle publié dont viennent les meshes
+91607326606181;Modèle;PrimordialWyrm v3;UnPseudoOHasard;source;non chargé en jeu : modèle publié dont viennent les meshes
+91204241006744;Modèle;RiftMantis;UnPseudoOHasard;source;non chargé en jeu : modèle publié dont viennent les meshes
+72188525183630;Modèle;RuneOwl;UnPseudoOHasard;source;non chargé en jeu : modèle publié dont viennent les meshes
+90459497209918;Modèle;SaplingTurtle;UnPseudoOHasard;source;non chargé en jeu : modèle publié dont viennent les meshes
+76159860719547;Modèle;ShardChameleon;UnPseudoOHasard;source;non chargé en jeu : modèle publié dont viennent les meshes
+102992547945252;Modèle;Skin CosmicYoyo;UnPseudoOHasard;source;non chargé en jeu : modèle publié dont viennent les meshes
+100141635348818;Modèle;Skin Dragonet;UnPseudoOHasard;source;non chargé en jeu : modèle publié dont viennent les meshes
+85826308007506;Modèle;Skin FishingRod;UnPseudoOHasard;source;non chargé en jeu : modèle publié dont viennent les meshes
+70450350377168;Modèle;Skin Kraken;UnPseudoOHasard;source;non chargé en jeu : modèle publié dont viennent les meshes
+83022819572060;Modèle;Skin Magnet;UnPseudoOHasard;source;non chargé en jeu : modèle publié dont viennent les meshes
+110164398072254;Modèle;Skin Plunger;UnPseudoOHasard;source;non chargé en jeu : modèle publié dont viennent les meshes
+87271761683553;Modèle;Skin SpringGlove;UnPseudoOHasard;source;non chargé en jeu : modèle publié dont viennent les meshes
+110703525565875;Modèle;Skin Umbrella;UnPseudoOHasard;source;non chargé en jeu : modèle publié dont viennent les meshes
+103115912596774;Modèle;SnowballPenguin;UnPseudoOHasard;source;non chargé en jeu : modèle publié dont viennent les meshes
+78686704910333;Modèle;SporeFox;UnPseudoOHasard;source;non chargé en jeu : modèle publié dont viennent les meshes
+106432681998620;Modèle;SunbeamDove;UnPseudoOHasard;source;non chargé en jeu : modèle publié dont viennent les meshes
+140203060509340;Modèle;Sunling;UnPseudoOHasard;source;non chargé en jeu : modèle publié dont viennent les meshes
+133217789165862;Modèle;SylvaStag;UnPseudoOHasard;source;non chargé en jeu : modèle publié dont viennent les meshes
+113898172615080;Modèle;TempestPegasus;UnPseudoOHasard;source;non chargé en jeu : modèle publié dont viennent les meshes
+83929923245740;Modèle;VoidLarva;UnPseudoOHasard;source;non chargé en jeu : modèle publié dont viennent les meshes
+77986164781822;Modèle;VoidSentinel;UnPseudoOHasard;source;non chargé en jeu : modèle publié dont viennent les meshes
+124230811488938;Modèle;VoidSovereign;UnPseudoOHasard;source;non chargé en jeu : modèle publié dont viennent les meshes
+115668344967750;Son;GeyserRumble;UnPseudoOHasard;source;non utilisé
+507770677;Animation;Pose du podium;Roblox;code;src/client/Effects/PodiumStars.luau
+507766388;Animation;Pose du podium;Roblox;code;src/client/Effects/PodiumStars.luau
+6444884785;Image;Ciel, bas;DodgerJavi;map;Lighting.Sky
+6444884337;Image;Ciel, côtés;DodgerJavi;map;Lighting.Sky
+6412503613;Image;Ciel, haut;DodgerJavi;map;Lighting.Sky
+6444320592;Image;Lune;meow_pizza;map;Lighting.Sky
+6196665106;Image;Soleil;DodgerJavi;map;Lighting.Sky
+6372755229;Image;Sol de base;meow_pizza;map;Workspace.Baseplate
+9113445829;Son; — Blacksmith Anvil Hammer Hits 12;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9113447191;Son; — Blacksmith Anvil Hammer Hits 13;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9113447467;Son; — Blacksmith Anvil Hammer Hits 16;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9113550159;Son; — Book Turning Book Pages Paper Movements 4;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9113550272;Son; — Book Turning Book Pages Paper Movements 6;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9113824230;Son; — Cloth Movement 24;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9114891909;Son; — Jungle Bird 3;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9125629971;Son; — Lung Wind Whoosh Arctic Chill;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9125629689;Son; — Lung Wind Whoosh Arctic Chill;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9116418035;Son; — Magic Tone Falling Shimmer Flanged 3;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9116420641;Son; — Magic Tone Tonal Shimmer Shaking Rattle 2;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9116420454;Son; — Magic Tone Tonal Shimmer Shaking Rattle 3;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9125654187;Son; — Map Movement Opening Closing Rustling Paper;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9117040377;Son; — Music Box Swan Lake Single Notes 1;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9117043643;Son; — Music Box Swan Lake Single Notes 18;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9117043866;Son; — Music Box Swan Lake Single Notes 20;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9125723307;Son; — Paper Movement Cu Handling Grabs Flips;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9125722939;Son; — Paper Movement Cu Handling Grabs Flips;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9117236763;Son; — Parakeet Chirps 3;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9117236946;Son; — Parakeet Chirps 6;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9118714213;Son; — Rope Creaks Handling Various Creaks 2;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9118719795;Son; — Rope Stretch 1;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9118830476;Son; — Scissors Various Cuts Squeaky Snips 10;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9118831072;Son; — Scissors Various Cuts Squeaky Snips 17;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9125959246;Son; — Slowed Bubbles Bursts Of Thick Liquid;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9119223810;Son; — Slowed Bubbles Thick Liquid Constant 2;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9120750794;Son; — Wind Chimes 1;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9120750577;Son; — Wind Chimes 1;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9125515918;Son;AncientDesert — Eastern Wind Constant Resonant Humming;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+1837186979;Son;AncientDesert — Sahara (Desert Theme Part 3);APMOfficial;code;src/shared/Config/SoundConfig.luau
+1838617255;Son;Boss — Final Destruction;APMOfficial;code;src/shared/Config/SoundConfig.luau
+9113988430;Son;BossDeath — Creature Vocal Pterodactyl Death Shriek 1;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9125822328;Son;CaptureClick — Robot Ratchet Metal Movement;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9119198150;Son;CaptureEscape — Slide Whistle 6;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+1837829657;Son;CaptureEscapeGrand — HIT-Tonal Impact 05, APM (Légendaire et mieux);APMOfficial;code;src/shared/Config/SoundConfig.luau
+9113985445;Son;CaptureStruggle — Creature Roar Deep Throaty Growls 2;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+1839997938;Son;CaptureSuccess — Correct Answer 3, APM;APMOfficial;code;src/shared/Config/SoundConfig.luau
+17208361335;Son;Checkpoint — Roblox GUI - Notification High;Roblox;code;src/shared/Config/SoundConfig.luau
+9113849651;Son;CoinGain — Coin Throws 3;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+1836031777;Son;CursedVolcano — Volcano;APMOfficial;code;src/shared/Config/SoundConfig.luau
+9112863181;Son;CursedVolcano.loop — Rumble Breath Growl 1;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9045918379;Son;Defeat — Seconds Til Defeat (sting), APM;APMOfficial;code;src/shared/Config/SoundConfig.luau
+17208353912;Son;Denied — Roblox GUI - Negative;Roblox;code;src/shared/Config/SoundConfig.luau
+9119447936;Son;Discovery — Sparkle Bell Tree Wind Chimes 1;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9120031442;Son;DragonRoar — Thunder With Lion Roar Searing Blast Growl 3;Roblox;code;src/shared/Config/SoundConfig.luau
+1837211641;Son;EnchantedForest — The Enchanted Forest;APMOfficial;code;src/shared/Config/SoundConfig.luau
+9113537810;Son;EnemyDeath — Boink Wet Suction Pop 2;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9119236749;Son;Explosion — Small Explosion 1;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9114228027;Son;ForgottenDimension — Eerie Tone Metallic Swirling 1;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9046853303;Son;ForgottenDimension — Otherworldly Visions;APMOfficial;code;src/shared/Config/SoundConfig.luau
+9114856304;Son;FrozenDeath — Ice Block Drop To Concrete Shatter 3;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+1847611417;Son;FrozenMountains — The Frozen Landscape;APMOfficial;code;src/shared/Config/SoundConfig.luau
+9120125204;Son;FrozenMountains.loop — Tonal Wind Fluctuating Hollow 2;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9119034605;Son;GachaRoll — Shaker Pod 6;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9114446277;Son;GeyserErupt — Fire Whoosh 6;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9114623727;Son;GoblinDeath — Goblin Croak 1;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9116711303;Son;GrappleHit — Metal Impacts Hard Clanking Hits 12;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+15675012262;Son;GrappleLaunch — Roblox_UI_Whoosh_04;Roblox;code;src/shared/Config/SoundConfig.luau
+9120718279;Son;GrappleMiss — Whoosh Fast Swish By 1;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9039607235;Son;Hub — Tiny Ripples In The River (harpe, choix du porteur);APMOfficial;code;src/shared/Config/SoundConfig.luau
+9114856215;Son;IceBreak — Ice Block Drop To Concrete Shatter 2;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9114342132;Son;KrakenBeam — Energy Pass By Sci Fi Tonal Whooshes 2;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9114630421;Son;KrakenBell — Gong Hit Resonant Trail 2;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9114221264;Son;KrakenBurst.id;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9116493803;Son;KrakenGate — Mechanical Sweeteners Gear Grinds 4;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9114591515;Son;KrakenShatter.id;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9113470180;Son;KrakenSlam — Body Fall Heavy 2;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9120740884;Son;KrakenSwing — Whoosh Sweep Low End Thumping 18;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9113816524;Son;KrakenTick — Clock Mechanism 4;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9118047781;Son;KrakenWind — Ratchet Wrench Gear Winding 3;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9119166424;Son;LavaBurn — Sizzle Short And Explosive Sear 11;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9114083746;Son;MonsterBurrow — Dirt Throws From Shovel 12;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9125640290;Son;MonsterCast — Magic Poofs;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9120696702;Son;MonsterLeap — Whoosh By Airy Whomping 12;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9118617342;Son;MonsterSlam — Rock Impact Large Hit 1;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9125648149;Son;MonsterTeleport — Magic Zoom Up;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+17208204604;Son;MountDown — Roblox GUI - Bubble;Roblox;code;src/shared/Config/SoundConfig.luau
+17208323435;Son;MountUp — Roblox GUI - Equip;Roblox;code;src/shared/Config/SoundConfig.luau
+12222124;Son;MushroomBounce — Short spring sound;Roblox;code;src/shared/Config/SoundConfig.luau
+9114340693;Son;NexusBeam — Energy Pass By Sci Fi Tonal Whooshes 1;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9125403415;Son;NexusBlast.id;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9116384485;Son;NexusCannon — Magic Burst 1;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9125805579;Son;NexusCharge — Rising Whoosh Hissing Build Up;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9114615010;Son;NexusCrystal.id;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9126087850;Son;NexusDome — Synth Whomp Boomy Pulsing 1;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9114428740;Son;NexusMeteor — Fireball Pass By 1;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9117406326;Son;NexusRing — Plasma Swish 5;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9126082854;Son;NexusStrike — Synth Thunder Cracks;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9119690473;Son;OpeningCard — Swish 2;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9113731775;Son;OpeningCharge — Cave Presence Eerie Musical Hum 1;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+1836860398;Son;OpeningChimeDivine — Winning Spirit, APM;APMOfficial;code;src/shared/Config/SoundConfig.luau
+9119448154;Son;OpeningChimeEpic — Sparkle Bell Tree Wind Chimes 2;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+1841887348;Son;OpeningChimeLegendary — Things Are Looking Up (sting), APM;APMOfficial;code;src/shared/Config/SoundConfig.luau
+1841485600;Son;OpeningChimeMythic — The Magician Sting b, APM;APMOfficial;code;src/shared/Config/SoundConfig.luau
+9125635426;Son;OpeningChimeRare — Magical Exit Sparkling;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9125557365;Son;OpeningChimeSmall — Finger Cymbal Single Hits;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9113959332;Son;OpeningCrack — Crack Egg Crunchy 9;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9114237736;Son;OpeningFizzle — Electric Arcing 7;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9113552058;Son;OpeningImpact — Boom Thump Rumble 2;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9117449635;Son;OpeningLatch — Plastic Case 3;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9120985853;Son;OpeningSurge — Zaps Sharp Attack 1;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9045129322;Son;ParkourDone — It's All A Big Joke - Tag2, APM;APMOfficial;code;src/shared/Config/SoundConfig.luau
+9117010372;Son;PetCallAmbermoon — Mouse Vocal 3;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9114619221;Son;PetCallCrystalou — Glass Tinks 3;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9112751536;Son;PetCallDroplet — Bubble Bloop High Pitched Cute 1;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9117181540;Son;PetCallNightwisp — Owl Hooting Reverberant Several 1;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9120222027;Son;PetCallSprig — Toy Squeak 1;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9116290233;Son;PetCallSunling — Lion Cub Short Growls 10;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9116394876;Son;PortalTravel — Magic Glows Soft Clusters Of Chiming Hits 2;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9113728756;Son;Purchase — Cash Register 5;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+15675075163;Son;QteFail — Roblox_UI_Delete;Roblox;code;src/shared/Config/SoundConfig.luau
+9117297453;Son;QteFinal — Phasey Synth Power Up 2;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9126073318;Son;QtePerfect — Synth Sparkle Bell Tone Ding;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9125540237;Son;QtePrompt — Electronic Tinkles;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9119834248;Son;QteSuccess — Synth Sparkle Tone Burst 4;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+15675043410;Son;QuestDone — Roblox_UI_Tonal_Stinger;Roblox;code;src/shared/Config/SoundConfig.luau
+17208327798;Son;RareSpawn — Roblox GUI - Aura;Roblox;code;src/shared/Config/SoundConfig.luau
+9114619050;Son;RopeAmethyst — Glass Tinks 2;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9120752412;Son;RopeAurora — Wind Chimes 6;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9114193441;Son;RopeBlossom — Dry Brush Impacts 2;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9119165650;Son;RopeEmber — Sizzle Short And Explosive Sear 4;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9125610927;Son;RopeIcebound — Ice Cubes Drop Falling To Floor;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9119293555;Son;RopeLagoon — Small Splash Shallow Water 1;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9114446802;Son;RopeMagma — Fire Whoosh 13;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9125998684;Son;RopeRift — Static Bursts Of Interference;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9113849445;Son;RopeRoyalGold — Coins Or Keys Jingle 5;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9114374625;Son;RopeSandstorm — Fast Pass By Airy Whooshes Windy 18;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9114277402;Son;RopeThunder — Electric Zaps 6;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9120801590;Son;ShieldBreak — Wood Break 1;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+1837176588;Son;SkyIslands — Above the Clouds;APMOfficial;code;src/shared/Config/SoundConfig.luau
+9120125188;Son;SkyIslands.loop — Tonal Wind Fluctuating Hollow 1;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9118770617;Son;TileCrumble — Sand Silt 2;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9125467833;Son;TitanPurr — Creature Growls Lion Deep Guttural Rumbling;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+15675059323;Son;UiClick — Roblox_UI_Bright_Click;Roblox;code;src/shared/Config/SoundConfig.luau
+9117185722;Son;Unlock — Padlock Open Lock Pick Up;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+9117886786;Son;Upgrade — Power Up Sweeteners 17;ProSoundEffects;code;src/shared/Config/SoundConfig.luau
+1843011412;Son;Wave — War Drums Of The North (Loop);APMOfficial;code;src/shared/Config/SoundConfig.luau
+9047103106;Son;WaveCleared — All It Takes Sting 2, APM;APMOfficial;code;src/shared/Config/SoundConfig.luau
+9119705717;Son;WindGust — Swish Spin 3;ProSoundEffects;code;src/shared/Config/SoundConfig.luau

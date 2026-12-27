@@ -110,7 +110,6 @@ local PROFILES: { [string]: Profile } = {
 				anchor = "head",
 				burst = { color = WYRM_RUNE, count = 40, speed = 18, size = 1.2 },
 				flash = { color = WYRM_RUNE, range = 12 },
-				sound = "MonsterRoar",
 			},
 			{
 				at = 0.85,
@@ -150,7 +149,6 @@ local PROFILES: { [string]: Profile } = {
 					gravity = 35,
 					duration = 0.6,
 				},
-				sound = "MonsterRoar",
 			},
 			{
 				at = 0.6,
@@ -186,7 +184,6 @@ local PROFILES: { [string]: Profile } = {
 				anchor = "head",
 				burst = { color = STAG_RUNE, count = 18, speed = 7, size = 0.6 },
 				flash = { color = STAG_RUNE, range = 10 },
-				sound = "MonsterRoar",
 			},
 			{
 				at = 0.55,
@@ -323,7 +320,6 @@ local PROFILES: { [string]: Profile } = {
 				anchor = "head",
 				burst = { color = TOMB_RUNE, count = 20, speed = 8, size = 0.6 },
 				flash = { color = TOMB_RUNE, range = 11 },
-				sound = "MonsterRoar",
 			},
 			{
 				at = 0.6,
@@ -344,7 +340,6 @@ local PROFILES: { [string]: Profile } = {
 				at = 0.1,
 				anchor = "root",
 				burst = { color = SCORPION_SAND, count = 22, speed = 9, size = 0.7 },
-				sound = "MonsterRoar",
 			},
 			{
 				at = 0.7,
@@ -406,7 +401,6 @@ local PROFILES: { [string]: Profile } = {
 				anchor = "head",
 				burst = { color = PYRAMID_GOLD, count = 36, speed = 16, size = 1.1 },
 				flash = { color = PYRAMID_GOLD, range = 14 },
-				sound = "MonsterRoar",
 			},
 			{
 				at = 0.85,
@@ -545,7 +539,6 @@ local PROFILES: { [string]: Profile } = {
 				anchor = "head",
 				burst = { color = VOID_PINK, count = 30, speed = 12, size = 0.8 },
 				flash = { color = VOID_PINK, range = 15 },
-				sound = "MonsterRoar",
 			},
 			{
 				at = 0.6,
@@ -576,7 +569,6 @@ local PROFILES: { [string]: Profile } = {
 				anchor = "head",
 				burst = { color = VOID_PINK, count = 38, speed = 15, size = 1 },
 				flash = { color = VOID_PINK, range = 20 },
-				sound = "MonsterRoar",
 			},
 			{
 				at = 0.7,
@@ -607,7 +599,6 @@ local PROFILES: { [string]: Profile } = {
 				anchor = "head",
 				burst = { color = VOID_PINK, count = 46, speed = 19, size = 1.2 },
 				flash = { color = VOID_PINK, range = 30 },
-				sound = "MonsterRoar",
 			},
 			{
 				at = 0.42,
@@ -695,7 +686,6 @@ local PROFILES: { [string]: Profile } = {
 				anchor = "head",
 				burst = { color = Color3.fromHex("ffb03a"), count = 20, speed = 10, size = 0.6 },
 				flash = { color = Color3.fromHex("ffb03a"), range = 10 },
-				sound = "MonsterRoar",
 			},
 			{
 				at = 0.5,
@@ -732,7 +722,6 @@ local PROFILES: { [string]: Profile } = {
 				anchor = "head",
 				burst = { color = Color3.fromHex("ff5a1e"), count = 26, speed = 12, size = 0.7 },
 				flash = { color = Color3.fromHex("ff5a1e"), range = 13 },
-				sound = "MonsterRoar",
 			},
 			{
 				at = 0.6,
@@ -769,7 +758,6 @@ local PROFILES: { [string]: Profile } = {
 				anchor = "head",
 				burst = { color = Color3.fromHex("ff7a2a"), count = 36, speed = 15, size = 1 },
 				flash = { color = Color3.fromHex("ff7a2a"), range = 18 },
-				sound = "MonsterRoar",
 			},
 			{
 				at = 0.7,
@@ -805,7 +793,6 @@ local PROFILES: { [string]: Profile } = {
 				anchor = "head",
 				burst = { color = Color3.fromHex("ff8a22"), count = 34, speed = 15, size = 0.9 },
 				flash = { color = Color3.fromHex("ff8a22"), range = 20 },
-				sound = "MonsterRoar",
 			},
 			{
 				at = 0.6,
@@ -842,13 +829,12 @@ local PROFILES: { [string]: Profile } = {
 				anchor = "head",
 				burst = { color = Color3.fromHex("5ac8ff"), count = 44, speed = 18, size = 1.2 },
 				flash = { color = Color3.fromHex("5ac8ff"), range = 26 },
-				sound = "MonsterRoar",
 			},
 			{
 				at = 0.75,
 				anchor = "root",
 				ground = true,
-				shock = { color = Color3.fromHex("ff5a3a"), radius = 24, cubes = 30, size = 1.2 },
+				shock = { color = Color3.fromHex("ff5a3a"), radius = 30, cubes = 34, size = 1.5 },
 				spray = {
 					colors = { Color3.fromHex("5ac8ff"), Color3.fromHex("ff5a3a"), Color3.fromHex("c8d4e8") },
 					count = 24,
@@ -914,7 +900,6 @@ local PROFILES: { [string]: Profile } = {
 				anchor = "head",
 				burst = { color = Color3.fromHex("f0c45a"), count = 32, speed = 14, size = 0.9 },
 				flash = { color = Color3.fromHex("f0c45a"), range = 16 },
-				sound = "MonsterRoar",
 			},
 			{
 				at = 0.55,
@@ -986,7 +971,6 @@ local PROFILES: { [string]: Profile } = {
 				anchor = "head",
 				burst = { color = Color3.fromHex("a070ff"), count = 44, speed = 18, size = 1.2 },
 				flash = { color = Color3.fromHex("a070ff"), range = 26 },
-				sound = "MonsterRoar",
 			},
 			{
 				at = 0.8,
@@ -1130,7 +1114,6 @@ local PROFILES: { [string]: Profile } = {
 				anchor = "head",
 				burst = { color = Color3.fromHex("4fe8e0"), count = 24, speed = 12, size = 0.69 },
 				flash = { color = Color3.fromHex("4fe8e0"), range = 11 },
-				sound = "MonsterRoar",
 			},
 			{
 				at = 0.6,
@@ -1166,7 +1149,6 @@ local PROFILES: { [string]: Profile } = {
 				anchor = "head",
 				burst = { color = Color3.fromHex("3fd0ff"), count = 28, speed = 14, size = 0.77 },
 				flash = { color = Color3.fromHex("3fd0ff"), range = 12 },
-				sound = "MonsterRoar",
 			},
 			{
 				at = 0.6,
@@ -1310,7 +1292,6 @@ local PROFILES: { [string]: Profile } = {
 				anchor = "head",
 				burst = { color = Color3.fromHex("2ff0ff"), count = 24, speed = 12, size = 0.69 },
 				flash = { color = Color3.fromHex("2ff0ff"), range = 11 },
-				sound = "MonsterRoar",
 			},
 			{
 				at = 0.7,
@@ -1523,7 +1504,6 @@ local PROFILES: { [string]: Profile } = {
 				anchor = "head",
 				burst = { color = Color3.fromHex("35e6ee"), count = 34, speed = 15, size = 1 },
 				flash = { color = Color3.fromHex("35e6ee"), range = 18 },
-				sound = "MonsterRoar",
 			},
 			{
 				at = 0.6,
@@ -1595,7 +1575,6 @@ local PROFILES: { [string]: Profile } = {
 				anchor = "head",
 				burst = { color = Color3.fromHex("48f4f0"), count = 44, speed = 18, size = 1.2 },
 				flash = { color = Color3.fromHex("5cf0a4"), range = 26 },
-				sound = "MonsterRoar",
 			},
 			{
 				at = 0.8,

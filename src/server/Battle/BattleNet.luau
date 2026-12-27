@@ -1,11 +1,11 @@
 --!strict
 -- BattleNet : messages et versements du champ de bataille, partagés par BattleService et les modes.
--- Les récompenses passent uniquement par CurrencyService (pièces) et InventoryService (fragments), côté serveur.
+-- Les récompenses passent uniquement par CurrencyService (pièces), côté serveur.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local CurrencyService = require(script.Parent.Parent.Services.CurrencyService)
-local InventoryService = require(script.Parent.Parent.Services.InventoryService)
+local PassService = require(script.Parent.Parent.Services.PassService)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Signal = require(ReplicatedStorage.Shared.Modules.Signal)
 local SoundConfig = require(ReplicatedStorage.Shared.Config.SoundConfig)
@@ -45,18 +45,10 @@ function BattleNet.eventAll(kind: string, ...: any)
 	end
 end
 
--- Verse des pièces et des fragments (entiers >= 0). Renvoie ce qui a réellement été versé.
-function BattleNet.grant(player: Player, coins: number, fragments: number, reason: string): (number, number)
-	local paidCoins, paidFragments = 0, 0
-	coins = math.floor(coins)
-	fragments = math.floor(fragments)
-	if coins > 0 and CurrencyService.add(player, coins, reason) then
-		paidCoins = coins
-	end
-	if fragments > 0 and InventoryService.addFragments(player, fragments) then
-		paidFragments = fragments
-	end
-	return paidCoins, paidFragments
+-- Verse des pièces (entier >= 0), doublées par le Game Pass x2. Renvoie ce qui a réellement été versé. silent : sans bruit de pièces.
+function BattleNet.grant(player: Player, coins: number, reason: string, silent: boolean?): number
+	coins = math.floor(coins) * PassService.multiplier(player, "Coins")
+	return if coins > 0 and CurrencyService.add(player, coins, reason, false, silent) then coins else 0
 end
 
 return BattleNet

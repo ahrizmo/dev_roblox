@@ -1,12 +1,14 @@
 --!strict
--- EnemyVisualsController : slimes et gobelins du champ de bataille (Models tagués BattleEnemy), animés localement.
+-- EnemyVisualsController : ennemis en modèles voxel (slimes, gobelins, Gelés, Cendreux, Garde des nuées, Échos) du champ de bataille (Models tagués BattleEnemy), animés localement.
 -- - Mouvement : bonds, glissade ou pas lourds, en écrivant le Transform du joint « BodyJoint » (le serveur ne déplace
---   que le Root). Gobelins : démarche complète (Modules/EnemyGait) sur les joints « Joint_<membre> », au rythme de la
+--   que le Root). Modèles à membres : démarche complète (Modules/EnemyGait) sur les joints « Joint_<membre> », au rythme de la
 --   distance réellement parcourue.
 -- - Capacités, d'après les attributs écrits par le serveur (Constants.ENEMY_ATTRIBUTES) : ruée (penché en avant,
 --   éclats), rempart (bande au sol = zone réellement protégée), onde de vie, cour royale et absorption, division et
 --   mort (éclats de gelée), venin (bulles vertes sur la base) ; bouclier qui se brise, mèche et explosion du
---   bombardier, transe du chaman (bande violette = zone réelle), rage du coureur, appel aux armes du chef.
+--   bombardier, transe du chaman (bande violette = zone réelle), rage du coureur, appel aux armes du chef ; coque de
+--   glace qui éclate (Coque-givre), armure du Colosse du blizzard ; ennemi à terre qui se relève, bond,
+--   retour en arrière (traînée), corps qui se dissout dans la brume.
 -- Purement visuel : aucun remote. Rien au-delà de la distance d'animation ; moins d'éclats en effets réduits.
 
 local CollectionService = game:GetService("CollectionService")
@@ -14,13 +16,17 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
+local AshenModelConfig = require(ReplicatedStorage.Shared.Config.AshenModelConfig)
 local BattleConfig = require(ReplicatedStorage.Shared.Config.BattleConfig)
 local BattleFx = require(script.Parent.Parent.Effects.BattleFx)
 local BossConfig = require(ReplicatedStorage.Shared.Config.BossConfig)
 local Constants = require(ReplicatedStorage.Shared.Constants)
+local EchoModelConfig = require(ReplicatedStorage.Shared.Config.EchoModelConfig)
 local EnemyGait = require(ReplicatedStorage.Shared.Modules.EnemyGait)
 local EnemyModelConfig = require(ReplicatedStorage.Shared.Config.EnemyModelConfig)
+local FrozenModelConfig = require(ReplicatedStorage.Shared.Config.FrozenModelConfig)
 local QualityManager = require(script.Parent.Parent.Effects.QualityManager)
+local SkyGuardModelConfig = require(ReplicatedStorage.Shared.Config.SkyGuardModelConfig)
 local SoundConfig = require(ReplicatedStorage.Shared.Config.SoundConfig)
 local SoundPlayer = require(script.Parent.Parent.Effects.SoundPlayer)
 
@@ -31,8 +37,15 @@ local GUARD_COLOR = Color3.fromRGB(70, 140, 255)
 local HASTE_COLOR = Color3.fromRGB(180, 92, 255)
 local SPARK_COLOR = Color3.fromRGB(255, 170, 60)
 local IRON_COLOR = Color3.fromRGB(150, 150, 160)
+local ICE_COLOR = Color3.fromRGB(200, 244, 250)
 local GOLD = Color3.fromRGB(255, 204, 80)
 local ROAD_WIDTH = 10
+local PHASE_TRANSPARENCY = 0.7
+-- Étincelles au-dessus d'un ennemi qui va exploser : point du modèle (part de sa taille, depuis son centre)
+local FUSES: { [string]: Vector3 } = {
+	GoblinBomber = Vector3.new(-0.175, 0.45, 0.29),
+	Cauldroner = Vector3.new(0, 0.34, 0.3),
+}
 local POISON_INTERVAL = 0.3
 
 type Tracked = {
@@ -44,6 +57,7 @@ type Tracked = {
 	modelId: string,
 	color: Color3,
 	boss: boolean,
+	champion: boolean, -- ennemi renforcé du mode Infini : éclats dorés
 	ability: BattleConfig.EnemyAbility?,
 	phase: number, -- décalage de l'animation (les slimes ne bondissent pas tous ensemble)
 	lean: number, -- inclinaison actuelle (lissée)
@@ -72,6 +86,9 @@ local function onPulse(entry: Tracked)
 	if ability.kind == "Heal" then
 		BattleFx.wave(groundOf(entry, root.Position), HEAL_COLOR, ability.radius or 8)
 		BattleFx.burst(root.Position, HEAL_COLOR, 8, entry.size * 0.12, 10)
+	elseif ability.kind == "Revive" or ability.kind == "Rewind" then
+		BattleFx.wave(groundOf(entry, root.Position), entry.color, entry.size)
+		BattleFx.burst(root.Position, entry.color, 12, entry.size * 0.1, 12)
 	elseif ability.kind == "Rally" then
 		BattleFx.wave(groundOf(entry, root.Position), entry.color, ability.radius or 12)
 		BattleFx.burst(root.Position + Vector3.new(0, entry.size * 0.5, 0), entry.color, 12, 0.5, 16)
@@ -83,7 +100,7 @@ local function onPulse(entry: Tracked)
 	end
 end
 
--- Le bouclier (Block) casse : ses pièces disparaissent dans une gerbe de bois et de fer
+-- Le bouclier (Block) ou la coque (Shell) casse : ses pièces disparaissent dans une gerbe de bois et de fer, ou de glace
 local function breakShield(entry: Tracked)
 	for _, part in entry.model:GetChildren() do
 		if part:IsA("BasePart") and part:GetAttribute(Constants.SHIELD_PART) == true then
@@ -91,9 +108,14 @@ local function breakShield(entry: Tracked)
 		end
 	end
 	local root = entry.root
-	if root then
+	if root and entry.ability and entry.ability.kind == "Shell" then
+		BattleFx.burst(root.Position, entry.color, 14, entry.size * 0.12, 18)
+		BattleFx.burst(root.Position, ICE_COLOR, 10, entry.size * 0.08, 22)
+		SoundPlayer.play("IceBreak", root)
+	elseif root then
 		local front = root.Position + root.CFrame.LookVector * entry.size * 0.4
-		BattleFx.burst(front, Color3.fromRGB(122, 74, 44), 9, entry.size * 0.07, 14)
+		local wood = string.find(entry.modelId, "^Goblin") ~= nil
+		BattleFx.burst(front, if wood then Color3.fromRGB(122, 74, 44) else entry.color, 9, entry.size * 0.07, 14)
 		BattleFx.burst(front, IRON_COLOR, 6, entry.size * 0.06, 16)
 		SoundPlayer.play("ShieldBreak", front)
 	end
@@ -101,7 +123,23 @@ end
 
 local function isShieldBroken(entry: Tracked): boolean
 	local ability = entry.ability
-	return ability ~= nil and ability.kind == "Block" and entry.model:GetAttribute(ATTRIBUTES.ABILITY_ACTIVE) ~= true
+	return ability ~= nil
+		and (ability.kind == "Block" or ability.kind == "Shell")
+		and entry.model:GetAttribute(ATTRIBUTES.ABILITY_ACTIVE) ~= true
+end
+
+-- Brume (Phase) : corps presque transparent. Les modèles sans membres sont changés par le serveur.
+local function showPhase(entry: Tracked)
+	local ability = entry.ability
+	if ability == nil or ability.kind ~= "Phase" or EnemyGait.STRIDE[entry.style] == nil then
+		return
+	end
+	local active = entry.model:GetAttribute(ATTRIBUTES.ABILITY_ACTIVE) == true
+	for _, part in entry.model:GetChildren() do
+		if part:IsA("BasePart") then
+			part.LocalTransparencyModifier = if active then PHASE_TRANSPARENCY else 0
+		end
+	end
 end
 
 local function track(instance: Instance)
@@ -129,6 +167,7 @@ local function track(instance: Instance)
 		modelId = modelId :: string,
 		color = Color3.fromHex(def.splash),
 		boss = family ~= nil,
+		champion = instance:GetAttribute(ATTRIBUTES.CHAMPION) == true,
 		ability = if family then family.ability elseif kind then kind.ability else nil,
 		phase = random:NextNumber(),
 		lean = 0,
@@ -151,6 +190,7 @@ local function track(instance: Instance)
 			if entry.root and isShieldBroken(entry) then
 				breakShield(entry)
 			end
+			showPhase(entry)
 		end)
 	)
 end
@@ -159,6 +199,11 @@ local function deathSound(boss: boolean, modelId: string?): SoundConfig.SoundNam
 	if boss then
 		return "BossDeath"
 	elseif modelId == nil then
+		return "EnemyDeath"
+	end
+	if FrozenModelConfig.MODELS[modelId] or EchoModelConfig.MODELS[modelId] then
+		return "FrozenDeath" -- glace, pierre et cristal
+	elseif AshenModelConfig.MODELS[modelId] or SkyGuardModelConfig.MODELS[modelId] then
 		return "EnemyDeath"
 	end
 	return if string.find(modelId, "^Goblin") then "GoblinDeath" else "SlimeDeath"
@@ -239,6 +284,7 @@ local function animate(entry: Tracked, now: number, dt: number)
 		then
 			entry.root = foundRoot
 			entry.joint = foundJoint
+			showPhase(entry)
 			if isShieldBroken(entry) then
 				breakShield(entry)
 			end
@@ -249,16 +295,30 @@ local function animate(entry: Tracked, now: number, dt: number)
 	entry.lastPosition = root.Position
 	local ability = entry.ability
 	local active = entry.model:GetAttribute(ATTRIBUTES.ABILITY_ACTIVE) == true
-	local rushing = active and ability ~= nil and (ability.kind == "Rush" or ability.kind == "Frenzy")
-	local rallying = active and ability ~= nil and ability.kind == "Rally"
-	entry.lean += ((if rushing or rallying then 1 else 0) - entry.lean) * math.min(1, dt * 10)
-
 	local stride = EnemyGait.STRIDE[entry.style]
+	local rushing = active
+		and ability ~= nil
+		and (ability.kind == "Rush" or ability.kind == "Frenzy" or ability.kind == "Leap")
+	local rallying = active and ability ~= nil and ability.kind == "Rally"
+	-- Armure du Colosse (bras croisés) ; Coque-givre sorti de sa glace (il court)
+	local armored = active and stride ~= nil and ability ~= nil and ability.kind == "Armor"
+	local freed = ability ~= nil and ability.kind == "Shell" and not active
+	-- À terre avant de se relever, ou figé par un retour en arrière
+	local stunned = active and ability ~= nil and (ability.kind == "Revive" or ability.kind == "Rewind")
+	entry.lean += ((if rushing or rallying or armored or freed or stunned then 1 else 0) - entry.lean) * math.min(
+		1,
+		dt * 10
+	)
+
 	local lift, pitch, roll = 0, 0, 0
 	if stride then
 		local moved = if previous then (root.Position - previous).Magnitude else 0
 		if moved < entry.size then -- au-delà : téléportation, pas un pas
 			entry.cycle += moved / (entry.size * stride)
+		elseif previous and ability and ability.kind == "Rewind" then
+			for i = 0, 5 do -- traînée du retour en arrière
+				BattleFx.burst(previous:Lerp(root.Position, i / 5), entry.color, 2, entry.size * 0.1, 3)
+			end
 		end
 		local pose = EnemyGait.pose(entry.style, entry.cycle, now + entry.phase * 6, entry.lean)
 		local b = pose.body
@@ -295,7 +355,7 @@ local function animate(entry: Tracked, now: number, dt: number)
 		joint.Transform = CFrame.new(0, lift, 0) * CFrame.Angles(pitch - entry.lean * 0.2, 0, roll)
 	end
 
-	if rushing and random:NextNumber() < dt * 14 then
+	if (rushing or freed) and random:NextNumber() < dt * (if rushing then 14 else 5) then
 		BattleFx.burst(root.Position + root.CFrame.LookVector * -entry.size * 0.8, entry.color, 1, entry.size * 0.12, 5)
 	end
 	if ability and ability.radius then
@@ -308,9 +368,12 @@ local function animate(entry: Tracked, now: number, dt: number)
 			entry.guardZone = nil
 		end
 	end
-	-- Mèche du bombardier : étincelles au-dessus de la bombe
-	if entry.modelId == "GoblinBomber" and random:NextNumber() < dt * 5 then
-		local tip = root.CFrame * CFrame.new(-0.175 * entry.size, 0.45 * entry.size, 0.29 * entry.size)
+	if entry.champion and random:NextNumber() < dt * 6 then
+		BattleFx.burst(root.Position + Vector3.new(0, entry.size * 0.35, 0), GOLD, 1, entry.size * 0.07, 6)
+	end
+	local fuse = FUSES[entry.modelId]
+	if fuse and random:NextNumber() < dt * 5 then
+		local tip = root.CFrame * CFrame.new(fuse * entry.size)
 		BattleFx.burst(tip.Position, SPARK_COLOR, 1, entry.size * 0.03, 4)
 	end
 end

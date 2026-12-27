@@ -3,11 +3,13 @@
 -- Une seule fenêtre ouverte à la fois. Pensé pour PC et tactile (grandes cibles, défilement).
 -- Style « cartoon fantasy » (UI/Theme) : cadre lumineux, médaillon d'icône en haut à gauche, croix rouge.
 
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local ModelPreview = require(script.Parent.ModelPreview)
 local ShopArt = require(script.Parent.ShopArt)
 local Theme = require(script.Parent.Theme)
+local TouchLayout = require(script.Parent.TouchLayout)
 
 local Window = {}
 
@@ -27,6 +29,8 @@ export type Options = {
 	ribbon: Color3?, -- cadre de pierre et ruban de titre de cette couleur (menus principaux)
 	bar: Color3?, -- barre de titre pleine largeur de cette couleur, contenu sur fond sombre (Boutique)
 	chip: string?, -- pastille à droite de la barre de titre (solde) ; avec `bar` uniquement
+	header: number?, -- hauteur d'un bandeau fixe au-dessus du contenu (ne défile pas), à remplir par Window.getHeader()
+	side: number?, -- largeur d'une colonne fixe à gauche du contenu, à remplir par Window.getSide()
 }
 
 local COLORS = Theme.COLORS
@@ -42,6 +46,14 @@ local RIBBON_SIZE = Vector2.new(400, 62)
 local RIBBON_OVERFLOW = 32 -- le ruban dépasse du haut de la fenêtre
 local DEFAULT_SIZE = Vector2.new(820, 600)
 local MIN_FIT = 0.8 -- réduction maximale des fenêtres sur petit écran
+local HEADER_WIDTH = 360 -- bandeau de combat (BattleHud)
+local HEADER_BOTTOM = 87 -- tactile : bas de la barre du boss, depuis le haut de l'écran
+local TOAST_Y = -50 -- messages : tout en haut, dans la bande des boutons Roblox
+local TOAST_QUEUED_TIME = 2 -- s, tactile : durée d'un message quand d'autres attendent
+local TOAST_Y_PORTRAIT = 168 -- téléphone vertical : sous les boutons et le bandeau de combat
+-- Téléphone : la fenêtre remplit l'écran et son échelle totale reste lisible (0,56 avant : textes de 8 px)
+local PHONE_MIN_SCALE, PHONE_MAX_SCALE = 0.58, 0.68
+local PHONE_FULL_WIDTH = 800 -- à partir de cette largeur voulue, la fenêtre prend toute la largeur du téléphone
 local RIM = 4 -- largeur du cadre lumineux
 local STONE_RIM = 14 -- largeur du cadre de pierre
 local STONE = Color3.fromRGB(104, 104, 142)
@@ -50,6 +62,7 @@ type Elements = {
 	gui: ScreenGui,
 	frame: Frame,
 	limit: UISizeConstraint,
+	want: Vector2, -- taille voulue par la fenêtre ouverte
 	scale: UIScale, -- ouverture animée et petits écrans
 	body: Frame,
 	bodyCorner: UICorner,
@@ -59,6 +72,8 @@ type Elements = {
 	close: TextButton,
 	title: TextLabel,
 	content: ScrollingFrame,
+	side: Frame,
+	header: Frame, -- colonne fixe à gauche du contenu (Options.side)
 	decor: Frame, -- médaillon ou logo de la fenêtre ouverte
 	toasts: Frame,
 }
@@ -277,7 +292,7 @@ function Window.statLine(parent: Instance, icon: string, title: string, value: s
 	row.Size = UDim2.new(1, 0, 0, 30)
 	row.Parent = parent
 	Theme.icon(row, icon, 28).Position = UDim2.fromOffset(2, 1)
-	local label = Window.label(row, `{title} : <font size="19">{value}</font>`, 16, nil, true)
+	local label = Window.label(row, `{title}: <font size="19">{value}</font>`, 16, nil, true)
 	label.Position = UDim2.fromOffset(38, 0)
 	label.Size = UDim2.new(1, -38, 1, 0)
 	return row
@@ -492,7 +507,6 @@ local function buildRibbon(parent: Instance, text: string, icon: string?, color:
 		label.AnchorPoint = Vector2.new(0.5, 0.5)
 		label.Position = UDim2.new(0, 40, 0.5, 0)
 		label.ZIndex = 5
-		Theme.stroke(label, 3)
 	end
 end
 
@@ -560,9 +574,20 @@ end
 -- Petits écrans : la fenêtre est réduite (jusqu'à 80 %, en plus de Theme.autoScale) pour montrer un maximum de
 -- contenu sans défiler. Renvoie l'échelle à appliquer.
 local function fit(e: Elements): number
-	local want = e.limit.MaxSize
+	local want = e.want
+	e.limit.MaxSize = want
 	local screenScale = e.gui:FindFirstChildOfClass("UIScale")
-	local free = e.gui.AbsoluteSize / (if screenScale then screenScale.Scale else 1)
+	local guiScale = if screenScale then screenScale.Scale else 1
+	local free = e.gui.AbsoluteSize / guiScale
+	if TouchLayout.isPhone() then
+		local space = Vector2.new(free.X * 0.97, free.Y * 0.98)
+		local phone = math.clamp(space.X * guiScale / want.X, PHONE_MIN_SCALE, PHONE_MAX_SCALE) / guiScale
+		local width = if want.X >= PHONE_FULL_WIDTH then space.X / phone else math.min(want.X, space.X / phone)
+		local size = Vector2.new(width, math.min(want.Y, space.Y / phone))
+		e.limit.MaxSize = size
+		e.frame.Size = UDim2.fromOffset(size.X, size.Y)
+		return phone
+	end
 	local available = Vector2.new(free.X * 0.86, free.Y * 0.86)
 	local scale = math.clamp(math.min(available.X / want.X, available.Y / want.Y), MIN_FIT, 1)
 	e.frame.Size = UDim2.fromOffset(math.min(want.X, available.X / scale), math.min(want.Y, available.Y / scale))
@@ -670,11 +695,23 @@ function Window.mount(playerGui: PlayerGui)
 	padding.PaddingRight = UDim.new(0, 4)
 	padding.Parent = scroll
 
+	local side = Instance.new("Frame")
+	side.Name = "Side"
+	side.BackgroundTransparency = 1
+	side.Visible = false
+	side.Parent = inner
+
+	local header = Instance.new("Frame")
+	header.Name = "Header"
+	header.BackgroundTransparency = 1
+	header.Visible = false
+	header.Parent = inner
+
 	local toasts = Instance.new("Frame")
 	toasts.Name = "Toasts"
 	toasts.AnchorPoint = Vector2.new(0.5, 0)
 	-- Tout en haut (dans la bande des boutons Roblox) : ni le ruban des fenêtres ni le bandeau de combat ne sont cachés
-	toasts.Position = UDim2.new(0.5, 0, 0, -50)
+	toasts.Position = UDim2.new(0.5, 0, 0, TOAST_Y)
 	toasts.Size = UDim2.new(0.5, 0, 0, 200)
 	toasts.BackgroundTransparency = 1
 	toasts.ZIndex = 10
@@ -691,6 +728,7 @@ function Window.mount(playerGui: PlayerGui)
 		gui = gui,
 		frame = f,
 		limit = constraint,
+		want = DEFAULT_SIZE,
 		scale = scale,
 		body = body,
 		bodyCorner = bodyCorner,
@@ -700,6 +738,8 @@ function Window.mount(playerGui: PlayerGui)
 		close = close,
 		title = title,
 		content = scroll,
+		side = side,
+		header = header,
 		decor = decor,
 		toasts = toasts,
 	}
@@ -738,11 +778,13 @@ local function applyOptions(e: Elements, title: string, options: Options)
 	else
 		Theme.gradient(e.inner, Color3.fromRGB(40, 58, 112), Color3.fromRGB(18, 27, 56))
 	end
-	e.limit.MaxSize = options.size or DEFAULT_SIZE
+	e.want = options.size or DEFAULT_SIZE
 	e.close.Position = if ribbon
 		then UDim2.new(1, -18, 0, 18)
 		elseif bar then UDim2.new(1, -40, 0, RIM + BAR_HEIGHT / 2)
 		else UDim2.new(1, -28, 0, 28)
+	local closeSize = if TouchLayout.isPhone() then 58 else 46
+	e.close.Size = UDim2.fromOffset(closeSize, closeSize)
 	e.close.BackgroundColor3 = if bar then Color3.fromRGB(238, 72, 34) else COLORS.RED
 
 	for _, child in e.decor:GetChildren() do
@@ -771,8 +813,18 @@ local function applyOptions(e: Elements, title: string, options: Options)
 		e.title.Position = UDim2.fromOffset(if options.icon then 84 else 22, 4)
 		e.title.Size = UDim2.new(1, -(if options.icon then 144 else 82), 0, HEADER_HEIGHT - 8)
 	end
-	e.content.Position = UDim2.fromOffset(12, top + 4)
-	e.content.Size = UDim2.new(1, -24, 1, -(top + 14))
+	local sideWidth = options.side or 0
+	e.side.Visible = sideWidth > 0
+	e.side.Position = UDim2.fromOffset(10, top + 8)
+	e.side.Size = UDim2.new(0, sideWidth, 1, -(top + 18))
+	local headerHeight = options.header or 0
+	e.header.Visible = headerHeight > 0
+	-- Mêmes marges que le contenu, barre de défilement comprise à droite
+	e.header.Position = UDim2.fromOffset(16 + sideWidth, top + 8)
+	e.header.Size = UDim2.new(1, -40 - sideWidth, 0, headerHeight)
+	local contentTop = top + 4 + (if headerHeight > 0 then headerHeight + 8 else 0)
+	e.content.Position = UDim2.fromOffset(12 + sideWidth, contentTop)
+	e.content.Size = UDim2.new(1, -24 - sideWidth, 1, -(contentTop + 10))
 end
 
 -- Ouvre (ou remplace) la fenêtre `id` et renvoie la zone de contenu vidée.
@@ -819,6 +871,38 @@ function Window.clear()
 			child:Destroy()
 		end
 	end
+	e.side:ClearAllChildren()
+	e.header:ClearAllChildren()
+end
+
+-- Bandeau fixe de la fenêtre ouverte (Options.header), vidé à chaque ouverture comme le contenu
+function Window.getHeader(): Frame?
+	local e = elements
+	return if e and e.header.Visible then e.header else nil
+end
+
+-- Colonne fixe de la fenêtre ouverte (Options.side), vidée à chaque ouverture comme le contenu
+function Window.getSide(): Frame?
+	local e = elements
+	return if e and e.side.Visible then e.side else nil
+end
+
+-- Garde la position de défilement pendant qu'une fenêtre est redessinée : vider son contenu la ramène en haut.
+-- Renvoie la fonction à appeler une fois le contenu redessiné.
+function Window.keepScroll(): () -> ()
+	local e = elements
+	if e == nil then
+		return function() end
+	end
+	local id, position = currentId, e.content.CanvasPosition
+	return function()
+		task.spawn(function()
+			RunService.Heartbeat:Wait() -- la hauteur du nouveau contenu est connue après sa mise en page
+			if currentId == id then
+				e.content.CanvasPosition = position
+			end
+		end)
+	end
 end
 
 function Window.isOpen(id: string): boolean
@@ -850,40 +934,106 @@ function Window.getScreen(): ScreenGui?
 	return if e then e.gui else nil
 end
 
--- Notification en haut de l'écran pendant `duration` secondes. Renvoie le bloc affiché (à détruire pour l'écourter).
+-- Affiche une notification déjà construite : place, arrivée avec un petit rebond
+local function showToast(e: Elements, t: TextLabel)
+	-- Tactile : le bandeau de combat occupe la bande du haut ; message dessous, sauf s'il cachait le ruban d'une fenêtre
+	local scale = (e.gui:FindFirstChildOfClass("UIScale") :: UIScale).Scale
+	local header, rise = TouchLayout.headerPlace(HEADER_WIDTH * scale, scale)
+	local y = TOAST_Y
+	if TouchLayout.isTouch() and not e.frame.Visible then
+		y = if header then math.max(6, HEADER_BOTTOM - rise / scale) else TOAST_Y_PORTRAIT
+	end
+	e.toasts.Position = UDim2.new(0.5, 0, 0, y)
+	t.Parent = e.toasts
+	local pop = Instance.new("UIScale")
+	pop.Scale = 0.6
+	pop.Parent = t
+	TweenService:Create(pop, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+end
+
+local function fadeToast(t: TextLabel, duration: number)
+	local info = TweenInfo.new(duration)
+	for _, stroke in t:GetChildren() do
+		if stroke:IsA("UIStroke") then
+			TweenService:Create(stroke, info, { Transparency = 1 }):Play()
+		end
+	end
+	TweenService:Create(t, info, { TextTransparency = 1, BackgroundTransparency = 1 }):Play()
+	task.wait(duration)
+	t:Destroy()
+end
+
+-- Tactile : un seul message à la fois, l'écran est petit. Les suivants attendent leur tour.
+type Waiting = { label: TextLabel, text: string, duration: number, gone: boolean }
+local waiting: { Waiting } = {}
+local current: Waiting? = nil
+
+local function playToasts(e: Elements)
+	while #waiting > 0 do
+		local item = table.remove(waiting, 1) :: Waiting
+		if item.gone then
+			continue
+		end
+		current = item
+		showToast(e, item.label)
+		local start = os.clock()
+		repeat
+			task.wait(0.1)
+			local limit = if #waiting > 0 then math.min(item.duration, TOAST_QUEUED_TIME) else item.duration
+		until item.gone or os.clock() - start >= limit
+		if not item.gone then
+			fadeToast(item.label, 0.2)
+		end
+	end
+	current = nil
+end
+
+-- Notification en haut de l'écran pendant `duration` secondes (moins si d'autres attendent, en tactile).
+-- Renvoie le bloc affiché (à détruire pour l'écourter, même s'il attend encore).
 function Window.toast(text: string, color: Color3?, duration: number?): TextLabel?
 	local e = elements
 	if e == nil then
 		return nil
 	end
-	local accent = Theme.readable(color or COLORS.ACCENT)
+	local touch = TouchLayout.isTouch()
+	if touch then
+		-- Même message répété (bouton refusé plusieurs fois) : une seule fois dans la file
+		if current and not current.gone and current.text == text then
+			return current.label
+		end
+		for _, item in waiting do
+			if not item.gone and item.text == text then
+				return item.label
+			end
+		end
+	end
+	local phone = TouchLayout.isPhone()
 	local t = Instance.new("TextLabel")
-	t.Size = UDim2.new(1, 0, 0, 46)
+	t.Size = UDim2.new(1, 0, 0, if phone then 32 else 46)
 	t.AutomaticSize = Enum.AutomaticSize.Y
 	t.BackgroundColor3 = COLORS.BG
 	t.Font = Theme.FONT_BOLD
-	t.TextSize = 19
+	t.TextSize = if phone then 17 else 19
 	t.TextColor3 = COLOR_TEXT
 	t.TextWrapped = true
 	t.Text = text
-	t.Parent = e.toasts
 	Theme.corner(t, 14)
-	local border = Theme.outline(t, accent, 3)
-	local textStroke = Theme.stroke(t, 1.8)
-	-- Arrivée : petit rebond
-	local pop = Instance.new("UIScale")
-	pop.Scale = 0.6
-	pop.Parent = t
-	TweenService:Create(pop, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Scale = 1 }):Play()
-	task.delay(duration or 3.5, function()
-		local info = TweenInfo.new(0.4)
-		TweenService:Create(border, info, { Transparency = 1 }):Play()
-		TweenService:Create(textStroke, info, { Transparency = 1 }):Play()
-		local fade = TweenService:Create(t, info, { TextTransparency = 1, BackgroundTransparency = 1 })
-		fade:Play()
-		fade.Completed:Wait()
-		t:Destroy()
-	end)
+	Theme.outline(t, Theme.readable(color or COLORS.ACCENT), 3)
+	Theme.stroke(t, 1.8)
+	local time = duration or 3.5
+	if touch then
+		local item: Waiting = { label = t, text = text, duration = time, gone = false }
+		t.Destroying:Connect(function()
+			item.gone = true
+		end)
+		table.insert(waiting, item)
+		if current == nil then
+			task.spawn(playToasts, e)
+		end
+	else
+		showToast(e, t)
+		task.delay(time, fadeToast, t, 0.4)
+	end
 	return t
 end
 

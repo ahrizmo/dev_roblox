@@ -10,11 +10,16 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local CaptureConfig = require(ReplicatedStorage.Shared.Config.CaptureConfig)
+local ChestOpening = require(script.Parent.Parent.Effects.ChestOpening)
+local GachaPanel = require(script.Parent.Parent.UI.GachaPanel)
 local MenuController = require(script.Parent.MenuController)
 local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
 local MutationConfig = require(ReplicatedStorage.Shared.Config.MutationConfig)
+local PetConfig = require(ReplicatedStorage.Shared.Config.PetConfig)
+local PremiumConfig = require(ReplicatedStorage.Shared.Config.PremiumConfig)
 local RarityConfig = require(ReplicatedStorage.Shared.Config.RarityConfig)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local ShopPanel = require(script.Parent.Parent.UI.ShopPanel)
 local Theme = require(script.Parent.Parent.UI.Theme)
 local Window = require(script.Parent.Parent.UI.Window)
 local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
@@ -48,14 +53,14 @@ local function build(playerGui: PlayerGui, debugTune: RemoteEvent)
 
 	local toggle = Instance.new("TextButton")
 	toggle.Name = "Toggle"
-	-- À droite du bouton principal et du bouton Test (UI/SideMenu)
-	toggle.Position = UDim2.fromOffset(190, 26)
+	-- À droite du bouton principal et des boutons Hub, Base et Test (UI/SideMenu)
+	toggle.Position = UDim2.fromOffset(318, 26)
 	toggle.Size = UDim2.fromOffset(110, 30)
 	toggle.BackgroundColor3 = Color3.fromRGB(60, 40, 90)
 	toggle.TextColor3 = Color3.new(1, 1, 1)
 	toggle.Font = Enum.Font.GothamBold
 	toggle.TextSize = 14
-	toggle.Text = "⚙ Réglages"
+	toggle.Text = ":gear: Réglages"
 	toggle.Parent = gui
 
 	local window = Instance.new("Frame")
@@ -80,7 +85,7 @@ local function build(playerGui: PlayerGui, debugTune: RemoteEvent)
 	local function refresh()
 		local rarity = currentRarity()
 		local info = RarityConfig.get(rarity)
-		rarityButton.Text = `◀ {info.displayName} ▶`
+		rarityButton.Text = `< {info.displayName} >`
 		rarityButton.TextColor3 = if rarity == "Secret" then Color3.new(1, 1, 1) else info.color
 		for field, box in boxes do
 			box.Text = tostring(getValue(rarity, field))
@@ -151,22 +156,33 @@ function DebugController.start()
 		{ "Coins", "+1 000 pièces" },
 		{ "ManyCoins", "+100 000 pièces" },
 		{ "Stars", "+1 000 Étoiles" },
+		{ "AllRopes", "Donner toutes les cordes" },
+		{ "AllSkins", "Donner tous les skins de grappin" },
+		{ "PaidMonster", "Astral-Nexus : donner / retirer" },
 		{ "Captures", "+10 captures" },
 		{ "Waves", "+5 vagues de Campagne (record)" },
-		{ "NextWave", "Vague de Campagne suivante (1 à 41)" },
+		{ "NextWave", "Vague de Campagne suivante (1 à 120)" },
+		{ "CampaignEnding", "Écran de fin de Campagne (aperçu)" },
 		{ "UnlockZones", "Débloquer les zones" },
 		{ "GuideNext", "Quête suivante (sans la prime)" },
-		{ "FreeSpin", "Tirage gratuit disponible" },
+		{ "Missions", "Accomplir les missions (jour et semaine)" },
+		{ "DailyReward", "Récompense de connexion suivante" },
 		{ "Bestiary", "Bestiaire complet (champ de bataille)" },
 		{ "SpeciesCaptures", "+10 captures de chaque espèce" },
 		{ "MonsterXp", "+1 niveau à tous mes monstres" },
+		{ "FreeEgg", "+1 œuf gratuit (et jauge +5)" },
+		{ "Friends", "+1 ami simulé (0 à 4)" },
+		{ "PassCoins", "Pass x2 pièces : activer / couper" },
+		{ "PassXp", "Pass x2 EXP : activer / couper" },
+		{ "AllPets", "Donner tous les familiers" },
+		{ "PetBond", "+30 points de lien (familier actif)" },
 		{ "NextPet", "Familier suivant (aperçu, non sauvegardé)" },
 		{ "Mutations", "Toutes les mutations (espèces capturées)" },
 		{ "ToggleAreas", "Afficher / masquer les aires des monstres" },
 	}
 	MenuController.addEntry({
 		id = "debug",
-		label = "🧪 Test",
+		label = ":flask: Test",
 		title = "Outils de test (Studio uniquement)",
 		order = 99,
 		standalone = true,
@@ -188,6 +204,51 @@ function DebugController.start()
 					end,
 				})
 			end
+
+			-- Séquence d'ouverture : aperçu local, aucun tirage et rien d'accordé
+			Window.label(container, "Séquence d'ouverture (aperçu)", 16, nil, true)
+			local openings = Window.grid(container, 40)
+			local eggs: { ChestOpening.Card }, chests: { ChestOpening.Card } = {}, {}
+			for _, id in PetConfig.PET_ORDER do
+				local pet = PetConfig.PETS[id]
+				table.insert(eggs, {
+					rarity = pet.rarity,
+					draw = function(card: Frame)
+						GachaPanel.drawResult(card, { id = pet.id, isNew = true, bond = 0 })
+					end,
+				})
+			end
+			for _, id in PremiumConfig.STYLE_ORDER do
+				local style = PremiumConfig.STYLES[id]
+				if PremiumConfig.isEarned(style) then
+					continue -- jamais dans le coffre
+				end
+				table.insert(chests, {
+					rarity = style.rarity,
+					draw = function(card: Frame)
+						ShopPanel.drawResult(card, { id = style.id })
+					end,
+				})
+			end
+			local function preview(label: string, kind: "Egg" | "Chest", cards: { ChestOpening.Card }, fakeOut: boolean)
+				Window.button(openings, {
+					text = label,
+					enabled = true,
+					color = RarityConfig.get(cards[1].rarity).color,
+					onClick = function()
+						Window.close()
+						ChestOpening.play({ kind = kind, cards = cards, fakeOut = fakeOut, onDone = function() end })
+					end,
+				})
+			end
+			for _, card in eggs do
+				preview(`Œuf : {RarityConfig.get(card.rarity).displayName}`, "Egg", { card }, false)
+			end
+			for _, card in chests do
+				preview(`Coffre : {RarityConfig.get(card.rarity).displayName}`, "Chest", { card }, false)
+			end
+			preview("Œuf ×6, fausse alerte", "Egg", eggs, true)
+			preview("Coffre ×6, fausse alerte", "Chest", chests, true)
 
 			-- Nouvelle map : aller directement sur une île d'un monde (nom lu dans la map, sinon l'id de l'île)
 			local worlds = Workspace:FindFirstChild("Map")
@@ -228,7 +289,7 @@ function DebugController.start()
 				text = `Mutation : {if forced
 					then forced.displayName
 					elseif mutationIndex == 1 then "aucune"
-					else "au hasard"} ▶`,
+					else "au hasard"} >`,
 				enabled = true,
 				color = Color3.fromRGB(150, 90, 190),
 				onClick = function()

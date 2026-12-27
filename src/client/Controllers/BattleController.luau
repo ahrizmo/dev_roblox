@@ -22,22 +22,35 @@ local BattleHud = require(script.Parent.Parent.UI.BattleHud)
 local BattleLogic = require(ReplicatedStorage.Shared.Modules.BattleLogic)
 local BattleModesPanel = require(script.Parent.Parent.UI.BattleModesPanel)
 local BattleRewards = require(ReplicatedStorage.Shared.Modules.BattleRewards)
+local CampaignConfig = require(ReplicatedStorage.Shared.Config.CampaignConfig)
+local CampaignEndingScreen = require(script.Parent.Parent.UI.CampaignEndingScreen)
+local CaptureSceneController = require(script.Parent.CaptureSceneController)
+local ChestOpening = require(script.Parent.Parent.Effects.ChestOpening)
+local CoinsHud = require(script.Parent.Parent.UI.CoinsHud)
 local Constants = require(ReplicatedStorage.Shared.Constants)
+local GuidePanel = require(script.Parent.Parent.UI.GuidePanel)
+local InfiniteConfig = require(ReplicatedStorage.Shared.Config.InfiniteConfig)
 local MenuController = require(script.Parent.MenuController)
 local MonsterVisualsController = require(script.Parent.MonsterVisualsController)
 local RarityConfig = require(ReplicatedStorage.Shared.Config.RarityConfig)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local SoundConfig = require(ReplicatedStorage.Shared.Config.SoundConfig)
 local SoundPlayer = require(script.Parent.Parent.Effects.SoundPlayer)
+local StarBurst = require(script.Parent.Parent.Effects.StarBurst)
 local Theme = require(script.Parent.Parent.UI.Theme)
 local Window = require(script.Parent.Parent.UI.Window)
 
 local SHOT_DISTANCE = 300 -- au-delà, pas de trait (économie mobile)
 local SHOT_DURATION = 0.15
+local DEFEAT_SOUND_DELAY = 1.2 -- secondes après la destruction de la base
 local MODES_WINDOW = "battle"
 local ARRIVAL_CHECK_INTERVAL = 0.25 -- secondes entre deux contrôles « suis-je arrivé à ma base ? »
 local ARRIVAL_HEIGHT = 20 -- studs au-dessus du sol du fort
 local ARRIVAL_EXIT_MARGIN = 8 -- studs à dépasser pour être « reparti » (pas de réouverture au bord)
+
+local MILESTONE_DELAY = 1.8 -- secondes
+local RESULTS_DELAY = 1.5 -- secondes entre la destruction de la base et l'écran de résultat
+local AFTER_CAPTURE_DELAY = 2.5 -- secondes laissées à la carte des gains avant un écran de fin
 
 local BattleController = {}
 
@@ -54,7 +67,7 @@ local state: Remotes.BattleState = {
 	retrying = false,
 	baseHp = 0,
 	maxHp = 0,
-	boss = nil,
+	bosses = {},
 	run = nil,
 	slots = {},
 	unlockedSlots = 0,
@@ -64,7 +77,7 @@ local state: Remotes.BattleState = {
 	collections = {},
 	bestWave = 0,
 	campaignBosses = 0,
-	infiniteBest = { time = 0, kills = 0, bosses = 0 },
+	infiniteBest = { time = 0, kills = 0, bosses = 0, level = 0, starMilestones = 0 },
 }
 local slotPrompts: { [ProximityPrompt]: boolean } = {}
 local requestEvent: RemoteEvent
@@ -90,6 +103,9 @@ local callbacks: BattleHud.Callbacks = {
 	end,
 	place = function(slot, monsterId)
 		requestEvent:FireServer("Place", slot, monsterId)
+	end,
+	bestTeam = function()
+		requestEvent:FireServer("BestTeam")
 	end,
 	remove = function(slot)
 		requestEvent:FireServer("Remove", slot)
@@ -141,7 +157,17 @@ local function onState(newState: unknown)
 	local previous = state
 	state = newState :: any
 	BattleHud.update(state)
+	GuidePanel.setInWave(state.lane ~= 0 and (state.phase == "Wave" or state.phase == "Running"))
 	playStateSounds(previous)
+	-- `previous.lane` : jamais à la première réception de l'état (joueur qui revient, mode ouvert depuis longtemps)
+	if
+		previous.lane ~= 0
+		and InfiniteConfig.isUnlocked(state.bestWave)
+		and not InfiniteConfig.isUnlocked(previous.bestWave)
+	then
+		Window.toast(":infinity: Endless Mode unlocked! Find it in the Battle menu.", Theme.COLORS.PURPLE, 6)
+		SoundPlayer.play("Unlock")
+	end
 	if previous.lane == 0 and state.lane ~= 0 then
 		if Window.isOpen(MODES_WINDOW) then
 			Window.close() -- mode rejoint : on voit sa voie
@@ -150,6 +176,7 @@ local function onState(newState: unknown)
 		previous.lane ~= state.lane
 		or previous.bestWave ~= state.bestWave
 		or previous.infiniteBest.time ~= state.infiniteBest.time
+		or previous.infiniteBest.level ~= state.infiniteBest.level
 	then
 		-- Pas à chaque état (plusieurs par seconde en partie) : les boutons seraient recréés sous le doigt
 		MenuController.refresh(MODES_WINDOW)
@@ -177,7 +204,17 @@ local function drawTracer(from: Vector3, to: Vector3, rarity: unknown)
 end
 
 -- Coup d'un monstre posé : `enemy` = ennemi visé (suivi jusqu'à l'impact), `delay` = secondes avant les dégâts
-local function drawShot(from: unknown, to: unknown, rarity: unknown, model: unknown, enemy: unknown, delay: unknown)
+-- `combo`, `beat` : attaque longue et temps en cours (AttackCombo), nil pour les autres monstres
+local function drawShot(
+	from: unknown,
+	to: unknown,
+	rarity: unknown,
+	model: unknown,
+	enemy: unknown,
+	delay: unknown,
+	combo: unknown,
+	beat: unknown
+)
 	if typeof(from) ~= "Vector3" or typeof(to) ~= "Vector3" or typeof(delay) ~= "number" then
 		return
 	end
@@ -189,7 +226,14 @@ local function drawShot(from: unknown, to: unknown, rarity: unknown, model: unkn
 	if
 		typeof(model) == "Instance"
 		and model:IsA("Model")
-		and MonsterVisualsController.attack(model, to, target, delay)
+		and MonsterVisualsController.attack(
+			model,
+			to,
+			target,
+			delay,
+			if typeof(combo) == "number" then combo else nil,
+			if typeof(beat) == "number" then beat else nil
+		)
 	then
 		return
 	end
@@ -198,7 +242,46 @@ local function drawShot(from: unknown, to: unknown, rarity: unknown, model: unkn
 	end)
 end
 
-local function onEvent(kind: unknown, a: unknown, b: unknown, c: unknown, d: unknown, e: unknown)
+-- Jingle de défaite, une fois le fracas de la base passé
+local function playDefeat()
+	task.delay(DEFEAT_SOUND_DELAY, function()
+		SoundPlayer.play("Defeat")
+	end)
+end
+
+-- Capture (retour de la caméra compris) ou ouverture d'œuf en cours : aucun écran de fin ne doit la couvrir
+local function isBusy(): boolean
+	return player:GetAttribute(Constants.ATTRIBUTES.IS_CAPTURING) == true
+		or CaptureSceneController.isActive()
+		or ChestOpening.isPlaying()
+end
+
+-- Rend la main tout de suite si le joueur est libre, sinon peu après la fin de ce qu'il fait
+local function waitForCapture()
+	while isBusy() do
+		repeat
+			task.wait(0.2)
+		until not isBusy()
+		task.wait(AFTER_CAPTURE_DELAY)
+	end
+end
+
+-- Résultat d'une partie infinie, après la capture en cours s'il y en a une
+local function showRunSummary(summary: BattleHud.RunSummary)
+	waitForCapture()
+	-- Une autre partie a commencé entre-temps : les boutons de cet écran agiraient sur elle
+	if state.lane ~= 0 and (state.mode ~= "Infinite" or state.phase == "Running") then
+		return
+	end
+	BattleHud.showRunSummary(summary, callbacks, function()
+		-- Fermée par une capture (grappin déjà lancé), pas par le joueur : elle revient ensuite
+		if player:GetAttribute(Constants.ATTRIBUTES.IS_CAPTURING) == true then
+			task.spawn(showRunSummary, summary)
+		end
+	end)
+end
+
+local function onEvent(kind: unknown, a: unknown, b: unknown, c: unknown)
 	if kind == "BaseDestroyed" or kind == "BaseRebuilt" then
 		if typeof(b) == "Instance" and b:IsA("BasePart") then
 			if kind == "BaseDestroyed" then
@@ -211,67 +294,85 @@ local function onEvent(kind: unknown, a: unknown, b: unknown, c: unknown, d: unk
 	elseif kind == "BossIncoming" and typeof(a) == "string" then
 		local seconds = if typeof(b) == "number" then b else 0
 		SoundPlayer.play("BossAnnounce")
-		BattleHud.announce(`⚠ BOSS EN APPROCHE ⚠\n{a} dans {seconds} s`, Theme.COLORS.RED, 3)
+		BattleHud.announce(`:warning: BOSS INCOMING :warning:\n{a} in {seconds}s`, Theme.COLORS.RED, 3)
 		if typeof(c) == "string" and c ~= "" then
-			Window.toast(`👑 {a} : {c}`, Theme.COLORS.PURPLE, 5)
+			Window.toast(`:crown: {a}: {c}`, Theme.COLORS.PURPLE, 5)
 		end
 	elseif kind == "BossSpawned" and typeof(a) == "string" then
-		BattleHud.announce(`👑 {a} arrive !`, Theme.COLORS.PURPLE, 2)
+		BattleHud.announce(`:crown: {a} is here!`, Theme.COLORS.PURPLE, 2)
 		if typeof(b) == "string" and b ~= "" then
 			SoundPlayer.play("BossAnnounce") -- mode Infini : déjà joué à « BossIncoming »
-			Window.toast(`👑 {a} : {b}`, Theme.COLORS.PURPLE, 5) -- campagne : le boss arrive avec la vague, sans annonce
+			Window.toast(`:crown: {a}: {b}`, Theme.COLORS.PURPLE, 5) -- campagne : le boss arrive avec la vague, sans annonce
+		end
+	elseif kind == "InfiniteStage" and typeof(a) == "string" and typeof(b) == "number" then
+		local chaos = a == InfiniteConfig.CHAOS_NAME
+		BattleHud.announce(
+			`:infinity: {string.upper(a)}\nLevel {b}`,
+			if chaos then Theme.COLORS.RED else Theme.COLORS.PURPLE,
+			2.5
+		)
+		if chaos then
+			Window.toast(":skull: Chaos: every enemy family at once, and they never stop growing!", Theme.COLORS.RED, 5)
 		end
 	elseif kind == "WaveCleared" and typeof(a) == "number" then
+		if a >= CampaignConfig.LAST_WAVE then
+			return -- fin de la Campagne : écran complet (« CampaignComplete »)
+		end
 		SoundPlayer.play("WaveCleared")
 		local coins = if typeof(b) == "number" then b else 0
-		local fragments = if typeof(c) == "number" then c else 0
-		local text = `✅ VAGUE {a} VALIDÉE !\n+{Theme.number(coins)} 💰`
-			.. (if fragments > 0 then `  +{fragments} 💎` else "")
-		BattleHud.announce(text, Theme.COLORS.GREEN, 3)
-		if d == true then
-			Window.toast("🎁 Butin rare !", Theme.COLORS.ACCENT, 4)
-		end
-		if typeof(e) == "number" and e > 0 then
+		BattleHud.announce(`:check: WAVE {a} CLEARED!\n+{Theme.number(coins)} :coin:`, Theme.COLORS.GREEN, 3)
+		if typeof(c) == "number" and c > 0 then
 			Window.toast(
-				`🏆 Palier {e * 10} atteint pour la première fois : prime spéciale !`,
+				`:trophy: Milestone {c * 10} reached for the first time: special bonus!`,
 				Theme.COLORS.ACCENT,
 				5
 			)
 		end
+	elseif kind == "CampaignComplete" and typeof(a) == "table" then
+		CampaignEndingScreen.show(a :: any, {
+			waitForCapture = waitForCapture,
+			endless = function()
+				callbacks.leave() -- libère la voie de la Campagne, sinon le mode Infini est refusé
+				requestEvent:FireServer("Join", "Infinite")
+			end,
+		})
+	elseif kind == "StarMilestone" and typeof(a) == "number" and typeof(b) == "number" then
+		-- Après l'annonce du boss vaincu, qui arrive au même moment
+		task.delay(MILESTONE_DELAY, function()
+			SoundPlayer.play("OpeningChimeDivine")
+			BattleHud.announce(`:star: LEVEL {a} MILESTONE!\n+{b} Stars`, Theme.COLORS.ACCENT, 3)
+			StarBurst.play(CoinsHud.getStarPoint())
+		end)
 	elseif kind == "BossDefeated" and typeof(a) == "string" then
 		SoundPlayer.play("WaveCleared")
 		local coins = if typeof(b) == "number" then b else 0
-		local fragments = if typeof(c) == "number" then c else 0
-		BattleHud.announce(
-			`👑 {a} VAINCU !\n+{Theme.number(coins)} 💰` .. (if fragments > 0 then `  +{fragments} 💎` else ""),
-			Theme.COLORS.GREEN,
-			3
-		)
-		if d == true then
-			Window.toast("🎁 Butin rare !", Theme.COLORS.ACCENT, 4)
-		end
+		BattleHud.announce(`:crown: {a} DEFEATED!\n+{Theme.number(coins)} :coin:`, Theme.COLORS.GREEN, 3)
 	elseif kind == "Defeat" and typeof(a) == "number" then
+		playDefeat()
 		local best = if typeof(b) == "number" then b else 0
-		BattleHud.announce(`💥 BASE DÉTRUITE\nVague {a}`, Theme.COLORS.RED, 4)
+		BattleHud.announce(`:blast: BASE DESTROYED\nWave {a}`, Theme.COLORS.RED, 4)
 		Window.toast(
-			`La campagne repart à la vague {BattleRewards.checkpointWave(a)}. Record : vague {best}. Tes monstres et tes gains sont conservés.`,
+			`The campaign restarts at wave {BattleRewards.checkpointWave(a)}. Best: wave {best}. You keep your monsters and earnings.`,
 			Theme.COLORS.ORANGE,
 			6
 		)
 	elseif kind == "RunOver" and typeof(a) == "table" then
 		local summary = a :: any
-		BattleHud.announce("💥 BASE DÉTRUITE", Theme.COLORS.RED, 3)
-		task.delay(1.5, function()
-			BattleHud.showRunSummary({
+		playDefeat()
+		BattleHud.announce(":blast: BASE DESTROYED", Theme.COLORS.RED, 3)
+		task.delay(RESULTS_DELAY, function()
+			showRunSummary({
 				time = tonumber(summary.time) or 0,
 				kills = tonumber(summary.kills) or 0,
 				bosses = tonumber(summary.bosses) or 0,
 				coins = tonumber(summary.coins) or 0,
-				fragments = tonumber(summary.fragments) or 0,
+				level = tonumber(summary.level) or 0,
+				bestLevel = tonumber(summary.bestLevel) or 0,
 				bestTime = tonumber(summary.bestTime) or 0,
 				bestKills = tonumber(summary.bestKills) or 0,
 				bestBosses = tonumber(summary.bestBosses) or 0,
-			}, callbacks)
+				starMilestones = tonumber(summary.starMilestones) or 0,
+			})
 		end)
 	end
 end
@@ -323,7 +424,7 @@ end
 
 -- Musique de combat près de sa base seulement : la partie continue quand on part explorer
 local function updateMusic()
-	local theme = BattleLogic.musicFor(state.phase, state.boss ~= nil, state.wave, state.enemiesLeft, battleMusic)
+	local theme = BattleLogic.musicFor(state.phase, #state.bosses > 0, state.wave, state.enemiesLeft, battleMusic)
 	if theme then
 		local deck = ownDeck()
 		local character = player.Character
@@ -341,6 +442,11 @@ local function updateMusic()
 	SoundPlayer.setBattleTheme(theme)
 end
 
+-- Monstres du joueur (espèces, niveaux, mutations, collections), pour afficher leur puissance ailleurs
+function BattleController.getState(): Remotes.BattleState
+	return state
+end
+
 function BattleController.init() end
 
 function BattleController.start()
@@ -352,8 +458,8 @@ function BattleController.start()
 
 	MenuController.addEntry({
 		id = MODES_WINDOW,
-		label = "⚔ Combat",
-		title = "Champ de bataille",
+		label = ":swords: Battle",
+		title = "Battlefield",
 		options = function()
 			return BattleModesPanel.OPTIONS
 		end,
