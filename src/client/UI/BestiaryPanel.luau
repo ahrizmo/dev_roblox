@@ -1,9 +1,9 @@
 --!strict
--- BestiaryPanel : contenu de la fenêtre « Bestiaire » (monstres découverts par zone, captures, chances d'apparition).
+-- BestiaryPanel : contenu de la fenêtre « Bestiaire » (monstres découverts par zone, captures).
 -- Classé par zone (un onglet chacune, ou toutes à la suite) ou par puissance (bouton de tri), filtres par rareté, niveau de chaque monstre capturé.
 -- Grille de vignettes 3D à gauche, fiche du monstre choisi à droite (sur son socle).
--- Mutations : cases des mutations capturées (cliquer = activer / désactiver), chances et bonus exacts en bas.
--- Les chances affichées sont calculées par la MÊME fonction que le serveur (SpawnLogic.odds par île, MutationLogic.odds).
+-- Mutations : cases des mutations capturées (cliquer = activer / désactiver), bonus en bas.
+-- Aucune chance d'apparition n'est affichée (demande du porteur, 27/12/2026).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -20,9 +20,7 @@ local MutationLogic = require(ReplicatedStorage.Shared.Modules.MutationLogic)
 local PremiumConfig = require(ReplicatedStorage.Shared.Config.PremiumConfig)
 local RarityConfig = require(ReplicatedStorage.Shared.Config.RarityConfig)
 local SpawnConfig = require(ReplicatedStorage.Shared.Config.SpawnConfig)
-local SpawnLogic = require(ReplicatedStorage.Shared.Modules.SpawnLogic)
 local Theme = require(script.Parent.Theme)
-local WeightedRandom = require(ReplicatedStorage.Shared.Modules.WeightedRandom)
 local Window = require(script.Parent.Window)
 local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 local ZonePower = require(ReplicatedStorage.Shared.Modules.ZonePower)
@@ -40,7 +38,7 @@ export type MutationState = {
 }
 
 type SetMutation = (monsterId: string, mutation: string) -> ()
-type Listed = { def: MonsterConfig.MonsterDef, oddsMin: number, oddsMax: number, zone: ZoneConfig.ZoneDef }
+type Listed = { def: MonsterConfig.MonsterDef, zone: ZoneConfig.ZoneDef }
 
 local COLORS = Theme.COLORS
 local MAIN_HEIGHT = 400
@@ -67,80 +65,19 @@ local function powerOf(def: MonsterConfig.MonsterDef, bestiary: BestiaryState, m
 	return BattleLogic.power(BattleLogic.defenderStats(def.rarity, levelOf(bestiary, def.id), active, rank))
 end
 
-local function weightOf(def: MonsterConfig.MonsterDef): number
-	return def.spawnWeight
-end
-
--- Chance en %, sans zéros inutiles : 50 %, 4.5 %, 0.05 %
-local function percentValue(chance: number): string
-	local text = string.gsub(string.gsub(string.format("%.2f", chance * 100), "0+$", ""), "%.$", "")
-	return text
-end
-
-local function percent(chance: number): string
-	return `{percentValue(chance)}%`
-end
-
--- Chance la plus basse et la plus haute d'un monstre selon l'île (identiques sans île : une seule aire)
-local function oddsRange(
-	zone: ZoneConfig.ZoneDef,
-	monsters: { MonsterConfig.MonsterDef }
-): { { min: number, max: number } }
-	local result = {}
-	local base = WeightedRandom.odds(monsters, weightOf)
-	for index in monsters do
-		result[index] = { min = base[index], max = base[index] }
-	end
-	local world = zone.world
-	if world then
-		for areaIndex, area in world.areas do
-			local odds = SpawnLogic.odds(monsters :: any, SpawnConfig.TIERS[area.tier])
-			for index, def in monsters do
-				local chance = odds[def.id]
-				local range = result[index]
-				range.min = if areaIndex == 1 then chance else math.min(range.min, chance)
-				range.max = if areaIndex == 1 then chance else math.max(range.max, chance)
-			end
-		end
-	end
-	return result
-end
-
--- Chances exactes par rareté et EXP sur chaque île des mondes
+-- Îles de chaque monde : EXP et vague de Campagne demandée
 local function renderIslands(container: Instance)
 	for _, zone in ZoneConfig.getOrdered() do
 		local world = zone.world
-		local monsters = MonsterConfig.getZoneMonsters(zone.id)
-		if world == nil or #world.areas == 0 or #monsters == 0 then
+		if world == nil or #world.areas == 0 or #MonsterConfig.getZoneMonsters(zone.id) == 0 then
 			continue
 		end
-		Window.section(container, `Chances by island: {zone.displayName}`)
+		Window.section(container, `Islands: {zone.displayName}`)
 		for _, area in world.areas do
-			local tier = SpawnConfig.TIERS[area.tier]
-			local odds = SpawnLogic.odds(monsters :: any, tier)
-			local pieces = {}
-			for _, rarityId in RarityConfig.MONSTER_RARITIES do
-				local total = 0
-				for _, def in monsters do
-					if def.rarity == rarityId then
-						total += odds[def.id]
-					end
-				end
-				if total > 0 then
-					local rarity = RarityConfig.get(rarityId)
-					table.insert(
-						pieces,
-						`<font color="#{Theme.readable(rarity.color):ToHex()}">{rarity.displayName} {percent(total)}</font>`
-					)
-				end
-			end
 			local lock = if area.unlock then ` · :lock: Campaign wave {area.unlock.requiredWave}` else ""
 			Window.label(
 				container,
-				`<font color="#ffffff">{area.displayName}</font> · EXP ×{tier.xpMultiplier}{lock}\n{table.concat(
-					pieces,
-					" · "
-				)}`,
+				`<font color="#ffffff">{area.displayName}</font> · EXP ×{SpawnConfig.TIERS[area.tier].xpMultiplier}{lock}`,
 				14,
 				Window.COLOR_MUTED
 			)
@@ -148,14 +85,13 @@ local function renderIslands(container: Instance)
 	end
 end
 
--- Règles des mutations : chance exacte, bonus de pièces, effet au combat
+-- Règles des mutations : bonus de pièces, effet au combat
 local function renderRules(container: Instance)
-	local odds = MutationLogic.odds()
 	Window.section(container, "Mutations (rolled when each monster spawns)")
 	for _, def in MutationConfig.MUTATIONS do
 		Window.label(
 			container,
-			`{def.icon} {def.displayName}: {string.format("%.1f", odds[def.id] * 100)}% · Coins ×{def.coinMultiplier} · in battle: {def.effectText}`,
+			`{def.icon} {def.displayName}: Coins ×{def.coinMultiplier} · in battle: {def.effectText}`,
 			14,
 			MutationFx.color(def.id)
 		)
@@ -343,16 +279,7 @@ local function renderDetail(
 	Window.statLine(right, ":swords:", "Damage", known(Theme.number(math.floor(stats.damage + 0.5))), 42)
 	Window.statLine(right, ":bolt:", "Fire rate", known(string.format("%.2fs", stats.cooldown)), 76)
 	Window.statLine(right, ":target:", "Range", known(tostring(stats.range)), 110)
-	Window.statLine(
-		right,
-		":globe:",
-		"Chance",
-		if item.oddsMin == item.oddsMax
-			then percent(item.oddsMax)
-			else `{percentValue(item.oddsMin)}–{percent(item.oddsMax)}`,
-		144
-	)
-	Window.statLine(right, ":gift:", "Captures", `<font color="#ffdc32">{if entry then entry.count else 0}</font>`, 178)
+	Window.statLine(right, ":gift:", "Captures", `<font color="#ffdc32">{if entry then entry.count else 0}</font>`, 144)
 
 	if entry then
 		-- Prochain niveau : monte tout seul avec l'EXP des captures
@@ -387,23 +314,20 @@ function BestiaryPanel.render(
 	setMutation: SetMutation,
 	refresh: () -> ()
 )
-	-- Monstres du plus commun au plus rare, zone par zone, avec leur chance d'apparition exacte
+	-- Monstres du plus commun au plus rare, zone par zone
 	local listed: { Listed } = {}
 	local zones: { { title: string, detail: string } } = {}
 	local zoneTabs: { Tab } = { { id = "", text = "All" } }
 	for _, zone in ZoneConfig.getOrdered() do
 		local monsters = MonsterConfig.getZoneMonsters(zone.id)
-		local ranges = oddsRange(zone, monsters)
 		local found, mutationsFound = 0, 0
-		for index, def in monsters do
+		for _, def in monsters do
 			if bestiary.entries[def.id] then
 				found += 1
 			end
 			mutationsFound += MutationLogic.countOwned(mutations.owned, def.id)
 			table.insert(listed, {
 				def = def,
-				oddsMin = ranges[index].min,
-				oddsMax = ranges[index].max,
 				zone = zone,
 			})
 		end

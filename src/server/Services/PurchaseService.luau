@@ -16,6 +16,7 @@ local DataService = require(script.Parent.DataService)
 local PremiumConfig = require(ReplicatedStorage.Shared.Config.PremiumConfig)
 local ReceiptLedger = require(ReplicatedStorage.Shared.Modules.ReceiptLedger)
 local Signal = require(ReplicatedStorage.Shared.Modules.Signal)
+local TelemetryService = require(script.Parent.TelemetryService)
 local Types = require(ReplicatedStorage.Shared.Types)
 
 local PurchaseService = {}
@@ -93,6 +94,7 @@ local function processReceipt(receiptInfo: { [string]: any }): Enum.ProductPurch
 		return Enum.ProductPurchaseDecision.NotProcessedYet
 	end
 	print(`[PurchaseService] {player.Name} : +{product.stars} {PremiumConfig.CURRENCY_NAME} (reçu {receiptKey})`)
+	TelemetryService.stars(player, "Source", product.stars, data.stars, `StarPack_{product.key}`)
 	PurchaseService.Granted:Fire(player, product)
 	return Enum.ProductPurchaseDecision.PurchaseGranted
 end

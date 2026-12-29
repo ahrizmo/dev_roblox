@@ -13,6 +13,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
+local AegisAttackFx = require(script.Parent.Parent.Effects.AegisAttackFx)
 local AttackConfig = require(ReplicatedStorage.Shared.Config.AttackConfig)
 local AttackFx = require(script.Parent.Parent.Effects.AttackFx)
 local AttackMotion = require(ReplicatedStorage.Shared.Modules.AttackMotion)
@@ -21,8 +22,11 @@ local Constants = require(ReplicatedStorage.Shared.Constants)
 local Culling = require(script.Parent.Parent.Effects.Culling)
 local EscapeConfig = require(ReplicatedStorage.Shared.Config.EscapeConfig)
 local EscapeFx = require(script.Parent.Parent.Effects.EscapeFx)
+local GlacierAttackFx = require(script.Parent.Parent.Effects.GlacierAttackFx)
 local IdleMotion = require(ReplicatedStorage.Shared.Modules.IdleMotion)
+local KintsuAttackFx = require(script.Parent.Parent.Effects.KintsuAttackFx)
 local KrakenAttackFx = require(script.Parent.Parent.Effects.KrakenAttackFx)
+local MirageAttackFx = require(script.Parent.Parent.Effects.MirageAttackFx)
 local MonsterAttackFx = require(script.Parent.Parent.Effects.MonsterAttackFx)
 local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
 local MonsterGait = require(ReplicatedStorage.Shared.Modules.MonsterGait)
@@ -32,6 +36,8 @@ local NexusAttackFx = require(script.Parent.Parent.Effects.NexusAttackFx)
 local QualityManager = require(script.Parent.Parent.Effects.QualityManager)
 local RarityConfig = require(ReplicatedStorage.Shared.Config.RarityConfig)
 local SoundPlayer = require(script.Parent.Parent.Effects.SoundPlayer)
+local SporeAttackFx = require(script.Parent.Parent.Effects.SporeAttackFx)
+local SylvanAttackFx = require(script.Parent.Parent.Effects.SylvanAttackFx)
 local TailMotion = require(ReplicatedStorage.Shared.Modules.TailMotion)
 local Theme = require(script.Parent.Parent.UI.Theme)
 
@@ -125,6 +131,54 @@ local COMBO_FX: {
 			warm = KrakenAttackFx.warm,
 			core = "Head",
 			embers = { "ArmL", "ArmR", "LegFL", "LegFR", "LegBL", "LegBR" },
+		},
+		SporeSovereign = {
+			play = SporeAttackFx.play,
+			flourish = SporeAttackFx.flourish,
+			ember = SporeAttackFx.ember,
+			warm = SporeAttackFx.warm,
+			core = "Torso_Glow",
+			embers = { "Head" },
+		},
+		AegisCore = {
+			play = AegisAttackFx.play,
+			flourish = AegisAttackFx.flourish,
+			ember = AegisAttackFx.ember,
+			warm = AegisAttackFx.warm,
+			core = "Torso_Glow",
+			embers = { "WingL", "WingR", "LowL", "LowR" },
+		},
+		MirageSeraph = {
+			play = MirageAttackFx.play,
+			flourish = MirageAttackFx.flourish,
+			ember = MirageAttackFx.ember,
+			warm = MirageAttackFx.warm,
+			core = "Torso_Glow",
+			embers = { "WingL", "WingR" },
+		},
+		SylvanSovereign = {
+			play = SylvanAttackFx.play,
+			flourish = SylvanAttackFx.flourish,
+			ember = SylvanAttackFx.ember,
+			warm = SylvanAttackFx.warm,
+			core = "Torso_Glow",
+			embers = { "Head", "Head", "Tail2" },
+		},
+		GlacierWyrm = {
+			play = GlacierAttackFx.play,
+			flourish = GlacierAttackFx.flourish,
+			ember = GlacierAttackFx.ember,
+			warm = GlacierAttackFx.warm,
+			core = "Head",
+			embers = { "WingL", "WingR", "LowL", "LowR" },
+		},
+		KintsuRevenant = {
+			play = KintsuAttackFx.play,
+			flourish = KintsuAttackFx.flourish,
+			ember = KintsuAttackFx.ember,
+			warm = KintsuAttackFx.warm,
+			core = "Torso_Glow",
+			embers = { "WingL", "WingR", "Tail" },
 		},
 	}
 

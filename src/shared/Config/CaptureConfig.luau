@@ -97,7 +97,7 @@ local DIFFICULTIES: { [string]: Difficulty } = {
 
 -- Touches du QTE. Index 1..4 ; le serveur tire un index, le client affiche la touche de l'appareil. Au clavier, un
 -- KeyCode est une position QWERTY : la lettre affichée suit le clavier du joueur (client, UI/KeyLabel).
--- Manette : pas de A (saut) ; sur mobile / à la souris, on touche / clique la bulle.
+-- Manette : pas de A (saut) ; en tactile, on touche la bulle ; à la souris, elle ne répond pas.
 export type QteKey = {
 	keyboard: Enum.KeyCode,
 	gamepad: Enum.KeyCode,
@@ -188,7 +188,10 @@ local CaptureConfig = {
 	PERFECT_BONUS = 0.05, -- combo : QTE de résistance sans aucune erreur
 	FINAL_FAIL_GAUGE = 0.5, -- jauge après un QTE final raté
 	QTE_GAP = 0.25, -- pause entre deux touches d'un même QTE (s)
-	QTE_LATENCY_GRACE = 0.25, -- délai accordé en plus côté serveur pour compenser la latence (s)
+	QTE_FIRST_PROMPT_BONUS = 0.3, -- temps en plus sur la première touche de chaque QTE : passer des clics aux touches (s)
+	QTE_LATENCY_GRACE = 0.25, -- délai accordé en plus côté serveur, avant le ping du joueur (s)
+	QTE_SHOW_WAIT = 2, -- attente maximale de l'affichage de la touche chez le joueur, avant que son délai coure (s)
+	QTE_MAX_PING_GRACE = 0.4, -- part du ping ajoutée à ce délai, au plus (s) : un faux ping ne rapporte rien de plus
 	-- Les grappins améliorent le QTE : fenêtre × fillSpeed, pénalité ÷ pullPower.
 
 	-- Réseau

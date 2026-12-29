@@ -113,7 +113,7 @@ local function claimBonus(player: Player, data: Types.PlayerData, periodId: Miss
 	local reason = if periodId == "Daily" then "Daily chest" else "Weekly chest"
 	state.bonusClaimed = true -- avant le versement : jamais payé deux fois
 	DataService.markDirty(player)
-	PremiumGachaService.grantStars(player, period.bonusStars, reason)
+	PremiumGachaService.grantStars(player, period.bonusStars, `{periodId}Chest`, reason)
 	publish(player, data, periodId)
 end
 
@@ -138,7 +138,7 @@ local function onClaim(player: Player, periodId: unknown, index: unknown)
 	local def = MissionConfig.BY_ID[entry.id]
 	entry.claimed = true
 	DataService.markDirty(player)
-	PremiumGachaService.grantStars(player, def.stars, `Mission: {def.text}`)
+	PremiumGachaService.grantStars(player, def.stars, `{id}Mission`, `Mission: {def.text}`)
 	publish(player, data, id)
 end
 

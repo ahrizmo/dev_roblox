@@ -372,6 +372,18 @@ function ZoneConfig.getOrdered(): { ZoneDef }
 	return list
 end
 
+-- Nombre de mondes ouverts à la suite, depuis le premier (PlayerData.unlockedZones)
+function ZoneConfig.countOpen(unlocked: { [string]: boolean }): number
+	local count = 0
+	for _, zone in ZoneConfig.getOrdered() do
+		if zone.unlock ~= nil and unlocked[zone.id] ~= true then
+			break
+		end
+		count += 1
+	end
+	return count
+end
+
 -- Vrai si la position (sol) est dans le rectangle de la zone, agrandi de `margin` studs.
 function ZoneConfig.contains(zone: ZoneDef, position: Vector3, margin: number?): boolean
 	local extra = margin or 0

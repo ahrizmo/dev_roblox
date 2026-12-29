@@ -177,6 +177,12 @@ local ESCAPES: { [string]: EscapeDef } = {
 	-- Monstre payant : jamais sauvage, seules ses couleurs servent (étiquettes, effets)
 	AstralNexus = arc("Ascension", "Soar", { "ffc24a", "ff5ab0" }, 24, 34, 11, 2.2, 5, 0.6),
 	-- Calendrier de connexion : jamais sauvage non plus
+	SporeSovereign = arc("Spore drift", "Soar", { "9cf028", "7a4ae0" }, 24, 34, 9, 2.4, 5, 0.6),
+	AegisCore = arc("Emergency boost", "Soar", { "18b8f0", "ff9430" }, 24, 34, 9, 2.4, 5, 0.6),
+	MirageSeraph = arc("Wings of glass", "Soar", { "2fc4cc", "e0a030" }, 24, 34, 9, 2.4, 5, 0.6),
+	KintsuRevenant = arc("Lantern procession", "Soar", { "ffb03a", "c01a22" }, 24, 34, 9, 2.4, 5, 0.6),
+	GlacierWyrm = arc("Aurora coil", "Soar", { "8fe6fb", "6a4cc8" }, 24, 34, 9, 2.4, 5, 0.6),
+	SylvanSovereign = arc("Blossom leap", "Soar", { "4fe0ae", "f28d98" }, 24, 34, 9, 2.4, 5, 0.6),
 	DailyChampion = arc("Ink of time", "Drift", { "f0b848", "35e0ea" }, 20, 30, 9, 2, 5, 0.6),
 	EchoJelly = decoy("Split echo", { "9dfbe6", "a491d6" }, 10, 18, 1, 6, 0),
 	WarpAxolotl = arc("Fold dive", "Burrow", { "ff9cf0", "a5f4ff" }, 12, 20, 0, 1.4, 5, 0.2),

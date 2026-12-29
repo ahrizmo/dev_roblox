@@ -9,6 +9,7 @@ local Constants = require(ReplicatedStorage.Shared.Constants)
 local DataService = require(script.Parent.DataService)
 local EconomyConfig = require(ReplicatedStorage.Shared.Config.EconomyConfig)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local TelemetryService = require(script.Parent.TelemetryService)
 
 local CurrencyService = {}
 
@@ -33,9 +34,17 @@ function CurrencyService.getCoins(player: Player): number
 end
 
 -- Ajoute des pièces. reason : texte court affiché au joueur (« Capture : Mousselin »). Renvoie vrai si appliqué.
+-- sku : identifiant fixe du gain pour les statistiques (AnalyticsConfig), jamais montré.
 -- quiet : pas de texte volant (le gain est affiché ailleurs, comme la carte d'une capture).
 -- silent : texte volant sans bruit de pièces (versements répétés du mode Infini).
-function CurrencyService.add(player: Player, amount: number, reason: string, quiet: boolean?, silent: boolean?): boolean
+function CurrencyService.add(
+	player: Player,
+	amount: number,
+	sku: string,
+	reason: string,
+	quiet: boolean?,
+	silent: boolean?
+): boolean
 	local data = DataService.get(player)
 	if data == nil or not isValidAmount(amount) then
 		return false
@@ -44,11 +53,12 @@ function CurrencyService.add(player: Player, amount: number, reason: string, qui
 	DataService.markDirty(player)
 	publish(player, data.coins)
 	currencyEvent:FireClient(player, "Gained", amount, reason, data.coins, quiet == true, silent == true)
+	TelemetryService.coins(player, "Source", amount, data.coins, sku)
 	return true
 end
 
 -- Retire des pièces si le solde suffit. Renvoie vrai si la dépense a eu lieu.
-function CurrencyService.spend(player: Player, amount: number, reason: string): boolean
+function CurrencyService.spend(player: Player, amount: number, sku: string, reason: string): boolean
 	local data = DataService.get(player)
 	if data == nil or not isValidAmount(amount) or data.coins < amount then
 		return false
@@ -57,6 +67,7 @@ function CurrencyService.spend(player: Player, amount: number, reason: string): 
 	DataService.markDirty(player)
 	publish(player, data.coins)
 	currencyEvent:FireClient(player, "Spent", amount, reason, data.coins)
+	TelemetryService.coins(player, "Sink", amount, data.coins, sku)
 	return true
 end
 

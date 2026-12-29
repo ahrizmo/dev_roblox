@@ -9,7 +9,10 @@ export type Request =
 	| { kind: "Message", text: string }
 
 local AdminRules = {
-	USER_IDS = table.freeze({ 639034765 }) :: { number },
+	USER_IDS = table.freeze({
+		639034765, -- UnPseudoOHasard
+		2048914542, -- ahrizmo84
+	}) :: { number },
 	MAX_COINS = 5_000_000, -- au plus EconomyConfig.MAX_SINGLE_GAIN
 	MAX_STARS = 10_000,
 	MAX_MESSAGE = 150, -- octets

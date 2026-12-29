@@ -85,7 +85,7 @@ local function discover(player: Player, def: ZoneConfig.SecretDef)
 	data.secretsFound[def.id] = os.time()
 	DataService.markDirty(player)
 	if def.reward > 0 then
-		CurrencyService.add(player, def.reward, `Secret area: {def.displayName}`)
+		CurrencyService.add(player, def.reward, `SecretArea_{def.id}`, `Secret area: {def.displayName}`)
 	end
 	progressEvent:FireClient(player, "SecretFound", def.displayName, def.reward)
 	print(`[SecretService] {player.Name} a découvert {def.id}`)

@@ -88,14 +88,14 @@ local function execute(admin: Player, request: AdminRules.Request): string
 	elseif request.kind == "Reset" then
 		return resetPlayer(target)
 	elseif request.kind == "Coins" then
-		return if CurrencyService.add(target, request.amount, "Gift from the developer")
+		return if CurrencyService.add(target, request.amount, "Admin", "Gift from the developer")
 			then `:check: +{request.amount} pièces pour {target.Name}.`
 			else ":cross: Profil pas encore chargé."
 	end
 	if DataService.get(target) == nil then
 		return ":cross: Profil pas encore chargé."
 	end
-	PremiumGachaService.grantStars(target, request.amount, "Gift from the developer")
+	PremiumGachaService.grantStars(target, request.amount, "Admin", "Gift from the developer")
 	return `:check: +{request.amount} Étoiles pour {target.Name}.`
 end
 

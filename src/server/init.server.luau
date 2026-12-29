@@ -63,6 +63,7 @@ register("DebugCheatsService", require(script.Services.DebugCheatsService))
 register("MonsterService", require(script.Services.MonsterService))
 register("PetSenseService", require(script.Services.PetSenseService)) -- lit MonsterService, SecretService, BattleService
 register("TestTargetService", require(script.Services.TestTargetService))
+register("TelemetryService", require(script.Services.TelemetryService)) -- en dernier : ses envois groupés partent après la fin des parties
 
 for _, name in order do
 	services[name].init()

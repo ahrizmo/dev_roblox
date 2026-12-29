@@ -745,6 +745,119 @@ local ASTRAL_NEXUS_RIG: VoxelRig = {
 	chain = { Tail = 0 },
 	pivotFrom = { Halo = "Head" },
 }
+-- Ailes = éventails de lames-canons ; cubes de combat et arcs de lumière en orbite ; jambes d'une pièce, plantées au sol
+local AEGIS_CORE_RIG: VoxelRig = {
+	roles = {
+		Head = "head",
+		Halo = "head",
+		ArmL = "armL",
+		ArmR = "armR",
+		LegL = "legA",
+		LegR = "legB",
+		WingL = "wingFoldL",
+		WingR = "wingFoldR",
+		LowL = "wingFoldL",
+		LowR = "wingFoldR",
+		Orbit = "circle",
+	},
+	pivotFrom = { Halo = "Head" },
+}
+-- Bras = les deux grands tentacules verts de devant ; petits champignons-lanternes en orbite
+local KINTSU_REVENANT_RIG: VoxelRig = {
+	roles = {
+		Head = "head",
+		ArmL = "armL",
+		ArmR = "armR",
+		LegFL = "legFL",
+		LegFR = "legFR",
+		LegBL = "legBL",
+		LegBR = "legBR",
+		HangF = "swing",
+		WingL = "wingFoldL", -- queues du haut, en éventail
+		WingR = "wingFoldR",
+		LowL = "wingFoldL", -- queues du bas
+		LowR = "wingFoldR",
+		Tail = "tail", -- queue du milieu
+		Orbit = "circle",
+	},
+	chain = { Tail = 0 },
+}
+local MIRAGE_SERAPH_RIG: VoxelRig = {
+	roles = {
+		Head = "head",
+		Halo = "head",
+		ArmL = "armL",
+		ArmR = "armR",
+		LegFL = "legFL",
+		LegFR = "legFR",
+		HangF = "swing", -- pagne et plumes
+		WingL = "wingFoldL",
+		WingR = "wingFoldR",
+		LowL = "wingFoldL", -- plumes basses, grand anneau et ruban
+		LowR = "wingFoldR",
+		Tail = "tail", -- rubans du dos
+		Orbit = "circle",
+	},
+	chain = { Tail = 0 },
+	pivotFrom = { Halo = "Head" },
+}
+-- Serpent enroulé : le cou porte la tête, la couronne et les écharpes de vent ; les anneaux du corps font la queue.
+local GLACIER_WYRM_RIG: VoxelRig = {
+	roles = {
+		Neck = "head",
+		Head = "head",
+		Halo = "head",
+		WingL = "wingFoldL", -- écharpes de vent du haut
+		WingR = "wingFoldR",
+		LowL = "wingFoldL",
+		LowR = "wingFoldR",
+		Coil0 = "tail",
+		Coil1 = "tail",
+		Coil2 = "tail",
+		Coil3 = "tail",
+		Orbit = "circle",
+	},
+	chain = { Coil0 = 0, Coil1 = 1, Coil2 = 2, Coil3 = 3 },
+	follow = { Head = "Neck", Halo = "Neck", WingL = "Neck", WingR = "Neck", LowL = "Neck", LowR = "Neck" },
+}
+-- Cerf : la tête porte toute la ramure et les quatre lanternes ; rubans de lumière et pétales en orbite
+local SYLVAN_SOVEREIGN_RIG: VoxelRig = {
+	roles = {
+		Head = "head",
+		LegFL = "legFL",
+		LegFR = "legFR",
+		LegBL = "legBL",
+		LegBR = "legBR",
+		LampAL = "swing",
+		LampAR = "swing",
+		LampBL = "swing",
+		LampBR = "swing",
+		Tail0 = "tail",
+		Tail1 = "tail",
+		Tail2 = "tail",
+		Orbit = "circle",
+	},
+	chain = { Tail0 = 0, Tail1 = 1, Tail2 = 2 },
+	follow = { LampAL = "Head", LampAR = "Head", LampBL = "Head", LampBR = "Head" },
+}
+local SPORE_SOVEREIGN_RIG: VoxelRig = {
+	roles = {
+		Head = "head",
+		ArmL = "armL",
+		ArmR = "armR",
+		LegFL = "legFL",
+		LegFR = "legFR",
+		LegBL = "legBL",
+		LegBR = "legBR",
+		HangB = "swing",
+		Orbit = "circle",
+		Tail0 = "tail",
+		Tail1 = "tail",
+		Tail2 = "tail",
+		Tail3 = "tail",
+	},
+	chain = { Tail0 = 0, Tail1 = 1, Tail2 = 2, Tail3 = 3 },
+}
 -- Aiguilles, hublots et rouages de la mâchoire tournent (axes affichés par build_chrono_kraken.py, inversés pour les aiguilles :
 -- vues de face, elles tournent dans le bon sens) ; les pendules suivent leur tentacule.
 local CHRONO_KRAKEN_RIG: VoxelRig = {
@@ -2264,6 +2377,167 @@ local EXCLUSIVE: { MonsterDef } = {
 			part("Head", "Block", Vector3.new(2.20, 2.20, 2.20), CFrame.new(0, 2.20, 0.00), Color3.fromHex("d8a848")),
 		}, eyes(2.40, -1.15, 0.50, 0.40)),
 		rig = ASTRAL_NEXUS_RIG,
+	},
+	{
+		-- Payant : souverain-champignon au chapeau de cristaux, lamelles lumineuses et longue queue enroulée (10,4 studs) ;
+		-- modèle de tools/blender/build_spore_sovereign.py.
+		id = "SporeSovereign",
+		displayName = "Spore-Sovereign",
+		rarity = "Transcendent",
+		zone = "",
+		spawnWeight = 0,
+		behavior = "Wander",
+		walkSpeed = 6,
+		fleeSpeed = 14,
+		detectRadius = 30,
+		hitbox = Vector3.new(11, 10.4, 10),
+		rootHeight = 5.2,
+		anim = { style = "Fly", speed = 1.8, amplitude = 0.7, idle = "Spore" },
+		parts = concat({
+			part("Body", "Block", Vector3.new(3.00, 4.60, 2.60), CFrame.new(0, -2.60, 0.00), Color3.fromHex("161046")),
+			part("Cap", "Block", Vector3.new(9.00, 2.60, 9.00), CFrame.new(0, 2.00, 0.00), Color3.fromHex("4126a4")),
+			part("Crown", "Block", Vector3.new(5.00, 1.80, 5.00), CFrame.new(0, 4.10, 0.00), Color3.fromHex("23176c")),
+		}, eyes(-0.40, -1.35, 0.60, 0.45)),
+		rig = SPORE_SOVEREIGN_RIG,
+	},
+	{
+		-- Payant : renard de porcelaine fêlée réparée à l'or, cornes cerclées, neuf queues noires et rouges, lanternes et
+		-- talismans en orbite (10,6 studs) ; modèle de tools/blender/build_kintsu_revenant.py.
+		id = "KintsuRevenant",
+		displayName = "Kintsu-Revenant",
+		rarity = "Transcendent",
+		zone = "",
+		spawnWeight = 0,
+		behavior = "Wander",
+		walkSpeed = 6,
+		fleeSpeed = 14,
+		detectRadius = 30,
+		hitbox = Vector3.new(11, 10.6, 10),
+		rootHeight = 5.3,
+		anim = { style = "Gallop", speed = 2, amplitude = 0.4, idle = "Kintsu" },
+		parts = concat({
+			part("Body", "Block", Vector3.new(4.60, 4.40, 3.60), CFrame.new(0, -1.60, 0.00), Color3.fromHex("d8c9bb")),
+			part("Skull", "Block", Vector3.new(3.20, 2.60, 3.00), CFrame.new(0, 2.00, -0.60), Color3.fromHex("f4ebe0")),
+			part("Tails", "Block", Vector3.new(11.00, 6.00, 1.60), CFrame.new(0, 0.00, 3.60), Color3.fromHex("7a0d18")),
+		}, eyes(1.90, -2.15, 0.60, 0.50)),
+		rig = KINTSU_REVENANT_RIG,
+	},
+	{
+		-- Payant : serpent-dragon d'obsidienne aux arêtes de glace, dressé sur ses anneaux, couronne de pointes, écharpes de vent
+		-- (10,8 studs) ; modèle de tools/blender/build_glacier_wyrm.py.
+		id = "GlacierWyrm",
+		displayName = "Glacier-Wyrm",
+		rarity = "Transcendent",
+		zone = "",
+		spawnWeight = 0,
+		behavior = "Wander",
+		walkSpeed = 6,
+		fleeSpeed = 14,
+		detectRadius = 30,
+		hitbox = Vector3.new(11, 10.8, 10),
+		rootHeight = 5.4,
+		anim = { style = "Fly", speed = 1.6, amplitude = 0.25, idle = "Glacier" },
+		parts = concat({
+			part("Coil", "Block", Vector3.new(10.00, 2.20, 8.00), CFrame.new(0, -4.20, 0.60), Color3.fromHex("1c2042")),
+			part("Neck", "Block", Vector3.new(3.00, 6.20, 2.80), CFrame.new(0, 0.00, 0.00), Color3.fromHex("1456c4")),
+			part("Skull", "Block", Vector3.new(3.20, 2.20, 3.60), CFrame.new(0, 3.60, -1.40), Color3.fromHex("62ccf6")),
+		}, eyes(3.80, -3.25, 0.70, 0.45)),
+		rig = GLACIER_WYRM_RIG,
+	},
+	{
+		-- Monstre payant (PaidMonsterConfig) : jamais sauvage. Machine de siège blindée, ailes de canons, cubes à noyau en orbite
+		-- (10,5 studs) ; modèle de tools/blender/build_aegis_core.py.
+		id = "AegisCore",
+		displayName = "Aegis-Core",
+		rarity = "Transcendent",
+		zone = "",
+		spawnWeight = 0,
+		behavior = "Wander",
+		walkSpeed = 6,
+		fleeSpeed = 14,
+		detectRadius = 30,
+		hitbox = Vector3.new(11, 10.4, 9),
+		rootHeight = 5.2,
+		anim = { style = "Gallop", speed = 2, amplitude = 0.4, idle = "Aegis" },
+		parts = concat({
+			part("Body", "Block", Vector3.new(4.20, 4.80, 3.40), CFrame.new(0, 0.20, 0.00), Color3.fromHex("9ca2b0")),
+			part("Skull", "Block", Vector3.new(2.40, 2.20, 2.40), CFrame.new(0, 3.40, -0.20), Color3.fromHex("d8dbe4")),
+			part("Legs", "Block", Vector3.new(4.00, 3.00, 2.00), CFrame.new(0, -3.70, 0.00), Color3.fromHex("3a3f4e")),
+			part(
+				"Blades",
+				"Block",
+				Vector3.new(10.00, 4.00, 1.20),
+				CFrame.new(0, 1.00, 2.80),
+				Color3.fromHex("1a1d26")
+			),
+		}, eyes(3.50, -1.45, 0.50, 0.40)),
+		rig = AEGIS_CORE_RIG,
+	},
+	{
+		-- Payant : séraphin d'os et de cristal, couronne et auréoles d'or, ailes de plumes turquoise, rubans de sable
+		-- (10,5 studs, 17 d'envergure) ; modèle de tools/blender/build_mirage_seraph.py.
+		id = "MirageSeraph",
+		displayName = "Mirage-Seraph",
+		rarity = "Transcendent",
+		zone = "",
+		spawnWeight = 0,
+		behavior = "Wander",
+		walkSpeed = 6,
+		fleeSpeed = 14,
+		detectRadius = 30,
+		hitbox = Vector3.new(13, 10.5, 9),
+		rootHeight = 5.25,
+		anim = { style = "Fly", speed = 2, amplitude = 0.6, idle = "Mirage" },
+		parts = concat({
+			part("Body", "Block", Vector3.new(3.00, 5.20, 2.20), CFrame.new(0, -1.00, 0.00), Color3.fromHex("d6b99c")),
+			part("Skull", "Block", Vector3.new(2.20, 2.20, 2.20), CFrame.new(0, 2.40, -0.40), Color3.fromHex("f8e6d0")),
+			part(
+				"WingL",
+				"Block",
+				Vector3.new(5.40, 4.20, 0.50),
+				CFrame.new(-4.40, 0.80, 1.40),
+				Color3.fromHex("2fa3a6")
+			),
+			part(
+				"WingR",
+				"Block",
+				Vector3.new(5.40, 4.20, 0.50),
+				CFrame.new(4.40, 0.80, 1.40),
+				Color3.fromHex("2fa3a6")
+			),
+			part("Halo", "Block", Vector3.new(4.00, 0.40, 4.00), CFrame.new(0, 4.60, 0.00), Color3.fromHex("dd9a2c")),
+		}, eyes(2.50, -1.55, 0.50, 0.42)),
+		rig = MIRAGE_SERAPH_RIG,
+	},
+	{
+		-- Payant : grand cerf de bois sacré, ramure en fleurs aux quatre lanternes, manteau de feuilles, queue de lumière menthe
+		-- (10,5 studs, 13 de large, 16 de long) ; modèle de tools/blender/build_sylvan_sovereign.py.
+		id = "SylvanSovereign",
+		displayName = "Sylvan-Sovereign",
+		rarity = "Transcendent",
+		zone = "",
+		spawnWeight = 0,
+		behavior = "Wander",
+		walkSpeed = 6,
+		fleeSpeed = 14,
+		detectRadius = 30,
+		hitbox = Vector3.new(11, 10.5, 12),
+		rootHeight = 5.25,
+		anim = { style = "Gallop", speed = 2, amplitude = 0.4, idle = "Sylvan" },
+		parts = concat({
+			part("Body", "Block", Vector3.new(4.00, 3.60, 7.00), CFrame.new(0, -1.40, 0.00), Color3.fromHex("4f8a38")),
+			part("Skull", "Block", Vector3.new(1.80, 2.00, 2.40), CFrame.new(0, 1.40, -3.80), Color3.fromHex("e6dac4")),
+			part("Legs", "Block", Vector3.new(3.20, 3.40, 5.60), CFrame.new(0, -3.55, 0.00), Color3.fromHex("a98560")),
+			part(
+				"Antlers",
+				"Block",
+				Vector3.new(11.00, 2.40, 2.00),
+				CFrame.new(0, 3.60, -2.80),
+				Color3.fromHex("f28d98")
+			),
+			part("Tail", "Block", Vector3.new(2.20, 2.60, 5.00), CFrame.new(0, -2.60, 6.00), Color3.fromHex("74ab48")),
+		}, eyes(1.60, -5.05, 0.55, 0.40)),
+		rig = SYLVAN_SOVEREIGN_RIG,
 	},
 	{
 		-- Dernier jour du calendrier de connexion (DailyRewardConfig). Garder l'identifiant : il est dans les sauvegardes.

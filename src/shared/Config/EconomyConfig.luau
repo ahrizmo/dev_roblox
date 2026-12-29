@@ -32,9 +32,9 @@ local EconomyConfig = {
 	FIRST_SPECIES_BONUS = 1,
 	FIRST_MUTATION_BONUS = 1,
 
-	-- Amis Roblox présents sur le même serveur : +10 % de pièces et d'EXP de capture par ami, plafonné à +30 %
-	FRIEND_BONUS_PER_FRIEND = 0.1,
-	FRIEND_BONUS_MAX = 0.3,
+	-- Amis Roblox présents sur le même serveur : +5 % de pièces et d'EXP de capture par ami, plafonné à +15 % (3 amis)
+	FRIEND_BONUS_PER_FRIEND = 0.05,
+	FRIEND_BONUS_MAX = 0.15,
 
 	-- Étoiles des captures (Modules/StarFarm) : 1 par capture réussie, au plus PER_HOUR par heure. BURST = Étoiles
 	-- d'avance au plus, pour ne pas pénaliser deux captures rapprochées.
@@ -66,19 +66,32 @@ function EconomyConfig.getFirstCaptureBonus(newSpecies: boolean, newMutation: bo
 		+ (if newMutation then EconomyConfig.FIRST_MUTATION_BONUS else 0)
 end
 
+-- Gain entier après bonus : tous s'ADDITIONNENT (+25 % et +15 % = +40 %), jamais multipliés entre eux.
+-- captureBonus : série et capture parfaite. extraBonus : familier et amis ; il rapporte toujours au moins +1, sinon
+-- +3 % ne se verrait jamais sur un petit gain.
+function EconomyConfig.withBonuses(base: number, captureBonus: number, extraBonus: number): number
+	local without = math.floor(base * (1 + captureBonus) + 0.5)
+	if extraBonus <= 0 or base <= 0 then
+		return without
+	end
+	return math.max(without + 1, math.floor(base * (1 + captureBonus + extraBonus) + 0.5))
+end
+
 -- Récompense d'une capture (entier). streak = série APRÈS cette capture (1 = première capture d'affilée).
--- zoneMultiplier : multiplicateur de pièces de la zone du monstre (1 par défaut). perfectStreak : voir getPerfectBonus.
+-- zoneMultiplier : multiplicateur de pièces de la zone et de la mutation (1 par défaut). perfectStreak : voir getPerfectBonus.
+-- extraBonus : familier et amis (0 par défaut).
 function EconomyConfig.getCaptureReward(
 	rarity: string,
 	streak: number,
 	zoneMultiplier: number?,
-	perfectStreak: number?
+	perfectStreak: number?,
+	extraBonus: number?
 ): number
 	local base = EconomyConfig.CAPTURE_REWARDS[rarity] or EconomyConfig.CAPTURE_REWARDS.Common
 	local bonus =
 		math.min(EconomyConfig.STREAK_BONUS_MAX, math.max(0, streak - 1) * EconomyConfig.STREAK_BONUS_PER_LEVEL)
 	bonus += EconomyConfig.getPerfectBonus(perfectStreak or 0)
-	return math.floor(base * (1 + bonus) * (zoneMultiplier or 1) + 0.5)
+	return EconomyConfig.withBonuses(base * (zoneMultiplier or 1), bonus, extraBonus or 0)
 end
 
 return table.freeze(EconomyConfig)

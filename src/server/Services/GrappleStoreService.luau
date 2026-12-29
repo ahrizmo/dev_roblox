@@ -50,12 +50,19 @@ local function onBuy(player: Player, grappleId: unknown)
 	if not checkZone(player, offer) then
 		return
 	end
-	if not CurrencyService.spend(player, offer.price, `Purchase: {GrappleConfig.GRAPPLES[grappleId].displayName}`) then
+	if
+		not CurrencyService.spend(
+			player,
+			offer.price,
+			`Grapple_{offer.id}`,
+			`Purchase: {GrappleConfig.GRAPPLES[grappleId].displayName}`
+		)
+	then
 		progressEvent:FireClient(player, "Notice", "Not enough Coins.", "Denied")
 		return
 	end
-	InventoryService.addGrapple(player, grappleId)
-	progressEvent:FireClient(player, "GrappleBought", grappleId)
+	local equipped = InventoryService.addGrapple(player, grappleId)
+	progressEvent:FireClient(player, "GrappleBought", grappleId, equipped)
 end
 
 function GrappleStoreService.init()

@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local BattleDifficulty = require(ReplicatedStorage.Shared.Modules.BattleDifficulty)
 local CampaignConfig = require(ReplicatedStorage.Shared.Config.CampaignConfig)
+local GuideArrow = require(script.Parent.GuideArrow)
 local InfiniteConfig = require(ReplicatedStorage.Shared.Config.InfiniteConfig)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Theme = require(script.Parent.Theme)
@@ -130,6 +131,9 @@ local function modeCard(row: Instance, index: number, mode: Mode, state: Remotes
 	button.Position = UDim2.new(0.5, 0, 1, -14)
 	button.Size = UDim2.new(1, -40, 0, 52)
 	button.TextSize = if mode.lockedText then 19 else 25
+	if mode.id == "Campaign" and state.lane == 0 then
+		GuideArrow.register("playCampaign", button, "Window")
+	end
 end
 
 function BattleModesPanel.render(container: Instance, state: Remotes.BattleState, hasBase: boolean, actions: Actions)
@@ -158,7 +162,7 @@ function BattleModesPanel.render(container: Instance, state: Remotes.BattleState
 			button = Theme.COLORS.PURPLE,
 			skyTop = Color3.fromRGB(84, 34, 168),
 			skyBottom = Color3.fromRGB(120, 60, 200),
-			text = "Starts at your team's level and never stops growing. Win Stars every 20 levels!",
+			text = "Resume at your best level. Beat bosses to raise it! Win Stars every 20 levels!",
 			recordIcon = ":clock:",
 			record = `Best: level {state.infiniteBest.level} · {timeText(state.infiniteBest.time)}`,
 			lockedText = if InfiniteConfig.isUnlocked(state.bestWave)

@@ -6,12 +6,14 @@
 local DailyRewardConfig = require(script.Parent.DailyRewardConfig)
 local PaidMonsterConfig = require(script.Parent.PaidMonsterConfig)
 
+local power: { [string]: number } = { [DailyRewardConfig.MONSTER_ID] = DailyRewardConfig.MONSTER_POWER }
+for _, def in PaidMonsterConfig.MONSTERS do
+	power[def.id] = PaidMonsterConfig.POWER
+end
+
 local ExclusiveMonsterConfig = {
 	-- Identifiant -> dégâts par rapport au meilleur monstre capturé
-	POWER = table.freeze({
-		[PaidMonsterConfig.ID] = PaidMonsterConfig.POWER,
-		[DailyRewardConfig.MONSTER_ID] = DailyRewardConfig.MONSTER_POWER,
-	} :: { [string]: number }),
+	POWER = table.freeze(power),
 }
 
 return table.freeze(ExclusiveMonsterConfig)

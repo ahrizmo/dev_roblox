@@ -20,6 +20,7 @@ local CaptureSceneLogic = require(ReplicatedStorage.Shared.Modules.CaptureSceneL
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local GrappleConfig = require(ReplicatedStorage.Shared.Config.GrappleConfig)
 local GrappleController = require(script.Parent.GrappleController)
+local MessageOrder = require(ReplicatedStorage.Shared.Modules.MessageOrder)
 local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
 local MonsterVisualsController = require(script.Parent.MonsterVisualsController)
 local MutationLogic = require(ReplicatedStorage.Shared.Modules.MutationLogic)
@@ -760,8 +761,13 @@ local function begin(target: Model)
 end
 
 -- ===================================================================== messages du serveur
+local messageOrder = MessageOrder.new()
+
 local function onCaptureEvent(kind: unknown, ...: unknown)
 	local first, second = ...
+	if (kind == "Started" or kind == "QtePrompt") and typeof(first) == "table" then
+		messageOrder.mark((first :: any).seq)
+	end
 	if kind == "Started" then
 		phase, slipped = "Reel", false
 		gauge = if typeof(first) == "table" and typeof((first :: any).gauge) == "number"
@@ -803,6 +809,9 @@ local function onSnapshot(snapshot: unknown)
 		return
 	end
 	local data = snapshot :: Remotes.CaptureSnapshot
+	if not messageOrder.accept(data.seq) then
+		return
+	end
 	gauge, phase = data.gauge, data.phase
 end
 

@@ -95,8 +95,8 @@ return function(loadModule, readFile)
 	local function captureOnce(rarity, power, player, rng)
 		local d = CaptureConfig.DIFFICULTIES[rarity]
 		local gauge, elapsed, clock, misses = CaptureConfig.START_GAUGE, 0, 0, 0
-		local window = d.qteWindow * power.fillSpeed + CaptureConfig.QTE_LATENCY_GRACE
-		local function key()
+		local function key(index)
+			local window = CaptureLogic.promptWindow(d, power, index) + CaptureConfig.QTE_LATENCY_GRACE
 			local delay = player.reaction + (rng() + rng() - 1) * player.spread * 2
 			local ok = rng() >= player.errors and delay <= window
 			clock += math.min(delay, window) + CaptureConfig.QTE_GAP
@@ -119,8 +119,8 @@ return function(loadModule, readFile)
 			end
 			if gauge < 1 then
 				local wrong = 0
-				for _ = 1, d.qtePrompts do
-					if key() then
+				for index = 1, d.qtePrompts do
+					if key(index) then
 						gauge += d.qteSuccessBonus
 					else
 						wrong += 1
@@ -139,8 +139,8 @@ return function(loadModule, readFile)
 			end
 			if gauge >= 1 then
 				local wrong = 0
-				for _ = 1, d.finalPrompts do
-					if not key() then
+				for index = 1, d.finalPrompts do
+					if not key(index) then
 						wrong += 1
 						if wrong > d.finalAllowedMisses then
 							break
@@ -361,6 +361,7 @@ return function(loadModule, readFile)
 					end
 					spend(nextZone.unlock.cost, "zones")
 					s.zone += 1
+					s.jump = nextZone.unlock.requiredWave + 1
 					s.time += ARRIVAL
 					table.insert(
 						entered,
@@ -440,9 +441,12 @@ return function(loadModule, readFile)
 					s.milestones = math.max(s.milestones, reward.milestone)
 					s.best = math.max(s.best, s.wave)
 					s.base = BaseLogic.withFreeLevel(s.base, s.best)
-					s.wave = BattleRewards.playableWave(s.wave + 1)
+					s.wave = BattleRewards.playableWave(s.wave + 1, s.zone)
 				else
 					s.wave = BattleRewards.checkpointWave(s.wave)
+				end
+				if s.jump then -- monde débloqué pendant la vague (ZoneService.tryUnlock)
+					s.wave, s.jump = s.jump, nil
 				end
 				-- Après une défaite : reconstruction puis relance automatique (bouton « Auto »), ou retour à pied (90 s)
 				local delay = CampaignConfig.PAUSE_BETWEEN_WAVES
@@ -541,7 +545,7 @@ return function(loadModule, readFile)
 	-- Pièces par heure du mode Infini pour une équipe (parties enchaînées)
 	local function infiniteIncome(defenders)
 		local coins = 0
-		local result = BattleSim.infinite(defenders, newRng(678), 3600, nil, function(spec, level, rank)
+		local result = BattleSim.infinite(defenders, newRng(678), 10800, nil, function(spec, level, rank)
 			local reward = if spec.boss
 				then BattleRewards.infiniteBoss(rank, level, spec.family, false)
 				else BattleRewards.infiniteKill(spec.kind, level, false, spec.champion)

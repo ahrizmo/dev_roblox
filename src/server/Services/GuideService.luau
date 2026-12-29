@@ -17,6 +17,7 @@ local LobbyService = require(script.Parent.LobbyService)
 local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
 local ParkourService = require(script.Parent.ParkourService)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local TelemetryService = require(script.Parent.TelemetryService)
 local Types = require(ReplicatedStorage.Shared.Types)
 local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 
@@ -74,6 +75,7 @@ local function factsOf(player: Player, data: Types.PlayerData): GuideLogic.Facts
 		collections = collections,
 		pets = count(data.pets),
 		freeEggs = data.freeEggs,
+		usedPortal = LobbyService.hasUsedPortal(player),
 	}
 end
 
@@ -110,9 +112,10 @@ local function update(player: Player)
 	local facts = factsOf(player, data)
 	local result = GuideLogic.advance(data.guideStep, facts)
 	if #result.completed > 0 then
+		TelemetryService.guide(player, data.guideStep, result.done)
 		data.guideStep = result.done -- avant la prime : jamais versée deux fois
 		DataService.markDirty(player)
-		CurrencyService.add(player, result.reward, "Objective complete")
+		CurrencyService.add(player, result.reward, "Guide", "Objective complete")
 		progressEvent:FireClient(player, "GuideDone", result.completed[#result.completed].title, #result.completed)
 		if result.chapter then
 			progressEvent:FireClient(player, "GuideChapter", result.chapter.title)
@@ -122,7 +125,8 @@ local function update(player: Player)
 	if side and GuideLogic.progress(side, facts) >= side.target then
 		data.sideQuests[side.id] = true -- avant la prime : jamais versée deux fois
 		DataService.markDirty(player)
-		CurrencyService.add(player, side.reward, "Objective complete")
+		CurrencyService.add(player, side.reward, "SideQuest", "Objective complete")
+		TelemetryService.sideQuest(player, side.id)
 		progressEvent:FireClient(player, "GuideDone", side.title, 1)
 		side = GuideLogic.side(result.done, data.sideQuests, facts)
 	end

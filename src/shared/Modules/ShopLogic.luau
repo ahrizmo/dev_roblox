@@ -1,6 +1,6 @@
 --!strict
 -- Règles de la Boutique (pur, sans API Roblox : testé par Lune). Utilisé par le serveur (prix débité) et par
--- l'interface (prix affiché). Les cordes ont un prix fixe ; seule offre limitée : le lancement du monstre payant.
+-- l'interface (prix affiché). Les cordes ont un prix fixe ; seule offre limitée : la rotation des monstres payants.
 
 local PaidMonster = require(script.Parent.PaidMonster)
 local PaidMonsterConfig = require(script.Parent.Parent.Config.PaidMonsterConfig)
@@ -58,10 +58,7 @@ end
 -- Plus forte réduction (%) dont CE joueur peut profiter à l'heure `now`, 0 si aucune : étiquette du bouton Boutique.
 -- Un article déjà possédé ne compte pas : l'étiquette n'annonce jamais une offre inutile au joueur.
 function ShopLogic.bestDiscount(ownedMonsters: { [string]: boolean }, now: number): number
-	if PaidMonster.isLaunchOffer(now) and not ownedMonsters[PaidMonsterConfig.ID] then
-		return PaidMonsterConfig.LAUNCH_DISCOUNT
-	end
-	return 0
+	return if ownedMonsters[PaidMonster.offer(now).id] then 0 else PaidMonsterConfig.OFFER_DISCOUNT
 end
 
 -- « 4d 19h », « 3h 12m », « 5m 08s » (jamais négatif)

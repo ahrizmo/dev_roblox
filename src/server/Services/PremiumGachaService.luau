@@ -19,6 +19,7 @@ local RateLimiter = require(ReplicatedStorage.Shared.Modules.RateLimiter)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local ShopLogic = require(ReplicatedStorage.Shared.Modules.ShopLogic)
 local SkinConfig = require(ReplicatedStorage.Shared.Config.SkinConfig)
+local TelemetryService = require(script.Parent.TelemetryService)
 local Types = require(ReplicatedStorage.Shared.Types)
 
 type Policy = {
@@ -75,8 +76,8 @@ function PremiumGachaService.refresh(player: Player)
 end
 
 -- Étoiles gagnées en jouant (succès, missions et coffres). Appelé uniquement par des services serveur, après avoir noté
--- la récompense comme reçue. quiet : ni texte ni son, l'appelant a sa propre annonce.
-function PremiumGachaService.grantStars(player: Player, amount: number, reason: string, quiet: boolean?)
+-- la récompense comme reçue. sku : identifiant fixe pour les statistiques (AnalyticsConfig). quiet : ni texte ni son, l'appelant a sa propre annonce.
+function PremiumGachaService.grantStars(player: Player, amount: number, sku: string, reason: string, quiet: boolean?)
 	local data = DataService.get(player)
 	if data == nil or amount <= 0 or amount % 1 ~= 0 then
 		return
@@ -85,6 +86,7 @@ function PremiumGachaService.grantStars(player: Player, amount: number, reason: 
 	DataService.markDirty(player)
 	publish(player, data)
 	progressEvent:FireClient(player, "StarsGained", amount, reason, quiet == true)
+	TelemetryService.stars(player, "Source", amount, data.stars, sku)
 end
 
 -- Corde gagnée en jouant (sans achat ni hasard). Vrai si le joueur vient de la recevoir.
@@ -168,7 +170,7 @@ end
 
 -- Débite des Étoiles pour un achat DIRECT (sans hasard, ouvert à tous). Faux = refusé, joueur prévenu.
 -- L'appelant accorde l'objet puis appelle refresh.
-function PremiumGachaService.spend(player: Player, price: number): boolean
+function PremiumGachaService.spend(player: Player, price: number, sku: string): boolean
 	local data = DataService.get(player)
 	if data == nil or purchasePending(player) then
 		return false
@@ -179,12 +181,13 @@ function PremiumGachaService.spend(player: Player, price: number): boolean
 	end
 	data.stars -= price
 	DataService.markDirty(player)
+	TelemetryService.stars(player, "Sink", price, data.stars, sku)
 	return true
 end
 
 -- Débite des Étoiles pour un tirage ALÉATOIRE (bannière Premium, œuf de familier) : seul passage autorisé.
 -- Politique Roblox vérifiée ici, à CHAQUE tirage (l'interface masque aussi le bouton). Faux = refusé, joueur prévenu.
-function PremiumGachaService.spendOnRandom(player: Player, price: number, alternative: string): boolean
+function PremiumGachaService.spendOnRandom(player: Player, price: number, sku: string, alternative: string): boolean
 	local data = DataService.get(player)
 	if data == nil then
 		return false
@@ -208,6 +211,7 @@ function PremiumGachaService.spendOnRandom(player: Player, price: number, altern
 	data.stars -= price
 	DataService.markDirty(player)
 	publish(player, data)
+	TelemetryService.stars(player, "Sink", price, data.stars, sku)
 	return true
 end
 
@@ -231,7 +235,9 @@ local function onPull(player: Player, bannerId: unknown, shownPrice: unknown)
 		publish(player, data)
 		return
 	end
-	if not PremiumGachaService.spendOnRandom(player, chest.price, "Styles can still be bought directly.") then
+	if
+		not PremiumGachaService.spendOnRandom(player, chest.price, "RopeChest", "Styles can still be bought directly.")
+	then
 		return
 	end
 	local item = ShopLogic.openChest(chest, rng)
@@ -267,11 +273,12 @@ local function onBuy(player: Player, styleId: unknown, shownPrice: unknown)
 	data.stars -= price
 	data.styles[styleId] = true
 	DataService.markDirty(player)
+	TelemetryService.stars(player, "Sink", price, data.stars, `Rope_{styleId}`)
 	publish(player, data)
 	progressEvent:FireClient(
 		player,
 		"Notice",
-		`:star: Style unlocked: {PremiumConfig.STYLES[styleId].displayName}!`,
+		`:star: Style unlocked: {PremiumConfig.STYLES[styleId].displayName}! Thank you!`,
 		"Purchase"
 	)
 end
@@ -335,9 +342,9 @@ function PremiumGachaService.start()
 		end
 		progressEvent:FireClient(
 			player,
-			"Notice",
-			`Thank you! +{product.stars} {PremiumConfig.CURRENCY_ICON}`,
-			"Purchase"
+			"PurchaseThanks",
+			`You received {product.stars} {PremiumConfig.CURRENCY_ICON}`,
+			true
 		)
 	end)
 	Players.PlayerAdded:Connect(loadPolicy)

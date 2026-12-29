@@ -43,6 +43,7 @@ export type Enemy = {
 }
 
 export type InfiniteRun = {
+	cleared: number, -- niveau gagné en battant un boss : seul lui compte pour le record
 	elapsed: number,
 	kills: number,
 	bosses: number,
@@ -78,6 +79,7 @@ export type Lane = {
 	queue: { BattleDifficulty.EnemySpec },
 	waveTotal: number,
 	boss: Enemy?,
+	savedWave: number, -- vague sauvegardée au début de la vague en cours
 	retrying: boolean, -- la pause en cours suit une défaite (relance automatique)
 	-- Infini
 	run: InfiniteRun?,

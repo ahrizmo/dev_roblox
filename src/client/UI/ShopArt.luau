@@ -66,7 +66,7 @@ function ShopArt.sunburst(parent: Instance, strength: number, radius: number): V
 		viewport.Ambient = WHITE
 		viewport.LightColor = Color3.new(0, 0, 0)
 		local rays = 12
-		local length = 40
+		local length = 160 -- dépasse aussi des cartes très larges
 		local width = length * math.tan(math.pi / rays)
 		for i = 1, rays do
 			-- La pointe du WedgePart (en bas à l'avant) est posée au centre

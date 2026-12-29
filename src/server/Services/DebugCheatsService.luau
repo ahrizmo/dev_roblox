@@ -158,10 +158,10 @@ end
 
 local ACTIONS: { [string]: (Player) -> () } = {
 	Coins = function(player)
-		CurrencyService.add(player, 1000, "Test Studio")
+		CurrencyService.add(player, 1000, "Admin", "Test Studio")
 	end,
 	ManyCoins = function(player)
-		CurrencyService.add(player, 100_000, "Test Studio")
+		CurrencyService.add(player, 100_000, "Admin", "Test Studio")
 	end,
 	Stars = function(player)
 		local data = DataService.get(player)
@@ -191,12 +191,17 @@ local ACTIONS: { [string]: (Player) -> () } = {
 			PremiumGachaService.refresh(player)
 		end
 	end,
-	-- Donne ou retire le monstre payant (pour retester l'achat)
+	-- Donne tous les monstres payants, ou les retire s'ils sont tous là (pour retester l'achat)
 	PaidMonster = function(player)
 		local data = DataService.get(player)
 		if data then
-			local owned = data.paidMonsters[PaidMonsterConfig.ID] == true
-			data.paidMonsters[PaidMonsterConfig.ID] = if owned then nil else true
+			local complete = true
+			for _, def in PaidMonsterConfig.MONSTERS do
+				complete = complete and data.paidMonsters[def.id] == true
+			end
+			for _, def in PaidMonsterConfig.MONSTERS do
+				data.paidMonsters[def.id] = if complete then nil else true
+			end
 			DataService.markDirty(player)
 			PremiumGachaService.refresh(player)
 			BattleService.refresh(player)
@@ -331,6 +336,11 @@ local ACTIONS: { [string]: (Player) -> () } = {
 	DailyReward = DailyRewardService.debugNextDay,
 	-- Cadeau de remerciement : le pop-up revient
 	Thanks = ThanksService.debugReset,
+	-- Carte de remerciement d'un achat en Robux : aperçu, rien n'est donné
+	PurchaseThanks = function(player)
+		Remotes.getEvent("ProgressEvent")
+			:FireClient(player, "PurchaseThanks", `You received 550 {PremiumConfig.CURRENCY_ICON}`, true)
+	end,
 	-- Un ami simulé de plus (0 à 4) : bonus de capture
 	Friends = FriendService.debugCycle,
 	-- Game Passes simulés : activer / couper

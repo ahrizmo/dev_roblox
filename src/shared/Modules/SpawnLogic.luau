@@ -1,6 +1,6 @@
 --!strict
 -- SpawnLogic : poids d'apparition des monstres d'une île (pur, testé par la CI). Le serveur tire avec `weights`
--- (MonsterService) et le bestiaire affiche `odds` : même calcul, donc chances affichées = chances réelles.
+-- (MonsterService) ; `odds` donne les chances exactes (tests). Rien n'est affiché au joueur.
 
 local SpawnConfig = require(script.Parent.Parent.Config.SpawnConfig)
 local WeightedRandom = require(script.Parent.WeightedRandom)

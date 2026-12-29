@@ -3,6 +3,7 @@
 -- Setup (pose) -> « Commencer » -> Wave (ennemis un par un, le boss au milieu d'eux) -> plus personne sur la voie =
 -- vague validée (récompenses, vague sauvegardée) -> Pause -> vague suivante.
 -- Vague CampaignConfig.LAST_WAVE validée = Campagne terminée : retour à la préparation, les dernières vagues se rejouent.
+-- Monde suivant pas encore débloqué : ses vagues sont fermées, les 10 dernières accessibles se rejouent (BattleRewards.playableWave).
 -- Un boss qui passe détruit la base : impossible d'avancer sans le vaincre. Base détruite -> reconstruction -> reprise au
 -- dernier palier de vagues franchi, tout de suite si « Auto » est activé, BattleRewards.checkpointWave (monstres capturés, inventaire et récompenses déjà gagnées conservés ; meilleure vague gardée).
 
@@ -19,6 +20,8 @@ local CampaignEnding = require(ReplicatedStorage.Shared.Modules.CampaignEnding)
 local DataService = require(script.Parent.Parent.Services.DataService)
 local EnemyRuntime = require(script.Parent.EnemyRuntime)
 local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
+local TelemetryService = require(script.Parent.Parent.Services.TelemetryService)
+local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 
 type Lane = BattleTypes.Lane
 type Enemy = BattleTypes.Enemy
@@ -32,10 +35,30 @@ end
 
 local function savedWave(player: Player): number
 	local data = DataService.get(player)
-	return if data then BattleRewards.playableWave(data.campaign.wave) else 1
+	return if data then BattleRewards.playableWave(data.campaign.wave, ZoneConfig.countOpen(data.unlockedZones)) else 1
+end
+
+-- Monde à débloquer pour continuer la Campagne ; nil si la vague sauvegardée est accessible
+local function lockedZone(player: Player): ZoneConfig.ZoneDef?
+	local data = DataService.get(player)
+	if data == nil then
+		return nil
+	end
+	local open = ZoneConfig.countOpen(data.unlockedZones)
+	return if data.campaign.wave > BattleRewards.lastOpenWave(open) then ZoneConfig.getOrdered()[open + 1] else nil
+end
+
+-- Vague suivante sauvegardée, sauf si la sauvegarde a changé pendant la vague (monde débloqué : ZoneService.tryUnlock)
+local function saveWave(lane: Lane, player: Player, wave: number)
+	local data = DataService.get(player)
+	if data and data.campaign.wave == lane.savedWave then
+		data.campaign.wave = wave
+	end
 end
 
 local function startWave(lane: Lane, player: Player)
+	local data = DataService.get(player)
+	lane.savedWave = if data then data.campaign.wave else 1
 	lane.wave = savedWave(player)
 	lane.queue = BattleDifficulty.campaignWave(lane.wave, roll)
 	lane.waveTotal = #lane.queue
@@ -95,7 +118,7 @@ local function clearWave(lane: Lane, player: Player)
 	EnemyRuntime.clear(lane)
 	local family = BattleDifficulty.campaignBoss(lane.wave).family
 	local reward = BattleRewards.campaignBoss(lane.wave, family, data.campaign.milestonesPaid)
-	local coins = BattleNet.grant(player, reward.coins, `Wave {lane.wave} cleared`)
+	local coins = BattleNet.grant(player, reward.coins, "Campaign", `Wave {lane.wave} cleared`)
 	data.campaign.bossesDefeated += 1
 	data.campaign.coinsEarned += coins
 	if reward.milestone > 0 then
@@ -104,13 +127,21 @@ local function clearWave(lane: Lane, player: Player)
 	local first = lane.wave > data.bestWave
 	if first then
 		data.bestWave = lane.wave
+		if lane.wave >= CampaignConfig.LAST_WAVE then
+			TelemetryService.campaignComplete(player)
+		end
 	end
-	data.campaign.wave = lane.wave + 1
+	saveWave(lane, player, lane.wave + 1)
 	DataService.markDirty(player)
 	BattleNet.event(player, "WaveCleared", lane.wave, coins, reward.milestone)
 	BattleNet.WaveCleared:Fire(player, lane.wave)
-	if lane.wave >= CampaignConfig.LAST_WAVE then
-		CampaignMode.sendEnding(player, coins, first)
+	local locked = lockedZone(player)
+	if lane.wave >= CampaignConfig.LAST_WAVE or locked then
+		if locked then
+			BattleNet.notice(player, `:lock: Unlock {locked.displayName} to fight wave {lane.wave + 1} and beyond!`)
+		else
+			CampaignMode.sendEnding(player, coins, first)
+		end
 		lane.wave = savedWave(player)
 		lane.phase = "Setup"
 		lane.baseHp = BattleConfig.BASE_HP
@@ -182,9 +213,10 @@ function CampaignMode.onDefeat(lane: Lane, player: Player)
 	local data = DataService.get(player)
 	local reached = lane.wave
 	if data then
-		data.campaign.wave = BattleRewards.checkpointWave(reached)
+		saveWave(lane, player, BattleRewards.checkpointWave(reached))
 		DataService.markDirty(player)
 	end
+	TelemetryService.campaignDefeat(player, reached)
 	BattleNet.event(player, "Defeat", reached, if data then data.bestWave else 0)
 end
 
@@ -229,6 +261,8 @@ function CampaignMode.fill(lane: Lane, player: Player, state: { [string]: any })
 	state.waveTotal = lane.waveTotal
 	state.enemiesLeft = if lane.phase == "Wave" then countLeft(lane) else 0
 	state.retrying = lane.retrying
+	local locked = lockedZone(player)
+	state.lockedZone = if locked then locked.displayName else ""
 	state.pauseLeft = if lane.phase == "Pause" then math.max(0, math.ceil(lane.phaseTimer)) else 0
 end
 

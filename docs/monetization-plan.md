@@ -5,7 +5,7 @@ Tous les prix sont des **propositions** à ajuster après la sortie, avec les vr
 
 ## Règles
 - Cosmétique ou confort seulement : aucune pièce, EXP, puissance, chance ou zone vendue en Robux.
-  **Seule exception, décidée par le porteur le 26/12/2026** : le monstre payant Astral-Nexus (1 500 Étoiles, 150 % du meilleur monstre).
+  **Seule exception, décidée par le porteur le 26/12/2026** : le monstre payant Astral-Nexus (1 500 Étoiles, 150 % du meilleur monstre), puis une rotation de 7 monstres de ce type (28/12/2026).
   **Deuxième exception, le 27/12/2026** : Game Passes permanents x2 pièces et x2 EXP (`PassConfig`), créés à 299 et 199 R$.
 - Les nouveautés se vendent en **achat direct**, sans hasard. Deux bannières se paient en Étoiles : l'Invocation étoilée et,
   depuis le 26/12/2026, l'œuf de familier (aussi gagné avec les captures).

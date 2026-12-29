@@ -17,7 +17,9 @@ local CaptureGui = require(script.Parent.Parent.UI.CaptureGui)
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local Haptics = require(script.Parent.Parent.Effects.Haptics)
 local KeyLabel = require(script.Parent.Parent.UI.KeyLabel)
+local MessageOrder = require(ReplicatedStorage.Shared.Modules.MessageOrder)
 local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
+local PromptTimer = require(ReplicatedStorage.Shared.Modules.PromptTimer)
 local RarityConfig = require(ReplicatedStorage.Shared.Config.RarityConfig)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local SoundPlayer = require(script.Parent.Parent.Effects.SoundPlayer)
@@ -35,9 +37,12 @@ local serverGauge = 0
 local shownGauge = 0
 local timeLeft = 0
 
+local messageOrder = MessageOrder.new()
+
 -- Touche du QTE en cours (nil = aucune, ou déjà répondue)
 local currentPromptId: number? = nil
 local currentKeyIndex = 0
+local promptTimer: PromptTimer.PromptTimer? = nil -- cercle de la touche en cours
 
 local tutorialReelShown = false
 local tutorialQteShown = false
@@ -71,6 +76,7 @@ local function answerQte(keyIndex: number)
 		return
 	end
 	currentPromptId = nil -- une seule réponse par touche
+	CaptureGui.promptAnswered() -- retour immédiat ; le serveur dit ensuite si c'est réussi
 	captureInput:FireServer("Qte", promptId, keyIndex)
 end
 
@@ -127,6 +133,7 @@ local function onStarted(info: unknown)
 	end
 	clearWarning()
 	local data = info :: Remotes.CaptureStartInfo
+	messageOrder.mark(data.seq)
 	active = true
 	hookedRarity = data.rarity
 	phase = "Reel"
@@ -157,6 +164,7 @@ local function onQtePrompt(promptData: unknown)
 		return
 	end
 	local prompt = promptData :: Remotes.QtePrompt
+	messageOrder.mark(prompt.seq) -- même si la touche est inconnue : les états plus anciens sont périmés
 	local key = CaptureConfig.QTE_KEYS[prompt.keyIndex]
 	if key == nil then
 		return
@@ -166,7 +174,8 @@ local function onQtePrompt(promptData: unknown)
 	currentKeyIndex = prompt.keyIndex
 	local touch = isTouch()
 	local keyText = if touch then "!" elseif usingGamepad() then key.gamepadLabel else KeyLabel.of(key.keyboard)
-	CaptureGui.showPrompt(prompt.x, prompt.y, prompt.window, keyText, prompt.index, prompt.count, prompt.final)
+	promptTimer = PromptTimer.new(prompt.window)
+	CaptureGui.showPrompt(prompt.x, prompt.y, keyText, prompt.index, prompt.count, prompt.final, touch)
 	SoundPlayer.play(if prompt.final and prompt.index == 1 then "QteFinal" else "QtePrompt")
 
 	if prompt.final then
@@ -209,6 +218,8 @@ local function onFinalFailed()
 	if not active then
 		return
 	end
+	phase = "Reel"
+	currentPromptId = nil
 	CaptureGui.flash("It's struggling! One more push", COLOR_FAILED)
 	SoundPlayer.play(if hookedRarity == "Secret" then "DragonRoar" else "CaptureStruggle")
 end
@@ -255,6 +266,9 @@ local function onSnapshot(snapshot: unknown)
 		return
 	end
 	local data = snapshot :: Remotes.CaptureSnapshot
+	if not messageOrder.accept(data.seq) then
+		return -- envoyé avant le dernier message reçu : il effacerait la touche affichée
+	end
 	serverGauge = data.gauge
 	timeLeft = data.timeLeft
 	if data.phase ~= phase then
@@ -274,6 +288,15 @@ local function onRenderStep(dt: number)
 		timeLeft = math.max(0, timeLeft - dt)
 	end
 	CaptureGui.update(shownGauge, phase, timeLeft)
+
+	local promptId = currentPromptId
+	if promptTimer and promptId then
+		local progress, started = promptTimer.step(dt)
+		CaptureGui.setRing(progress)
+		if started then
+			captureInput:FireServer("QteShown", promptId) -- le serveur compte le délai à partir d'ici
+		end
+	end
 end
 
 local function onInputBegan(input: InputObject, gameProcessed: boolean)
@@ -334,9 +357,18 @@ function CaptureController.start()
 	-- En tactile, toucher la bulle = bonne réponse (la bulle n'est active qu'en tactile).
 	local bubble = CaptureGui.getBubble()
 	if bubble then
+		-- La bulle représente la touche demandée ; le serveur revérifie l'identifiant et le délai.
 		bubble.Activated:Connect(function()
-			-- La bulle représente la touche demandée ; le serveur revérifie l'identifiant et le délai.
 			answerQte(currentKeyIndex)
+		end)
+		-- Dès que le doigt se pose : Activated attend qu'il se relève (~0,1 s perdu, ou rien s'il glisse)
+		bubble.InputBegan:Connect(function(input: InputObject)
+			if
+				input.UserInputType == Enum.UserInputType.Touch
+				and input.UserInputState == Enum.UserInputState.Begin
+			then
+				answerQte(currentKeyIndex)
+			end
 		end)
 	end
 

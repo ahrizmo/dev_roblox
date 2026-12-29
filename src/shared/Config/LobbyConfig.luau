@@ -38,7 +38,7 @@ local LobbyConfig = {
 		Missions = { menu = "missions", actionText = "Missions", objectText = "Mission Office" },
 		["Missions:Login"] = { menu = "missions", actionText = "View", objectText = "Chrono-Kraken" }, -- podium du 7e jour
 		Shop = { menu = "shop", actionText = "Browse", objectText = "Shop" },
-		["Shop:Monster"] = { menu = "shop", actionText = "View", objectText = "Astral-Nexus" },
+		["Shop:Monster"] = { menu = "shop", actionText = "View", objectText = "Exclusive monsters" },
 		Bestiary = { menu = "bestiary", actionText = "Read", objectText = "Bestiary Archives" },
 	}) :: { [string]: { menu: string, actionText: string, objectText: string } },
 

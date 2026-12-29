@@ -22,6 +22,7 @@ export type Facts = {
 	collections: number,
 	pets: number, -- familiers possédés
 	freeEggs: number, -- œufs gratuits prêts à ouvrir
+	usedPortal: boolean, -- a pris un portail du hub depuis son arrivée sur le serveur
 }
 
 export type Result = {
@@ -38,12 +39,20 @@ function GuideLogic.current(done: number): GuideConfig.StepDef?
 	return GuideConfig.STEPS[done + 1]
 end
 
+-- Une quête annexe infaisable cacherait l'objectif en cours pendant longtemps
+local function isReady(step: GuideConfig.StepDef, facts: Facts): boolean
+	if step.kind == "Pets" then
+		return facts.freeEggs > 0 or facts.pets > 0
+	elseif step.kind == "Portal" then
+		return facts.usedPortal or next(facts.parkours) ~= nil -- un parcours fini = un portail ouvert
+	end
+	return true
+end
+
 -- Première quête annexe à montrer (pas encore finie, faisable tout de suite) ; nil = aucune.
 function GuideLogic.side(done: number, finished: { [string]: boolean }, facts: Facts): GuideConfig.StepDef?
 	for _, side in GuideConfig.SIDE_QUESTS do
-		-- Sans œuf ni familier, la quête cacherait l'objectif en cours pendant des dizaines de captures
-		local ready = side.step.kind ~= "Pets" or facts.freeEggs > 0 or facts.pets > 0
-		if done >= side.after and ready and not finished[side.step.id] then
+		if done >= side.after and not finished[side.step.id] and isReady(side.step, facts) then
 			return side.step
 		end
 	end
@@ -91,8 +100,11 @@ function GuideLogic.progress(step: GuideConfig.StepDef, facts: Facts): number
 	elseif step.kind == "Grapple" then
 		value = if step.grappleId and facts.grapples[step.grappleId] ~= nil then 1 else 0
 	elseif step.kind == "GrappleLevel" then
-		local owned = if step.grappleId then facts.grapples[step.grappleId] else nil
-		value = if owned then owned.level else 0
+		for id, owned in facts.grapples do
+			if step.grappleId == nil or step.grappleId == id then
+				value = math.max(value, owned.level)
+			end
+		end
 		if step.grappleId and hasLaterGrapple(step.grappleId, facts) then
 			value = step.target
 		end
@@ -110,6 +122,8 @@ function GuideLogic.progress(step: GuideConfig.StepDef, facts: Facts): number
 		value = facts.collections
 	elseif step.kind == "Pets" then
 		value = facts.pets
+	elseif step.kind == "Portal" then
+		value = if facts.usedPortal then 1 else 0
 	end
 	return math.clamp(value, 0, step.target)
 end

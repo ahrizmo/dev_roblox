@@ -7,10 +7,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local CoinsHud = require(script.Parent.CoinsHud)
+local Constants = require(ReplicatedStorage.Shared.Constants)
+local GuideArrow = require(script.Parent.GuideArrow)
 local GuideConfig = require(ReplicatedStorage.Shared.Config.GuideConfig)
 local GuideLogic = require(ReplicatedStorage.Shared.Modules.GuideLogic)
 local Theme = require(script.Parent.Theme)
 local TouchLayout = require(script.Parent.TouchLayout)
+local Window = require(script.Parent.Window)
 
 local WIDTH = 250
 local TOUCH_WIDTH = 224
@@ -47,6 +50,8 @@ local place: Vector3? = nil
 local shownStep = "" -- objectif affiché (identifiant)
 local openToken = 0
 local inWave = false
+local inLane = false -- partie ouverte sur sa base
+local arrows: { string }? = nil -- boutons à montrer pour l'objectif affiché
 local openLater = false -- nouvel objectif reçu pendant une vague : carte dépliée à la fin
 
 local function text(parent: Instance, size: number, order: number, font: Enum.Font): TextLabel
@@ -224,15 +229,16 @@ function GuidePanel.show(done: number, progress: number, target: Vector3?, sideI
 		return
 	end
 	local step: GuideConfig.StepDef? = GuideConfig.STEPS[done + 1]
-	local isSide = false
+	local sideHeader: string? = nil
 	for _, side in GuideConfig.SIDE_QUESTS do
 		if side.step.id == sideId then
-			step, isSide = side.step, true
+			step, sideHeader = side.step, side.header or "BONUS"
 		end
 	end
 	local stepId = if step then step.id else ""
 	active = step ~= nil
 	place = if step then target else nil
+	arrows = if step then step.arrows else nil
 	if stepId ~= shownStep then
 		shownStep = stepId
 		if TouchLayout.isTouch() then
@@ -246,8 +252,8 @@ function GuidePanel.show(done: number, progress: number, target: Vector3?, sideI
 	if step then
 		hasBar = step.target > 1
 		local number, chapter, rank = GuideLogic.chapter(done)
-		if isSide then
-			e.header.Text = "BONUS"
+		if sideHeader then
+			e.header.Text = sideHeader
 		elseif number and chapter then
 			e.header.Text = `CHAPTER {number} · {chapter.title} · {rank} / {chapter.count}`
 		end
@@ -281,12 +287,33 @@ function GuidePanel.setInWave(value: boolean)
 	GuidePanel.updateMarker()
 end
 
+-- Partie rejointe : la flèche ne renvoie plus vers le menu Combat (BattleController)
+function GuidePanel.setInLane(value: boolean)
+	inLane = value
+end
+
+-- Boutons utiles là où se trouve le joueur
+local function usefulArrows(): { string }?
+	if arrows == nil or isHidden() then
+		return nil
+	end
+	local inHub = Players.LocalPlayer:GetAttribute(Constants.ATTRIBUTES.IN_LOBBY) == true
+	local useful = {}
+	for _, id in arrows do
+		if not (id == "returnToHub" and inHub) and not (id == "battle" and inLane) then
+			table.insert(useful, id)
+		end
+	end
+	return useful
+end
+
 -- Place le repère à l'écran (chaque image). Hors champ : au bord, la flèche tournée vers l'endroit.
 function GuidePanel.updateMarker()
 	local e = elements
 	if e == nil then
 		return
 	end
+	GuideArrow.update(usefulArrows(), Window.isAnyOpen())
 	local character = Players.LocalPlayer.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	local camera = Workspace.CurrentCamera

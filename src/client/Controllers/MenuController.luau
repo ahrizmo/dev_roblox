@@ -270,7 +270,8 @@ local function onProgressEvent(kind: unknown, a: unknown, b: unknown, c: unknown
 	elseif kind == "GrappleBought" and typeof(a) == "string" then
 		local base = GrappleConfig.GRAPPLES[a]
 		if base then
-			Window.toast(`:star: New grapple: {base.displayName}!`, RarityConfig.get(base.rarity).color, 4)
+			local suffix = if b == true then " equipped!" else "!" -- b = équipé dès l'achat
+			Window.toast(`:star: New grapple: {base.displayName}{suffix}`, RarityConfig.get(base.rarity).color, 4)
 			SoundPlayer.play("Purchase")
 		end
 	elseif kind == "ZoneUnlocked" and typeof(a) == "string" then

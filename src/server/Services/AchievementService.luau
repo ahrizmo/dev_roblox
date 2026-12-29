@@ -118,7 +118,7 @@ local function onClaim(player: Player, id: unknown)
 	end
 	-- Palier noté avant le versement : jamais payé deux fois
 	data.achievements[def.id] = AchievementLogic.claimedTiers(def, data.achievements) + 1
-	PremiumGachaService.grantStars(player, tier.stars, `Achievement: {def.title}`)
+	PremiumGachaService.grantStars(player, tier.stars, `Achievement_{def.id}`, `Achievement: {def.title}`)
 	publish(player, data, stats)
 end
 

@@ -126,4 +126,28 @@ function CaptureLogic.isGrappleToBlame(level: CaptureConfig.DifficultyLevel, cli
 	return level.grappleTooWeak and clicks >= math.max(1, expected)
 end
 
+-- Temps affiché pour répondre à une touche : un meilleur grappin l'élargit, la première de chaque QTE dure un peu plus.
+-- `index` = numéro de la touche dans son QTE (1 = la première).
+function CaptureLogic.promptWindow(difficulty: CaptureConfig.Difficulty, power: Power, index: number): number
+	local bonus = if index == 1 then CaptureConfig.QTE_FIRST_PROMPT_BONUS else 0
+	return difficulty.qteWindow * power.fillSpeed + bonus
+end
+
+-- Délai accordé par le serveur après la fenêtre d'une touche : la touche met un trajet à arriver, la réponse un autre.
+function CaptureLogic.latencyGrace(ping: number): number
+	local trip = if ping == ping then math.clamp(ping, 0, CaptureConfig.QTE_MAX_PING_GRACE) else 0
+	return CaptureConfig.QTE_LATENCY_GRACE + trip
+end
+
+-- Heure limite d'une touche. Tant que le client n'a pas dit qu'elle est à l'écran, on lui laisse QTE_SHOW_WAIT de plus
+-- (message lent, image figée) ; une fois affichée, il a la fenêtre normale. Taire l'affichage ne rapporte que ce délai.
+function CaptureLogic.promptDeadline(now: number, window: number, ping: number): number
+	return now + window + CaptureLogic.latencyGrace(ping) + CaptureConfig.QTE_SHOW_WAIT
+end
+
+-- Ne fait que rapprocher l'heure limite : ce message ne peut jamais donner de temps en plus.
+function CaptureLogic.shownDeadline(deadline: number, now: number, window: number, ping: number): number
+	return math.min(deadline, now + window + CaptureLogic.latencyGrace(ping))
+end
+
 return table.freeze(CaptureLogic)

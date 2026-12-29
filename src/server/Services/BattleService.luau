@@ -171,6 +171,7 @@ local function sendState(player: Player, lane: Lane?)
 		pauseLeft = 0,
 		autoRetry = if data then data.settings.autoRetry else false,
 		retrying = false,
+		lockedZone = "",
 		baseHp = BattleConfig.BASE_HP,
 		maxHp = BattleConfig.BASE_HP,
 		bosses = {},
@@ -833,6 +834,7 @@ local function buildLanes()
 			queue = {},
 			waveTotal = 0,
 			boss = nil,
+			savedWave = 1,
 			retrying = false,
 			run = nil,
 			dirty = false,
@@ -880,6 +882,7 @@ function BattleService.start()
 			checkPlayers()
 		end
 	end)
+	BattleNet.WorldUnlocked:Connect(BattleService.refresh) -- vague à jouer et cadenas du bandeau
 	DataService.onLoaded(function(player)
 		sendState(player, nil) -- espèces posables et records, pour l'interface
 	end)

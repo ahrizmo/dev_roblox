@@ -18,6 +18,7 @@ local DataService = require(script.Parent.DataService)
 local MapMode = require(script.Parent.Parent.World.MapMode)
 local ParkourLogic = require(ReplicatedStorage.Shared.Modules.ParkourLogic)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local TelemetryService = require(script.Parent.TelemetryService)
 local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 local ZoneService = require(script.Parent.ZoneService)
 
@@ -122,8 +123,11 @@ local function complete(player: Player, course: Course)
 		return
 	end
 	data.parkoursDone[course.id] = os.time()
+	if course.id == ZoneConfig.DEFAULT_ZONE then
+		TelemetryService.minute(player, "ParkourDone")
+	end
 	DataService.markDirty(player)
-	CurrencyService.add(player, course.reward, `Parkour: {course.displayName}`)
+	CurrencyService.add(player, course.reward, `Parkour_{course.id}`, `Parkour: {course.displayName}`)
 	ZoneService.refresh(player) -- portail affiché ouvert côté client
 	progressEvent:FireClient(
 		player,
@@ -166,6 +170,9 @@ local function updateRun(player: Player, course: Course, position: Vector3)
 			complete(player, course)
 		elseif reached ~= nil and step ~= "Skipped" then
 			runs[player] = { course = course, checkpoint = reached }
+			if step == "Start" and course.id == ZoneConfig.DEFAULT_ZONE then
+				TelemetryService.minute(player, "ParkourStarted")
+			end
 			if step == "Checkpoint" then
 				progressEvent:FireClient(
 					player,

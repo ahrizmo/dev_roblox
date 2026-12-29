@@ -132,8 +132,14 @@ local ATTACKS: { [string]: AttackDef } = {
 	CipherLeviathan = attack("Whip", "Beam", "Shatter", "Block"),
 	VoidSovereign = attack("Cast", "Rift", "Nova", "Ball"),
 	ParadoxWyrm = attack("Roar", "Blade", "Nova", "Block", { "d8a848", "ec78f4", "7440bc" }), -- aiguilles d'horloge
-	-- Monstre payant : attaque de secours (ses vraies attaques sont dans COMBOS).
+	-- Monstres payants : attaque de secours (leurs vraies attaques sont dans COMBOS).
 	AstralNexus = attack("Throw", "Blade", "Nova", "Block", { "ffc24a", "ff5ab0", "ff7a2a" }),
+	SporeSovereign = attack("Spit", "Rift", "Petals", "Ball", { "9cf028", "5a30c8", "5ff0c0" }),
+	KintsuRevenant = attack("Pounce", "Blade", "Shatter", "Block", { "ffb03a", "c01a22", "f4ebe0" }),
+	AegisCore = attack("Throw", "Beam", "Shatter", "Block", { "18b8f0", "ff9430", "d8dbe4" }),
+	MirageSeraph = attack("Cast", "Blade", "Petals", "Wedge", { "2fc4cc", "e0a030", "f4e4c8" }),
+	GlacierWyrm = attack("Whip", "Wave", "Shatter", "Wedge", { "8fe6fb", "1456c4", "6a4cc8" }),
+	SylvanSovereign = attack("Stomp", "Vortex", "Petals", "Block", { "4fe0ae", "f28d98", "e0a030" }),
 	-- Calendrier de connexion (Chrono-Kraken) : attaque de secours, dont vient sa zone
 	DailyChampion = attack("Slam", "Vortex", "Nova", "Block", { "f0b848", "35e0ea", "1f7a6e" }),
 }
@@ -141,7 +147,8 @@ local ATTACKS: { [string]: AttackDef } = {
 -- Attaques longues : plusieurs par monstre, tirées au hasard, chacune jouée sur `beats` coups d'affilée (AttackCombo).
 -- La cadence et les dégâts ne changent pas : seul l'instant des dégâts dans chaque coup est écrit ici.
 export type ComboDef = {
-	id: string, -- effets : Effects/NexusAttackFx, KrakenAttackFx
+	id: string, -- effets : Effects/NexusAttackFx, KrakenAttackFx, SporeAttackFx, KintsuAttackFx, GlacierAttackFx, MirageAttackFx,
+	-- SylvanAttackFx
 	move: string, -- mouvement du corps (AttackMotion), étalé sur toute l'attaque
 	beats: number,
 	impact: { number }, -- par coup : part de la cadence écoulée quand les dégâts tombent
@@ -154,6 +161,48 @@ local COMBOS: { [string]: { ComboDef } } = {
 		{ id = "Judgment", move = "NexusJudgment", beats = 3, impact = { 0.5, 0.45, 0.5 } }, -- colonne du ciel, puis dôme
 		{ id = "Rings", move = "NexusRings", beats = 3, impact = { 0.6, 0.6, 0.62 } }, -- anneaux de feu lancés
 		{ id = "Meteor", move = "NexusMeteor", beats = 2, impact = { 0.6, 0.65 } }, -- météore d'obsidienne
+	},
+	GlacierWyrm = {
+		{ id = "FrostTornado", move = "GlacierTornado", beats = 3, impact = { 0.6, 0.55, 0.55 } }, -- souffle qui se dresse en tornade
+		{ id = "AuroraBraid", move = "GlacierBraid", beats = 3, impact = { 0.6, 0.55, 0.5 } }, -- ronces d'obsidienne et d'aurore
+		{ id = "GlacierTomb", move = "GlacierTomb", beats = 3, impact = { 0.6, 0.6, 0.5 } }, -- dôme alvéolé, puis pic géant
+		{ id = "CrescentStorm", move = "GlacierCrescent", beats = 4, impact = { 0.55, 0.55, 0.6, 0.6 } }, -- croissants de glace
+		{ id = "FrozenStar", move = "GlacierStar", beats = 3, impact = { 0.6, 0.65, 0.5 } }, -- couronne, cubes, flocon géant
+	},
+	KintsuRevenant = {
+		{ id = "InkStroke", move = "KintsuInk", beats = 3, impact = { 0.55, 0.6, 0.55 } }, -- pinceau géant, spirale d'encre
+		{ id = "SpiritSeal", move = "KintsuSeal", beats = 3, impact = { 0.6, 0.5, 0.5 } }, -- talisman, sceau, dôme d'encre
+		{ id = "Procession", move = "KintsuLantern", beats = 4, impact = { 0.65, 0.5, 0.5, 0.6 } }, -- lanternes qui tombent
+		{ id = "Kintsugi", move = "KintsuShell", beats = 3, impact = { 0.65, 0.5, 0.45 } }, -- cible prise dans la porcelaine
+		{ id = "NineTails", move = "KintsuTails", beats = 3, impact = { 0.5, 0.5, 0.6 } }, -- queues d'encre sorties du sol
+	},
+	AegisCore = {
+		{ id = "CubeSalvo", move = "AegisSalvo", beats = 3, impact = { 0.6, 0.5, 0.55 } }, -- cubes tirés à travers trois anneaux
+		{ id = "DiscForge", move = "AegisForge", beats = 4, impact = { 0.6, 0.5, 0.5, 0.6 } }, -- lanceur annulaire et disques
+		{ id = "SiegeCannon", move = "AegisSiege", beats = 3, impact = { 0.65, 0.55, 0.55 } }, -- canon assemblé, missiles, bouclier
+		{ id = "OrbitalStrike", move = "AegisOrbital", beats = 3, impact = { 0.6, 0.5, 0.6 } }, -- mire, dôme, détonation
+		{ id = "CoreOverload", move = "AegisOverload", beats = 3, impact = { 0.55, 0.4, 0.5 } }, -- rayon du réacteur ouvert
+	},
+	SporeSovereign = {
+		{ id = "Braid", move = "SporeBraid", beats = 3, impact = { 0.55, 0.55, 0.45 } }, -- tresse de racines qui éclate
+		{ id = "FairyRing", move = "SporeRing", beats = 3, impact = { 0.6, 0.55, 0.5 } }, -- rond de sorcière, nuage-champignon
+		{ id = "SporeBomb", move = "SporeBomb", beats = 2, impact = { 0.6, 0.6 } }, -- spore géante lancée, bombes semées
+		{ id = "Swarm", move = "SporeSwarm", beats = 4, impact = { 0.6, 0.5, 0.5, 0.6 } }, -- champignons volants
+		{ id = "Bloom", move = "SporeBloom", beats = 3, impact = { 0.6, 0.55, 0.5 } }, -- bourgeon de racines, champignon géant
+	},
+	MirageSeraph = {
+		{ id = "SandSpiral", move = "MirageSpiral", beats = 3, impact = { 0.55, 0.6, 0.6 } }, -- spirale de sable, prismes, tornade
+		{ id = "PrismGate", move = "MirageGate", beats = 3, impact = { 0.6, 0.5, 0.5 } }, -- roue d'or, tresse de cristal
+		{ id = "CrystalDome", move = "MirageDome", beats = 3, impact = { 0.6, 0.55, 0.5 } }, -- cristaux, dôme, fleur géante
+		{ id = "HaloBlades", move = "MirageHalo", beats = 4, impact = { 0.55, 0.5, 0.5, 0.6 } }, -- auréoles et lames
+		{ id = "Monoliths", move = "MirageStone", beats = 3, impact = { 0.65, 0.55, 0.6 } }, -- blocs de pierre, cube géant
+	},
+	SylvanSovereign = {
+		{ id = "WildBraid", move = "SylvanBraid", beats = 3, impact = { 0.6, 0.55, 0.5 } }, -- tresse de racines fleurie
+		{ id = "PetalGalaxy", move = "SylvanGalaxy", beats = 3, impact = { 0.6, 0.6, 0.55 } }, -- galaxie de pétales qui s'effondre
+		{ id = "LanternSwing", move = "SylvanLantern", beats = 4, impact = { 0.6, 0.55, 0.55, 0.65 } }, -- lanternes en balancier
+		{ id = "FlowerCrowns", move = "SylvanCrown", beats = 3, impact = { 0.6, 0.6, 0.55 } }, -- couronnes lancées, fleur géante
+		{ id = "SacredTree", move = "SylvanTree", beats = 3, impact = { 0.6, 0.55, 0.5 } }, -- pousse, dôme, cerisier géant
 	},
 	DailyChampion = {
 		{ id = "TimeStop", move = "KrakenStop", beats = 2, impact = { 0.5, 0.62 } }, -- cible figée dans une bulle, qui éclate
@@ -225,7 +274,15 @@ AttackConfig.AREA_STRIKES = table.freeze({
 } :: { [string]: number })
 AttackConfig.AREA_MOVES = table.freeze({ Slam = 7 } :: { [string]: number })
 -- Zone propre à un monstre, sur chacun de ses coups (attaques longues comprises)
-AttackConfig.AREA_MONSTERS = table.freeze({ AstralNexus = 8 } :: { [string]: number })
+AttackConfig.AREA_MONSTERS = table.freeze({
+	AstralNexus = 8,
+	SporeSovereign = 8,
+	KintsuRevenant = 8,
+	GlacierWyrm = 8,
+	AegisCore = 8,
+	MirageSeraph = 8,
+	SylvanSovereign = 8,
+} :: { [string]: number })
 
 function AttackConfig.areaOf(monsterId: string): number
 	local def = ATTACKS[monsterId]

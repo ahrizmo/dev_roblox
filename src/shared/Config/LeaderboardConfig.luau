@@ -9,7 +9,7 @@ return table.freeze({
 	STATS = STATS,
 	-- Un OrderedDataStore par statistique, clé = UserId. Changer la version = repartir de zéro.
 	STORE_PREFIX = "WorldTop_",
-	STORE_SUFFIX = "_v2", -- _v1 : avant la remise à zéro du 27/12/2026
+	STORE_SUFFIX = "_v1", -- _v2 : remise à zéro du 27/12/2026, abandonnée le 28/12/2026
 	WORLD_REFRESH = 120, -- secondes entre deux lectures (quota Roblox : 5 + 2 × joueurs lectures par minute et par serveur)
 	FETCH_COUNT = 20, -- places lues : plus que les 5 affichées, car un joueur présent peut descendre (pièces dépensées)
 	SHUTDOWN_WAIT = 8, -- secondes laissées aux dernières écritures à l'arrêt du serveur

@@ -78,7 +78,7 @@ local function onUpgrade(player: Player, grappleId: unknown)
 		return -- niveau maximum
 	end
 	local name = GrappleConfig.GRAPPLES[id].displayName
-	if not CurrencyService.spend(player, cost, `Upgrade: {name}`) then
+	if not CurrencyService.spend(player, cost, `GrappleUpgrade_{id}`, `Upgrade: {name}`) then
 		progressEvent:FireClient(player, "Notice", "Not enough Coins for this upgrade.", "Denied")
 		return
 	end
@@ -89,15 +89,21 @@ local function onUpgrade(player: Player, grappleId: unknown)
 	InventoryService.Upgraded:Fire(player, id, owned.level)
 end
 
--- Ajoute un grappin acheté (rien ne change s'il est déjà possédé).
-function InventoryService.addGrapple(player: Player, grappleId: string)
+-- Ajoute un grappin acheté et l'équipe tout de suite (rien ne change s'il est déjà possédé).
+-- Renvoie vrai s'il est équipé : jamais en pleine capture, changer de grappin casserait la corde.
+function InventoryService.addGrapple(player: Player, grappleId: string): boolean
 	local data = DataService.get(player)
 	if data == nil or GrappleConfig.GRAPPLES[grappleId] == nil or data.grapples[grappleId] then
-		return
+		return false
 	end
 	data.grapples[grappleId] = { level = 1 }
+	local canEquip = player:GetAttribute(Constants.ATTRIBUTES.IS_CAPTURING) ~= true
+	if canEquip then
+		data.equippedGrapple = grappleId
+	end
 	DataService.markDirty(player)
 	publish(player, data)
+	return canEquip
 end
 
 function InventoryService.init()

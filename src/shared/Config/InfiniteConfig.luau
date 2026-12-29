@@ -3,8 +3,8 @@
 -- - Un NIVEAU vaut une vague de Campagne : mêmes familles d'ennemis (CampaignConfig.ERAS), mêmes stats. Après la dernière
 --   vague (120) commence le CHAOS : toutes les familles mélangées, les boss finaux à la suite, et des PV multipliés par
 --   CHAOS_HP_GROWTH à chaque niveau, SANS plafond. Aucune équipe n'est donc invincible.
--- - Le niveau de DÉPART dépend de la puissance de l'équipe posée (BattleDifficulty.infiniteStartLevel) : une équipe très
---   forte commence là où elle doit se battre, sans attendre. Les pièces suivent le niveau.
+-- - La première partie commence au niveau START_LEVEL, les suivantes au meilleur niveau atteint par le joueur (choix du
+--   porteur, 29/12/2026 ; BattleDifficulty.infiniteStart). Un niveau n'est retenu qu'en battant un boss. Les pièces suivent le niveau.
 -- - Un boss qui atteint la base (ou une base à 0 PV) termine la partie ; tout ce qui a été gagné est gardé.
 -- Changer une valeur = relancer tools/sim/infinite_sim (durées de survie vérifiées par la CI).
 -- Module PUR (aucune API Roblox) : chargé par les tests Lune.
@@ -13,19 +13,16 @@ local InfiniteConfig = {
 	-- Meilleure vague de Campagne validée qui ouvre le mode Infini (vérifiée par le serveur : BattleService.join)
 	REQUIRED_WAVE = 10,
 
+	START_LEVEL = 1, -- sans record
 	-- Niveau = départ + minutes × LEVEL_PER_MINUTE + boss vaincus × LEVEL_PER_BOSS
 	LEVEL_PER_MINUTE = 0.75,
 	LEVEL_PER_BOSS = 1,
-	LEVEL_MAX = 999, -- garde-fou des nombres, jamais atteint (PV × 1,08 par niveau)
-	-- Départ : plus haut niveau dont le boss tomberait en START_SECONDS secondes de tir de toute l'équipe. De
-	-- START_SECONDS_LOW (niveau 1) à START_SECONDS (dès START_RAMP) : un débutant a droit à plus de marge.
-	START_SECONDS_LOW = 1,
-	START_SECONDS = 3,
-	START_RAMP = 40,
+	LEVEL_MAX = 999, -- garde-fou des nombres, jamais atteint (PV × CHAOS_HP_GROWTH par niveau)
 
 	-- Chaos (au-delà de CampaignConfig.LAST_WAVE)
 	CHAOS_NAME = "Chaos",
-	CHAOS_HP_GROWTH = 1.08,
+	-- Réglé pour que 6 Secret + 2 Mythique Géants niv. 10 battent le niveau 140, pas la même équipe sans mutation (testé)
+	CHAOS_HP_GROWTH = 1.04,
 
 	-- Intervalle entre deux apparitions : de SPAWN_INTERVAL (niveau 1) à SPAWN_INTERVAL_MIN (niveau SPAWN_RAMP)
 	SPAWN_INTERVAL = 2.0,

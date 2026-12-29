@@ -1,10 +1,10 @@
 --!strict
 -- ShopPanel : contenu des fenêtres « Boutique » (Premium) et « Boutique cosmétique ». Cosmétique uniquement, sauf le
--- monstre payant (PaidMonsterConfig), toujours en haut de la Boutique, et les Game Passes x2 (PassConfig).
+-- monstres payants (PaidMonsterConfig), toujours en haut de la Boutique, et les Game Passes x2 (PassConfig).
 -- Affiche AVANT tout achat : packs d'Étoiles (quantités fixes), et pour la bannière Premium la probabilité exacte
 -- de chaque style et le prix du coffre (ShopLogic.chest, la même fonction que le serveur). Jamais de doublon.
 -- Joueur restreint (politique Roblox) : la bannière est masquée, seul l'achat direct est proposé.
--- Urgence : uniquement vraie. L'offre de lancement (PaidMonster) finit réellement à l'heure affichée, côté serveur aussi ;
+-- Urgence : uniquement vraie. La rotation des monstres payants (PaidMonster.offer) change réellement à l'heure affichée, serveur compris ;
 -- l'étiquette « meilleure offre » est calculée sur les vrais prix.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -37,7 +37,7 @@ export type PremiumState = {
 	equippedStyle: string,
 	skins: { [string]: boolean }, -- skins de grappin possédés (SkinConfig)
 	equippedSkin: string,
-	paidMonsters: { [string]: boolean }, -- monstre payant possédé (PaidMonsterConfig)
+	paidMonsters: { [string]: boolean }, -- monstres payants possédés (PaidMonsterConfig)
 	passes: { [string]: boolean }, -- Game Passes actifs (PassConfig)
 	endlessBest: number, -- meilleur niveau du mode Infini
 	randomAllowed: boolean,
@@ -247,32 +247,50 @@ local function countdown(timer: TextLabel, endsAt: number, actions: Actions)
 	end)
 end
 
--- Monstre payant, toujours en haut de la Boutique : puissance réelle pour CE joueur, prix normal barré pendant l'offre de
--- lancement seulement (vraie fin, appliquée aussi par le serveur).
-local function renderPaidMonster(
+-- Fond de la bannière et de la carte d'un monstre payant, à ses couleurs (haut, bas)
+local PAID_COLORS: { [string]: { Color3 } } = {
+	AstralNexus = { Color3.fromRGB(150, 34, 140), Color3.fromRGB(26, 10, 46) },
+	SporeSovereign = { Color3.fromRGB(64, 128, 34), Color3.fromRGB(24, 14, 66) },
+	AegisCore = { Color3.fromRGB(18, 118, 168), Color3.fromRGB(12, 14, 30) },
+	MirageSeraph = { Color3.fromRGB(28, 138, 142), Color3.fromRGB(58, 34, 10) },
+	GlacierWyrm = { Color3.fromRGB(28, 104, 176), Color3.fromRGB(14, 12, 48) },
+	KintsuRevenant = { Color3.fromRGB(178, 40, 30), Color3.fromRGB(30, 8, 16) },
+	SylvanSovereign = { Color3.fromRGB(204, 86, 104), Color3.fromRGB(12, 52, 36) },
+}
+
+local function paidBackdrop(parent: Instance, id: string, rays: number): Frame
+	local colors = PAID_COLORS[id] or PAID_COLORS.AstralNexus
+	return backdrop(parent, colors[1], colors[2], rays)
+end
+
+local function paidArt(parent: Instance, id: string, position: UDim2, size: UDim2)
+	local preview = ShopArt.liveMonster(artBox(parent, position, size), id)
+	if preview then
+		preview.ZIndex = 5
+		preview.Ambient = Color3.fromRGB(215, 200, 215) -- monstre sombre sur fond sombre : plus éclairé que les autres aperçus
+		preview.LightColor = Color3.new(1, 1, 1)
+	end
+end
+
+-- Monstre payant en offre, toujours en haut de la Boutique : puissance réelle pour CE joueur, prix normal barré et temps
+-- restant avant la vraie fin (rotation appliquée aussi par le serveur).
+local function renderPaidOffer(
 	container: Instance,
 	state: PremiumState,
 	actions: Actions,
 	roster: DefenderRoster.Roster
 )
-	local def = MonsterConfig.get(PaidMonsterConfig.ID)
-	if def == nil then
+	local now = serverNow()
+	local offer = PaidMonster.offer(now)
+	local paid, def, price = PaidMonster.get(offer.id), MonsterConfig.get(offer.id), PaidMonster.priceAt(offer.id, now)
+	if paid == nil or def == nil or price == nil then
 		return
 	end
 	local rarity = RarityConfig.get(def.rarity)
-	local now = serverNow()
-	local onOffer = PaidMonster.isLaunchOffer(now)
-	local price = PaidMonster.priceAt(now)
-	local banner = backdrop(container, Color3.fromRGB(150, 34, 140), Color3.fromRGB(26, 10, 46), 0.14)
+	local banner = paidBackdrop(container, def.id, 0.14)
 	banner.Name = "PaidMonster"
 	banner.Size = UDim2.new(1, -8, 0, 236)
-	local art = artBox(banner, UDim2.fromScale(-0.05, -0.19), UDim2.fromScale(0.44, 1.38))
-	local preview = ShopArt.liveMonster(art, def.id)
-	if preview then
-		preview.ZIndex = 5
-		preview.Ambient = Color3.fromRGB(215, 200, 215) -- roche sombre sur fond sombre : plus éclairé que les autres aperçus
-		preview.LightColor = Color3.new(1, 1, 1)
-	end
+	paidArt(banner, def.id, UDim2.fromScale(-0.05, -0.19), UDim2.fromScale(0.44, 1.38))
 
 	local left = Enum.TextXAlignment.Left
 	local column, width = 0.35, 0.37
@@ -312,11 +330,10 @@ local function renderPaidMonster(
 		UDim2.new(width, 0, 0, 20),
 		left
 	)
+	local following = if offer.nextId ~= def.id then MonsterConfig.get(offer.nextId) else nil
 	text(
 		banner,
-		if onOffer and not state.paidMonsters[def.id]
-			then `Afterwards: {Theme.number(PaidMonsterConfig.PRICE)} {ICON} · no randomness`
-			else "Direct purchase, no randomness.",
+		if following then `No randomness. Next offer: {following.displayName}` else "Direct purchase, no randomness.",
 		14,
 		UDim2.new(column, 0, 1, -34),
 		UDim2.new(width, 0, 0, 20),
@@ -324,24 +341,22 @@ local function renderPaidMonster(
 	)
 
 	local position, size = UDim2.new(0.73, 0, 1, -68), UDim2.new(0.27, -16, 0, 52)
+	local timer =
+		text(banner, "", 20, UDim2.new(0.73, 0, 0, 14), UDim2.new(0.27, -14, 0, 26), Enum.TextXAlignment.Right)
+	countdown(timer, offer.endsAt, actions)
 	if state.paidMonsters[def.id] then
 		text(banner, ":check: Already yours", 22, UDim2.new(0.73, 0, 1, -100), UDim2.new(0.27, -16, 0, 28))
 		text(banner, "Place it on a slot of your base", 16, position, size)
 		return
 	end
-	if onOffer then
-		local timer =
-			text(banner, "", 20, UDim2.new(0.73, 0, 0, 14), UDim2.new(0.27, -14, 0, 26), Enum.TextXAlignment.Right)
-		text(banner, "LAUNCH OFFER", 24, UDim2.new(0.73, 0, 0, 62), UDim2.new(0.27, -16, 0, 30))
-		text(
-			banner,
-			`<s>{Theme.number(PaidMonsterConfig.PRICE)}</s>  <font color="#ffdc32">−{PaidMonsterConfig.LAUNCH_DISCOUNT}%</font>`,
-			30,
-			UDim2.new(0.73, 0, 0, 96),
-			UDim2.new(0.27, -16, 0, 36)
-		)
-		countdown(timer, PaidMonsterConfig.LAUNCH_END, actions)
-	end
+	text(banner, "2-DAY OFFER", 24, UDim2.new(0.73, 0, 0, 62), UDim2.new(0.27, -16, 0, 30))
+	text(
+		banner,
+		`<s>{Theme.number(paid.price)}</s>  <font color="#ffdc32">−{PaidMonsterConfig.OFFER_DISCOUNT}%</font>`,
+		30,
+		UDim2.new(0.73, 0, 0, 96),
+		UDim2.new(0.27, -16, 0, 36)
+	)
 	priceButton(banner, {
 		text = `{ICON} {Theme.number(price)}`,
 		enabled = state.stars >= price,
@@ -350,6 +365,54 @@ local function renderPaidMonster(
 			actions.buyMonster(def.id, price)
 		end,
 	}, position, size)
+end
+
+-- Les autres monstres payants, au prix normal : deux par ligne, le dernier seul prend toute la largeur
+local function renderPaidOthers(container: Instance, state: PremiumState, actions: Actions)
+	local now = serverNow()
+	local onOffer = PaidMonster.offer(now).id
+	local others: { { id: string, displayName: string } } = {}
+	for _, paid in PaidMonsterConfig.MONSTERS do
+		local def = MonsterConfig.get(paid.id)
+		if def and paid.id ~= onOffer then
+			table.insert(others, { id = def.id, displayName = def.displayName })
+		end
+	end
+	for index = 1, #others, 2 do
+		local row = Window.row(container, 132)
+		local pair = { others[index], others[index + 1] }
+		for place, def in pair do
+			local price = PaidMonster.priceAt(def.id, now) or 0
+			local card = paidBackdrop(row, def.id, 0.12)
+			card.Name = def.id
+			card.Position = UDim2.new((place - 1) / #pair, 4, 0, 4)
+			card.Size = UDim2.new(1 / #pair, -12, 1, -8)
+			paidArt(card, def.id, UDim2.fromScale(0, -0.22), UDim2.fromScale(0.38, 1.44))
+			local left = Enum.TextXAlignment.Left
+			text(card, def.displayName, 24, UDim2.new(0.38, 0, 0, 12), UDim2.new(0.6, 0, 0, 28), left)
+			text(
+				card,
+				`:swords: {PaidMonsterConfig.POWER * 100}% of your best monster`,
+				15,
+				UDim2.new(0.38, 0, 0, 42),
+				UDim2.new(0.6, 0, 0, 20),
+				left
+			)
+			local position, size = UDim2.new(0.38, 0, 1, -54), UDim2.new(0.6, -4, 0, 42)
+			if state.paidMonsters[def.id] then
+				text(card, ":check: Already yours", 20, position, size, left)
+			else
+				priceButton(card, {
+					text = `{ICON} {Theme.number(price)}`,
+					enabled = state.stars >= price,
+					color = COLORS.LIME,
+					onClick = function()
+						actions.buyMonster(def.id, price)
+					end,
+				}, position, size)
+			end
+		end
+	end
 end
 
 -- Coffre étoilé (objet aléatoire payant) : chance exacte de chaque style restant, prix de ce coffre.
@@ -753,7 +816,8 @@ function ShopPanel.render(
 	startAt: Section?,
 	onSideClick: () -> ()
 )
-	renderPaidMonster(container, state, actions, roster)
+	renderPaidOffer(container, state, actions, roster)
+	renderPaidOthers(container, state, actions)
 
 	local anchors: { [Section]: Instance } = {}
 	anchors.Boosts = section(container, "Permanent boosts")

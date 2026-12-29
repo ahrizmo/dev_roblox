@@ -55,6 +55,8 @@ local lastWorld: { [Player]: ZoneConfig.ZoneDef } = {}
 -- Emprise des mondes de la nouvelle map : boîte orientée du modèle Island (îles et ponts entre îles).
 type WorldBounds = { zone: ZoneConfig.ZoneDef, frame: CFrame, halfSize: Vector3 }
 local worldBounds: { WorldBounds } = {}
+-- Joueurs ayant voyagé par un portail du hub depuis leur arrivée (tutoriel guidé)
+local portalUsers: { [Player]: boolean } = {}
 local progressEvent: RemoteEvent
 local board: LobbyBuilder.Leaderboard? = nil
 
@@ -188,6 +190,7 @@ local function travelToZone(player: Player, zoneId: unknown, portal: Instance?)
 		return
 	end
 	teleport(player, arrival, lookAt)
+	portalUsers[player] = true
 	progressEvent:FireClient(player, "Traveled")
 end
 
@@ -639,6 +642,10 @@ function LobbyService.getGuidePoint(player: Player, zoneId: string): Vector3?
 	return nil
 end
 
+function LobbyService.hasUsedPortal(player: Player): boolean
+	return portalUsers[player] == true
+end
+
 function LobbyService.init()
 	progressEvent = Remotes.getEvent("ProgressEvent")
 	-- Nouvelle map (Workspace.Map, construite à la main) : l'ancien camp n'est pas construit (même emplacement) ;
@@ -686,6 +693,7 @@ function LobbyService.start()
 		hubLimiter:remove(player)
 		lastSoonNotice[player] = nil
 		lastWorld[player] = nil
+		portalUsers[player] = nil
 		task.defer(refreshBoard)
 	end)
 	DataService.onLoaded(function()

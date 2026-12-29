@@ -19,6 +19,7 @@ local RarityConfig = require(ReplicatedStorage.Shared.Config.RarityConfig)
 local RateLimiter = require(ReplicatedStorage.Shared.Modules.RateLimiter)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Signal = require(ReplicatedStorage.Shared.Modules.Signal)
+local TelemetryService = require(script.Parent.TelemetryService)
 
 type GrappleStats = GrappleConfig.GrappleStats
 type Difficulty = CaptureConfig.Difficulty
@@ -29,6 +30,7 @@ type ActivePrompt = {
 	id: number,
 	keyIndex: number,
 	deadline: number,
+	window: number, -- temps pour répondre, une fois la touche à l'écran
 }
 
 type Session = {
@@ -69,6 +71,8 @@ local streaks: { [Player]: number } = {}
 -- Captures parfaites d'affilée (remise à zéro par une capture imparfaite ou une fuite, pas par une annulation)
 local perfectStreaks: { [Player]: number } = {}
 local nextPromptId = 0
+-- Numéro de chaque message envoyé : le client écarte les états arrivés en retard (Modules/MessageOrder)
+local messageSeq = 0
 local inputLimiter = RateLimiter.new(CaptureConfig.INPUT_RATE_PER_SECOND, CaptureConfig.INPUT_BURST)
 local captureEvent: RemoteEvent
 local snapshotEvent: UnreliableRemoteEvent
@@ -80,8 +84,14 @@ local function readTargetInfo(target: Model): (string, string)
 		RarityConfig.get(if typeof(rarity) == "string" then rarity else "Common").id
 end
 
+local function nextSeq(): number
+	messageSeq += 1
+	return messageSeq
+end
+
 local function sendSnapshot(player: Player, session: Session)
 	local snapshot: Remotes.CaptureSnapshot = {
+		seq = nextSeq(),
 		gauge = session.gauge,
 		phase = session.phase,
 		timeLeft = math.max(0, session.difficulty.maxDuration - session.elapsed),
@@ -109,6 +119,8 @@ local function finish(player: Player, result: CaptureResult)
 
 	if result ~= "Cancelled" then
 		sendSnapshot(player, session)
+		local zoneId = session.target:GetAttribute(Constants.TARGET_ATTRIBUTES.ZONE_ID)
+		TelemetryService.capture(player, result, session.rarity, zoneId)
 	end
 	-- Fuite due à un grappin trop faible : le client l'explique une fois la fuite terminée
 	local weakGrapple = result == "Escaped"
@@ -129,11 +141,6 @@ local function finish(player: Player, result: CaptureResult)
 	end
 end
 
--- Fenêtre de réponse au QTE, élargie par un meilleur grappin.
-local function promptWindow(session: Session): number
-	return session.difficulty.qteWindow * session.stats.fillSpeed
-end
-
 local function promptCount(session: Session): number
 	return math.max(
 		1,
@@ -144,16 +151,18 @@ end
 local function showNextPrompt(player: Player, session: Session)
 	nextPromptId += 1
 	session.promptsShown += 1
-	local window = promptWindow(session)
+	local window = CaptureLogic.promptWindow(session.difficulty, session.stats, session.promptsShown)
 	-- Les monstres rares utilisent plus de touches différentes.
 	local keyCount = math.clamp(math.floor(session.difficulty.keyCount), 1, #CaptureConfig.QTE_KEYS)
 	local keyIndex = session.rng:NextInteger(1, keyCount)
 	session.prompt = {
 		id = nextPromptId,
 		keyIndex = keyIndex,
-		deadline = os.clock() + window + CaptureConfig.QTE_LATENCY_GRACE,
+		deadline = CaptureLogic.promptDeadline(os.clock(), window, player:GetNetworkPing()),
+		window = window,
 	}
 	local prompt: Remotes.QtePrompt = {
+		seq = nextSeq(),
 		id = nextPromptId,
 		keyIndex = keyIndex,
 		x = session.rng:NextNumber(0.25, 0.75),
@@ -183,10 +192,11 @@ local function startFinal(player: Player, session: Session)
 	showNextPrompt(player, session)
 end
 
-local function backToReel(session: Session)
+local function backToReel(player: Player, session: Session)
 	session.phase = "Reel"
 	session.reelTime = 0
 	session.prompt = nil
+	sendSnapshot(player, session) -- le joueur peut recliquer tout de suite
 end
 
 -- Fin d'un QTE de résistance : combo si aucune erreur, puis QTE final si la jauge est pleine.
@@ -198,7 +208,7 @@ local function endResistanceQte(player: Player, session: Session)
 	if session.gauge >= 1 then
 		startFinal(player, session)
 	else
-		backToReel(session)
+		backToReel(player, session)
 	end
 end
 
@@ -206,7 +216,7 @@ end
 local function failFinal(player: Player, session: Session)
 	session.gauge = CaptureConfig.FINAL_FAIL_GAUGE
 	captureEvent:FireClient(player, "FinalFailed")
-	backToReel(session)
+	backToReel(player, session)
 end
 
 -- Résout la touche en cours (réussie ou ratée) et prépare la suivante ou la fin du QTE.
@@ -293,6 +303,7 @@ function CaptureService.begin(player: Player, target: Model, stats: GrappleStats
 	player:SetAttribute(Constants.ATTRIBUTES.IS_CAPTURING, true)
 
 	local info: Remotes.CaptureStartInfo = {
+		seq = nextSeq(),
 		displayName = displayName,
 		rarity = rarity,
 		gauge = session.gauge,
@@ -340,6 +351,15 @@ local function onQteAnswer(player: Player, session: Session, promptId: unknown, 
 	resolvePrompt(player, session, inTime and keyIndex == prompt.keyIndex)
 end
 
+-- La touche est à l'écran du joueur : son délai court à partir de maintenant.
+local function onQteShown(player: Player, session: Session, promptId: unknown)
+	local prompt = session.prompt
+	if prompt and promptId == prompt.id then
+		prompt.deadline =
+			CaptureLogic.shownDeadline(prompt.deadline, os.clock(), prompt.window, player:GetNetworkPing())
+	end
+end
+
 local function onCaptureInput(player: Player, kind: unknown, promptId: unknown, keyIndex: unknown)
 	if not inputLimiter:allow(player) then
 		return
@@ -352,6 +372,8 @@ local function onCaptureInput(player: Player, kind: unknown, promptId: unknown, 
 		onClick(player, session)
 	elseif kind == "Qte" then
 		onQteAnswer(player, session, promptId, keyIndex)
+	elseif kind == "QteShown" then
+		onQteShown(player, session, promptId)
 	end
 end
 

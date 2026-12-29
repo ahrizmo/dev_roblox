@@ -22,6 +22,7 @@ local COLOR_SUCCESS = Color3.fromRGB(90, 230, 120)
 local COLOR_FAIL = Color3.fromRGB(235, 80, 80)
 local COLOR_FINAL = Color3.fromRGB(255, 120, 230)
 local BUBBLE_SIZE = 96 -- touche du QTE (pixels)
+local RING_OPEN = 2.2 -- cercle de temps ouvert, en tailles de bulle
 local PHONE_BUBBLE_SIZE = 61 -- téléphone : un tiers plus petite, encore facile à toucher
 local PHONE_TIP_SIZE = Vector2.new(310, 46) -- texte d'aide sur téléphone
 
@@ -60,7 +61,6 @@ local elements: Elements? = nil
 local isTouch = false
 local bannerToken = 0
 local tutorialToken = 0
-local ringTween: Tween? = nil
 local shownPhase = "Reel"
 local flashLabel: TextLabel? = nil
 local flashToken = 0
@@ -385,10 +385,6 @@ local function hideQte(e: Elements)
 	e.bubble.Visible = false
 	e.ring.Visible = false
 	e.qteHeader.Visible = false
-	if ringTween then
-		ringTween:Cancel()
-		ringTween = nil
-	end
 end
 
 function CaptureGui.show(displayName: string, rarityId: string, touch: boolean, streak: number, levelId: string)
@@ -506,16 +502,17 @@ end
 function CaptureGui.showPrompt(
 	x: number,
 	y: number,
-	window: number,
 	keyText: string,
 	index: number,
 	count: number,
-	final: boolean
+	final: boolean,
+	touch: boolean
 )
 	local e = elements
 	if e == nil then
 		return
 	end
+	isTouch = touch -- l'appareil a pu changer depuis l'accroche (souris puis doigt)
 	local accent = if final then COLOR_FINAL else COLOR_QTE
 	e.qteHeader.Text = if final then `FINAL PUSH! {index}/{count}` else `RESISTANCE! {index}/{count}`
 	e.qteHeader.TextColor3 = accent
@@ -535,21 +532,31 @@ function CaptureGui.showPrompt(
 		:Create(e.bubbleScale, TweenInfo.new(0.15, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 })
 		:Play()
 
-	if ringTween then
-		ringTween:Cancel()
-	end
 	e.ring.Position = UDim2.fromScale(x, y)
-	local size = bubbleSize()
-	e.ring.Size = UDim2.fromOffset(size * 2.2, size * 2.2)
+	CaptureGui.setRing(0)
 	e.ringStroke.Color = accent
 	e.ring.Visible = true
-	local tween = TweenService:Create(
-		e.ring,
-		TweenInfo.new(window, Enum.EasingStyle.Linear),
-		{ Size = UDim2.fromOffset(size, size) }
-	)
-	ringTween = tween
-	tween:Play()
+end
+
+-- Cercle de temps : 0 = grand ouvert, 1 = refermé sur la bulle. Piloté image par image (Modules/PromptTimer), pas par un
+-- tween : un tween lancé pendant une image figée arrive directement à la fin.
+function CaptureGui.setRing(progress: number)
+	local e = elements
+	if e == nil then
+		return
+	end
+	local size = bubbleSize() * (RING_OPEN + (1 - RING_OPEN) * progress)
+	e.ring.Size = UDim2.fromOffset(size, size)
+end
+
+-- Réponse envoyée : le cercle s'arrête et la bulle réagit sans attendre le serveur (sinon la touche semble ignorée).
+function CaptureGui.promptAnswered()
+	local e = elements
+	if e == nil then
+		return
+	end
+	e.ring.Visible = false
+	e.bubbleScale.Scale = 0.88
 end
 
 -- Retour visuel d'une touche : vert = réussie, rouge = ratée.
@@ -557,10 +564,6 @@ function CaptureGui.promptResult(success: boolean)
 	local e = elements
 	if e == nil then
 		return
-	end
-	if ringTween then
-		ringTween:Cancel()
-		ringTween = nil
 	end
 	e.ring.Visible = false
 	e.bubble.Active = false

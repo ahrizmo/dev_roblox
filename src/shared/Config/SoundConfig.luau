@@ -57,6 +57,75 @@ export type SoundName =
 	| "KrakenSwing"
 	| "KrakenBurst"
 	| "KrakenSlam"
+	| "SporeGurgle"
+	| "SporeRoots"
+	| "SporePop"
+	| "SporeSplat"
+	| "SporeHiss"
+	| "SporeWhoosh"
+	| "SporeSwarm"
+	| "SporeRumble"
+	| "SporeSplinter"
+	| "SporeBoom"
+	| "KintsuStroke"
+	| "KintsuDrum"
+	| "KintsuPaper"
+	| "KintsuBell"
+	| "KintsuGong"
+	| "KintsuFire"
+	| "KintsuIgnite"
+	| "KintsuCrack"
+	| "KintsuShatter"
+	| "KintsuLash"
+	| "KintsuBoom"
+	| "GlacierGale"
+	| "GlacierGust"
+	| "GlacierSlash"
+	| "GlacierCrack"
+	| "GlacierGrow"
+	| "GlacierShatter"
+	| "GlacierChunk"
+	| "GlacierTinkle"
+	| "GlacierStone"
+	| "GlacierZap"
+	| "GlacierBoom"
+	| "AegisServo"
+	| "AegisTransform"
+	| "AegisPulse"
+	| "AegisRail"
+	| "AegisLock"
+	| "AegisZap"
+	| "AegisMissile"
+	| "AegisShield"
+	| "AegisCharge"
+	| "AegisBlast"
+	| "AegisWreck"
+	| "AegisBoom"
+	| "MirageCast"
+	| "MirageSand"
+	| "MirageGate"
+	| "MirageTink"
+	| "MirageShards"
+	| "MirageGrow"
+	| "MirageCrack"
+	| "MirageShatter"
+	| "MirageStone"
+	| "MirageRock"
+	| "MirageRing"
+	| "MirageSwing"
+	| "MirageBoom"
+	| "SylvanFlame"
+	| "SylvanRoots"
+	| "SylvanCrack"
+	| "SylvanGrow"
+	| "SylvanWind"
+	| "SylvanChime"
+	| "SylvanCreak"
+	| "SylvanSwing"
+	| "SylvanLantern"
+	| "SylvanBloom"
+	| "SylvanBurst"
+	| "SylvanBoom"
 	| "EnemyDeath"
 	| "GoblinDeath"
 	| "FrozenDeath"
@@ -250,6 +319,242 @@ local SOUNDS: { [SoundName]: SoundDef } = {
 		pitch = 0.08,
 	}, -- Earthquake Debris 2
 	KrakenSlam = { id = "rbxassetid://9113470180", volume = 0.45, start = 0.12, cooldown = 0.15, pitch = 0.08 }, -- Body Fall Heavy 2
+	-- Attaques de Glacier-Wyrm (Creator Store, Pro Sound Effects). Volumes réglés d'après le niveau mesuré dans Studio
+	GlacierGale = { id = "rbxassetid://9125357797", volume = 2.6, start = 2, stop = 3.3, cooldown = 0.4, pitch = 0.08 }, -- Airy Whoosh Bys Deep Windy Hum
+	GlacierGust = {
+		id = "rbxassetid://9114159112",
+		volume = 1.3,
+		start = 0.15,
+		stop = 1.1,
+		cooldown = 0.2,
+		pitch = 0.1,
+	}, -- Doppler Whooshes Crackly 2
+	GlacierSlash = {
+		id = "rbxassetid://9119226874",
+		volume = 1.4,
+		start = 0.34,
+		stop = 1.4,
+		cooldown = 0.08,
+		pitch = 0.14,
+	}, -- Slow Whoosh Slicing 1
+	GlacierCrack = {
+		id = "rbxassetid://9114858583",
+		volume = 0.5,
+		start = 0.18,
+		stop = 1.7,
+		cooldown = 0.3,
+		pitch = 0.1,
+	}, -- Ice Crackle Large Block Cracks 1
+	GlacierGrow = {
+		id = "rbxassetid://9114858761",
+		volume = 1.2,
+		start = 0.15,
+		stop = 1.6,
+		cooldown = 0.3,
+		pitch = 0.1,
+	}, -- Ice Cracks 2
+	GlacierShatter = { id = "rbxassetid://9114855870", volume = 1, start = 0.18, cooldown = 0.12, pitch = 0.1 }, -- Ice Block Drop Shatter 1
+	GlacierChunk = { id = "rbxassetid://9114857058", volume = 0.8, start = 0.37, cooldown = 0.06, pitch = 0.15 }, -- Ice Chunk Drop 5
+	GlacierTinkle = { id = "rbxassetid://9114863733", volume = 0.7, start = 0.1, cooldown = 0.3, pitch = 0.08 }, -- Ice Cubes Full Tray 1
+	GlacierStone = { id = "rbxassetid://9114664889", volume = 0.5, start = 0.82, cooldown = 0.15, pitch = 0.08 }, -- Grounder Hard Impact 1
+	GlacierZap = { id = "rbxassetid://9114277402", volume = 0.9, start = 0.13, cooldown = 0.12, pitch = 0.1 }, -- Electric Zaps 6
+	GlacierBoom = {
+		id = "rbxassetid://9113552058",
+		volume = 1.1,
+		start = 0.33,
+		stop = 2.2,
+		cooldown = 0.3,
+		pitch = 0.08,
+	}, -- Boom Thump Rumble 2
+	-- Attaques de Kintsu-Revenant (Creator Store, Pro Sound Effects). Volumes réglés d'après le niveau mesuré dans Studio
+	KintsuStroke = {
+		id = "rbxassetid://9113606241",
+		volume = 1.5,
+		start = 0.2,
+		stop = 1.4,
+		cooldown = 0.2,
+		pitch = 0.1,
+	}, -- Bubble Whooshes Liquid Pass By 1
+	KintsuDrum = { id = "rbxassetid://9125514525", volume = 0.6, stop = 1.4, cooldown = 0.1, pitch = 0.08 }, -- Drum Tom Tom Single Hits
+	KintsuPaper = { id = "rbxassetid://9125724621", volume = 0.6, start = 0.04, cooldown = 0.15, pitch = 0.12 }, -- Paper Tear Fast
+	KintsuBell = { id = "rbxassetid://9125597663", volume = 1, start = 0.1, stop = 2.6, cooldown = 0.5, pitch = 0.05 }, -- Hand Bell Buddhist Temple
+	KintsuGong = { id = "rbxassetid://9114630450", volume = 1, stop = 2.8, cooldown = 0.5, pitch = 0.04 }, -- Gong Hit Resonant Trail 3
+	KintsuFire = {
+		id = "rbxassetid://9114444052",
+		volume = 1.6,
+		start = 0.16,
+		stop = 0.9,
+		cooldown = 0.12,
+		pitch = 0.12,
+	}, -- Fire Whoosh 5
+	KintsuIgnite = { id = "rbxassetid://9114446852", volume = 1.5, cooldown = 0.15, pitch = 0.12 }, -- Fire Whoosh 15
+	KintsuCrack = {
+		id = "rbxassetid://9117859890",
+		volume = 0.6,
+		start = 0.22,
+		stop = 1.3,
+		cooldown = 0.12,
+		pitch = 0.15,
+	}, -- Pottery Breaks 1
+	KintsuShatter = { id = "rbxassetid://9117860419", volume = 0.95, start = 0.92, cooldown = 0.2, pitch = 0.08 }, -- Pottery Breaks 7
+	KintsuLash = { id = "rbxassetid://9113611449", volume = 1.7, cooldown = 0.08, pitch = 0.15 }, -- Buggy Whip Light Crack Swish
+	KintsuBoom = { id = "rbxassetid://9120479801", volume = 0.4, stop = 1.8, cooldown = 0.3, pitch = 0.08 }, -- Wall Crash 1
+	-- Attaques d'Aegis-Core (Creator Store, Pro Sound Effects). Volumes réglés d'après le niveau mesuré dans Studio
+	AegisServo = { id = "rbxassetid://9118478467", volume = 0.6, cooldown = 0.1, pitch = 0.12 }, -- Robot Transform Metal Bangs Clunks 3
+	AegisTransform = {
+		id = "rbxassetid://9118478918",
+		volume = 0.45,
+		start = 0.12,
+		stop = 1.35,
+		cooldown = 0.4,
+		pitch = 0.06,
+	}, -- Robot Transform 7
+	AegisPulse = { id = "rbxassetid://9118792593", volume = 1.2, start = 0.17, cooldown = 0.07, pitch = 0.12 }, -- Sci-Fi Weapon 12
+	AegisRail = { id = "rbxassetid://9118784956", volume = 2, start = 0.11, cooldown = 0.3, pitch = 0.06 }, -- Sci-Fi Weapon 3
+	AegisLock = { id = "rbxassetid://9126155701", volume = 2.4, stop = 0.7, cooldown = 0.3 }, -- Varied Tones Computer Beeps
+	AegisZap = { id = "rbxassetid://9114277402", volume = 1, start = 0.1, stop = 0.6, cooldown = 0.12, pitch = 0.12 }, -- Electric Zaps 6
+	AegisMissile = { id = "rbxassetid://9114444052", volume = 1.4, start = 0.16, cooldown = 0.08, pitch = 0.15 }, -- Fire Whoosh 5
+	AegisShield = { id = "rbxassetid://9126087850", volume = 1.1, cooldown = 0.3, pitch = 0.05 }, -- Synth Whomp Boomy Pulsing 1
+	AegisCharge = { id = "rbxassetid://9125973984", volume = 1.8, start = 0.13, cooldown = 0.4, pitch = 0.05 }, -- Spaceship Blast Charge Up
+	AegisBlast = { id = "rbxassetid://9119236749", volume = 1, cooldown = 0.09, pitch = 0.12 }, -- Small Explosion 1
+	AegisWreck = { id = "rbxassetid://9118201324", volume = 0.6, start = 0.12, stop = 2, cooldown = 0.25, pitch = 0.08 }, -- Robot Debris Metal Parts
+	AegisBoom = { id = "rbxassetid://9114314399", volume = 0.7, start = 0.55, stop = 2.6, cooldown = 0.3, pitch = 0.06 }, -- Energy Blasts 4
+	-- Attaques de Mirage-Seraph (Creator Store, Pro Sound Effects). Volumes réglés d'après le niveau mesuré dans Studio
+	MirageCast = { id = "rbxassetid://9125646917", volume = 4, start = 1.15, stop = 2.3, cooldown = 0.2, pitch = 0.08 }, -- Magic Whooshes Metallic Shimmering
+	MirageSand = { id = "rbxassetid://9114658419", volume = 0.9, start = 0.1, stop = 1.3, cooldown = 0.3, pitch = 0.08 }, -- Gravel Slide 2
+	MirageGate = { id = "rbxassetid://9119448154", volume = 4, start = 1.7, stop = 3.6, cooldown = 0.4, pitch = 0.06 }, -- Sparkle Bell Tree Wind Chimes 2
+	MirageTink = {
+		id = "rbxassetid://9114619050",
+		volume = 2.5,
+		start = 0.1,
+		stop = 0.9,
+		cooldown = 0.06,
+		pitch = 0.18,
+	}, -- Glass Tinks 2
+	MirageShards = {
+		id = "rbxassetid://9114031948",
+		volume = 0.9,
+		start = 0.38,
+		stop = 1.4,
+		cooldown = 0.12,
+		pitch = 0.12,
+	}, -- Debris Glass 4
+	MirageGrow = { id = "rbxassetid://9114858583", volume = 0.5, stop = 1, cooldown = 0.08, pitch = 0.18 }, -- Ice Crackle Large Block Cracks 1
+	MirageCrack = {
+		id = "rbxassetid://9114858588",
+		volume = 0.55,
+		start = 0.35,
+		stop = 1.2,
+		cooldown = 0.2,
+		pitch = 0.1,
+	}, -- Ice Crackle Large Block Cracks 3
+	MirageShatter = { id = "rbxassetid://9114590265", volume = 2, cooldown = 0.2, pitch = 0.08 }, -- Glass Break 2
+	MirageStone = {
+		id = "rbxassetid://9113807062",
+		volume = 1.3,
+		start = 0.45,
+		stop = 1.6,
+		cooldown = 0.15,
+		pitch = 0.12,
+	}, -- Cinder Block Slide On Stone 2
+	MirageRock = { id = "rbxassetid://9125869159", volume = 2.8, stop = 1.6, cooldown = 0.15, pitch = 0.1 }, -- Rock Hitting Rock Impact Debris
+	MirageRing = {
+		id = "rbxassetid://9125741828",
+		volume = 1.5,
+		start = 0.15,
+		stop = 1.4,
+		cooldown = 0.12,
+		pitch = 0.12,
+	}, -- Pipe Ring Offs Soft Ringing
+	MirageSwing = {
+		id = "rbxassetid://9120718279",
+		volume = 0.8,
+		start = 0.4,
+		stop = 1.1,
+		cooldown = 0.1,
+		pitch = 0.15,
+	}, -- Whoosh Fast Swish By 1
+	MirageBoom = { id = "rbxassetid://9125392275", volume = 1, start = 0.9, stop = 2.4, cooldown = 0.3, pitch = 0.08 }, -- Big Rocks Drop Interior Muffled
+	-- Attaques de Sylvan-Sovereign (Creator Store, Pro Sound Effects). Volumes réglés d'après le niveau mesuré dans Studio
+	SylvanFlame = {
+		id = "rbxassetid://9114446277",
+		volume = 1.3,
+		start = 0.12,
+		stop = 1.6,
+		cooldown = 0.2,
+		pitch = 0.1,
+	}, -- Fire Whoosh 6
+	SylvanRoots = { id = "rbxassetid://9125407239", volume = 1.2, start = 0.1, cooldown = 0.12, pitch = 0.14 }, -- Bow Stretches Wood Creaking Ripping
+	SylvanCrack = { id = "rbxassetid://9120258724", volume = 1.2, start = 0.2, cooldown = 0.08, pitch = 0.16 }, -- Tree Branches Breaking Snapping Cracking 1
+	SylvanGrow = { id = "rbxassetid://9125405369", volume = 1.7, start = 0.1, cooldown = 0.2, pitch = 0.1 }, -- Bow Stretches Wood Creaking Ripping
+	SylvanWind = { id = "rbxassetid://9125635430", volume = 0.8, start = 0.15, stop = 2, cooldown = 0.3, pitch = 0.08 }, -- Magical Exit Sparkling Pass Bys
+	SylvanChime = { id = "rbxassetid://9119447936", volume = 5, start = 0.4, stop = 2.4, cooldown = 0.4, pitch = 0.06 }, -- Sparkle Bell Tree Wind Chimes 1
+	SylvanCreak = { id = "rbxassetid://9118714213", volume = 8, start = 3.6, stop = 4.8, cooldown = 0.2, pitch = 0.14 }, -- Rope Creaks Handling Various Creaks 2
+	SylvanSwing = {
+		id = "rbxassetid://9113080188",
+		volume = 1.4,
+		start = 0.55,
+		stop = 1.6,
+		cooldown = 0.1,
+		pitch = 0.14,
+	}, -- Airy Pass By Fast Breathing Rush Of Air 4
+	SylvanLantern = { id = "rbxassetid://9113421863", volume = 5, stop = 1.4, cooldown = 0.1, pitch = 0.12 }, -- Bell Rings 6
+	SylvanBloom = {
+		id = "rbxassetid://9114518245",
+		volume = 0.8,
+		start = 0.1,
+		stop = 1.3,
+		cooldown = 0.12,
+		pitch = 0.12,
+	}, -- Foliage Movement 3
+	SylvanBurst = { id = "rbxassetid://9120805478", volume = 1.6, stop = 1, cooldown = 0.2, pitch = 0.08 }, -- Wood Break Breaking Open Wood Door Cracks 2
+	SylvanBoom = {
+		id = "rbxassetid://9120957463",
+		volume = 0.4,
+		start = 0.12,
+		stop = 1.8,
+		cooldown = 0.3,
+		pitch = 0.08,
+	}, -- Wood Roof Crash 1
+	-- Attaques de Spore-Sovereign (Creator Store, Pro Sound Effects). Volumes réglés d'après le niveau mesuré dans Studio
+	SporeGurgle = {
+		id = "rbxassetid://9125408763",
+		volume = 1.6,
+		start = 0.3,
+		stop = 1.6,
+		cooldown = 0.3,
+		pitch = 0.1,
+	}, -- Bubble Magic Many Gurgly
+	SporeRoots = {
+		id = "rbxassetid://9126282061",
+		volume = 0.8,
+		start = 0.6,
+		stop = 2.2,
+		cooldown = 0.3,
+		pitch = 0.1,
+	}, -- Wood Strain Stress Creaking
+	SporePop = { id = "rbxassetid://9113537815", volume = 0.5, cooldown = 0.08, pitch = 0.18 }, -- Boink Wet Suction Pop 3
+	SporeSplat = { id = "rbxassetid://9120572784", volume = 1.4, start = 0.08, cooldown = 0.12, pitch = 0.12 }, -- Watermelon Splat 1
+	SporeHiss = { id = "rbxassetid://9116496050", volume = 1.8, stop = 1.3, cooldown = 0.4, pitch = 0.08 }, -- Medium Pressure Air Release 7
+	SporeWhoosh = { id = "rbxassetid://9114157322", volume = 1.4, start = 0.06, cooldown = 0.3, pitch = 0.1 }, -- Doppler Whooshes Crackly Airy Bursts 1
+	SporeSwarm = { id = "rbxassetid://9114876115", volume = 2.6, stop = 1, cooldown = 0.3, pitch = 0.1 }, -- Insect Wings 2
+	SporeRumble = { id = "rbxassetid://9113222322", volume = 1.6, stop = 1.8, cooldown = 0.4, pitch = 0.06 }, -- Avalanche Rumble 8
+	SporeSplinter = {
+		id = "rbxassetid://9120963881",
+		volume = 0.4,
+		start = 0.45,
+		stop = 1.8,
+		cooldown = 0.3,
+		pitch = 0.08,
+	}, -- Wood Splinter 1
+	SporeBoom = {
+		id = "rbxassetid://9113220677",
+		volume = 0.9,
+		start = 0.15,
+		stop = 2.2,
+		cooldown = 0.3,
+		pitch = 0.08,
+	}, -- Avalanche Rocky Destruction 3
 	-- Bruitages ajoutés le 24/12/2026 (Creator Store). Volumes réglés d'après le niveau mesuré dans Studio
 	EnemyDeath = { id = "rbxassetid://9113537810", volume = 0.45, cooldown = 0.12, pitch = 0.1 }, -- Boink Wet Suction Pop 2
 	GoblinDeath = { id = "rbxassetid://9114623727", volume = 0.6, cooldown = 0.12, pitch = 0.12 }, -- Goblin Croak 1

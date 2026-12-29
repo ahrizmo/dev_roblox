@@ -37,7 +37,7 @@ local function onClaim(player: Player)
 	-- Noté avant le versement : jamais payé deux fois
 	data.thanksGift = true
 	DataService.markDirty(player)
-	PremiumGachaService.grantStars(player, ThanksConfig.STARS, "Thank-you gift")
+	PremiumGachaService.grantStars(player, ThanksConfig.STARS, "ThanksGift", "Thank-you gift")
 	progressUpdated:FireClient(player, "Thanks", { ready = false })
 end
 

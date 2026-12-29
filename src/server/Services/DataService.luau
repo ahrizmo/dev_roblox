@@ -28,8 +28,8 @@ local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 
 type PlayerData = Types.PlayerData
 
--- Remise à zéro de tous les joueurs le 27/12/2026 (demande du porteur) : les anciens profils restent dans PlayerData_v1.
-local STORE_NAME = "PlayerData_v2"
+-- Retour sur v1 le 28/12/2026 (demande du porteur) : PlayerData_v2, la remise à zéro du 27/12/2026, n'est plus lu ni supprimé.
+local STORE_NAME = "PlayerData_v1"
 local DATA_VERSION = 1
 local LOAD_ATTEMPTS = 6 -- essais de prise du verrou (un autre serveur peut être en train de libérer le profil)
 local LOCK_RETRY_DELAY = 5

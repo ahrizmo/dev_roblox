@@ -6,6 +6,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local GrappleConfig = require(ReplicatedStorage.Shared.Config.GrappleConfig)
+local GuideArrow = require(script.Parent.GuideArrow)
 local ModelPreview = require(script.Parent.ModelPreview)
 local RarityConfig = require(ReplicatedStorage.Shared.Config.RarityConfig)
 local Theme = require(script.Parent.Theme)
@@ -147,6 +148,9 @@ local function renderStats(
 	upgrade.Position = UDim2.fromOffset(14, buttonsY)
 	upgrade.Size = UDim2.new(0.62, -20, 0, 50)
 	upgrade.TextSize = if affordable then 21 else 16
+	if affordable then
+		GuideArrow.register("upgrade", upgrade, "Window")
+	end
 	local equip = Window.button(buttons, {
 		text = if equipped then "Equipped :check:" else "Equip",
 		enabled = not equipped,

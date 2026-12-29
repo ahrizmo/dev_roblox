@@ -65,12 +65,7 @@ local function onPromptFinished(player: Player, passId: number, purchased: boole
 	for _ = 1, PURCHASE_CHECKS do
 		check(player, pass)
 		if isActive(player, pass) then
-			progressEvent:FireClient(
-				player,
-				"Notice",
-				`{pass.icon} {pass.displayName} is active! Thank you!`,
-				"Purchase"
-			)
+			progressEvent:FireClient(player, "PurchaseThanks", `{pass.icon} {pass.displayName} is active!`, false)
 			return
 		end
 		task.wait(2)

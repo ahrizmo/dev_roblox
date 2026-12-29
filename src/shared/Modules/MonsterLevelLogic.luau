@@ -2,6 +2,7 @@
 -- MonsterLevelLogic : règles du niveau des espèces sur le champ de bataille (pur, testé par la CI).
 -- Le serveur décide (BaseService.grantXp) ; la carte des gains et le Bestiaire affichent les mêmes calculs.
 
+local EconomyConfig = require(script.Parent.Parent.Config.EconomyConfig)
 local MonsterLevelConfig = require(script.Parent.Parent.Config.MonsterLevelConfig)
 
 local MonsterLevelLogic = {}
@@ -15,11 +16,12 @@ function MonsterLevelLogic.clampLevel(level: unknown): number
 end
 
 -- EXP gagnée par une capture (entier). multiplier : palier de l'île ; valeur absente ou invalide -> 1.
--- bonus : part en plus (capture parfaite, EconomyConfig.getPerfectBonus), 0 par défaut.
-function MonsterLevelLogic.captureXp(rarity: string, multiplier: unknown, bonus: number?): number
+-- bonus : part en plus (capture parfaite, EconomyConfig.getPerfectBonus) ; extraBonus : familier et amis. 0 par défaut,
+-- additionnés (EconomyConfig.withBonuses).
+function MonsterLevelLogic.captureXp(rarity: string, multiplier: unknown, bonus: number?, extraBonus: number?): number
 	local base = MonsterLevelConfig.CAPTURE_XP[rarity] or MonsterLevelConfig.CAPTURE_XP.Common
 	local factor = if typeof(multiplier) == "number" and multiplier > 0 then multiplier else 1
-	return math.floor(base * factor * (1 + (bonus or 0)) + 0.5)
+	return EconomyConfig.withBonuses(base * factor, bonus or 0, extraBonus or 0)
 end
 
 -- EXP du niveau suivant (nil au niveau maximal)

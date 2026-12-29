@@ -1,6 +1,6 @@
 --!strict
 -- CoinsHud : compteurs d'Étoiles puis de pièces (en haut à droite) et gains qui s'envolent (« +60 💰 »).
--- Dessous, pastille du bonus d'amis (« 2 amis +20 % »), toujours visible : cadre bleu à « 0 ami +0 % ». La toucher = inviter un ami.
+-- Dessous, pastille du bonus d'amis (« 2 amis +10 % »), toujours visible : cadre bleu à « 0 ami +0 % ». La toucher = inviter un ami.
 -- Affiche les soldes répliqués par le serveur (attributs Stars et Coins) : purement visuel.
 
 local Players = game:GetService("Players")

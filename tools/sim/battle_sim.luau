@@ -67,7 +67,7 @@ for _, entry in LINEUPS do
 	if only == nil or name:find(only, 1, true) then
 		local defenders = BattleSim.defendersFor(rarities)
 		local campaign = BattleSim.campaign(defenders, makeRng(12345), 300)
-		local infinite = BattleSim.infinite(defenders, makeRng(678), 3600)
+		local infinite = BattleSim.infinite(defenders, makeRng(678), 10800)
 		print(
 			string.format(
 				"%-40s | %4d (%s)%s | %5.0f s, %4d, %2d, %5.1f",

@@ -38,6 +38,7 @@ local Constants = require(ReplicatedStorage.Shared.Constants)
 local Culling = require(script.Parent.Parent.Effects.Culling)
 local GrappleConfig = require(ReplicatedStorage.Shared.Config.GrappleConfig)
 local IdlePoser = require(script.Parent.Parent.Effects.IdlePoser)
+local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
 local PaidMonster = require(ReplicatedStorage.Shared.Modules.PaidMonster)
 local PaidMonsterConfig = require(ReplicatedStorage.Shared.Config.PaidMonsterConfig)
 local PodiumStars = require(script.Parent.Parent.Effects.PodiumStars)
@@ -603,7 +604,7 @@ end
 -- Stand de la Boutique -----------------------------------------------------------------------------------------
 
 local exhibits: { [Instance]: Model } = {}
-local PRICE_REFRESH = 30 -- s : le prix suit la fin de l'offre de lancement
+local PRICE_REFRESH = 30 -- s : le stand suit la rotation des offres
 local PREVIEW_TIMEOUT = 60 -- s : modèles publiés quelques secondes après le démarrage du serveur
 
 local function removeExhibit(anchor: Instance)
@@ -615,32 +616,8 @@ local function removeExhibit(anchor: Instance)
 	end
 end
 
--- Prix du monstre exclusif sur son pupitre : même calcul que la Boutique et le serveur
-local function keepPrice(anchor: BasePart, signName: string)
-	while anchor:IsDescendantOf(Workspace) do
-		local board = anchor.Parent and anchor.Parent:FindFirstChild(signName)
-		local label = board and board:FindFirstChildWhichIsA("TextLabel", true)
-		if label then
-			local now = Workspace:GetServerTimeNow()
-			local offer = if PaidMonster.isLaunchOffer(now) then ` (-{PaidMonsterConfig.LAUNCH_DISCOUNT}%)` else ""
-			label.Text = `EXCLUSIVE · {PremiumConfig.CURRENCY_ICON} {Theme.number(PaidMonster.priceAt(now))}{offer}`
-		end
-		task.wait(if label then PRICE_REFRESH else 1)
-	end
-end
-
-local function addExhibit(anchor: Instance)
-	if not anchor:IsA("BasePart") then
-		return
-	end
-	local folderName, modelName = anchor:GetAttribute("PreviewFolder"), anchor:GetAttribute("PreviewModel")
-	local priceSign = anchor:GetAttribute("PriceSign")
-	if typeof(priceSign) == "string" then
-		task.spawn(keepPrice, anchor, priceSign)
-	end
-	if typeof(folderName) ~= "string" or typeof(modelName) ~= "string" then
-		return
-	end
+-- Modèle publié `modelName` posé sur l'ancre, dès qu'il est arrivé
+local function showExhibit(anchor: BasePart, folderName: string, modelName: string)
 	task.spawn(function()
 		local folder = ReplicatedStorage:WaitForChild(folderName, PREVIEW_TIMEOUT)
 		local source = folder and folder:WaitForChild(modelName, PREVIEW_TIMEOUT)
@@ -687,6 +664,48 @@ local function addExhibit(anchor: Instance)
 		exhibits[anchor] = clone
 		addSpinner(clone, anchor.CFrame, idle)
 	end)
+end
+
+-- Stand des monstres payants : celui de l'offre du moment, son nom et son prix (mêmes règles que la Boutique et le serveur)
+local function keepOffer(anchor: BasePart, folderName: string, signName: string)
+	local function label(name: string): TextLabel?
+		local board = anchor.Parent and anchor.Parent:FindFirstChild(name)
+		return board and board:FindFirstChildWhichIsA("TextLabel", true)
+	end
+	local shown = ""
+	while anchor:IsDescendantOf(Workspace) do
+		local now = Workspace:GetServerTimeNow()
+		local offer = PaidMonster.offer(now)
+		local def, price = MonsterConfig.get(offer.id), PaidMonster.priceAt(offer.id, now)
+		local title, cost = label("MonsterName"), label(signName)
+		if def and price and title and cost then
+			title.Text = def.displayName:upper()
+			cost.Text =
+				`EXCLUSIVE · {PremiumConfig.CURRENCY_ICON} {Theme.number(price)} (-{PaidMonsterConfig.OFFER_DISCOUNT}%)`
+		end
+		if shown ~= offer.id then
+			shown = offer.id
+			removeExhibit(anchor)
+			showExhibit(anchor, folderName, offer.id)
+		end
+		task.wait(if title and cost then math.clamp(offer.endsAt - now, 1, PRICE_REFRESH) else 1)
+	end
+end
+
+local function addExhibit(anchor: Instance)
+	if not anchor:IsA("BasePart") then
+		return
+	end
+	local folderName, modelName = anchor:GetAttribute("PreviewFolder"), anchor:GetAttribute("PreviewModel")
+	local priceSign = anchor:GetAttribute("PriceSign")
+	if typeof(folderName) ~= "string" or typeof(modelName) ~= "string" then
+		return
+	end
+	if typeof(priceSign) == "string" then
+		task.spawn(keepOffer, anchor, folderName, priceSign)
+	else
+		showExhibit(anchor, folderName, modelName)
+	end
 end
 
 -- Cercle d'invocation ---------------------------------------------------------------------------------------
