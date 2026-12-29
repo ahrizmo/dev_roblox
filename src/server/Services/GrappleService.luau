@@ -23,6 +23,7 @@ local RateLimiter = require(ReplicatedStorage.Shared.Modules.RateLimiter)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local SkinConfig = require(ReplicatedStorage.Shared.Config.SkinConfig)
 local SkinModelBuilder = require(script.Parent.Parent.World.SkinModelBuilder)
+local TelemetryService = require(script.Parent.TelemetryService)
 local ZoneService = require(script.Parent.ZoneService)
 
 type GrappleEventKind = Remotes.GrappleEventKind
@@ -393,6 +394,7 @@ local function onRequestFire(player: Player, aimPoint: unknown, target: unknown)
 	local token = state.token
 	local travelTime = (targetPoint - origin).Magnitude / stats.projectileSpeed
 	broadcast("Fired", player, targetPoint, hookTarget, travelTime)
+	TelemetryService.minute(player, "FirstThrow")
 
 	task.delay(travelTime, function()
 		local current = states[player]
@@ -418,6 +420,7 @@ local function onRequestFire(player: Player, aimPoint: unknown, target: unknown)
 		current.hook = { target = hookTarget, token = token }
 		hookTarget:SetAttribute(Constants.TARGET_ATTRIBUTES.IS_HOOKED, true) -- la cible s'immobilise
 		broadcast("Hooked", player, hookTarget)
+		TelemetryService.minute(player, "FirstHook")
 
 		CaptureService.begin(player, hookTarget, stats, function(result)
 			onCaptureFinished(player, token, result)

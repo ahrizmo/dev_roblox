@@ -9,6 +9,7 @@ local TweenService = game:GetService("TweenService")
 local FeatureConfig = require(ReplicatedStorage.Shared.Config.FeatureConfig)
 local GachaConfig = require(ReplicatedStorage.Shared.Config.GachaConfig)
 local GachaLogic = require(ReplicatedStorage.Shared.Modules.GachaLogic)
+local GuideArrow = require(script.Parent.GuideArrow)
 local ModelPreview = require(script.Parent.ModelPreview)
 local PetConfig = require(ReplicatedStorage.Shared.Config.PetConfig)
 local PremiumConfig = require(ReplicatedStorage.Shared.Config.PremiumConfig)
@@ -283,6 +284,7 @@ function GachaPanel.render(
 			open.Position = UDim2.new(0.42, 10, 1, -44)
 			open.Size = UDim2.new(0.58, -20, 0, 38)
 			open.TextSize = 20
+			GuideArrow.register("openEgg", open, "Window")
 		end
 		table.insert(cards, card)
 	end

@@ -26,6 +26,29 @@ Arrivée dans chaque monde, en heures de jeu simulées :
 Le joueur simulé ne se promène pas et n'hésite jamais : un vrai joueur sera plus lent. Hypothèses : `PLAYERS` dans
 `tools/sim/EconomyModel.luau`, à recaler avec de vraies parties.
 
+### Essai de rééquilibrage du 27/12/2026, retiré le 28/12/2026 (demande du porteur)
+**Plus en place** : les valeurs d'avant sont revenues ; seul le verrou par zone est resté.
+L'essai comprenait : un seul Secret vivant à la fois par monde, taux d'apparition inchangés (0,05 / 0,2 / 0,5 / 1 % selon l'île ; ÷ 5 essayé puis
+retiré) ; bonus de série plafonné à +25 % et parfaites à +35 % (+50 % chacun avant) ; EXP de capture resserrée entre raretés
+(20 / 36 / 60 / 95 / 140 / 220 / 500, avant 10 à 1 500). Pièces de base inchangées (baisse de 30 % essayée puis retirée).
+**Verrou par zone** : les 20 vagues d'un monde demandent de l'avoir débloqué ; sinon les 10 dernières accessibles se rejouent.
+Simulé, 2 à 4 graines, 15 h au plus ; heures d'arrivée, puis fin de la vague 120 :
+
+| Joueur simulé | Désert | Glace | Volcan | Ciel | Dimension | Vague 120 | Vague 120, sans l'essai |
+|---|---|---|---|---|---|---|---|
+| moyen | 0,5–0,6 | 1,1–1,3 | 2,6–2,7 | 3,8–5,3 | 7,0–7,7 | 9,7–14,1 | 6,0–8,3 |
+| expert | 0,5 | 1,0 | 1,5–1,6 | 2,6–2,7 | 6,5–6,7 | 8,4–8,6 | non mesuré |
+| chasseur de rares | 0,5 | 0,8 | 1,2–1,3 | 1,8 | 3,7–3,8 | 4,8–5,0 | 3,1–3,4 |
+| chasseur, 2 Game Passes, Astral-Nexus | 0,5 | 0,8 | 1,1 | 1,4 | 1,9–2,0 | 2,3 | 1,9–2,0 |
+
+Chasseur = vise le monstre le plus rare parmi 8, presque sans pause (profil d'essai, pas dans `PLAYERS`). La limite d'un Secret vivant
+n'est pas simulée : le modèle ne connaît que des chances de rencontre.
+Autres essais, pas codés :
+- un seul Secret *capturable* par monde et par joueur : chasseur 5,9 à 6,0 h, moyen presque inchangé ;
+- plus d'EXP partout : moyen 6,9 à 13 h, chasseur 3,7 à 4,7 h (la chance de trouver un Secret pèse plus que l'EXP) ;
+- Secret garanti après 45 min sans en capturer (mesuré avec les Secret ÷ 5) : moyen 6,6 à 8,3 h, chasseur 5,9 h.
+Les deux tableaux plus haut décrivent les valeurs en place.
+
 Règles à garder :
 - un monde paie environ deux fois plus que le précédent ; son grappin coûte le prix de son ouverture (Forêt : 500) ;
 - parcours, secret et collection = montant de la Forêt (150 / 500 / 1 500) × multiplicateur du monde ;

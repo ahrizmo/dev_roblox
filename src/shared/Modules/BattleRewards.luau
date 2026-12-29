@@ -35,10 +35,16 @@ function BattleRewards.checkpointWave(wave: number): number
 	return math.max(0, math.floor(wave) - 1) // every * every + 1
 end
 
--- Vague à jouer d'après la sauvegarde. Campagne terminée (au-delà de LAST_WAVE) : ses dernières vagues se rejouent.
-function BattleRewards.playableWave(saved: number): number
-	local wave = math.max(1, math.floor(saved))
-	return if wave > CampaignConfig.LAST_WAVE then BattleRewards.checkpointWave(CampaignConfig.LAST_WAVE) else wave
+-- Dernière vague accessible avec `openZones` mondes débloqués à la suite (ZoneConfig.countOpen) : chaque monde ouvre les siennes
+function BattleRewards.lastOpenWave(openZones: number): number
+	return math.min(CampaignConfig.LAST_WAVE, math.max(1, openZones) * CampaignConfig.WAVES_PER_ZONE)
+end
+
+-- Vague à jouer d'après la sauvegarde. Au-delà de la dernière vague accessible (Campagne terminée, ou monde suivant
+-- pas encore débloqué) : les dernières vagues accessibles se rejouent.
+function BattleRewards.playableWave(saved: number, openZones: number): number
+	local wave, last = math.max(1, math.floor(saved)), BattleRewards.lastOpenWave(openZones)
+	return if wave > last then BattleRewards.checkpointWave(last) else wave
 end
 
 -- Récompense du boss de la vague `wave`. milestonesPaid : plus haut palier déjà payé (sauvegardé).

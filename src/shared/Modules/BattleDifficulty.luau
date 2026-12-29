@@ -311,6 +311,11 @@ end
 -- ===== Infini =====
 -- Niveau L = vague L de la Campagne ; au-delà de LAST_WAVE, le Chaos (InfiniteConfig).
 
+-- Niveau de départ d'une partie : le meilleur niveau déjà atteint (0 = jamais joué)
+function BattleDifficulty.infiniteStart(bestLevel: number): number
+	return math.clamp(math.floor(bestLevel), InfiniteConfig.START_LEVEL, InfiniteConfig.LEVEL_MAX)
+end
+
 -- Niveau en cours. base : niveau de départ
 function BattleDifficulty.infiniteLevel(base: number, elapsed: number, bosses: number): number
 	local level = base + elapsed / 60 * InfiniteConfig.LEVEL_PER_MINUTE + bosses * InfiniteConfig.LEVEL_PER_BOSS
@@ -343,29 +348,6 @@ local function infiniteBossHpMult(level: number): number
 			CampaignConfig.BOSS_HP_RAMP_POWER,
 			strength
 		)
-end
-
--- PV d'un boss moyen au niveau `level` : la mesure de la difficulté
-local function infiniteToughness(level: number): number
-	local strength = BattleDifficulty.infiniteStrength(level)
-	return BattleDifficulty.baseStats(strength).hp * infiniteBossHpMult(level) * BattleDifficulty.infiniteHpScale(level)
-end
-
--- Niveau de départ d'une équipe de puissance `power` (dégâts par seconde de tous les monstres posés)
-function BattleDifficulty.infiniteStartLevel(power: number): number
-	local low, high = 1, InfiniteConfig.LEVEL_MAX
-	while low < high do
-		local middle = (low + high + 1) // 2
-		local t = math.min(1, middle / InfiniteConfig.START_RAMP)
-		local seconds = InfiniteConfig.START_SECONDS_LOW
-			+ (InfiniteConfig.START_SECONDS - InfiniteConfig.START_SECONDS_LOW) * t
-		if infiniteToughness(middle) <= power * seconds then
-			low = middle
-		else
-			high = middle - 1
-		end
-	end
-	return low
 end
 
 local chaosWeights: { KindWeight } = {}

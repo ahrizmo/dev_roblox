@@ -1,23 +1,50 @@
 --!strict
--- PaidMonster : règles PURES du monstre payant (prix, offre de lancement, puissance), testées par la CI. Le serveur (prix
+-- PaidMonster : règles PURES des monstres payants (rotation des offres, prix, puissance), testées par la CI. Le serveur (prix
 -- débité, dégâts) et l'interface (prix, stats affichées) appellent les mêmes fonctions.
 
 local BattleConfig = require(script.Parent.Parent.Config.BattleConfig)
 local BattleLogic = require(script.Parent.BattleLogic)
 local PaidMonsterConfig = require(script.Parent.Parent.Config.PaidMonsterConfig)
 
+export type Offer = {
+	id: string, -- monstre à prix réduit
+	endsAt: number, -- heure Unix de la vraie fin
+	nextId: string, -- monstre de l'offre suivante
+}
+
 local PaidMonster = {}
 
-function PaidMonster.isLaunchOffer(now: number): boolean
-	return now >= PaidMonsterConfig.LAUNCH_START and now < PaidMonsterConfig.LAUNCH_END
+local OFFER_SECONDS = PaidMonsterConfig.OFFER_DAYS * 86400
+
+function PaidMonster.get(id: unknown): PaidMonsterConfig.PaidDef?
+	for _, def in PaidMonsterConfig.MONSTERS do
+		if def.id == id then
+			return def
+		end
+	end
+	return nil
 end
 
--- Prix en Étoiles à l'heure Unix `now`
-function PaidMonster.priceAt(now: number): number
-	local price = PaidMonsterConfig.PRICE
-	return if PaidMonster.isLaunchOffer(now)
-		then math.floor(price * (100 - PaidMonsterConfig.LAUNCH_DISCOUNT) / 100)
-		else price
+-- Offre en cours à l'heure Unix `now` : la même pour tous les joueurs et tous les serveurs
+function PaidMonster.offer(now: number): Offer
+	local list = PaidMonsterConfig.MONSTERS
+	local turn = math.floor((now - PaidMonsterConfig.OFFER_START) / OFFER_SECONDS)
+	return {
+		id = list[turn % #list + 1].id,
+		endsAt = PaidMonsterConfig.OFFER_START + (turn + 1) * OFFER_SECONDS,
+		nextId = list[(turn + 1) % #list + 1].id,
+	}
+end
+
+-- Prix en Étoiles à l'heure Unix `now` ; nil = ce monstre n'est pas en vente
+function PaidMonster.priceAt(id: string, now: number): number?
+	local def = PaidMonster.get(id)
+	if def == nil then
+		return nil
+	end
+	return if PaidMonster.offer(now).id == id
+		then math.floor(def.price * (100 - PaidMonsterConfig.OFFER_DISCOUNT) / 100)
+		else def.price
 end
 
 -- Stats d'un monstre exclusif (payant, calendrier) : celles du meilleur monstre capturé, dégâts × `power` (payant par défaut).

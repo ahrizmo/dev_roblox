@@ -1172,6 +1172,8 @@ Remplace à terme le camp, l'île flottante et les zones actuelles. Hors des 11 
       `Panel_endless` (−27,5, 26,92, −32,66), tag `LeaderboardPanel`, `Stat` = `endless`.
     - Enseigne du monument : « WORLD TOP HUNTERS » (classements mondiaux).
     - Outil : `Town.buildEndlessWing()` la refait seule. Aucun contact avec le décor, sauf le pied enfoncé dans le sol (voulu).
+  - **Stand des monstres exclusifs (28/12/2026)** : `ExclusivePodium` montre désormais le monstre en offre (posé par le client). Dans la map, seul le salut de
+    `NPC_Stella` change (« Come and see our exclusive monsters! »). Pas encore vu dans la vraie map.
 - **Emojis des panneaux remplacés** (26/12/2026) : `BaseGate.GateSign`, `Monument_Leaderboards` (enseigne et 3 titres) et les titres
   `ServerStorage.HubKit.Board_*` portent des noms d'icônes (`:trophy:`…) et le tag `IconText`. Les 22 panneaux de `ServerStorage.HubChantier` gardent
   leurs emojis (réserve, pas affichés).

@@ -12,7 +12,7 @@ celles utilisées par le serveur**. Cela tient parce que serveur et interface ap
 |---|---|---|---|---|
 | Gacha gratuit | `GachaConfig.BANNERS` | `GachaLogic` (`poolFor`, `odds`, `draw`, `nextPity`) | `GachaService` | `UI/GachaPanel` (via `odds`) |
 | Gacha Premium | `PremiumConfig.BANNERS` | `GachaLogic` | `PremiumGachaService` | `UI/ShopPanel` (via `odds`) |
-| Apparition des monstres | `MonsterConfig` (`spawnWeight`) | `WeightedRandom` (`pick`, `odds`) | `MonsterService` | `UI/BestiaryPanel` (`getZoneOdds`) |
+| Apparition des monstres | `MonsterConfig` (`spawnWeight`) | `WeightedRandom` (`pick`, `odds`) | `MonsterService` | aucun depuis le 27/12/2026 (demande du porteur) |
 
 ## Règles
 
@@ -50,7 +50,7 @@ celles utilisées par le serveur**. Cela tient parce que serveur et interface ap
 ## Monstres
 
 `spawnWeight` est relatif **à la zone** : changer un poids change les chances de tous les monstres de la zone.
-Donner le tableau complet de la zone. Les chances exactes s'affichent aussi dans l'Output au démarrage du serveur.
+Donner le tableau complet de la zone. Les chances exactes s'affichent seulement dans l'Output au démarrage du serveur.
 
 ## Tests et fin
 

@@ -21,6 +21,7 @@ local BattleRewards = require(ReplicatedStorage.Shared.Modules.BattleRewards)
 local CampaignConfig = require(ReplicatedStorage.Shared.Config.CampaignConfig)
 local DefenderRoster = require(ReplicatedStorage.Shared.Modules.DefenderRoster)
 local ExclusiveMonsterConfig = require(ReplicatedStorage.Shared.Config.ExclusiveMonsterConfig)
+local GuideArrow = require(script.Parent.GuideArrow)
 local InfiniteConfig = require(ReplicatedStorage.Shared.Config.InfiniteConfig)
 local ModelPreview = require(script.Parent.ModelPreview)
 local MonsterConfig = require(ReplicatedStorage.Shared.Config.MonsterConfig)
@@ -50,6 +51,7 @@ export type RunSummary = {
 	bosses: number,
 	coins: number,
 	level: number,
+	startLevel: number,
 	bestLevel: number,
 	bestTime: number,
 	bestKills: number,
@@ -283,6 +285,8 @@ function BattleHud.mount(playerGui: PlayerGui, callbacks: Callbacks)
 		onClick = callbacks.bestTeam,
 	})
 	bestTeam.TextSize = 15
+	GuideArrow.register("startBattle", primary, "Hud")
+	GuideArrow.register("bestTeam", bestTeam, "Hud")
 	-- Au doigt : boutons en bas au centre, au lieu de la colonne du haut
 	local footer = Instance.new("Frame")
 	footer.Name = "Footer"
@@ -508,8 +512,9 @@ local function updateCampaign(e: Elements, state: Remotes.BattleState, callbacks
 	else
 		e.side.Text = `Best: wave {yellow(state.bestWave)}`
 		local zone = ZoneConfig.getOrdered()[zoneIndex]
-		e.info.Text = if zone
-			then `{zone.displayName} · {zoneWave}/{CampaignConfig.WAVES_PER_ZONE}`
+		e.info.Text = if state.lockedZone ~= ""
+			then `:lock: Unlock {state.lockedZone} to go further`
+			elseif zone then `{zone.displayName} · {zoneWave}/{CampaignConfig.WAVES_PER_ZONE}`
 			else "Beyond the worlds"
 		Theme.setBar(e.progress, 0, "")
 		setPrimary("Start", Theme.COLORS.GREEN, callbacks.start)
@@ -517,26 +522,22 @@ local function updateCampaign(e: Elements, state: Remotes.BattleState, callbacks
 end
 
 -- Prochain palier d'Étoiles : les niveaux déjà payés ne le sont pas une seconde fois
--- startLevel : une équipe qui part au-delà de plusieurs paliers les reçoit tous au premier boss vaincu
-local function starText(milestones: number, startLevel: number?): string
+local function starText(milestones: number): string
 	local level, stars = BattleRewards.nextInfiniteStars(milestones)
-	if startLevel and startLevel >= level then
-		return `:star: +{(BattleRewards.infiniteStars(startLevel, milestones))} Stars: beat your first boss`
-	end
 	return `:star: +{stars} Stars: beat a boss at level {level} or higher`
 end
 
--- Niveau de départ : il suit la puissance de l'équipe posée (calculé par le serveur)
+-- Avant la partie : niveau de départ, celui du record du joueur
 local function startText(state: Remotes.BattleState): string
-	local level = state.startLevel
+	local level = BattleDifficulty.infiniteStart(state.infiniteBest.level)
 	local placed = false
 	for _, id in state.slots do
 		placed = placed or id ~= ""
 	end
-	local text = if level and placed
-		then `Your team starts at level {level} · {BattleDifficulty.infiniteStage(level)}`
+	local text = if placed
+		then `You start at level {level} · {BattleDifficulty.infiniteStage(level)}`
 		else "Place your monsters, then start"
-	return `{text}\n{starText(state.infiniteBest.starMilestones, if placed then level else nil)}`
+	return `{text}\n{starText(state.infiniteBest.starMilestones)}`
 end
 
 local function updateInfinite(e: Elements, state: Remotes.BattleState, callbacks: Callbacks)
@@ -669,7 +670,8 @@ function BattleHud.showRunSummary(summary: RunSummary, callbacks: Callbacks, clo
 		":infinity:",
 		"Level reached",
 		Theme.number(summary.level),
-		record(summary.level, summary.bestLevel)
+		-- La partie commence au record, que seul un boss battu améliore
+		if summary.bestLevel > summary.startLevel then "Record!" else nil
 	)
 	Window.stat(right, nil, "Coins earned", Theme.number(summary.coins))
 

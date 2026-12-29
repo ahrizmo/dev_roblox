@@ -1,7 +1,7 @@
 --!strict
 -- MutationConfig : mutations des monstres (module pur, testé). Une mutation est tirée par le serveur à l'APPARITION
 -- du monstre (visible de loin), jamais vendue ni influencée par des Robux.
--- Les chances affichées dans le bestiaire viennent de MutationLogic.odds, le même code que le tirage.
+-- Les chances ne sont pas affichées au joueur ; MutationLogic.odds les donne (tests).
 -- Couleurs en { r, v, b } : aucune API Roblox ici.
 
 export type MutationDef = {

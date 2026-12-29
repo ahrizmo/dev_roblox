@@ -13,6 +13,7 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
+local GuideArrow = require(script.Parent.GuideArrow)
 local QualityManager = require(script.Parent.Parent.Effects.QualityManager)
 local Theme = require(script.Parent.Theme)
 local TouchLayout = require(script.Parent.TouchLayout)
@@ -359,6 +360,7 @@ end
 local function buildRow(item: Item, target: UDim2, width: number, height: number, tile: boolean)
 	local holder = holderFrame(item.id, target, Vector2.new(width, height), 0)
 	holder.Visible = opened
+	GuideArrow.register(item.id, holder, "Hud", true)
 	local scale = Instance.new("UIScale")
 	scale.Parent = holder
 	local button, inner, glow = metalButton(holder, 13, Theme.COLORS.RIM)
@@ -436,6 +438,7 @@ end
 
 local function buildStandalone(item: Item, position: UDim2, size: number)
 	local holder = holderFrame(item.id, position, Vector2.new(size, size), 0)
+	GuideArrow.register(item.id, holder, "Hud")
 	local button, inner, glow = metalButton(holder, 13, COLOR_TEST)
 	-- Icône et nom dessous : sans le nom, « Hub » et « Base » se confondraient
 	local icon = Theme.icon(inner, item.icon, math.floor(size * 0.58))
@@ -598,6 +601,7 @@ function SideMenu.mount(gui: ScreenGui, c: Callbacks)
 	local holder = holderFrame("MainMenu", UDim2.fromOffset(LEFT, TOP), Vector2.new(MAIN_SIZE, MAIN_SIZE), 5)
 	local button, inner, glow = metalButton(holder, 16, COLOR_GLOW)
 	mainButton = button
+	GuideArrow.register(GuideArrow.MAIN_MENU, holder, "Hud")
 	mainGlow = glow
 	for _ = 1, 3 do
 		local bar = Instance.new("Frame")

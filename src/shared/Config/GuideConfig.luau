@@ -28,10 +28,11 @@ export type StepKind =
 	| "ParkourDone" -- parcours vers zoneId terminé
 	| "Species" -- espèces différentes capturées dans zoneId
 	| "Rarity" -- espèces de cette rareté capturées (dans zoneId, ou partout)
-	| "GrappleLevel" -- niveau du grappin grappleId (rempli d'office avec le grappin d'un monde suivant)
+	| "GrappleLevel" -- niveau du grappin grappleId (rempli d'office avec le grappin d'un monde suivant), ou du meilleur
 	| "Secrets" -- salles secrètes trouvées
 	| "Collections" -- collections de monde complètes
 	| "Pets" -- familiers possédés
+	| "Portal" -- a voyagé par un portail du hub
 
 -- Endroit montré par le repère à l'écran (position calculée par le serveur)
 export type Place = "Parkour" | "Base" | "GrappleStore" | "Upgrades" | "World"
@@ -47,6 +48,8 @@ export type StepDef = {
 	hint: string,
 	reward: number, -- pièces, versées une seule fois
 	place: Place?,
+	-- Boutons montrés par une flèche (UI/GuideArrow), le plus précis d'abord : le premier visible est retenu
+	arrows: { string }?,
 }
 
 -- Suite d'objectifs portant un même titre (en-tête de la carte)
@@ -73,6 +76,7 @@ local STEPS: { StepDef } = {
 	},
 	{
 		id = "ClaimBase",
+		arrows = { "returnToHub" },
 		kind = "HasBase",
 		target = 1,
 		title = "Claim a base",
@@ -82,15 +86,17 @@ local STEPS: { StepDef } = {
 	},
 	{
 		id = "PlaceMonster",
+		arrows = { "bestTeam", "playCampaign", "battle" },
 		kind = "Placed",
 		target = 1,
 		title = "Place a monster",
-		hint = "Open the Battle menu, choose Campaign, then place a monster on a slot of your base.",
+		hint = 'Open the Battle menu and choose Campaign. Then press "Best team", or place a monster on a slot yourself.',
 		reward = 50,
 		place = nil,
 	},
 	{
 		id = "StartFight",
+		arrows = { "startBattle", "playCampaign", "battle" },
 		kind = "Wave",
 		target = 1,
 		title = "Start the battle",
@@ -100,10 +106,11 @@ local STEPS: { StepDef } = {
 	},
 	{
 		id = "Place2",
+		arrows = { "bestTeam" },
 		kind = "Placed",
 		target = 2,
 		title = "Place a 2nd monster",
-		hint = "Wave 1 opened your 2nd slot for free: place another species on it.",
+		hint = 'Wave 1 opened your 2nd slot for free: press "Best team", or place another species on it yourself.',
 		reward = 50,
 		place = "Base",
 	},
@@ -127,6 +134,7 @@ local STEPS: { StepDef } = {
 	},
 	{
 		id = "BuyVine",
+		arrows = { "buy_Vine", "returnToHub" },
 		kind = "Grapple",
 		target = 1,
 		grappleId = "Vine",
@@ -343,7 +351,7 @@ local function addWorld(quest: WorldQuest)
 		"Species",
 		6,
 		`6 species {quest.ofZone}`,
-		"The Bestiary shows the species you're missing and their chances on each island."
+		"The Bestiary shows the species you're missing in each world."
 	).place =
 		"World"
 	add(
@@ -417,15 +425,46 @@ addChapter("Legend of the Hunters", {
 	},
 })
 
--- Quêtes annexes : montrées À LA PLACE de l'objectif en cours dès que `after` objectifs sont finis (et,
--- pour un familier, dès qu'un œuf gratuit est prêt), une seule fois.
+-- Quêtes annexes : montrées À LA PLACE de l'objectif en cours dès que `after` objectifs sont finis et qu'elles sont
+-- faisables (œuf gratuit prêt, portail ouvert : GuideLogic.side), une seule fois, dans l'ordre de la liste.
 -- Sauvegardées par identifiant (sideQuests) : en ajouter une ne décale personne, contrairement à STEPS.
-export type SideDef = { after: number, step: StepDef }
+-- header : en-tête de la carte (« BONUS » si absent)
+export type SideDef = { after: number, header: string?, step: StepDef }
 local SIDE_QUESTS: { SideDef } = {
+	-- Suite du tutoriel, juste après le 2e monstre posé : le joueur est au hub, près de l'atelier et des portails
+	{
+		after = 6,
+		header = "FIRST STEPS · Grapple",
+		step = {
+			id = "UpgradeGrapple",
+			arrows = { "upgrade", "grapples" },
+			kind = "GrappleLevel",
+			target = 2,
+			title = "Upgrade your grapple",
+			hint = "Open the Grapples menu (or visit the workshop) and spend Coins on Upgrade: more range, more pull, easier captures.",
+			reward = 50,
+			place = "Upgrades",
+		},
+	},
+	{
+		after = 6,
+		header = "FIRST STEPS · Portals",
+		step = {
+			id = "UsePortal",
+			arrows = { "returnToHub" },
+			kind = "Portal",
+			target = 1,
+			title = "Travel through a portal",
+			hint = 'No need to redo the parkour! In the hub ("Hub" button), walk up to the Forest portal and choose Travel.',
+			reward = 50,
+			place = "World",
+		},
+	},
 	{
 		after = 5, -- juste après le premier combat
 		step = {
 			id = "FirstPet",
+			arrows = { "openEgg", "gacha" },
 			kind = "Pets",
 			target = 1,
 			title = "Summon your first pet",

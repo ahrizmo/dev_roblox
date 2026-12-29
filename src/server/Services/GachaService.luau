@@ -96,7 +96,13 @@ local function pay(
 		then
 			return refuse("Your pets' bonds are maxed out: a duplicate would give you nothing. No Stars were spent.")
 		end
-		return price ~= nil and PremiumGachaService.spendOnRandom(player, price, "Your captures still give free eggs.")
+		return price ~= nil
+			and PremiumGachaService.spendOnRandom(
+				player,
+				price,
+				`Egg_{banner.id}_x{pulls}`,
+				"Your captures still give free eggs."
+			)
 	end
 	return false
 end

@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local GrappleConfig = require(ReplicatedStorage.Shared.Config.GrappleConfig)
 local GrappleStoreConfig = require(ReplicatedStorage.Shared.Config.GrappleStoreConfig)
 local GrapplesPanel = require(script.Parent.GrapplesPanel)
+local GuideArrow = require(script.Parent.GuideArrow)
 local ModelPreview = require(script.Parent.ModelPreview)
 local RarityConfig = require(ReplicatedStorage.Shared.Config.RarityConfig)
 local Theme = require(script.Parent.Theme)
@@ -91,7 +92,7 @@ function GrappleStorePanel.render(
 		elseif offer and not actions.isZoneOpen(id) then
 			Window.button(card, { text = ":lock: World locked", enabled = false, onClick = function() end })
 		elseif offer then
-			Window.button(card, {
+			local buy = Window.button(card, {
 				text = `Buy · {Theme.number(offer.price)} Coins`,
 				enabled = coins >= offer.price,
 				color = Theme.COLORS.GREEN,
@@ -99,6 +100,9 @@ function GrappleStorePanel.render(
 					actions.buy(id)
 				end,
 			})
+			if coins >= offer.price then
+				GuideArrow.register(`buy_{id}`, buy, "Window")
+			end
 		end
 	end
 end

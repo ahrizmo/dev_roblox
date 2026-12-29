@@ -23,6 +23,7 @@ local PetService = require(script.Parent.PetService)
 local PremiumGachaService = require(script.Parent.PremiumGachaService)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local StarFarm = require(ReplicatedStorage.Shared.Modules.StarFarm)
+local TelemetryService = require(script.Parent.TelemetryService)
 local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 
 local RewardService = {}
@@ -40,19 +41,15 @@ local function onCaptured(player: Player, target: Model, streak: number, perfect
 	local rarityId = if typeof(rarity) == "string" then rarity else "Common"
 	local multiplier = ZoneConfig.getCoinMultiplier(zoneId)
 		* MutationLogic.coinMultiplier(target:GetAttribute(Constants.TARGET_ATTRIBUTES.MUTATION))
-	local reward = EconomyConfig.getCaptureReward(rarityId, streak, multiplier, perfectStreak)
+	-- Familier actif et amis présents : additionnés à la série et à la capture parfaite, jamais multipliés entre eux
+	local friendBonus = FriendService.getBonus(player)
+	local coinBonus = PetService.getBonus(player, "Coins") + friendBonus
+	local xpBonus = PetService.getBonus(player, "MonsterXp") + friendBonus
+	local reward = EconomyConfig.getCaptureReward(rarityId, streak, multiplier, perfectStreak, coinBonus)
 
 	local xpMultiplier = target:GetAttribute(Constants.TARGET_ATTRIBUTES.XP_MULTIPLIER)
-	local xp = MonsterLevelLogic.captureXp(rarityId, xpMultiplier, EconomyConfig.getPerfectBonus(perfectStreak))
-
-	-- Petit bonus du familier actif (pièces ou EXP), après tous les autres
-	reward = PetService.applyBonus(player, "Coins", reward)
-	xp = PetService.applyBonus(player, "MonsterXp", xp)
-
-	-- Amis présents sur le serveur (pièces et EXP)
-	local friendBonus = FriendService.getBonus(player)
-	reward = FriendService.applyBonus(player, reward)
-	xp = FriendService.applyBonus(player, xp)
+	local perfectBonus = EconomyConfig.getPerfectBonus(perfectStreak)
+	local xp = MonsterLevelLogic.captureXp(rarityId, xpMultiplier, perfectBonus, xpBonus)
 
 	-- Première capture de l'espèce ou de la mutation : part du gain de base en plus
 	local newSpecies = BestiaryService.record(player, target)
@@ -69,6 +66,10 @@ local function onCaptured(player: Player, target: Model, streak: number, perfect
 	xp = xp * xpBoost + firstXp
 
 	data.totalCaptures += 1
+	if data.totalCaptures == 1 then
+		TelemetryService.firstCapture(player)
+		TelemetryService.minute(player, "FirstCapture")
+	end
 	data.bestStreak = math.max(data.bestStreak, streak)
 	if not data.tutorialDone then
 		data.tutorialDone = true
@@ -87,14 +88,14 @@ local function onCaptured(player: Player, target: Model, streak: number, perfect
 		label ..= " · parfaite"
 	end
 	label ..= ` · +{xp} EXP`
-	CurrencyService.add(player, reward, label, true)
+	CurrencyService.add(player, reward, `Capture_{rarityId}`, label, true)
 
 	local eggGauge, eggsWon = GachaService.addCapture(player, rarityId)
 
 	-- Étoiles : rythme lent et limité ; ni bonus ni Game Pass. La carte des gains les annonce.
 	local starsWon, starFarmAt, nextStarIn = StarFarm.capture(data.starFarmAt, os.time())
 	data.starFarmAt = starFarmAt
-	PremiumGachaService.grantStars(player, starsWon, "Capture", true)
+	PremiumGachaService.grantStars(player, starsWon, "Capture", "Capture", true)
 
 	local mutation = target:GetAttribute(Constants.TARGET_ATTRIBUTES.MUTATION)
 	local gains: Remotes.CaptureGains = {

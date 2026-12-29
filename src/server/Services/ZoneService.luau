@@ -22,6 +22,7 @@ local LobbyConfig = require(ReplicatedStorage.Shared.Config.LobbyConfig)
 local MapMode = require(script.Parent.Parent.World.MapMode)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local SecurityService = require(script.Parent.SecurityService)
+local TelemetryService = require(script.Parent.TelemetryService)
 local Types = require(ReplicatedStorage.Shared.Types)
 local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 
@@ -132,14 +133,20 @@ function ZoneService.tryUnlock(player: Player, zone: ZoneDef): boolean
 		notice(player, `Clear Campaign wave {unlock.requiredWave} to open {zone.displayName} (best: {data.bestWave}).`)
 		return false
 	end
-	if not CurrencyService.spend(player, unlock.cost, `Unlock: {zone.displayName}`) then
+	if not CurrencyService.spend(player, unlock.cost, `World_{zone.id}`, `Unlock: {zone.displayName}`) then
 		notice(player, `You need {unlock.cost} {EconomyConfig.CURRENCY_NAME} to unlock {zone.displayName}.`)
 		return false
 	end
 	data.unlockedZones[zone.id] = true
+	-- La Campagne reprend à la première vague de ce monde, même si le joueur rejouait les vagues précédentes
+	if ZoneConfig.countOpen(data.unlockedZones) >= zone.order then
+		data.campaign.wave = math.max(data.campaign.wave, unlock.requiredWave + 1)
+	end
 	DataService.markDirty(player)
 	publish(player, data)
 	progressEvent:FireClient(player, "ZoneUnlocked", zone.id)
+	TelemetryService.worldUnlocked(player, zone.id)
+	BattleNet.WorldUnlocked:Fire(player)
 	return true
 end
 
@@ -250,7 +257,7 @@ local function pushOut(root: BasePart, zone: ZoneDef)
 	local character = root.Parent
 	local player = if character and character:IsA("Model") then Players:GetPlayerFromCharacter(character) else nil
 	if player then
-		SecurityService.allowTeleport(player)
+		SecurityService.allowTeleport(player, target)
 	end
 	root.AssemblyLinearVelocity = Vector3.zero
 	root.CFrame = CFrame.new(target + Vector3.new(0, 2, 0)) * root.CFrame.Rotation

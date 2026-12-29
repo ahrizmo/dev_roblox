@@ -1,15 +1,15 @@
 --!strict
 -- InfiniteMode : mode Infini (farming) du champ de bataille.
 -- Setup (pose) -> « Commencer » -> Running : ennemis en continu (famille selon le niveau, puis Chaos), boss à intervalle
--- régulier (annoncés). Le niveau part de la puissance de l'équipe posée, puis monte avec le temps et les boss, sans
+-- régulier (annoncés). Le niveau part du record du joueur (1 sans record), puis monte avec le temps et les boss, sans
 -- plafond : aucune équipe n'est invincible. Base détruite -> écran de résultat (Over) -> « Rejouer ».
 -- Les gains sont versés pendant la partie (pièces par paquets) : une défaite ne retire rien.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local AnalyticsConfig = require(ReplicatedStorage.Shared.Config.AnalyticsConfig)
 local BattleConfig = require(ReplicatedStorage.Shared.Config.BattleConfig)
 local BattleDifficulty = require(ReplicatedStorage.Shared.Modules.BattleDifficulty)
-local BattleLogic = require(ReplicatedStorage.Shared.Modules.BattleLogic)
 local BattleNet = require(script.Parent.BattleNet)
 local BattleRewardConfig = require(ReplicatedStorage.Shared.Config.BattleRewardConfig)
 local BattleRewards = require(ReplicatedStorage.Shared.Modules.BattleRewards)
@@ -19,6 +19,7 @@ local DataService = require(script.Parent.Parent.Services.DataService)
 local EnemyRuntime = require(script.Parent.EnemyRuntime)
 local InfiniteConfig = require(ReplicatedStorage.Shared.Config.InfiniteConfig)
 local PremiumGachaService = require(script.Parent.Parent.Services.PremiumGachaService)
+local TelemetryService = require(script.Parent.Parent.Services.TelemetryService)
 
 type Lane = BattleTypes.Lane
 type Enemy = BattleTypes.Enemy
@@ -35,25 +36,9 @@ local function isIdle(lane: Lane): boolean
 	return BattleRewards.idleMultiplier(os.clock() - lane.lastActivity) < 1
 end
 
--- Dégâts par seconde de toute l'équipe posée
-local function teamPower(lane: Lane): number
-	local power = 0
-	for _, slot in lane.slots do
-		if slot.monsterId ~= "" then
-			power += BattleLogic.power(
-				slot.stats or BattleLogic.defenderStats(slot.rarity, slot.level, slot.mutation, slot.rank)
-			)
-		end
-	end
-	return power
-end
-
-local function startLevel(lane: Lane): number
-	return BattleDifficulty.infiniteStartLevel(teamPower(lane))
-end
-
-local function newRun(lane: Lane): InfiniteRun
-	local start = startLevel(lane)
+local function newRun(player: Player): InfiniteRun
+	local data = DataService.get(player)
+	local start = BattleDifficulty.infiniteStart(if data then data.infinite.bestLevel else 0)
 	return {
 		elapsed = 0,
 		kills = 0,
@@ -63,6 +48,7 @@ local function newRun(lane: Lane): InfiniteRun
 		creditTimer = BattleRewardConfig.INFINITE.CREDIT_INTERVAL,
 		nextBossRank = 1,
 		incoming = nil,
+		cleared = start,
 		base = start,
 		level = start,
 		stage = "",
@@ -78,7 +64,7 @@ local function flushCoins(run: InfiniteRun, player: Player)
 	local amount = run.pendingCoins
 	run.pendingCoins = 0
 	-- Sans bruit : un versement toutes les quelques secondes pendant toute la partie
-	local paid = BattleNet.grant(player, amount, "Endless Mode", true)
+	local paid = BattleNet.grant(player, amount, AnalyticsConfig.ENDLESS_SKU, "Endless Mode", true)
 	run.coins += paid
 	local data = DataService.get(player)
 	if data then
@@ -98,21 +84,25 @@ local function finishRun(lane: Lane, player: Player): InfiniteRun?
 	local data = DataService.get(player)
 	if data and run.elapsed > 0 then
 		local stats = data.infinite
+		-- Record = départ des parties suivantes : seulement un niveau gagné sur un boss, sinon perdre en boucle
+		-- ferait monter le départ avec le temps
 		stats.runs += 1
 		stats.totalKills += run.kills
 		stats.totalBosses += run.bosses
 		stats.bestTime = math.max(stats.bestTime, math.floor(run.elapsed))
 		stats.bestKills = math.max(stats.bestKills, run.kills)
 		stats.bestBosses = math.max(stats.bestBosses, run.bosses)
-		stats.bestLevel = math.max(stats.bestLevel, math.floor(run.level))
+		stats.bestLevel = math.max(stats.bestLevel, run.cleared)
 		DataService.markDirty(player)
+		TelemetryService.endlessRun(player, math.floor(run.level))
 		PremiumGachaService.refresh(player) -- record affiché dans l'onglet des cordes
 	end
 	return run
 end
 
 local function startRun(lane: Lane, player: Player)
-	lane.run = newRun(lane)
+	local run = newRun(player)
+	lane.run = run
 	lane.baseHp = BattleConfig.BASE_HP
 	lane.spawnTimer = 0
 	lane.boss = nil
@@ -120,7 +110,7 @@ local function startRun(lane: Lane, player: Player)
 	lane.dirty = true
 	BattleNet.notice(
 		player,
-		`:infinity: Endless Mode: your team starts at level {startLevel(lane)}. First boss in {InfiniteConfig.BOSS_FIRST}s!`
+		`:infinity: Endless Mode: you start at level {run.base}. First boss in {InfiniteConfig.BOSS_FIRST}s!`
 	)
 end
 
@@ -138,11 +128,9 @@ local function bossNames(specs: { BattleDifficulty.EnemySpec }): string
 	return table.concat(names, " & ")
 end
 
--- Une fois par seconde : chrono, et niveau relevé si l'équipe a été renforcée en cours de partie (sinon, commencer avec un
--- monstre faible puis poser les plus forts donnerait une longue partie sans danger)
+-- Une fois par seconde : chrono, et corde offerte si son niveau est atteint
 local function everySecond(lane: Lane, player: Player, run: InfiniteRun)
 	lane.dirty = true
-	run.base += math.max(0, startLevel(lane) - run.level)
 	PremiumGachaService.reachLevel(player, run.level)
 end
 
@@ -217,7 +205,7 @@ local function payStars(player: Player, level: number)
 	end
 	data.infinite.starMilestones = milestones
 	local reached = milestones * BattleRewardConfig.INFINITE.STAR_EVERY
-	PremiumGachaService.grantStars(player, stars, `Endless level {reached}`, true)
+	PremiumGachaService.grantStars(player, stars, "EndlessMilestone", `Endless level {reached}`, true)
 	BattleNet.event(player, "StarMilestone", reached, stars)
 end
 
@@ -230,6 +218,7 @@ function InfiniteMode.onKill(lane: Lane, player: Player, enemy: Enemy)
 	local idle = isIdle(lane)
 	if enemy.spec.boss then
 		run.bosses += 1
+		run.cleared = math.floor(BattleDifficulty.infiniteLevel(run.base, run.elapsed, run.bosses))
 		local rank = run.bosses
 		local reward = BattleRewards.infiniteBoss(rank, run.level, enemy.spec.family, idle)
 		local family = BossConfig.get(enemy.spec.family)
@@ -266,6 +255,7 @@ function InfiniteMode.onDefeat(lane: Lane, player: Player)
 		bosses = run.bosses,
 		coins = run.coins,
 		level = math.floor(run.level),
+		startLevel = run.base,
 		bestLevel = if data then data.infinite.bestLevel else 0,
 		bestTime = if data then data.infinite.bestTime else 0,
 		bestKills = if data then data.infinite.bestKills else 0,
@@ -293,9 +283,6 @@ end
 
 function InfiniteMode.fill(lane: Lane, _player: Player, state: { [string]: any })
 	local run = lane.run
-	if lane.phase == "Setup" or lane.phase == "Over" then
-		state.startLevel = startLevel(lane)
-	end
 	if run == nil then
 		return
 	end

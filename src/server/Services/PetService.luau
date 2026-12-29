@@ -66,10 +66,10 @@ function PetService.add(player: Player, petId: string): (boolean, number)
 	return isNew, bond
 end
 
--- Gain d'une capture après le bonus du familier actif.
-function PetService.applyBonus(player: Player, kind: PetConfig.BonusKind, amount: number): number
+-- Bonus de capture du familier actif (0,03 = +3 %), additionné aux autres par RewardService.
+function PetService.getBonus(player: Player, kind: PetConfig.BonusKind): number
 	local data = DataService.get(player)
-	return if data then PetLogic.apply(amount, PetLogic.bonus(data.pets, data.equippedPet, kind)) else amount
+	return if data then PetLogic.bonus(data.pets, data.equippedPet, kind) else 0
 end
 
 -- Capture réussie avec un familier actif : points de lien (sensed = c'était la cible qu'il signalait).

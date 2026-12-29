@@ -266,7 +266,7 @@ local function onUpgrade(player: Player)
 		sendState(player)
 		return
 	end
-	if not CurrencyService.spend(player, cost, "BaseUpgrade") then
+	if not CurrencyService.spend(player, cost, `Base_Level{level + 1}`, "BaseUpgrade") then
 		sendState(player)
 		return
 	end

@@ -77,6 +77,7 @@ local BattleConfig = loadModule("src/shared/Config/BattleConfig.luau")
 local BattleLogic = loadModule("src/shared/Modules/BattleLogic.luau")
 local PaidMonsterConfig = loadModule("src/shared/Config/PaidMonsterConfig.luau")
 local PaidMonster = loadModule("src/shared/Modules/PaidMonster.luau")
+local PAID_ID = PaidMonsterConfig.MONSTERS[1].id
 local ExclusiveMonsterConfig = loadModule("src/shared/Config/ExclusiveMonsterConfig.luau")
 local BattleDifficulty = loadModule("src/shared/Modules/BattleDifficulty.luau")
 local BattleRewards = loadModule("src/shared/Modules/BattleRewards.luau")
@@ -387,10 +388,11 @@ test("cordes en vente : prix fixe, celui de la config", function()
 	assert(ShopLogic.remainingText(-5) == "0m 00s", "temps négatif")
 end)
 test("étiquette du bouton Boutique : seulement une offre utile au joueur", function()
-	local during, after = PaidMonsterConfig.LAUNCH_START, PaidMonsterConfig.LAUNCH_END
-	assert(ShopLogic.bestDiscount({}, during) == PaidMonsterConfig.LAUNCH_DISCOUNT, "lancement")
-	assert(ShopLogic.bestDiscount({ [PaidMonsterConfig.ID] = true }, during) == 0, "monstre possédé")
-	assert(ShopLogic.bestDiscount({}, after) == 0, "lancement terminé")
+	local now = PaidMonsterConfig.OFFER_START + 5
+	local offer = PaidMonster.offer(now)
+	assert(ShopLogic.bestDiscount({}, now) == PaidMonsterConfig.OFFER_DISCOUNT, "offre en cours")
+	assert(ShopLogic.bestDiscount({ [offer.nextId] = true }, now) == 20, "un autre monstre possédé ne la cache pas")
+	assert(ShopLogic.bestDiscount({ [offer.id] = true }, now) == 0, "monstre possédé")
 end)
 test("effets des cordes : complets, bornés, blocs jamais hors de la corde", function()
 	local RopeMotion = loadModule("src/shared/Modules/RopeMotion.luau")
@@ -850,7 +852,7 @@ test("campagne : vagues plus nombreuses (plafonnées), boss toujours présent et
 		"nouvelle famille de boss toutes les 10 vagues"
 	)
 end)
-test("infini : ouverture, niveau de départ selon l'équipe, PV sans plafond", function()
+test("infini : ouverture, reprise au meilleur niveau, PV sans plafond", function()
 	local InfiniteConfig = loadModule("src/shared/Config/InfiniteConfig.luau")
 	local CampaignConfig = loadModule("src/shared/Config/CampaignConfig.luau")
 	-- Ouvert en cours de Forêt, donc jamais au tout début ni après le premier monde
@@ -860,14 +862,9 @@ test("infini : ouverture, niveau de départ selon l'équipe, PV sans plafond", f
 	)
 	assert(InfiniteConfig.isUnlocked(InfiniteConfig.REQUIRED_WAVE), "reste fermé")
 	assert(InfiniteConfig.REQUIRED_WAVE > 1 and InfiniteConfig.REQUIRED_WAVE <= CampaignConfig.WAVES_PER_ZONE, "vague")
-	assert(BattleDifficulty.infiniteStartLevel(0) == 1, "sans équipe")
-	local previous = 1
-	for exponent = 0, 30 do
-		local start = BattleDifficulty.infiniteStartLevel(10 * 2 ^ exponent)
-		assert(start >= previous and start <= InfiniteConfig.LEVEL_MAX, `départ 2^{exponent}`)
-		previous = start
-	end
-	assert(previous > CampaignConfig.LAST_WAVE, "une équipe énorme commence dans le Chaos")
+	assert(BattleDifficulty.infiniteStart(0) == 1, "sans record : niveau 1")
+	assert(BattleDifficulty.infiniteStart(44) == 44, "reprise au meilleur niveau")
+	assert(BattleDifficulty.infiniteStart(10 ^ 9) == InfiniteConfig.LEVEL_MAX, "départ : garde-fou")
 	assert(BattleDifficulty.infiniteLevel(50, 0, 0) == 50, "niveau de départ")
 	assert(BattleDifficulty.infiniteLevel(50, 60, 0) == 50 + InfiniteConfig.LEVEL_PER_MINUTE, "une minute")
 	assert(BattleDifficulty.infiniteLevel(50, 0, 2) == 50 + 2 * InfiniteConfig.LEVEL_PER_BOSS, "deux boss")
@@ -986,16 +983,41 @@ test("défaite en campagne : reprise juste après le dernier palier franchi", fu
 	end
 end)
 test("fin de la Campagne : rien après la vague 120, les dernières vagues se rejouent", function()
-	assert(BattleRewards.playableWave(1) == 1 and BattleRewards.playableWave(0) == 1, "début")
-	assert(BattleRewards.playableWave(120) == 120, "dernière vague")
-	assert(BattleRewards.playableWave(121) == 111 and BattleRewards.playableWave(400) == 111, "terminée")
+	local playable = BattleRewards.playableWave
+	assert(playable(1, 6) == 1 and playable(0, 6) == 1, "début")
+	assert(playable(120, 6) == 120, "dernière vague")
+	assert(playable(121, 6) == 111 and playable(400, 6) == 111, "terminée")
+end)
+test("Campagne : les vagues d'un monde demandent de l'avoir débloqué, sans jamais bloquer le joueur", function()
+	local Zones = loadModule("src/shared/Config/ZoneConfig.luau")
+	local CampaignConfig = loadModule("src/shared/Config/CampaignConfig.luau")
+	local ordered = Zones.getOrdered()
+	assert(#ordered * CampaignConfig.WAVES_PER_ZONE == CampaignConfig.LAST_WAVE, "une époque par monde")
+	local unlocked = {}
+	for open, zone in ordered do
+		unlocked[zone.id] = true
+		assert(Zones.countOpen(unlocked) == open, `{zone.id} : mondes ouverts`)
+		local last = BattleRewards.lastOpenWave(open)
+		assert(last == open * CampaignConfig.WAVES_PER_ZONE, `{zone.id} : dernière vague`)
+		assert(BattleRewards.playableWave(last, open) == last, `{zone.id} : sa dernière vague se joue`)
+		assert(BattleRewards.playableWave(last + 1, open) == last - 9, `{zone.id} : vagues suivantes fermées`)
+		local following = ordered[open + 1]
+		if following then
+			-- La dernière vague accessible suffit toujours à pouvoir débloquer la suite
+			assert(following.unlock.requiredWave <= last, `{following.id} impossible à débloquer`)
+			assert(BattleRewards.playableWave(last + 1, open + 1) == last + 1, `{following.id} : première vague`)
+		end
+	end
+	assert(Zones.countOpen({}) == 1, "le premier monde est toujours ouvert")
+	assert(Zones.countOpen({ [ordered[3].id] = true }) == 1, "un monde sauté ne compte pas")
+	assert(BattleRewards.playableWave(110, 5) == 91, "ancien joueur au-delà sans la Dimension")
 end)
 test("fin de la Campagne : bilan du profil, équipe dans l'ordre des socles, espèces retirées ignorées", function()
 	local CampaignEnding = loadModule("src/shared/Modules/CampaignEnding.luau")
 	local first, second = "Falotin", "RuneOwl"
 	local summary = CampaignEnding.summary({
-		paidMonsters = { [PaidMonsterConfig.ID] = true },
-		basePlacements = { ["8"] = first, ["2"] = PaidMonsterConfig.ID, ["1"] = second, ["3"] = "Removed" },
+		paidMonsters = { [PAID_ID] = true },
+		basePlacements = { ["8"] = first, ["2"] = PAID_ID, ["1"] = second, ["3"] = "Removed" },
 		monsterLevels = { [first] = 7 },
 		activeMutations = { [first] = "Golden" },
 		bestiary = { [first] = { count = 1 }, [second] = { count = 2 }, Removed = { count = 3 } },
@@ -1004,7 +1026,7 @@ test("fin de la Campagne : bilan du profil, équipe dans l'ordre des socles, esp
 	}, { first, second, "BrierBoar" }, 900, true)
 	assert(#summary.team == 3, "équipe")
 	assert(summary.team[1].id == second and summary.team[1].level == 1, "socle 1")
-	assert(summary.team[2].id == PaidMonsterConfig.ID and summary.team[2].level == 0, "monstre payant sans niveau")
+	assert(summary.team[2].id == PAID_ID and summary.team[2].level == 0, "monstre payant sans niveau")
 	assert(summary.team[3].level == 7 and summary.team[3].mutation == "Golden", "socle 8")
 	assert(summary.species == 2 and summary.speciesTotal == 3, "Bestiaire")
 	assert(summary.first and summary.reward == 900 and summary.bosses == 120 and summary.captures == 42, "bilan")
@@ -1048,7 +1070,7 @@ test("Game Passes : x2 sur un seul gain chacun, ids uniques, la plus grosse capt
 	assert(PassConfig.multiplier("Coins", only("")) == 1, "aucun pass")
 	-- Secret prismatique jamais vu, dernier monde, séries au maximum, familier, amis et pass
 	local base = EconomyConfig.getCaptureReward("Secret", 1, 40 * 5)
-	local best = EconomyConfig.getCaptureReward("Secret", 100, 40 * 5, 100) * 1.15 * 1.3
+	local best = EconomyConfig.getCaptureReward("Secret", 100, 40 * 5, 100, 0.15 + EconomyConfig.FRIEND_BONUS_MAX)
 	local total = (best + base * EconomyConfig.getFirstCaptureBonus(true, true)) * 2
 	assert(total <= EconomyConfig.MAX_SINGLE_GAIN, `gain de {total} refusé par CurrencyService`)
 end)
@@ -1073,14 +1095,26 @@ test("capture parfaite : bonus croissant, plafonné, ajouté au bonus de série"
 	assert(EconomyConfig.getCaptureReward("Rare", 1000, 1, 1000) == 120, "série et parfaites au plafond : × 2")
 	assert(MonsterLevelLogic.captureXp("Rare", 1, 0.25) == 50, "EXP parfaite : 40 + 25 %")
 end)
-test("bonus d'amis : +10 % par ami, plafonné à +30 %", function()
+test("bonus d'amis : +5 % par ami, plafonné à +15 %", function()
 	local EconomyConfig = loadModule("src/shared/Config/EconomyConfig.luau")
-	for count, expected in { [-1] = 0, [0] = 0, [1] = 0.1, [2] = 0.2, [3] = 0.3, [7] = 0.3 } do
+	for count, expected in { [-1] = 0, [0] = 0, [1] = 0.05, [2] = 0.1, [3] = 0.15, [4] = 0.15, [7] = 0.15 } do
 		near(EconomyConfig.getFriendBonus(count), expected, 1e-9, `{count} ami(s)`)
 	end
-	assert(PetLogic.apply(10, EconomyConfig.getFriendBonus(1)) == 11, "Commun avec un ami")
-	assert(PetLogic.apply(10, EconomyConfig.getFriendBonus(0)) == 10, "sans ami")
 end)
+test(
+	"bonus de capture : additionnés, jamais multipliés entre eux ; familier et amis rapportent au moins +1",
+	function()
+		local EconomyConfig = loadModule("src/shared/Config/EconomyConfig.luau")
+		local MonsterLevelLogic = loadModule("src/shared/Modules/MonsterLevelLogic.luau")
+		local reward = EconomyConfig.getCaptureReward
+		-- Secret 1 500 : série +50 %, parfaites +50 %, familier +15 %, amis +15 % = +130 %
+		assert(reward("Secret", 100, 1, 100, 0.15 + 0.15) == 3450, "pièces : tout au plafond")
+		assert(reward("Secret", 100, 2, 100, 0.15 + 0.15) == 6900, "la zone et la mutation multiplient la base")
+		assert(MonsterLevelLogic.captureXp("Secret", 1, 0.5, 0.2 + 0.15) == 2775, "EXP : parfaites, familier, amis")
+		assert(reward("Common", 1, 1, 0, 0.03) == 11, "au moins +1")
+		assert(reward("Common", 1, 1, 0, 0) == 10 and EconomyConfig.withBonuses(0, 0.5, 0.2) == 0, "sans bonus")
+	end
+)
 test("récompenses infinies : par type, plafonnées, réduites si inactif, boss plus généreux", function()
 	local BattleRewardConfig = loadModule("src/shared/Config/BattleRewardConfig.luau")
 	local last = 0
@@ -1749,9 +1783,10 @@ test("monstres exclusifs : le meilleur monstre capturé sert de référence, jam
 	local path = "src/shared/Config/MonsterConfig.luau"
 	local defs = {
 		RuneOwl = { id = "RuneOwl", rarity = "Rare", zone = "EnchantedForest" },
-		[PaidMonsterConfig.ID] = { id = PaidMonsterConfig.ID, rarity = "Transcendent", zone = "" },
-		[DailyRewardConfig.MONSTER_ID] = { id = DailyRewardConfig.MONSTER_ID, rarity = "Transcendent", zone = "" },
 	}
+	for id in loadModule("src/shared/Config/ExclusiveMonsterConfig.luau").POWER do
+		defs[id] = { id = id, rarity = "Transcendent", zone = "" }
+	end
 	local saved = cache[path]
 	cache[path] = {
 		get = function(id)
@@ -1760,13 +1795,44 @@ test("monstres exclusifs : le meilleur monstre capturé sert de référence, jam
 	}
 	local Roster = loadModule("src/shared/Modules/DefenderRoster.luau")
 	cache[path] = saved
-	local owned = { PaidMonsterConfig.ID, DailyRewardConfig.MONSTER_ID, "RuneOwl" }
+	local owned = { PAID_ID, DailyRewardConfig.MONSTER_ID, "RuneOwl" }
 	local roster = { owned = owned, levels = { RuneOwl = 5 }, mutations = {}, collections = {} }
 	local best = BattleLogic.power(Roster.stats(defs.RuneOwl, roster))
 	for id, power in ExclusiveMonsterConfig.POWER do
 		near(BattleLogic.power(Roster.stats(defs[id], roster)) / best, power, 1e-9, id)
 	end
 	assert(DailyRewardConfig.MONSTER_POWER > 1 and DailyRewardConfig.MONSTER_POWER < PaidMonsterConfig.POWER, "ordre")
+end)
+test("menu admin : réservé aux comptes de la liste, demandes truquées refusées", function()
+	local Rules = loadModule("src/server/AdminRules.luau")
+	local EconomyConfig = loadModule("src/shared/Config/EconomyConfig.luau")
+	local admin, other = Rules.USER_IDS[1], 12345
+	assert(
+		Rules.isAdmin(admin) and not Rules.isAdmin(other) and not Rules.isAdmin(0) and not Rules.isAdmin(-1),
+		"accès"
+	)
+	assert(Rules.MAX_COINS <= EconomyConfig.MAX_SINGLE_GAIN, "don refusé par CurrencyService")
+	assert(Rules.parse("Coins", other, 500).amount == 500 and Rules.parse("Stars", admin, 10).kind == "Stars", "dons")
+	for _, value in { 0, -5, 1.5, 0 / 0, math.huge, "500", Rules.MAX_COINS + 1 } do
+		assert(Rules.parse("Coins", other, value) == nil, `montant accepté : {value}`)
+	end
+	assert(Rules.parse("Coins", other, nil) == nil and Rules.parse("Coins", "x", 5) == nil, "types")
+	assert(Rules.parse("Stars", other, Rules.MAX_STARS + 1) == nil, "trop d'Étoiles")
+	assert(Rules.parse("Kick", other) and Rules.parse("Kick", admin) == nil, "un admin n'est pas expulsé")
+	assert(Rules.parse("Ban", other, -1) and Rules.parse("Ban", other, 0) == nil, "durée de ban")
+	assert(Rules.parse("Ban", admin, 1) == nil and Rules.parse("Reset", admin), "ban d'un admin, sa remise à zéro")
+	assert(Rules.parse("Message", nil, "  Hello \n you ").text == "Hello you", "message")
+	assert(Rules.parse("Message", nil, "  ") == nil and Rules.parse("Message", nil, 5) == nil, "message vide")
+	assert(Rules.parse("Message", nil, string.rep("a", Rules.MAX_MESSAGE + 1)) == nil, "message trop long")
+	assert(Rules.parse("Autre", other, 1) == nil and Rules.parse(nil, other, 1) == nil, "action inconnue")
+end)
+test("cadeau de remerciement : une seule fois, et jamais promis en échange d'un like", function()
+	local ThanksConfig = loadModule("src/shared/Config/ThanksConfig.luau")
+	local goal = ThanksConfig.CAPTURES
+	assert(not ThanksConfig.isReady(goal - 1, false), "trop tôt")
+	assert(ThanksConfig.isReady(goal, false) and ThanksConfig.isReady(goal + 500, false), "ancien joueur compris")
+	assert(not ThanksConfig.isReady(goal, true), "déjà reçu")
+	assert(ThanksConfig.STARS > 0 and ThanksConfig.STARS <= 50 and ThanksConfig.STARS % 1 == 0, "montant")
 end)
 test("succès : paliers croissants et atteignables, total d'Étoiles borné", function()
 	local total = 0
@@ -1903,15 +1969,48 @@ test(
 		end
 		local alone = PaidMonster.statsFrom(nil)
 		near(alone.damage, BattleConfig.DEFENDERS.Common.damage * 1.5, 1e-9, "aucun monstre capturé")
-		assert(AttackConfig.areaOf(PaidMonsterConfig.ID) == 8, "zone d'effet")
+		assert(AttackConfig.areaOf(PAID_ID) == 8, "zone d'effet")
 	end
 )
 
-test("monstre payant : vraie offre de lancement, prix normal avant et après", function()
-	local start, finish = PaidMonsterConfig.LAUNCH_START, PaidMonsterConfig.LAUNCH_END
-	assert(finish - start == 14 * 86400, "deux semaines")
-	assert(PaidMonster.priceAt(start) == 1200 and PaidMonster.priceAt(finish - 1) == 1200, "−20 %")
-	assert(PaidMonster.priceAt(finish) == 1500 and PaidMonster.priceAt(start - 1) == 1500, "prix normal")
+test("monstres payants : un seul à −20 % à la fois, chacun son tour, deux jours chacun", function()
+	local list = PaidMonsterConfig.MONSTERS
+	assert(#list >= 2 and #list <= PaidMonsterConfig.MAX_MONSTERS, "rotation")
+	local span = 2 * 86400
+	local seen, ids = {}, {}
+	for _, def in list do
+		assert(not ids[def.id] and def.price > 0 and def.price * 80 % 100 == 0, `{def.id} : doublon ou prix non entier`)
+		ids[def.id] = true
+	end
+	for turn = -3, 3 * #list do -- horloge en avance comprise
+		local start = PaidMonsterConfig.OFFER_START + turn * span
+		local offer = PaidMonster.offer(start)
+		assert(offer.endsAt == start + span and PaidMonster.offer(offer.endsAt - 1).id == offer.id, "durée")
+		assert(PaidMonster.offer(offer.endsAt).id == offer.nextId and offer.nextId ~= offer.id, "suivant annoncé")
+		for _, def in list do
+			local expected = if def.id == offer.id then def.price * 0.8 else def.price
+			assert(PaidMonster.priceAt(def.id, start) == expected, def.id)
+			assert(PaidMonster.priceAt(def.id, offer.endsAt - 1) == expected, def.id)
+		end
+		if turn >= 0 then
+			seen[offer.id] = (seen[offer.id] or 0) + 1
+		end
+	end
+	for _, def in list do
+		assert(seen[def.id] >= 3, `{def.id} : jamais en offre`)
+		assert(AttackConfig.areaOf(def.id) == 8 and AttackConfig.COMBOS[def.id], `{def.id} : attaques`)
+	end
+	assert(PaidMonster.priceAt("Falotin", 0) == nil and PaidMonster.get(12) == nil, "monstre jamais vendu")
+end)
+
+test("monstres exclusifs : aucune attaque longue partagée", function()
+	local moves, names = {}, {}
+	for id, combos in AttackConfig.COMBOS do
+		for _, combo in combos do
+			assert(not moves[combo.move] and not names[combo.id], `{id} : {combo.id} déjà utilisée`)
+			moves[combo.move], names[combo.id] = true, true
+		end
+	end
 end)
 
 -- Niveaux des espèces et équilibrage (simulateur du champ de bataille)
@@ -2045,7 +2144,7 @@ test("équilibrage : vague atteinte par composition dans les objectifs", functio
 		)
 	end
 end)
--- Mode Infini : une bonne partie pour toutes les équipes, aucune n'est invincible (tools/sim/infinite_sim)
+-- Mode Infini : départ au niveau 1, plus l'équipe est forte plus la partie est longue ; aucune n'est invincible (tools/sim/infinite_sim)
 local OP_TEAM = { "Secret", "Secret", "Secret", "Secret", "Secret", "Secret", "Mythic", "Mythic" }
 local INFINITE_TARGETS = {
 	{
@@ -2058,44 +2157,34 @@ local INFINITE_TARGETS = {
 		from = 1,
 		to = 30,
 	},
-	{ name = "Forêt niv. 5", rarities = FOREST, level = 5, rank = 1, min = 4, max = 13, from = 35, to = 55 },
-	{ name = "rang 3 niv. 5", rarities = FOREST, level = 5, rank = 3, min = 4, max = 13, from = 58, to = 75 },
-	{ name = "rang 6 niv. 10", rarities = FOREST, level = 10, rank = 6, min = 4, max = 13, from = 110, to = 121 },
-	{ name = "6 Secret niv. 10", rarities = OP_TEAM, level = 10, rank = 6, min = 4, max = 13, from = 122, to = 132 },
+	{ name = "Forêt niv. 5", rarities = FOREST, level = 5, rank = 1, min = 24, max = 40, from = 35, to = 55 },
+	{ name = "rang 3 niv. 5", rarities = FOREST, level = 5, rank = 3, min = 40, max = 56, from = 58, to = 75 },
+	{ name = "rang 6 niv. 10", rarities = FOREST, level = 10, rank = 6, min = 70, max = 92, from = 110, to = 121 },
+	{ name = "6 Secret niv. 10", rarities = OP_TEAM, level = 10, rank = 6, min = 80, max = 102, from = 122, to = 141 },
 	{
 		name = "Prismatique",
 		rarities = OP_TEAM,
 		level = 10,
 		rank = 6,
 		mutation = "Prismatic",
-		min = 4,
-		max = 13,
-		from = 133,
-		to = 150,
+		min = 85,
+		max = 110,
+		from = 142,
+		to = 160,
 	},
 }
-test(
-	"infini : boss jamais plus faibles qu'en Campagne, et une équipe très forte commence face à plus fort que la vague 120",
-	function()
-		local InfiniteConfig = loadModule("src/shared/Config/InfiniteConfig.luau")
-		for zone = 1, 6 do
-			local wave = zone * 20
-			local campaign = BattleDifficulty.campaignBoss(wave)
-			local boss = BattleDifficulty.infiniteBosses(wave, InfiniteConfig.BOSS_FINAL_EVERY)[1]
-			assert(boss.family == campaign.family, `famille, vague {wave}`)
-			assert(boss.hp >= campaign.hp * 0.999, `vague {wave} : {boss.hp} contre {campaign.hp}`)
-		end
-		local power = 0
-		for _, defender in BattleSim.defendersFor(OP_TEAM, 10, nil, nil, 6) do
-			power += defender.damage / defender.cooldown
-		end
-		local start = BattleDifficulty.infiniteStartLevel(power)
-		local boss = BattleDifficulty.infiniteBosses(start, InfiniteConfig.BOSS_FINAL_EVERY)[1]
-		assert(boss.hp > BattleDifficulty.campaignBoss(120).hp * 1.5, `départ {start} : boss à {boss.hp} PV`)
+test("infini : boss jamais plus faibles qu'en Campagne", function()
+	local InfiniteConfig = loadModule("src/shared/Config/InfiniteConfig.luau")
+	for zone = 1, 6 do
+		local wave = zone * 20
+		local campaign = BattleDifficulty.campaignBoss(wave)
+		local boss = BattleDifficulty.infiniteBosses(wave, InfiniteConfig.BOSS_FINAL_EVERY)[1]
+		assert(boss.family == campaign.family, `famille, vague {wave}`)
+		assert(boss.hp >= campaign.hp * 0.999, `vague {wave} : {boss.hp} contre {campaign.hp}`)
 	end
-)
+end)
 test("infini : Étoiles tous les 20 niveaux, une seule fois par palier, annonce = versé", function()
-	local atOnce, milestones = BattleRewards.infiniteStars(125, 0) -- équipe très forte : tout d'un coup
+	local atOnce, milestones = BattleRewards.infiniteStars(125, 0) -- plusieurs paliers en attente : tout d'un coup
 	assert(milestones == 6, "paliers au niveau 125")
 	local total, paid = 0, 0
 	for level = 1, 125 do
@@ -2136,6 +2225,14 @@ test("classement mondial : joueurs présents à jour, comptes masqués, zéros e
 		assert(LeaderboardLogic.valueOf(data, stat) == expected, stat)
 	end
 end)
+test("infini : seul un boss battu fait monter le niveau de reprise", function()
+	-- Équipe dépassée : elle survit quelques instants, sans battre de boss, et repart du même niveau
+	local weak = BattleSim.infinite(BattleSim.defendersFor({ "Common" }, 1), simRng(678), 600, nil, nil, 60)
+	assert(weak.start == 60 and weak.bosses == 0 and weak.cleared == 60, `équipe faible : {weak.cleared}`)
+	local strong = BattleSim.infinite(BattleSim.defendersFor({ "Secret", "Secret" }, 10), simRng(678), 200, nil, nil, 5)
+	assert(strong.start == 5 and strong.bosses > 0, "aucun boss battu")
+	assert(strong.cleared > 5 and strong.cleared <= math.floor(strong.level) + 1, `équipe forte : {strong.cleared}`)
+end)
 test("corde du mode Infini : à la portée de la meilleure équipe, pas d'une équipe ordinaire", function()
 	local secrets = { "Secret", "Secret", "Secret", "Secret", "Secret", "Secret", "Mythic", "Mythic" }
 	local function reach(mutation, exclusives)
@@ -2145,7 +2242,7 @@ test("corde du mode Infini : à la portée de la meilleure équipe, pas d'une é
 			defenders[slot].damage *= power
 			defenders[slot].area = 8
 		end
-		return BattleSim.infinite(defenders, simRng(678), 2400)
+		return BattleSim.infinite(defenders, simRng(678), 10800)
 	end
 	local best = reach("Prismatic", { [7] = 1.5, [8] = 1.25 })
 	local usual = reach(nil, {})
@@ -2153,10 +2250,7 @@ test("corde du mode Infini : à la portée de la meilleure équipe, pas d'une é
 		local level = style.earnedLevel
 		if level then
 			assert(best.level >= level, `{id} : impossible ({best.level})`)
-			assert(
-				usual.level < level and best.start < level,
-				`{id} : trop facile ({usual.level}, départ {best.start})`
-			)
+			assert(usual.level < level, `{id} : trop facile ({usual.level})`)
 		end
 	end
 end)
@@ -2165,13 +2259,53 @@ end)
 for index, target in INFINITE_TARGETS do
 	test(`équilibrage : survie en mode Infini, {target.name}`, function()
 		local team = BattleSim.defendersFor(target.rarities, target.level, target.mutation, nil, target.rank)
-		local result = BattleSim.infinite(team, simRng(678), 1200)
+		local result = BattleSim.infinite(team, simRng(678), 10800)
 		local minutes = result.time / 60
 		assert(minutes >= target.min and minutes <= target.max, `{minutes} min`)
 		assert(result.level >= target.from and result.level <= target.to, `niveau {result.level}`)
 		assert(index == 1 or target.from > INFINITE_TARGETS[index - 1].to, "fourchettes")
 	end)
 end
+-- Demande du porteur : le niveau 140 se bat avec 6 Secret + 2 Mythique niv. 10, tous au moins Géants, sans monstre payant
+test("équilibrage : 6 Secret + 2 Mythique Géants niv. 10 battent le niveau 140, pas sans mutation", function()
+	local AttackShots = loadModule("src/shared/Modules/AttackShots.luau")
+	local function reached(mutation: string?, seed: number): number
+		local team = {}
+		for id, rarity in
+			{
+				ParadoxWyrm = "Secret",
+				GalaxyDragon = "Secret",
+				FrostfireLich = "Secret",
+				AuroraPhoenix = "Secret",
+				PyramidWyrm = "Secret",
+				PrimordialWyrm = "Secret",
+				VoidSovereign = "Mythic",
+				ConstellationSeraph = "Mythic",
+			}
+		do
+			local stats = BattleLogic.defenderStats(rarity, 10, mutation, 6)
+			table.insert(team, {
+				id = id,
+				damage = stats.damage,
+				range = stats.range,
+				cooldown = stats.cooldown,
+				mutation = mutation,
+				area = AttackConfig.areaOf(id),
+				delay = AttackShots.impactDelay(id, stats.cooldown, 30),
+			})
+		end
+		table.sort(team, function(a, b) -- ordre fixe des socles
+			return a.id < b.id
+		end)
+		return BattleSim.infinite(team, simRng(seed), 10800).level
+	end
+	for _, seed in { 678, 91, 4242 } do
+		local giant = reached("Giant", seed)
+		assert(giant >= 141, `Géant, graine {seed} : {giant}`)
+	end
+	local plain = reached(nil, 678)
+	assert(plain < 141, `sans mutation : {plain}`)
+end)
 test("équilibrage : vagues 1 à 3 gagnées avec 2 Commun niv. 1 (un seul pour la vague 1)", function()
 	for wave = 1, 3 do
 		local team = if wave == 1 then { "Common" } else { "Common", "Common" }
@@ -2684,8 +2818,6 @@ test("familiers : liste cohérente, petits bonus, gain entier", function()
 	assert(PetLogic.bonus(owned, "Sprig", "Coins") == 0.03 and PetLogic.bonus(owned, "Sprig", "MonsterXp") == 0)
 	assert(PetLogic.bonus(owned, "Sunling", "MonsterXp") == 0, "familier non possédé")
 	assert(PetLogic.bonus({}, "", "Coins") == 0 and PetLogic.active({ Inconnu = true }, "Inconnu") == nil)
-	assert(PetLogic.apply(10, 0.03) == 11 and PetLogic.apply(1000, 0.03) == 1030, "au moins +1")
-	assert(PetLogic.apply(10, 0) == 10 and PetLogic.apply(0, 0.2) == 0)
 end)
 
 test("familiers : mouvements bornés, pattes immobiles à l'arrêt, parents sans boucle", function()
@@ -2845,7 +2977,7 @@ test("fuites : chaque monstre a la sienne, et aucune pour un monstre inconnu", f
 		assert(EscapeConfig.get(id), `{id} : aucune méthode de fuite`)
 	end
 	assert(
-		count == 62, -- 60 capturables, le monstre payant et celui du calendrier
+		count == 60 + #PaidMonsterConfig.MONSTERS + 1, -- 60 capturables, les payants et celui du calendrier
 		`{count} monstres lus`
 	)
 	for id, escape in EscapeConfig.ESCAPES do
@@ -3069,7 +3201,7 @@ end)
 
 test("attente propre : continue, mesurée, gestes à tour de rôle", function()
 	local IdleMotion = loadModule("src/shared/Modules/IdleMotion.luau")
-	local groups = { "Head", "Halo", "WingL", "LowR", "ArmL", "ArmR", "Tail" }
+	local groups = { "Head", "Halo", "WingL", "LowR", "ArmL", "ArmR", "Tail", "LegFL", "LampAL", "LampBR" }
 	local function values(idle: string, t: number, rest: number, weight: number): { number }
 		local out = { 0 }
 		local offsets = { IdleMotion.body(idle, t, rest, weight) }
@@ -3168,6 +3300,7 @@ local function guideFacts(overrides)
 		collections = 0,
 		pets = 0,
 		freeEggs = 0,
+		usedPortal = false,
 	}
 	for key, value in overrides or {} do
 		facts[key] = value
@@ -3176,7 +3309,10 @@ local function guideFacts(overrides)
 end
 
 test("quête annexe : montrée au bon moment, une seule fois, sans décaler les objectifs", function()
-	local side = GuideConfig.SIDE_QUESTS[1]
+	local side
+	for _, other in GuideConfig.SIDE_QUESTS do
+		side = if other.step.id == "FirstPet" then other else side
+	end
 	local ready = guideFacts({ freeEggs = 1 })
 	assert(GuideLogic.side(side.after - 1, {}, ready) == nil)
 	assert(
@@ -3189,11 +3325,59 @@ test("quête annexe : montrée au bon moment, une seule fois, sans décaler les 
 	)
 	local step = GuideLogic.side(side.after, {}, ready)
 	assert(step == side.step and step.id == "FirstPet" and step.reward > 0)
-	assert(GuideLogic.side(#GuideConfig.STEPS, { FirstPet = true }, ready) == nil)
+	local others = { UpgradeGrapple = true, UsePortal = true }
+	assert(GuideLogic.side(#GuideConfig.STEPS, others, ready) == step)
+	others.FirstPet = true
+	assert(GuideLogic.side(#GuideConfig.STEPS, others, ready) == nil)
 	assert(GuideLogic.progress(step, { pets = 0 }) == 0 and GuideLogic.progress(step, { pets = 3 }) == 1)
 	for _, other in GuideConfig.STEPS do
 		assert(other.id ~= step.id)
 	end
+end)
+
+test("tutoriel guidé : améliorer son grappin, puis prendre un portail", function()
+	local arrived = guideFacts({ parkours = { EnchantedForest = 1 } })
+	assert(GuideLogic.side(5, {}, arrived) == nil, "pas avant le 2e monstre posé")
+	local upgrade = GuideLogic.side(6, {}, arrived)
+	assert(upgrade.id == "UpgradeGrapple" and GuideLogic.progress(upgrade, arrived) == 1)
+	-- N'importe quel grappin amélioré compte
+	for _, id in { "Starter", "Vine" } do
+		local facts = guideFacts({ grapples = { Starter = { level = 1 }, [id] = { level = 2 } } })
+		assert(GuideLogic.progress(upgrade, facts) == upgrade.target, id)
+	end
+	local finished = { UpgradeGrapple = true }
+	assert(GuideLogic.side(6, finished, guideFacts()) == nil, "aucun portail ouvert : objectif infaisable")
+	local portal = GuideLogic.side(6, finished, arrived)
+	assert(portal.id == "UsePortal" and GuideLogic.progress(portal, arrived) == 0)
+	assert(GuideLogic.progress(portal, guideFacts({ usedPortal = true })) == portal.target)
+	finished.UsePortal = true
+	assert(GuideLogic.side(6, finished, arrived) == nil)
+end)
+
+test("tutoriel guidé : chaque flèche montre un bouton déclaré par l'interface", function()
+	local sources = ""
+	for _, folder in { "src/client/UI", "src/client/Controllers" } do
+		for _, name in fs.readDir(folder) do
+			sources ..= fs.readFile(`{folder}/{name}`)
+		end
+	end
+	local steps = table.clone(GuideConfig.STEPS)
+	for _, side in GuideConfig.SIDE_QUESTS do
+		table.insert(steps, side.step)
+	end
+	local count = 0
+	for _, step in steps do
+		for _, id in step.arrows or {} do
+			count += 1
+			local declared = sources:find(`GuideArrow.register("{id}"`, 1, true)
+				or sources:find(`id = "{id}"`, 1, true) -- bouton de menu
+				or sources:find(`_ID = "{id}"`, 1, true)
+				or sources:find(`_WINDOW = "{id}"`, 1, true)
+				or (step.grappleId and id == `buy_{step.grappleId}`)
+			assert(declared, `{step.id} : bouton « {id} » inconnu`)
+		end
+	end
+	assert(count > 0)
 end)
 
 test("tutoriel guidé : objectifs valides, vagues égales à celles de ZoneConfig", function()
@@ -3964,6 +4148,74 @@ test("état du joueur : un menu branché en retard reçoit le dernier état de c
 	assert(#early == 5 and early[5] == "Gacha:5")
 end)
 
+test("capture : un état en retard n'efface plus la touche affichée", function()
+	local order = loadModule("src/shared/Modules/MessageOrder.luau").new()
+	order.mark(10) -- « Started »
+	assert(order.accept(11) and order.accept(13), "états dans l'ordre")
+	assert(not order.accept(12) and not order.accept(13), "état périmé ou en double")
+	order.mark(20) -- touche du QTE
+	assert(not order.accept(19), "état « Reel » envoyé avant la touche")
+	assert(order.accept(21))
+	order.mark(15) -- message fiable retardé : ne fait pas reculer
+	assert(not order.accept(18) and not order.accept(nil) and not order.accept(0 / 0))
+	assert(order.accept(22))
+end)
+
+test("capture : la première touche d'un QTE laisse plus de temps, les suivantes non", function()
+	local CaptureLogic = loadModule("src/shared/Modules/CaptureLogic.luau")
+	local CaptureConfig = loadModule("src/shared/Config/CaptureConfig.luau")
+	local power = { pullPower = 1, clickPower = 1, fillSpeed = 1.2 }
+	for rarity, difficulty in CaptureConfig.DIFFICULTIES do
+		local normal = difficulty.qteWindow * 1.2
+		local first = CaptureLogic.promptWindow(difficulty, power, 1)
+		assert(math.abs(first - normal - CaptureConfig.QTE_FIRST_PROMPT_BONUS) < 1e-9, rarity)
+		assert(math.abs(CaptureLogic.promptWindow(difficulty, power, 2) - normal) < 1e-9, rarity)
+	end
+end)
+
+test("capture : le délai du QTE suit le ping, avec un plafond", function()
+	local CaptureLogic = loadModule("src/shared/Modules/CaptureLogic.luau")
+	local CaptureConfig = loadModule("src/shared/Config/CaptureConfig.luau")
+	local base, cap = CaptureConfig.QTE_LATENCY_GRACE, CaptureConfig.QTE_MAX_PING_GRACE
+	assert(CaptureLogic.latencyGrace(0) == base and CaptureLogic.latencyGrace(-1) == base)
+	assert(math.abs(CaptureLogic.latencyGrace(0.2) - base - 0.2) < 1e-9)
+	assert(CaptureLogic.latencyGrace(30) == base + cap and CaptureLogic.latencyGrace(0 / 0) == base)
+end)
+
+test("capture : le délai du QTE court à partir de l'affichage chez le joueur", function()
+	local CaptureLogic = loadModule("src/shared/Modules/CaptureLogic.luau")
+	local CaptureConfig = loadModule("src/shared/Config/CaptureConfig.luau")
+	local grace = CaptureConfig.QTE_LATENCY_GRACE
+	local sent = CaptureLogic.promptDeadline(100, 1, 0)
+	assert(math.abs(sent - (101 + grace + CaptureConfig.QTE_SHOW_WAIT)) < 1e-9)
+	assert(math.abs(CaptureLogic.shownDeadline(sent, 101.5, 1, 0) - (102.5 + grace)) < 1e-9, "écran figé 1,5 s")
+	assert(CaptureLogic.shownDeadline(sent, 110, 1, 0) == sent, "jamais de temps en plus")
+	local shown = CaptureLogic.shownDeadline(sent, 100.1, 1, 0)
+	assert(CaptureLogic.shownDeadline(shown, 100.9, 1, 0) == shown, "message répété : sans effet")
+end)
+
+test("capture : le cercle du QTE ne saute pas à la fin quand l'image se fige", function()
+	local PromptTimer = loadModule("src/shared/Modules/PromptTimer.luau")
+	local timer = PromptTimer.new(1)
+	for _, dt in { 0.9, 1.4 } do -- gel pendant l'arrivée puis le dessin de la bulle
+		local progress, started = timer.step(dt)
+		assert(progress == 0 and not started)
+	end
+	local progress, started = timer.step(0.016)
+	assert(progress == 0 and started, "part à la première image fluide")
+	progress, started = timer.step(0.5)
+	assert(math.abs(progress - 0.5) < 1e-9 and not started, "un seul départ")
+	assert(timer.step(3) == 1)
+
+	local slow = PromptTimer.new(1)
+	local frames = 0
+	repeat
+		frames += 1
+		local _, go = slow.step(0.2)
+	until go or frames > 20
+	assert(frames == PromptTimer.MAX_FRAMES, "appareil lent : part quand même")
+end)
+
 test("état du joueur : ProgressUpdated n'est écouté que par ProgressFeed", function()
 	for _, name in fs.readDir("src/client/Controllers") do
 		local source = fs.readFile(`src/client/Controllers/{name}`)
@@ -3982,6 +4234,589 @@ test("écran de chargement : chaque asset une fois, 100 % seulement à la fin", 
 	assert(#Preload.collectIds({ "rbxassetid://2" }, seen) == 0, "déjà pris")
 	assert(#Preload.collectIds(loadModule("src/shared/Config/SoundConfig.luau"), {}) > 100)
 	assert(Preload.percent(0, 200) == 0 and Preload.percent(1999, 2000) == 99 and Preload.percent(5, 5) == 100)
+end)
+
+test("écran de chargement : un asset qui ne répond jamais ne bloque pas le jeu", function()
+	local Preload = loadModule("src/shared/Modules/PreloadLogic.luau")
+	assert(Preload.isSettled(5, 5, 32, 0) and not Preload.isSettled(4, 5, 32, 1) and Preload.isSettled(4, 5, 32, 6))
+	assert(not Preload.isSettled(100, 500, 32, 6), "il en reste beaucoup : on attend")
+
+	-- Vrai AssetPreloader, temps accéléré 50 fois. `answer(id)` = réponse du faux ContentProvider
+	local SPEED = 50
+	local realTask = require("@lune/task")
+	local function run(answer: (string) -> string, count: number)
+		local ids = {}
+		for index = 1, count do
+			ids[index] = `rbxassetid://{index}`
+		end
+		local PROPERTIES = { ImageLabel = "Image", Sound = "SoundId", Animation = "AnimationId" }
+		local function newInstance(class: string)
+			local instance = { Name = class }
+			function instance:IsA(name)
+				return name == class
+			end
+			return instance
+		end
+		local root = {
+			GetAttribute = function()
+				return true
+			end,
+			GetDescendants = function()
+				return {}
+			end,
+		}
+		local modules = { PreloadLogic = Preload, Constants = { MODELS_READY = "ModelsReady" } }
+		modules.IconConfig = { SHEETS = ids }
+		modules.CaptureSceneConfig = { ANIMATIONS = {} }
+		modules.SkyConfig, modules.SoundConfig, modules.SummonArtConfig = {}, {}, {}
+		local names = setmetatable({}, {
+			__index = function(_, name)
+				return name
+			end,
+		})
+		root.Shared = { Config = names, Modules = names, Constants = "Constants" }
+		local services = {
+			ReplicatedStorage = root,
+			Workspace = root,
+			ContentProvider = {
+				PreloadAsync = function(_, list, callback)
+					local id = list[1][PROPERTIES[list[1].Name]]
+					local reply = answer(id)
+					if reply == "never" then
+						coroutine.yield()
+					elseif reply == "error" then
+						error("asset illisible")
+					end
+					callback(id, reply)
+				end,
+			},
+		}
+		local function clock()
+			return os.clock() * SPEED
+		end
+		local env = setmetatable({
+			game = {
+				GetService = function(_, name)
+					return services[name]
+				end,
+				IsLoaded = function()
+					return true
+				end,
+			},
+			require = function(name)
+				return modules[name]
+			end,
+			Instance = { new = newInstance },
+			Enum = { AssetFetchStatus = { Success = "Success" } },
+			os = { clock = clock },
+			task = {
+				spawn = realTask.spawn,
+				wait = function(seconds)
+					return realTask.wait((seconds or 0.02) / SPEED)
+				end,
+			},
+			warn = function() end,
+		}, { __index = getfenv() })
+		local source = fs.readFile("src/client/AssetPreloader.luau")
+		local progress = luau.load(source, { debugName = "AssetPreloader", environment = env })().start()
+		local start = clock()
+		while not progress.finished and clock() - start < 120 do
+			realTask.wait(0.005)
+		end
+		return progress, clock() - start
+	end
+
+	local progress = run(function()
+		return "Success"
+	end, 200)
+	assert(progress.finished and progress.done == 200 and progress.failed == 0)
+
+	local stuck, seconds = run(function(id)
+		return if id == "rbxassetid://150" then "never" else "Success"
+	end, 200)
+	assert(stuck.finished and stuck.done == 199, `{stuck.done}`)
+	assert(seconds < 15, `ouverture après {seconds} s`)
+
+	local broken = run(function(id)
+		return if id == "rbxassetid://7" then "error" else "Success"
+	end, 200)
+	assert(broken.finished and broken.done == 200 and broken.failed == 1, "une erreur compte comme un échec")
+
+	-- Plus d'assets muets que de téléchargements en parallèle : la file avance quand même
+	local many = run(function(id)
+		return if (tonumber(id:match("%d+")) :: number) <= 40 then "never" else "Success"
+	end, 200)
+	assert(many.finished and many.done >= 160, `{many.done}`)
+end)
+
+print("Sécurité du déplacement et fin de session")
+
+local MoveGuard = loadModule("src/shared/Modules/MoveGuard.luau")
+local SessionGate = loadModule("src/shared/Modules/SessionGate.luau")
+
+local function at(x: number, z: number, y: number?)
+	return { x = x, y = y or 0, z = z }
+end
+
+test("déplacement : après un voyage du serveur, impossible d'aller ailleurs", function()
+	local track = MoveGuard.new(0)
+	MoveGuard.step(track, at(0, 0), 50, 0.5)
+	MoveGuard.expect(track, at(1000, 0, 7))
+	assert(MoveGuard.step(track, at(5000, 0), 50, 1) == nil, "une seule mesure fautive : tolérée (latence)")
+	local back = MoveGuard.step(track, at(5000, 0), 50, 1.5)
+	assert(back and back.x == 1000 and back.y == 7, "ramené à la destination du voyage")
+	assert(MoveGuard.step(track, at(1010, 0), 50, 2) == nil and track.strikes == 0, "arrivée normale")
+end)
+
+test("déplacement : un nouveau personnage part d'un point d'apparition", function()
+	local track = MoveGuard.new(0)
+	assert(MoveGuard.step(track, at(20, 10), 50, 0.5, at(0, 0)) == nil and track.valid.x == 20)
+	MoveGuard.forget(track)
+	assert(MoveGuard.step(track, at(3000, 0), 50, 1, at(0, 0)) == nil)
+	local back = MoveGuard.step(track, at(3000, 0), 50, 1.5)
+	assert(back and back.x == 0, "ramené au point d'apparition")
+	MoveGuard.forget(track)
+	assert(MoveGuard.step(track, at(3000, 0), 50, 2, nil) == nil and track.valid.x == 3000, "map sans apparition")
+end)
+
+test("déplacement : course, chute et pic de latence isolé jamais corrigés", function()
+	local track = MoveGuard.new(0)
+	for i = 0, 20 do
+		assert(MoveGuard.step(track, at(i * 13, 0, -i * 100), 51.6, 0.5 * (i + 1)) == nil)
+	end
+	assert(MoveGuard.step(track, at(300, 0), 51.6, 11) == nil, "pic")
+	assert(MoveGuard.step(track, at(270, 0), 51.6, 11.5) == nil and track.strikes == 0, "retour à la normale")
+end)
+
+test("session : un seul passage par joueur, rendu par son propriétaire seulement", function()
+	local gate = SessionGate.new()
+	assert(SessionGate.acquire(gate, 1, "ancien") and SessionGate.acquire(gate, 1, "ancien"))
+	assert(not SessionGate.acquire(gate, 1, "nouveau") and SessionGate.acquire(gate, 2, "autre"))
+	SessionGate.release(gate, 1, "nouveau")
+	assert(not SessionGate.acquire(gate, 1, "nouveau"), "rendu par un autre : ignoré")
+	SessionGate.release(gate, 1, "ancien")
+	assert(SessionGate.acquire(gate, 1, "nouveau"))
+end)
+
+-- Vrai DataService sur un faux DataStore lent. Le temps y passe 100 fois plus vite.
+local function fakeServer()
+	local realTask = require("@lune/task")
+	local SPEED = 100
+	local server = { saved = {}, latency = 1, closing = nil }
+	local listeners = { PlayerAdded = {}, PlayerRemoving = {} }
+	local function event(name: string)
+		return {
+			Connect = function(_, callback)
+				table.insert(listeners[name], callback)
+			end,
+		}
+	end
+	local function copy(value)
+		if type(value) ~= "table" then
+			return value
+		end
+		local result = {}
+		for key, item in value do
+			result[key] = copy(item)
+		end
+		return result
+	end
+	local fakeTask = {
+		-- Comme dans Roblox : une erreur arrête ce fil seulement
+		spawn = function(callback, ...)
+			realTask.spawn(pcall, callback, ...)
+		end,
+		wait = function(seconds: number)
+			if seconds >= 100 then
+				coroutine.yield() -- sauvegarde régulière : jamais pendant le test
+			end
+			return realTask.wait(seconds / SPEED)
+		end,
+	}
+	local store = {}
+	function store.UpdateAsync(_, key: string, transform)
+		fakeTask.wait(server.latency)
+		local result = transform(copy(server.saved[key]))
+		if result ~= nil then
+			server.saved[key] = copy(result)
+		end
+		return result
+	end
+	local services = {
+		DataStoreService = {
+			GetDataStore = function()
+				return store
+			end,
+			GetRequestBudgetForRequestType = function()
+				return 10
+			end,
+		},
+		HttpService = {
+			GenerateGUID = function()
+				return "serveur"
+			end,
+		},
+		Players = {
+			PlayerAdded = event("PlayerAdded"),
+			PlayerRemoving = event("PlayerRemoving"),
+			GetPlayers = function()
+				return {}
+			end,
+		},
+		ReplicatedStorage = {
+			Shared = {
+				Constants = { ATTRIBUTES = {} },
+				Types = {},
+				Config = {
+					GrappleConfig = { DEFAULT_GRAPPLE = "Starter" },
+					SettingsConfig = SettingsConfig,
+					ZoneConfig = { DEFAULT_ZONE = "Forest" },
+				},
+				Modules = {
+					SaveLogic = SaveLogic,
+					SessionGate = SessionGate,
+					Signal = {
+						new = function()
+							return { Fire = function() end, Connect = function() end }
+						end,
+					},
+				},
+			},
+		},
+		RunService = {
+			IsStudio = function()
+				return false
+			end,
+		},
+	}
+	local env = setmetatable({
+		task = fakeTask,
+		os = {
+			clock = function()
+				return os.clock() * SPEED
+			end,
+			time = os.time,
+		},
+		Enum = anything,
+		warn = function() end,
+		require = function(module)
+			return module
+		end,
+		game = {
+			PlaceId = 1,
+			GetService = function(_, name)
+				return services[name]
+			end,
+			BindToClose = function(_, callback)
+				server.closing = callback
+			end,
+		},
+	}, { __index = getfenv and getfenv() or _G })
+	local source = fs.readFile("src/server/Services/DataService.luau")
+	server.data = luau.load(source, { debugName = "DataService", environment = env })()
+	server.data.init()
+	server.data.start()
+	function server.join(): any
+		local player = { UserId = 7, Name = "Test", Parent = true, kicked = nil }
+		function player.SetAttribute() end
+		function player.Kick(_, message)
+			player.kicked = message
+		end
+		for _, callback in listeners.PlayerAdded do
+			realTask.spawn(callback, player)
+		end
+		return player
+	end
+	function server.leave(player)
+		player.Parent = nil
+		for _, callback in listeners.PlayerRemoving do
+			realTask.spawn(callback, player)
+		end
+	end
+	function server.waitFor(condition: () -> boolean)
+		local deadline = os.clock() + 3
+		while not condition() and os.clock() < deadline do
+			realTask.wait(0.005)
+		end
+		return condition()
+	end
+	return server, realTask
+end
+
+test("sauvegarde : revenir aussitôt sur le même serveur garde tout et n'expulse pas", function()
+	local server, realTask = fakeServer()
+	local first = server.join()
+	assert(server.waitFor(function()
+		return server.data.get(first) ~= nil
+	end))
+	realTask.spawn(server.data.saveNow, first) -- une sauvegarde est en cours au moment du départ
+	server.data.get(first).coins = 500
+	server.leave(first)
+	local second = server.join()
+	assert(server.waitFor(function()
+		return server.data.get(second) ~= nil
+	end))
+	assert(server.data.get(second).coins == 500, `pièces perdues : {server.data.get(second).coins}`)
+	realTask.wait(0.1) -- l'ancien départ a largement fini
+	assert(server.data.saveNow(second) and second.kicked == nil, "le verrou est resté au joueur revenu")
+end)
+
+test("sauvegarde : remise à zéro enregistrée, partie en cours comprise, reçus Robux gardés", function()
+	local server, realTask = fakeServer()
+	server.data.beforeRelease(function(player)
+		server.data.get(player).coins += 50 -- gains d'une partie terminée au dernier moment
+	end)
+	local first = server.join()
+	assert(not server.data.reset(first), "profil pas encore chargé")
+	assert(server.waitFor(function()
+		return server.data.get(first) ~= nil
+	end))
+	local data = server.data.get(first)
+	data.coins, data.stars, data.pets.Sprig = 500, 80, 1
+	data.processedReceipts.achat = 1
+	realTask.spawn(server.data.saveNow, first) -- une sauvegarde de l'ancien profil est en vol
+	assert(server.data.reset(first))
+	assert(server.data.get(first) == data and data.coins == 0, "même table, vidée après la partie en cours")
+	server.leave(first)
+	local second = server.join()
+	assert(server.waitFor(function()
+		return server.data.get(second) ~= nil
+	end))
+	local after = server.data.get(second)
+	assert(after.stars == 0 and next(after.pets) == nil and after.coins <= 50, "progression effacée")
+	assert(after.processedReceipts.achat == 1, "un achat déjà livré ne doit pas l'être deux fois")
+end)
+
+test("sauvegarde : parti pendant son chargement, le joueur peut revenir", function()
+	local server = fakeServer()
+	local first = server.join()
+	server.leave(first)
+	local second = server.join()
+	assert(server.waitFor(function()
+		return server.data.get(second) ~= nil
+	end))
+	assert(server.data.saveNow(second) and second.kicked == nil)
+end)
+
+test("sauvegarde : arrêt du serveur et départ terminent la partie avant la dernière écriture", function()
+	for _, shutdown in { true, false } do
+		local server = fakeServer()
+		server.data.beforeRelease(function()
+			error("un service en panne ne bloque pas les autres")
+		end)
+		server.data.beforeRelease(function(player)
+			server.data.get(player).infinite.bestLevel = 42
+		end)
+		local player = server.join()
+		assert(server.waitFor(function()
+			return server.data.get(player) ~= nil
+		end))
+		if shutdown then
+			server.closing()
+		else
+			server.leave(player)
+		end
+		assert(server.waitFor(function()
+			return server.saved.u_7.session == nil
+		end))
+		assert(server.saved.u_7.data.infinite.bestLevel == 42, `arrêt : {shutdown}`)
+	end
+end)
+
+local AnalyticsConfig = loadModule("src/shared/Config/AnalyticsConfig.luau")
+test("statistiques : entonnoirs dans les limites de Roblox et alignés sur le guide et les mondes", function()
+	local steps, worlds = AnalyticsConfig.ONBOARDING, AnalyticsConfig.WORLDS
+	assert(#steps == 14 and #steps <= 100, `{#steps} étapes de tutoriel`)
+	assert(steps[1] == "Joined" and steps[2] == "FirstCapture" and steps[14] == "Wave20")
+	assert(
+		table.concat(worlds, " ")
+			== "FirstCapture Unlock_DesertMystery Unlock_FrozenMountains Unlock_Volcano "
+				.. "Unlock_SkyIslands Unlock_MysteryDimension CampaignComplete",
+		table.concat(worlds, " ")
+	)
+	assert(AnalyticsConfig.worldStep("DesertMystery") == 2 and AnalyticsConfig.worldStep("MysteryDimension") == 6)
+	assert(AnalyticsConfig.worldStep(ZoneConfig.DEFAULT_ZONE) == nil and AnalyticsConfig.WORLD_CAMPAIGN_COMPLETE == 7)
+end)
+
+test("statistiques : premières minutes dans l'ordre, un événement par quête annexe", function()
+	local minutes, nextMinute = AnalyticsConfig.MINUTES, AnalyticsConfig.nextMinute
+	assert(
+		table.concat(minutes, " ") == "Joined Moved ParkourStarted ParkourDone FirstThrow FirstHook FirstCapture",
+		table.concat(minutes, " ")
+	)
+	assert(minutes[AnalyticsConfig.MINUTE_PARKOUR_DONE] == "ParkourDone")
+	for index, minute in minutes do
+		assert(nextMinute(index - 1, minute) == index, minute)
+		assert(nextMinute(index, minute) == nil, `{minute} répété`)
+	end
+	-- Tir dans le vide avant la fin du parcours : ignoré ; monstre vraiment accroché : compté
+	assert(nextMinute(1, "FirstThrow") == nil and nextMinute(3, "FirstThrow") == nil)
+	assert(nextMinute(3, "FirstHook") == 6 and nextMinute(1, "ParkourStarted") == 3)
+
+	local count = 0
+	for _, name in AnalyticsConfig.SIDE_EVENTS do
+		count += 1
+		assert(#name <= 50, name)
+	end
+	assert(count == #GuideConfig.SIDE_QUESTS and count == 3, `{count} événements`)
+	assert(AnalyticsConfig.SIDE_EVENTS.UpgradeGrapple == "SideQuest_UpgradeGrapple")
+end)
+
+test("statistiques : type de transaction et monde d'une vague", function()
+	local kind, zone = AnalyticsConfig.transactionType, AnalyticsConfig.zoneOfWave
+	assert(kind("Source", "StarPack_Stars100") == "IAP" and kind("Source", "Login") == "TimedReward")
+	assert(kind("Source", "Capture_Rare") == "Gameplay" and kind("Source", "Admin") == "Admin")
+	assert(kind("Sink", "World_DesertMystery") == "Shop" and kind("Sink", "RopeChest") == "Shop")
+	assert(zone(1) == ZoneConfig.DEFAULT_ZONE and zone(20) == ZoneConfig.DEFAULT_ZONE)
+	assert(zone(21) == "DesertMystery" and zone(40) == "DesertMystery" and zone(120) == "MysteryDimension")
+end)
+
+test("statistiques : premières minutes envoyées par le vrai TelemetryService", function()
+	local sent, loaded, loops = {}, nil, {}
+	local function key(name)
+		return { Name = name }
+	end
+	local services = {
+		AnalyticsService = {
+			LogFunnelStepEvent = function(_, _, funnel, session, step, name)
+				table.insert(sent, `{funnel}/{session}/{step}/{name}`)
+			end,
+			LogOnboardingFunnelStepEvent = function(_, _, step, name)
+				table.insert(sent, `Tuto/{step}/{name}`)
+			end,
+			LogCustomEvent = function(_, _, name, value)
+				table.insert(sent, `{name}/{value}`)
+			end,
+		},
+		Players = {
+			PlayerRemoving = { Connect = function() end },
+			GetPlayers = function()
+				return {}
+			end,
+		},
+		ReplicatedStorage = { Shared = { Config = { AnalyticsConfig = AnalyticsConfig, ZoneConfig = ZoneConfig } } },
+		RunService = {
+			IsStudio = function()
+				return false
+			end,
+		},
+		Workspace = {},
+	}
+	local dataService = {
+		get = function() end,
+		beforeRelease = function() end,
+		onLoaded = function(callback)
+			loaded = callback
+		end,
+	}
+	local env = setmetatable({
+		Enum = {
+			AnalyticsCustomFieldKeys = {
+				CustomField01 = key("CustomField01"),
+				CustomField02 = key("CustomField02"),
+				CustomField03 = key("CustomField03"),
+			},
+		},
+		Vector3 = {
+			new = function(x, y, z)
+				return { X = x, Y = y, Z = z, Magnitude = math.sqrt(x * x + y * y + z * z) }
+			end,
+		},
+		-- Boucles sans fin : avancées à la main, un tour par reprise
+		task = {
+			spawn = function(callback)
+				local loop = coroutine.create(callback)
+				table.insert(loops, loop)
+				coroutine.resume(loop)
+			end,
+			wait = coroutine.yield,
+		},
+		script = { Parent = { DataService = dataService } },
+		require = function(module)
+			return module
+		end,
+		game = {
+			GetService = function(_, name)
+				return services[name]
+			end,
+		},
+	}, { __index = getfenv and getfenv() or _G })
+	local source = fs.readFile("src/server/Services/TelemetryService.luau")
+	local telemetry = luau.load(source, { debugName = "TelemetryService", environment = env })()
+	coroutine.resume(coroutine.create(telemetry.start))
+	assert(loaded and #loops == 1)
+
+	local function newPlayer(id: number)
+		local root = { AssemblyLinearVelocity = { X = 0, Y = -40, Z = 0 } }
+		function root.IsA()
+			return true
+		end
+		local character = {}
+		function character.FindFirstChild()
+			return root
+		end
+		return { UserId = id, Character = character, root = root }
+	end
+	local function expect(...)
+		local wanted = { ... }
+		assert(table.concat(sent, " ") == table.concat(wanted, " "), table.concat(sent, " "))
+		table.clear(sent)
+	end
+	local function profile(captures: number, parkours)
+		return { guideStep = math.min(captures, 1), totalCaptures = captures, parkoursDone = parkours }
+	end
+
+	local player = newPlayer(7)
+	loaded(player, profile(0, {}))
+	expect("Tuto/1/Joined", "FirstMinutes/7/1/Joined")
+	assert(coroutine.resume(loops[1]))
+	expect() -- il tombe sur le spawn : pas encore un premier pas
+	player.root.AssemblyLinearVelocity = { X = 12, Y = 0, Z = 10 }
+	assert(coroutine.resume(loops[1]))
+	assert(coroutine.resume(loops[1]))
+	expect("FirstMinutes/7/2/Moved")
+	telemetry.minute(player, "ParkourStarted")
+	telemetry.minute(player, "FirstThrow") -- dans le vide, pendant le parcours
+	telemetry.minute(player, "ParkourStarted")
+	telemetry.minute(player, "ParkourDone")
+	expect("FirstMinutes/7/3/ParkourStarted", "FirstMinutes/7/4/ParkourDone")
+	for _ = 1, 2 do
+		telemetry.minute(player, "FirstThrow")
+		telemetry.minute(player, "FirstHook")
+	end
+	telemetry.minute(player, "FirstCapture")
+	telemetry.minute(player, "FirstThrow")
+	expect("FirstMinutes/7/5/FirstThrow", "FirstMinutes/7/6/FirstHook", "FirstMinutes/7/7/FirstCapture")
+
+	-- Revenu sans capture, parcours déjà fini : reprend au premier tir
+	local back = newPlayer(8)
+	loaded(back, profile(0, { [ZoneConfig.DEFAULT_ZONE] = 1 }))
+	telemetry.minute(back, "FirstThrow")
+	expect("Tuto/1/Joined", "FirstMinutes/8/1/Joined", "FirstMinutes/8/5/FirstThrow")
+
+	-- Ancien joueur : rien
+	local veteran = newPlayer(9)
+	loaded(veteran, profile(3, {}))
+	telemetry.minute(veteran, "FirstThrow")
+	expect()
+
+	telemetry.sideQuest(veteran, "UsePortal")
+	telemetry.sideQuest(veteran, "Inconnu")
+	expect("SideQuest_UsePortal/1")
+end)
+
+test("statistiques : AnalyticsService n'est appelé que par TelemetryService", function()
+	local function scan(folder)
+		for _, name in fs.readDir(folder) do
+			local path = `{folder}/{name}`
+			if fs.isDir(path) then
+				scan(path)
+			elseif name ~= "TelemetryService.luau" and name:match("%.luau$") then
+				assert(not fs.readFile(path):find('GetService("AnalyticsService")', 1, true), path)
+			end
+		end
+	end
+	scan("src")
 end)
 
 print(`\n{passed} réussis, {failures} échoués`)

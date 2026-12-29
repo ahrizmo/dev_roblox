@@ -27,7 +27,7 @@ des zones plus difficiles avec des monstres plus rares.
 - **Zones** (exemples) : Forêt enchantée, Désert mystérieux, Montagnes glacées, Volcan, Monde céleste, Dimension mystérieuse.
 - **Économie** : monnaie gagnée par les captures ; œufs de familiers gratuits par les captures (doublons → lien, pity transparent) ;
   gacha Premium en Robux distinct, surtout cosmétique, **sans avantage décisif** sur les joueurs gratuits
-  (deux exceptions, décidées par le porteur : le monstre payant Astral-Nexus et les Game Passes x2 pièces / x2 EXP).
+  (deux exceptions, décidées par le porteur : les monstres payants et les Game Passes x2 pièces / x2 EXP).
 - **Plateformes** : PC, mobile, tablette (commandes adaptées à chacun). Avatars R6 et R15.
 - **Multijoueur** : serveurs publics classiques (taille à fixer).
 - Monstres, noms, modèles, sons : **originaux uniquement**, aucun élément d'une autre franchise.
@@ -108,6 +108,17 @@ Nom de l'expérience / place Roblox actuelle : **Hook Hunters** (placeId 1247727
   toucher la bulle en tactile. Bonne touche à temps = petit bonus ; trop lent ou mauvaise touche = pénalité.
   Le serveur accorde `QTE_LATENCY_GRACE` (0,25 s) de plus pour la latence. Grappin : fenêtre × `fillSpeed`,
   pénalité ÷ `pullPower`. Nombre de touches différentes selon la rareté (`keyCount` : 2 pour Commun, 4 pour Légendaire+).
+  **Touche qui disparaissait** (29/12/2026, retours de joueurs ; testé en Play, 1 joueur, MCP, PC, **à valider par le porteur en jeu publié**) :
+  un `CaptureSnapshot` (non fiable, sans ordre garanti) envoyé avant la touche pouvait arriver après et l'effacer. Tout message de capture porte
+  maintenant un numéro `seq` ; `Modules/MessageOrder` (pur, testé) écarte les états périmés, à utiliser pour tout `UnreliableRemoteEvent` qui
+  accompagne un message fiable. Délai serveur = 0,25 s + ping du joueur (0,4 s au plus, `CaptureLogic.latencyGrace`). Le cercle s'arrête dès la
+  réponse, sans attendre le serveur (sur PC, la bulle ne se clique pas à la souris : choix du porteur) ; au doigt, la bulle répond dès que le doigt se pose. Non testé : vraie connexion lente, vrai téléphone.
+  **Première touche de chaque QTE** (résistance et final) : 0,3 s de plus (29/12/2026, demande du porteur ; `QTE_FIRST_PROMPT_BONUS`,
+  `CaptureLogic.promptWindow`, commun au serveur et à `economy_sim`).
+  **QTE déjà fini à l'affichage** (29/12/2026, signalé par le porteur ; testé en Play, 1 joueur, MCP, PC, faux messages du serveur et gel d'image de 1,5 s, **à valider en jeu publié**) :
+  le délai court à partir de l'affichage. Le cercle est piloté image par image (`Modules/PromptTimer`, pur, testé), jamais par un tween (il saute à la fin si l'image se fige) ; le client
+  envoie alors `CaptureInput` `"QteShown", promptId`. Sans ce message, le serveur attend 2 s de plus (`QTE_SHOW_WAIT`) ; il ne peut que raccourcir le délai (`CaptureLogic.shownDeadline`).
+  Non testé : vraie capture, vrai téléphone, vraie connexion lente.
   **Combo** : QTE sans aucune erreur = bonus `PERFECT_BONUS` + « PARFAIT ! ». Touche ratée = vibration manette.
 - **QTE final** : à l'instant où la jauge est pleine (clic, touche réussie ou combo), un dernier QTE (`finalPrompts`
   touches) démarre **immédiatement**, première touche sans pause, quitte à interrompre un QTE de résistance. Au plus `finalAllowedMisses` erreurs = capturé ; sinon la jauge retombe à `FINAL_FAIL_GAUGE` (0,5).
@@ -195,7 +206,7 @@ Nom de l'expérience / place Roblox actuelle : **Hook Hunters** (placeId 1247727
   zone). Si la charge réseau devient un problème : envoyer des cibles de déplacement et interpoler côté client.
 
 ### Choix de conception de l'étape 5 (monnaie, récompenses, sauvegarde)
-- **Monnaie** : « Pièces » (`EconomyConfig`). Gain par capture selon la rareté (10 à 3 000) + **bonus de série** (+5 % par
+- **Monnaie** : « Pièces » (`EconomyConfig`). Gain par capture selon la rareté (10 à 1 500) + **bonus de série** (+5 % par
   capture d'affilée, plafonné à +50 %). `CurrencyService.add / spend` : appelés uniquement par des services serveur
   (aucun remote client), montants entiers bornés. Solde répliqué : attribut `Coins` + `leaderstats` (liste des joueurs).
 - `RewardService` : écoute `CaptureService.Captured` -> pièces, captures totales, meilleure série, tutoriel terminé.
@@ -217,7 +228,7 @@ Nom de l'expérience / place Roblox actuelle : **Hook Hunters** (placeId 1247727
   vérifie possession et solde. Grappin équipé répliqué en attributs `EquippedGrapple` / `GrappleLevel`, lus par
   `GrappleService` (attributs écrits par le serveur = fiables). `addGrapple` (doublon -> fragments) pour le gacha.
 - `BestiaryService` : découverte + compteur par monstre ; **récompense de collection** (tous les monstres d'une zone)
-  une seule fois par zone. Le bestiaire affiche les chances d'apparition exactes (même fonction que le serveur).
+  une seule fois par zone. Les chances d'apparition n'y sont plus affichées (27/12/2026).
 - **Zones** : `DesertMystery` (4 monstres en Parts à l'origine, remplacés le 22/12/2026 ; modèles Blender
   à faire), déblocage définitif pour 500 pièces + 15 captures (depuis : 1 500 pièces + vague 15 de Campagne) via un panneau (ProximityPrompt, traité côté serveur).
   Zone verrouillée : barrière ForceField (`CanQuery = false`), rendue traversable localement une fois débloquée ;
@@ -272,6 +283,8 @@ Nom de l'expérience / place Roblox actuelle : **Hook Hunters** (placeId 1247727
 ### Choix de conception de l'étape 9 (sauvegarde complète, sécurité)
 - **Format** : `{ schema = 2, data = PlayerData, session = { id, placeId, lockedAt } }` dans le même DataStore
   (`PlayerData_v1`, clé `u_<UserId>`). L'ancien format (PlayerData brut) est converti au chargement, sans perte.
+- **Retour aux anciennes sauvegardes** (28/12/2026, demande du porteur) : `DataService` relit `PlayerData_v1`. La remise à zéro du 27/12/2026 (`PlayerData_v2`) n'est plus lue, ni supprimée :
+  ce qui y a été gagné n'est pas repris. Classements remis en `_v1` aussi (`LeaderboardConfig`). Effectif à la publication, une fois tous les serveurs redémarrés. **Pas testé en jeu publié.**
 - **Verrou de session** : le chargement prend le verrou dans la même `UpdateAsync` (identifiant unique par serveur,
   `HttpService:GenerateGUID`). Profil tenu par un autre serveur : 6 essais espacés de 5 s (le temps qu'il le libère),
   puis expulsion avec message. Verrou non renouvelé depuis 5 min (serveur planté, dernière sauvegarde ratée) : repris. Chaque écriture vérifie
@@ -288,6 +301,14 @@ Nom de l'expérience / place Roblox actuelle : **Hook Hunters** (placeId 1247727
   `max(WalkSpeed, sprint) × 1,6 + 10` deux fois d'affilée = retour à la dernière position valide ; les téléportations du
   serveur appellent `allowTeleport`). Panneau de déblocage : distance revérifiée côté serveur. Identifiants reçus des
   clients bornés à 32 caractères. Audit de tous les handlers : types, valeurs, droits, débit.
+
+- **Trois corrections après l'audit** (27/12/2026) — tests Lune OK, **pas encore testées en Play** :
+  - **Téléportation** : `SecurityService.allowTeleport(joueur, destination)` ; la position suivante doit être proche de la destination, et un nouveau personnage près d'un
+    `SpawnLocation` actif (60 studs). Avant, un tricheur pouvait aller n'importe où juste après le bouton Hub ou une réapparition. Règles : `Modules/MoveGuard` (pur, testé).
+    Toute téléportation du serveur doit donner sa vraie destination, sinon le joueur est ramené en arrière.
+  - **Retour rapide sur le même serveur** : `Modules/SessionGate` (pur, testé) ; le nouveau chargement attend la fin de la dernière sauvegarde (60 s au plus, puis expulsion avec message).
+  - **Départ et arrêt du serveur** : `DataService.beforeRelease(callback)`, appelé juste avant la dernière sauvegarde, sans attente possible. `BattleService` y termine la partie en cours.
+  - Le test charge le vrai `DataService` avec un faux DataStore (`fakeServer` dans `tests/run.luau`).
 
 ### Choix de conception de l'étape 10 (finitions, mobile) — première partie
 - **Options** (menu « ⚙ Options », `SettingsController`, `UI/SettingsPanel`) : volume musique et effets (pas de 10 %), tremblement de caméra,
@@ -312,6 +333,8 @@ Nom de l'expérience / place Roblox actuelle : **Hook Hunters** (placeId 1247727
   quand tout est fini et le profil chargé ; sécurité : 45 s sans aucun progrès = ouverture quand même (remplace les 20 s maximum).
   - Serveur : toute publication de modèles dans `ReplicatedStorage` passe par `World/ModelPublisher.run` (attribut `ModelsReady`), sinon l'écran ne l'attend pas.
     Un nouvel id d'asset écrit dans une config non lue par `AssetPreloader` doit y être ajouté.
+  - **Blocage à 99 %** (28/12/2026, signalé par le porteur ; test Lune avec le vrai `AssetPreloader`, **pas testé en Play**) : `PreloadAsync` peut ne jamais répondre, et un seul asset muet figeait
+    l'écran 45 s. Désormais 20 s au plus par asset, et ouverture après 5 s sans progrès quand il ne reste que les derniers (`PreloadLogic.isSettled`) ; ils finissent en arrière-plan. Leurs ids sont écrits dans la console.
   - Mesuré dans Studio : 1 472 assets, 26 à 29 s, dont ~18 s à attendre que le serveur de Studio, tout juste lancé, publie ses modèles. Limites : la map au-delà de
     600 studs arrive toujours en se déplaçant ; Roblox peut décharger une texture non affichée (elle revient du disque). Non testé : jeu publié, téléphone (durée, mémoire).
 - **Menu « 🧪 Test » (Studio uniquement)** : `DebugCheatsService` + `DebugController` : +1 000 pièces, +1 000 Étoiles,
@@ -707,6 +730,16 @@ boss passe ; campagne reprise à la vague sauvegardée ; plus d'invite « Défen
 
 ### Mode Infini refait pour les équipes très fortes (27/12/2026, demande du porteur) — testé en Play (place d'essai sans la map, 1 joueur, MCP, PC), **à valider par le porteur**
 **Remplace tout ce qui est dit de l'Infini ailleurs dans ce fichier** (niveau plafonné à 100, boss toutes les 3 min, gains).
+- **Reprise au meilleur niveau** (29/12/2026, demande du porteur ; simulé, tests Lune, **pas testé en Play**) : une partie part de `infinite.bestLevel` (`BattleDifficulty.infiniteStart`), au niveau 1 sans record.
+  Remplace le départ au niveau 1 ci-dessous. Le record ne monte qu'en **battant un boss** (`run.cleared`) : sinon chaque défaite ajoutait ~1 niveau avec le temps, sans fin.
+  Simulé, 12 parties enchaînées depuis le record : Forêt niv. 5 43 à 45, équipe de la vague 120 113, 6 Secret + 2 Mythique niv. 10 **sans mutation 140** : la corde du Chaos leur devient accessible en insistant.
+- **Départ au niveau 1 pour tout le monde** (28/12/2026, demande du porteur ; simulé, tests Lune OK, **pas testé en Play**) : `InfiniteConfig.START_LEVEL`. Remplace le niveau de départ
+  selon l'équipe et le relèvement en cours de partie, décrits plus bas (`infiniteStartLevel` supprimé). Les Étoiles tombent donc palier par palier.
+  Simulé, niveau atteint et durée : débutant 10 (7 min), Forêt niv. 5 44 (31 min), rang 3 niv. 5 68 (48 min), équipe de la vague 120 ~112 (~79 min), 6 Secret + 2 Mythique niv. 10 134 à 140 (95 min).
+  Pièces/h : 5 000 à 200 000. Après 30 min sans action ni déplacement, gains × 0,25 (inchangé).
+- **Niveau 140 battu par 6 Secret + 2 Mythique niv. 10 tous Géants** (28/12/2026, demande du porteur ; simulé, tests Lune OK, **pas testé en Play**) : `CHAOS_HP_GROWTH` 1,04 au lieu de 1,08
+  (Campagne et niveaux 1 à 120 inchangés). Simulé : Géant 145 à 148 (8 parties sur 8), Spectral et Prismatique au-delà ; Doré une fois sur deux ; sans mutation, Givré ou au niveau 9 : arrêt à 140 au plus.
+  Avec 7 monstres payants : environ 168 (114 min). La corde du Chaos (niveau 140) est donc accessible sans payer. Un test Lune verrouille l'objectif.
 - **Constat** : au niveau 100, le plafond, une équipe de 6 Secret niv. 10 ne perdait jamais (simulé : 40 min, arrêt du calcul). Les ennemis étaient des cubes.
 - **1 niveau = 1 vague de Campagne**, sans plafond : mêmes familles (20 niveaux chacune), puis **Chaos** dès le niveau 121 : toutes les familles mélangées, PV × 1,08 par
   niveau, boss finaux en rotation, un boss sur trois arrive à deux. Niveau : +0,75 par minute, +1 par boss. Boss à 1 min puis toutes les 90 s.
@@ -830,13 +863,28 @@ boss passe ; campagne reprise à la vague sauvegardée ; plus d'invite « Défen
 - Mondes : × 1 / 2,5 / 5 / 10 / 20 / 40 ; ouverture = prix du grappin (montants : section « 20 vagues par zone »).
 - Base, niveaux 3 à 8 (le 2 est offert) : 800 / 3 000 / 12 000 / 45 000 / 130 000 / 350 000. Niveaux des monstres : gratuits
   depuis le même jour. Grappins : `GrappleConfig.UPGRADE.BASE_COST` de 40 à 8 000. Œufs : 1 500 (familier), 3 000 (monture) : *plus de prix en pièces depuis le 26/12/2026*.
-- Campagne : 20 + 0,6 × vague² ; palier : 500 × numéro². Infini : gains selon le niveau au carré.
+- Campagne : 20 + 0,6 × force² ; palier : 500 × numéro². Infini : gains selon le niveau au carré.
 - Missions : payées en Étoiles depuis le 27/12/2026 (voir « Quêtes »), plus en pièces × monde.
   `Pull3` devient `Pull1`.
 - Combat, difficulté de capture, chances d'apparition et de tirage : **inchangés**.
 - Vérifié en Play : achat des mondes (portails), grappins, base 2 à 8, niveaux de monstres et œufs au prix exact, refus ; captures, boss 1 à 3,
   missions et palier d'événement à × 1 et × 40 (affiché = versé). Non testé : paliers de Campagne, Infini, × 2,5 à × 20, sauvegarde réelle, mobile.
 - **Changer un prix ou un gain = relancer `economy_sim`** ; 4 tests Lune bornent la progression.
+
+### Verrou par zone, Bestiaire sans taux (27/12/2026, demande du porteur) — testés en Play, **à valider par le porteur**
+- **Équilibrage d'avant remis le 28/12/2026** (demande du porteur) : EXP de capture de 10 (Commun) à 1 500 (Secret), séries et parfaites plafonnées à +50 % chacune, aucune
+  limite de Secret vivants. Un essai du 27/12 (EXP resserrée, plafonds à +25 et +35 %, un seul Secret vivant par monde) a été retiré : ne pas le remettre sans demande.
+- Simulé, fin de la vague 120, sans le verrou : joueur moyen 6 à 8 h, chasseur de rares ~3,3 h, avec Game Passes et Astral-Nexus ~2 h. Essais retirés : `docs/progression-plan.md`.
+- **Bestiaire sans aucun taux** (même jour, demande du porteur) : ni chances d'apparition, ni chances de mutation. Les œufs et le coffre étoilé affichent
+  toujours les leurs (obligatoire : objets aléatoires payants).
+- **Verrou par zone** (même jour, demande du porteur) : les 20 vagues d'un monde ne se jouent que s'il est débloqué. Sinon, retour à la préparation avec un
+  message, et les 10 dernières vagues accessibles se rejouent (`BattleRewards.playableWave(vague, ZoneConfig.countOpen(...))`, pur, testé). Débloquer le
+  monde fait reprendre à sa première vague (`ZoneService.tryUnlock`), même en pleine vague (`lane.savedWave`). Record et gains gardés. Infini inchangé.
+  Menu Test : débloquer les zones avant de sauter à une vague de plus de 20.
+- **Testé en Play** (28/12/2026, place d'essai sans la map, 1 joueur, MCP, PC) : vague 20 gagnée sans le Désert -> message, retour à la 11, relecture 11 à 18 ; Désert payé 1 500 pièces
+  au portail en pleine vague 18 -> vague 21 juste après ; Bestiaire : aucun taux dans les 117 textes. Non testé : borne du parcours, relecture jusqu'à une
+  2e victoire à la 20, défaite avec un monde verrouillé, les autres mondes, sauvegarde réelle, téléphone.
+- **Écarté par le porteur** : Secret garanti après 45 min sans en capturer.
 
 ### 20 vagues par zone, niveaux automatiques, gains de capture (23/12/2026, demandes du porteur) — testé en Play (1 joueur, MCP), **à valider par le porteur**
 **Remplace ce qui est dit ailleurs** sur les vagues, les conditions d'ouverture, les niveaux achetés et les prix des mondes.
@@ -882,7 +930,7 @@ boss passe ; campagne reprise à la vague sauvegardée ; plus d'invite « Défen
 
 ### Mutations des monstres (22/12/2026, étape 3 du plan de progression) — testé en Play (1 joueur), **à valider par le porteur**
 - **Tirage serveur à l'apparition** (`MonsterService.createMonster`, attribut `Mutation`) ; chances sur 1 000 dans
-  `MutationConfig`, affichées dans le Bestiaire par `MutationLogic.odds` (même code). Jamais liées aux Robux.
+  `MutationConfig`, calculées par `MutationLogic.odds`, plus affichées dans le Bestiaire (27/12/2026). Jamais liées aux Robux.
   Doré 4 % (pièces × 2, +15 % dégâts), Géant 3 % (× 1,5, +25 %, taille × 1,4 sans dépasser 24 studs), Givré 2,5 % (× 1,5,
   ralentit de 20 %, boss 10 %, 1,5 s), Ardent 2,5 % (× 1,5, brûle 60 % du coup en 3 s), Spectral 1 % (× 3, ignore la
   résistance), Prismatique 0,3 % (× 5, +75 %). Les effets ne se cumulent pas, un nouveau coup les prolonge.
@@ -901,7 +949,7 @@ boss passe ; campagne reprise à la vague sauvegardée ; plus d'invite « Défen
   rareté (sur 1 000) et l'EXP ; `WorldAreaDef.tier` remplace `monsters` / `maxMonsters`. **Tous les monstres de la zone vivent
   sur chaque île.** Caps : Clairière 16, Ruines 14, Bois sombre 12, Arbre-mère 12 (avant : 6 / 5 / 4 / 2). Légendaire et mieux :
   3 % / 5,5 % / 14 % / 25 %. Le délai de 90 s de l'Arbre-mère est retiré. `Modules/SpawnLogic` = même calcul pour le tirage et le
-  Bestiaire (section « Chances par île »). `MonsterDef.spawnWeight` ne sert plus qu'à l'ancienne map.
+  les tests (plus affiché au Bestiaire depuis le 27/12/2026). `MonsterDef.spawnWeight` ne sert plus qu'à l'ancienne map.
 - **EXP de monstre** (`monsterXp`, sans migration) : réserve commune à toutes les espèces, gagnée à chaque capture
   (`MonsterLevelConfig.CAPTURE_XP` : 10 à 1 500 selon la rareté, × 1 / 1,25 / 1,5 / 2 selon l'île, attribut `XpMultiplier`),
   dépensée au mécanicien. Un niveau coûte **pièces + EXP** ; l'ancienne condition « N captures de l'espèce » est supprimée
@@ -1093,6 +1141,7 @@ boss passe ; campagne reprise à la vague sauvegardée ; plus d'invite « Défen
   zones existent depuis le 23/12/2026 : tous les grappins peuvent être vendus).
 - `GrappleStoreService` : `RequestGrappleBuy(grappleId)`, vérifie zone débloquée, possession, solde, débit. L'échange de
   fragments demande aussi la zone débloquée. Grappins déjà possédés : gardés.
+- **Équipé dès l'achat** (28/12/2026, demande du porteur ; **pas testé en Play**) : `InventoryService.addGrapple`, sauf pendant une capture.
 - **Puissance** (attraction et clic) : × 1,5 par zone (1 / 1,2 / 1,8 / 2,7 / 4 / 6 / 9) ; un grappin neuf dépasse le précédent
   au niveau 10 (× 1,45).
 - **Difficulté par zone** (`Modules/CaptureLogic`, pur, testé) : `CaptureConfig.DIFFICULTIES` vaut pour la Forêt ; ailleurs, les
@@ -1231,17 +1280,84 @@ boss passe ; campagne reprise à la vague sauvegardée ; plus d'invite « Défen
 
 ### Astral-Nexus, monstre payant (26/12/2026, d'après une planche du porteur) — testé en Play (1 joueur, MCP, PC), **à valider par le porteur**
 - **1 500 Étoiles, achat direct, sans hasard**, toujours en haut de la Boutique ; offre de lancement −20 % (1 200) avec une vraie fin. Dates dans `PaidMonsterConfig`
-  (`LAUNCH_START`, `LAUNCH_END` : 26/12/2026 au 09/01/2027) : **à régler sur le vrai jour de publication**, puis à ne pas prolonger.
+  : *remplacée le 28/12/2026 par la rotation (section suivante)*.
 - **Puissance = 150 % du meilleur autre monstre du joueur** (dégâts × 1,5, même portée, même cadence), recalculée à chaque niveau, mutation, collection ou capture.
   Une seule fonction serveur / interface : `Modules/DefenderRoster` ; règles pures `Modules/PaidMonster` (testées). Zone depuis le même jour : voir la section suivante.
   Toute nouvelle interface qui affiche une puissance passe par `DefenderRoster.stats`, jamais directement par `defenderStats`.
 - Liste `PAID` de `MonsterConfig` (hors de `MONSTERS`, zone vide) et rareté `Transcendent` : ni apparition, ni capture, ni Bestiaire, ni mutation, ni niveau, ni EXP.
   Possession : champ `paidMonsters` (sans migration). `PaidMonsterService`, `RequestMonsterBuy(id, prix affiché)`.
 - Modèle : `tools/blender/build_astral_nexus.py`, échelle 2.5, 10 studs, 13 932 triangles, asset 127249176731295. Attaque : anneau lancé (`Throw`, `Blade`, `Nova`), en secours seulement : voir la section suivante.
-- Menu Test : « Astral-Nexus : donner / retirer ».
+- Menu Test : « Monstres payants : donner / retirer ».
 - Vérifié : clic d'achat (2 000 -> 800), refus (solde, prix faux, NaN, texte, autre id, second achat), pose, « Meilleure équipe », rapport de 1,5 avant et après un niveau,
   vague 1 tenue sans dégât, fiche au survol, choix du socle. Non testé : fin de l'offre en jeu (test Lune), suivi d'une mutation et d'une collection en jeu, sauvegarde réelle,
   téléphone, plusieurs joueurs, équilibre aux vagues tardives (non simulé).
+
+### Spore-Sovereign et rotation des monstres payants (28/12/2026, d'après cinq planches du porteur) — testés en Play (place d'essai sans la map, 1 joueur, MCP, PC), **à valider par le porteur**
+**Remplace l'offre de lancement d'Astral-Nexus** (`LAUNCH_*` supprimés).
+- **Rotation** : tous les monstres de `PaidMonsterConfig.MONSTERS` (7 sur 7 : rotation complète) sont toujours en vente ; tous les 2 jours, le suivant de la liste est à −20 % (`PaidMonster.offer`,
+  pur, testé ; même heure pour tous les serveurs, prix appliqué par le serveur). Ajouter un monstre = une ligne **à la fin** ; `OFFER_START` ne doit plus changer une fois publié.
+- **Aucune limite de monstres payants par équipe** (décision du porteur, 28/12/2026) : ne pas la reproposer.
+- Boutique : offre du moment en grand avec sa vraie fin et la suivante, les autres en cartes dessous (`renderPaidOthers`, couleurs `PAID_COLORS`). Stand du hub : modèle, nom et prix
+  suivent l'offre (`HubDecorController.keepOffer`). Étiquette « −20% » masquée si le monstre en offre est déjà possédé.
+- **Spore-Sovereign** (`SporeSovereign`) : 1 500 Étoiles, 150 % du meilleur monstre, zone de 8 studs (choix de l'assistant). `tools/blender/build_spore_sovereign.py`, échelle 2.5, 10,4 studs,
+  asset 81588433011777 ; lueurs assombries à la main dans `SporeSovereign_mesh.json` (à refaire après un export). `IdlePoser` anime maintenant les queues articulées.
+- **Cinq attaques à lui** (`Effects/SporeAttackFx`) : `Braid` (3 coups, tresse de racines qui éclate), `FairyRing` (3, rond de sorcière et nuage-champignon), `SporeBomb` (2, spore géante qui
+  sème des bombes), `Swarm` (4, champignons volants), `Bloom` (3, bourgeon de racines et champignon géant). Un test Lune interdit de partager une attaque longue entre deux monstres.
+  Pièces : `build_spore_attacks.py`, asset 96422716354091, `Config/SporeFxData`. Attente : `IdleMotion.GESTURES.Spore`. 10 sons `Spore*` (Pro Sound Effects), **à valider à l'oreille**.
+- Vérifié : achat à 1 500 et 1 200, refus (faux prix, NaN, autre monstre, second achat), les deux tours de l'offre, stand provisoire, les cinq attaques filmées, vraie vague 1
+  gagnée et suivantes lancées (60 images/s, 220 pièces au plus), modes Réduits et Performance, cible retirée en pleine attaque. Non testé : vrai stand du hub, changement d'offre pendant une partie
+  (test Lune), équilibre avec plusieurs monstres payants dans l'équipe, téléphone, plusieurs joueurs.
+- Piège : une image tout juste publiée peut échouer au premier chargement (« No asset content representation ») ; elle se charge un peu plus tard.
+
+### Kintsu-Revenant, 3e monstre payant (28/12/2026, d'après cinq planches du porteur) — testé en Play (place d'essai sans la map, 1 joueur, MCP, PC), **à valider par le porteur**
+- Renard de porcelaine fêlée réparée à l'or, neuf queues (`KintsuRevenant`) : 1 500 Étoiles, 150 % du meilleur monstre, zone de 8 studs (choix de l'assistant), à la fin de la rotation (−20 % dès le 01/01/2027).
+  `tools/blender/build_kintsu_revenant.py`, échelle 2.5, 10,6 studs, 35 574 triangles, asset 111208652378791 ; lueurs assombries à la main dans `KintsuRevenant_mesh.json` (à refaire après un export).
+  Les queues sont deux paires d'« ailes » (`WingL/R`, `LowL/R`) et une queue (`Tail`).
+- **Cinq attaques à lui** (`Effects/KintsuAttackFx`) : `InkStroke` (3 coups, pinceau géant qui enroule la cible d'encre), `SpiritSeal` (3, talisman, sceau, dôme d'encre fissuré d'or), `Procession` (4, lanternes
+  qui tombent, puis une géante), `Kintsugi` (3, cible enfermée dans douze plaques de porcelaine qui éclatent), `NineTails` (3, queues d'encre sorties du sol).
+  Pièces : `build_kintsu_attacks.py`, asset 102051339131019, `Config/KintsuFxData`. Attente : `IdleMotion.GESTURES.Kintsu`. 11 sons `Kintsu*` (Pro Sound Effects), **à valider à l'oreille**.
+- Vérifié : achat à 1 500, refus (faux prix, second achat), rangée de deux cartes en Boutique, les cinq attaques filmées à la vraie cadence, vague 1 gagnée sans dégât (60 images/s, 121 pièces au plus ; 66 en
+  Réduits, 46 en Performance), cible retirée en pleine attaque. Attente mesurée, pas vue à l'écran. Non testé : vrai stand du hub, son achat au prix réduit, équilibre avec plusieurs monstres payants, téléphone, plusieurs joueurs.
+
+### Aegis-Core, monstre payant (28/12/2026, d'après cinq planches du porteur) — testé en Play (place d'essai sans la map, 1 joueur, MCP, PC), **à valider par le porteur**
+- Robot-forteresse aux ailes de cristal (`AegisCore`) : 1 500 Étoiles, 150 % du meilleur monstre, zone de 8 studs (choix de l'assistant), 4e de la rotation (−20 % dès le 03/01/2027).
+  `tools/blender/build_aegis_core.py`, échelle 2.5, 10,5 studs, 14 112 triangles, asset 89606782240368 ; lueurs assombries à la main dans `AegisCore_mesh.json` (à refaire après un export).
+- **Cinq attaques à lui** (`Effects/AegisAttackFx`) : `CubeSalvo` (3 coups, cubes tirés à travers des anneaux, puis cage de huit cubes), `DiscForge` (4, disques, puis lanceur annulaire qui tombe), `SiegeCannon` (3, canon
+  assemblé pièce par pièce, missiles, bouclier d'hexagones qui explose), `OrbitalStrike` (3, réticule, dôme, frappe du ciel, sol brûlé), `CoreOverload` (3, rayon continu, puis réacteur qui explose).
+  Pièces : `build_aegis_attacks.py`, asset 77856283433552, palette 138283470106542, `Config/AegisFxData`. Attente : `IdleMotion.GESTURES.Aegis`. 12 sons `Aegis*` (Pro Sound Effects), **à valider à l'oreille**.
+- Vérifié : achat à 1 500, refus (faux prix, NaN, second achat), carte de la Boutique, les cinq attaques et les trois gestes d'attente filmés, vague 1 terminée sans dégât (60 images/s, 98 pièces au plus ; 118 en
+  enchaînant les cinq attaques, 65 en Réduits, 43 en Performance), cible retirée en pleine attaque. Non testé : vrai stand du hub, achat au prix réduit, équilibre avec plusieurs monstres payants, téléphone, plusieurs joueurs.
+
+### Mirage-Seraph, monstre payant (28/12/2026, d'après cinq planches du porteur) — testé en Play (place d'essai sans la map, 1 joueur, MCP, PC), **à valider par le porteur**
+- Séraphin d'os et de cristal (`MirageSeraph`) : 1 500 Étoiles, 150 % du meilleur monstre, zone de 8 studs (choix de l'assistant), à la fin de la rotation.
+  `tools/blender/build_mirage_seraph.py`, échelle 2.5, 10,5 studs, 17 d'envergure, 24 464 triangles, asset 80375848875957 ; lueurs assombries à la main dans `MirageSeraph_mesh.json` (à refaire après un export).
+- **Cinq attaques à lui** (`Effects/MirageAttackFx`) : `SandSpiral` (3 coups, spirale de sable, prismes, tornade), `PrismGate` (3, roue d'or et tresse de cristal), `CrystalDome` (3, cristaux du sol, dôme de verre,
+  fleur géante), `HaloBlades` (4, auréoles lancées et lames), `Monoliths` (3, blocs de pierre, cube géant).
+  Pièces : `build_mirage_attacks.py`, asset 99528031342204, `Config/MirageFxData`. Attente : `IdleMotion.GESTURES.Mirage`. 13 sons `Mirage*` (Pro Sound Effects), **à valider à l'oreille**.
+- Vérifié : achat à 1 500, refus (faux prix, NaN, second achat), carte de la Boutique, les cinq attaques filmées puis retouchées et refilmées, attente filmée, vagues 1 à 5 gagnées sans dégât (60 images/s, 117 pièces au plus ; 98 en
+  enchaînant les cinq attaques, 60 en Réduits, 46 en Performance), cible retirée en pleine attaque, rien ne reste. Non testé : vrai stand du hub, achat au prix réduit, équilibre avec plusieurs monstres payants, téléphone, plusieurs joueurs.
+
+### Glacier-Wyrm, monstre payant (28/12/2026, d'après cinq planches du porteur) — testé en Play (place d'essai sans la map, 1 joueur, MCP, PC), **à valider par le porteur**
+- Serpent-dragon d'obsidienne et de glace dressé sur ses anneaux (`GlacierWyrm`) : 1 500 Étoiles, 150 % du meilleur monstre, zone de 8 studs (choix de l'assistant), à la fin de la rotation.
+  `tools/blender/build_glacier_wyrm.py`, échelle 2.45, 10,8 studs, 28 806 triangles, asset 115676822488447 ; lueurs assombries à la main dans `GlacierWyrm_mesh.json` (à refaire après un export).
+  Le cou (`Neck`) porte la tête, la couronne et les écharpes de vent (`WingL/R`, `LowL/R`) ; les anneaux du corps s'appellent `Coil0` à `Coil3`, pas `Tail*` (le groupe `Tail` a une attente à lui).
+- **Cinq attaques à lui** (`Effects/GlacierAttackFx`) : `FrostTornado` (3 coups, souffle couché qui se dresse en tornade), `AuroraBraid` (3, portail et tresse de ronces d'obsidienne), `GlacierTomb` (3, dôme alvéolé,
+  éclairs violets, pic géant), `CrescentStorm` (4, croissants de glace), `FrozenStar` (3, couronne, cage de huit cubes, flocon géant).
+  Pièces : `build_glacier_attacks.py`, asset 132021096815411, `Config/GlacierFxData`. Attente : `IdleMotion.GESTURES.Glacier`. 11 sons `Glacier*` (Pro Sound Effects), **à valider à l'oreille**.
+- Vérifié : achat à 1 500, refus (faux prix, second achat), carte de la Boutique, les cinq attaques filmées, vagues 1 à 3 gagnées, base intacte à la 3 (60 images/s, 77 pièces au plus à la vague 1 ; 137 en enchaînant les cinq attaques, 68 en
+  Réduits, 52 en Performance), cible retirée en pleine attaque ; retouches (brume plus fine, éclats moins blancs, sphère republiée) refilmées en effets complets.
+  Non testé : vrai stand du hub, achat au prix réduit, équilibre avec plusieurs monstres payants, téléphone, plusieurs joueurs.
+
+### Sylvan-Sovereign, 7e et dernier monstre payant (28/12/2026, d'après cinq planches du porteur) — testé en Play (place d'essai sans la map, 1 joueur, MCP, PC), **à valider par le porteur**
+- Cerf de la forêt aux bois en cerisier (`SylvanSovereign`) : 1 500 Étoiles, 150 % du meilleur monstre, zone de 8 studs (choix de l'assistant), à la fin de la rotation (−20 % dès le 09/01/2027).
+  `tools/blender/build_sylvan_sovereign.py`, asset 93745556102674 ; lueurs assombries et une seule lampe (centrée) gardée à la main dans `SylvanSovereign_mesh.json` (à refaire après un export).
+  Les quatre lanternes (`LampAL/AR/BL/BR`) suivent la tête (`rig.follow`) et se balancent.
+- **Cinq attaques à lui** (`Effects/SylvanAttackFx`) : `WildBraid` (3 coups, tresse de racines qui éclate en cerisier), `PetalGalaxy` (3, disque de pétales qui bascule), `LanternSwing` (4, lanternes-balanciers, puis carrousel),
+  `FlowerCrowns` (3, couronnes de fleurs et colonne de lumière), `SacredTree` (3, dôme fleuri, puis arbre sacré).
+  Pièces : `build_sylvan_attacks.py`, asset 105374113422637, palette 85993430137789 (la première, trop pâle, est inutilisée), `Config/SylvanFxData`. Attente : `IdleMotion.GESTURES.Sylvan`. 12 sons `Sylvan*` (Pro Sound Effects), **à valider à l'oreille**.
+- Vérifié : achat à 1 500, refus (faux prix, NaN, second achat), carte de la Boutique, les cinq attaques filmées puis recolorées et refilmées, attente filmée, vague 1 gagnée (60 images/s, 91 pièces au plus ; 150 en
+  enchaînant les cinq attaques, 65 en Réduits, 59 en Performance), cible retirée en pleine attaque, rien ne reste. Non testé : lampe unique vue à l'écran (changée après l'essai), vrai stand du hub, achat au prix réduit,
+  équilibre avec plusieurs monstres payants, téléphone, plusieurs joueurs.
 
 ### Cinq attaques longues d'Astral-Nexus (26/12/2026, d'après quatre planches du porteur) — testées en Play (1 joueur, MCP, PC), **à valider par le porteur**
 - `AttackConfig.COMBOS` : `Cannon` (2 coups, orbe de cristal à travers trois anneaux), `Helix` (3, rayon en double hélice), `Judgment` (3, colonne du ciel puis
@@ -1270,12 +1386,15 @@ boss passe ; campagne reprise à la vague sauvegardée ; plus d'invite « Défen
   Autre monstre avec `anim.idle` = animé aux deux endroits sans code. Prix inchangés. Non testé : téléphone, modes Réduits et Performance.
 
 ### Bonus d'amis (26/12/2026, demande du porteur) — testé en Play (1 joueur, amis simulés, MCP, PC, téléphones et iPad simulés), **à valider par le porteur**
-- +10 % de pièces et d'EXP de capture par ami Roblox présent sur le serveur, **plafonné à +30 %** (`EconomyConfig.FRIEND_BONUS_*`, valeurs choisies par
-  l'assistant). Appliqué après le familier, pas à la prime de première capture, ni au combat.
+- +5 % de pièces et d'EXP de capture par ami Roblox présent sur le serveur (10 % avant le 27/12/2026, demande du porteur), **plafonné à +15 %** soit 3 amis (28/12/2026, demande du porteur ; +30 % avant ; `EconomyConfig.FRIEND_BONUS_*`, valeurs choisies par
+  l'assistant). Pas appliqué à la prime de première capture, ni au combat.
+- **Bonus de capture additionnés** (28/12/2026, demande du porteur ; tests Lune OK, **pas testé en Play**) : série, parfaites, familier et amis font une seule somme, jamais multipliés entre eux
+  (`EconomyConfig.withBonuses`, pur, testé ; tout au plafond : pièces +130 %, EXP +85 %). Tout nouveau bonus en % s'y ajoute. Zone, île et mutation fixent la base ; les Game Passes
+  doublent toujours le total, comme annoncé à la vente.
 - `FriendService` : `IsFriendsWithAsync` côté serveur à l'arrivée d'un joueur, puis toutes les 120 s ; **aucun remote client**, rien de sauvegardé.
   Attribut `FriendCount`. Demande en échec = pas de bonus, réessayée.
-- Affichage : icône `:friends:` (deux chasseurs) partout ; pastille « 2 amis +20 % » sous les pièces (`UI/CoinsHud`, toujours visible, cadre bleu à « 0 ami +0 % », un clic ouvre l'invitation de Roblox (`HudController`, `PromptGameInvite`), sauf en capture ; la carte d'objectif descend si besoin), message à l'arrivée
-  d'un ami, « Amis +20 % » sur la carte des gains.
+- Affichage : icône `:friends:` (deux chasseurs) partout ; pastille « 2 amis +10 % » sous les pièces (`UI/CoinsHud`, toujours visible, cadre bleu à « 0 ami +0 % », un clic ouvre l'invitation de Roblox (`HudController`, `PromptGameInvite`), sauf en capture ; la carte d'objectif descend si besoin), message à l'arrivée
+  d'un ami, « Amis +10 % » sur la carte des gains.
 - Menu Test : « +1 ami simulé (0 à 4) ». Non testé : deux vrais comptes amis, départ d'un ami, vrai téléphone.
 
 ### Séquence d'ouverture de l'œuf et du coffre (26/12/2026, demande du porteur) — testée en Play (1 joueur, MCP, PC et téléphone simulé), **à valider par le porteur**
@@ -1318,7 +1437,7 @@ boss passe ; campagne reprise à la vague sauvegardée ; plus d'invite « Défen
 ### Capture parfaite et ciel par biome (22/12/2026, demandes du porteur) — testé en Play (1 joueur), **à valider par le porteur**
 - **Capture parfaite** : aucune erreur sur tous les QTE depuis l'accroche, final compris (`totalMisses`, compté par le serveur).
   +25 % de pièces et d'EXP de monstre, +5 % par parfaite d'affilée, **plafonné à +50 %** (`EconomyConfig.PERFECT_BONUS_*`,
-  `getPerfectBonus`) ; s'ajoute au bonus de série (au plus × 2 en tout). Une capture imparfaite ou une fuite remet la série
+  `getPerfectBonus`) ; s'ajoute au bonus de série (au plus × 2 à eux deux). Une capture imparfaite ou une fuite remet la série
   de parfaites à zéro, pas une annulation. 4e argument de `CaptureService.Captured` et 5e de « Ended ». Bonus d'événement inchangé.
 - **Ciel (skybox) du hub et de la Forêt** : `SkyConfig` (6 images par ciel, id vide = ciel de la place) et `SkyController`
   (local, change l'objet `Sky` ; brume et heure inchangées). Images originales voxel générées par
@@ -1343,7 +1462,7 @@ boss passe ; campagne reprise à la vague sauvegardée ; plus d'invite « Défen
   corde aux couleurs du style, étoiles et coffre voxel : tout en code, aucune image) ; `UI/ShopPanel`. Boutique et Boutique
   cosmétique. Contenu à vendre inchangé (3 packs, bannière, 6 styles). Rouverte (« WIP » retiré) le 22/12/2026.
 - **Offre de la semaine retirée** (27/12/2026, demande du porteur ; tests Lune OK, **pas vue en Play**) : plus de bandeau, de −20 % tournant ni d'icône « Offer ».
-  Les cordes se vendent à prix fixe (`directPrice`). Seule offre limitée restante : le lancement d'Astral-Nexus (`PaidMonsterConfig`).
+  Les cordes se vendent à prix fixe (`directPrice`). Seule offre limitée : la rotation des monstres payants (`PaidMonsterConfig`).
   `RequestStyleBuy(styleId, prix affiché)` : le prix reçu sert seulement à refuser un achat plus cher qu'affiché.
 - Étiquettes calculées : « Meilleure offre » depuis les vrais prix Robux (`getPackBonuses`, rien si un prix manque), −10 % du ×10.
 - Vérifié : refus (prix faux, absent, NaN, style hors offre), achat normal et en offre, tirage, résultat, largeur de téléphone
@@ -1379,6 +1498,13 @@ boss passe ; campagne reprise à la vague sauvegardée ; plus d'invite « Défen
 - 13 objectifs dans l'ordre (`GuideConfig`) : capturer 1 puis 5 monstres, prendre une base, poser un monstre, lancer le combat
   (vague 1, bouton « Commencer »), vague 3, base niv. 2, vague 5, Crochet de liane, monstre niv. 2, base niv. 3, vague 10, vague 15 (condition du Désert). Primes uniques :
   1 525 pièces en tout.
+- **Améliorer son grappin et prendre un portail** (27/12/2026, demande du porteur ; testé en Play dans la vraie map, 1 joueur, MCP, PC, **à valider par le porteur**) : deux objectifs après le
+  2e monstre posé, 50 pièces chacun, dans `GuideConfig.SIDE_QUESTS` pour ne décaler aucun `guideStep` (en-tête propre : `header`). N'importe quel grappin niv. 2 compte ;
+  le portail (`LobbyService.hasUsedPortal`) est retenu pour la session, puis l'objectif fini est sauvegardé. Un joueur plus avancé les reçoit aussi, une fois.
+- **Flèches sur les boutons** (27/12/2026, demande du porteur ; testées en Play, 1 joueur, MCP, PC et iPhone simulé, **à valider par le porteur**) : `UI/GuideArrow`, flèche animée et cadre doré autour du
+  bouton à toucher. `StepDef.arrows` = boutons du plus précis au plus général (ex. `{ "upgrade", "grapples" }`), le premier visible est montré ; au doigt, liste repliée = bouton du menu.
+  Nouveau bouton : `GuideArrow.register(id, bouton, "Window" | "Hud")` à chaque construction. Boutons de menu déjà déclarés (id de `addEntry`).
+  Non testé : achat du Vine Hook, œuf (Summon), atelier, flèche réduite sur téléphone (32 px, changée après l'essai), portrait, vrai téléphone.
 - `GuideService` compare chaque seconde le profil à l'objectif (`Modules/GuideLogic`, pur, testé) : **aucun remote client**, un
   joueur avancé est rattrapé d'un coup. Champ `guideStep` (sans migration) : un objectif acquis le reste.
 - Client : `GuideController`, `UI/GuidePanel` (carte sous les pièces, un clic la réduit, masquée pendant une capture ; repère
@@ -1564,6 +1690,47 @@ reproduction → tests ; **attendre la validation à chaque étape**. Remplace l
 - **Événement hebdomadaire retiré** (26/12/2026, demande du porteur ; fenêtre Quêtes vue en Play, 1 joueur, MCP, PC, **à valider par le porteur**) : onglet « Event », bonus de pièces, paliers,
   `EventService`, `EventConfig`, `EventLogic` et le remote `RequestEventClaim` supprimés. Champ `event` retiré du profil, sans migration : une ancienne
   sauvegarde le garde, ignoré, et les paliers non réclamés sont perdus.
+
+### Cadeau de remerciement et invitation à liker (27/12/2026, demande du porteur) — testé en Play (1 joueur, MCP, PC), **à valider par le porteur**
+- Roblox n'offre aucun moyen de savoir qui a mis un like. Choix du porteur : 25 Étoiles offertes à **tout le monde**, une seule fois, après 10 captures ; la petite carte
+  en bas de l'écran invite à liker **sans condition**. Ne jamais écrire « like pour recevoir » (des développeurs disent que Roblox l'interdit ; aucun texte officiel trouvé).
+- `ThanksConfig` (pur, testé), `ThanksService`, `RequestThanksGift` sans argument, champ `thanksGift` (sans migration). Client : `ThanksController`, `UI/ThanksPopup`.
+- Discret : après 6 s sans capture, fenêtre, ouverture d'œuf ni combat ; s'efface seul après 25 s. Fermé ou ignoré, il revient à la session suivante.
+- Accepter le cadeau ouvre la fenêtre **favoris** de Roblox (`AvatarEditorService:PromptSetFavorite`, demande du porteur). La réponse n'est pas lue : les Étoiles sont acquises dans tous les cas.
+  Rien d'équivalent pour le like. Vérifié en Play : fenêtre ouverte avec le nom du jeu (invisible sur `screen_capture`, lue dans `CoreGui`). Non testé : réponse Oui / Non, joueur qui a déjà le jeu en favori, téléphone.
+- Menu Test : « Cadeau de remerciement (pop-up) ».
+- Vérifié : refus avant 10 captures, clic réel (+25), 21 demandes de plus sans second versement, croix, masquage en capture (attribut posé à la main). Non testé : apparition après
+  une vraie 10e capture, combat, téléphone, sauvegarde réelle.
+
+### Remerciement après un achat (28/12/2026, demande du porteur) — **pas testé en Play**, vérifications hors Studio OK
+- Achat en Robux (pack d'Étoiles, Game Pass) : carte « Thank you, <nom>! » au centre de l'écran pendant 6 s (`UI/PurchaseThanksCard`), son d'achat, étoiles vers le compteur pour un
+  pack. Envoyée au seul acheteur, après l'attribution par le serveur (`ProgressEvent "PurchaseThanks"`, `HudController`) ; attend la fin du chargement et d'une capture.
+- Achat direct en Étoiles (monstre, skin, corde) : « thank you » ajouté au message habituel. Œufs et coffre : inchangés.
+- Menu Test : « Merci après un achat (aperçu) », rien n'est donné.
+
+### Menu admin (27/12/2026, demande du porteur) — testé en Play (1 joueur, MCP, PC), **à valider par le porteur**
+- Bouton « Admin » du HUD, actif aussi en jeu publié, visible des seuls comptes de `AdminRules.USER_IDS` (le jeu appartient à un groupe : aucun admin automatique). En français.
+  Choix d'un joueur du serveur, puis : pièces, Étoiles, remise à zéro, expulsion, ban (1 jour, 7 jours, à vie), message à ce serveur. Second clic demandé pour les actions graves.
+- `AdminService` revérifie le compte à CHAQUE demande (`RequestAdminAction`) ; `src/server/AdminRules` (pur, testé, jamais envoyé aux clients) valide tout. Un admin ne peut être ni expulsé
+  ni banni. Chaque action est écrite dans l'Output du serveur.
+- Remise à zéro : `DataService.reset` vide la même table, garde les reçus Robux, puis le joueur est expulsé ; refusée pendant un achat. Irréversible.
+- Message : filtré par Roblox (`TextService`), un par minute (règle de Roblox), `ProgressEvent "Announcement"`. Ban : `Players:BanAsync`, comptes secondaires compris ; se lève dans le Creator Dashboard.
+- Vérifié : compte hors liste (ni menu, ni effet), dons exacts, montants faux refusés, message et délai, remise à zéro par deux clics ; sauvegarde vide au retour (test Lune, faux DataStore).
+  Non testé : expulsion et ban d'un autre joueur, jeu publié, téléphone.
+
+### Statistiques de jeu (AnalyticsService) (28/12/2026, demande du porteur) — testées en Play (place d'essai sans la map, 1 joueur, MCP, PC), **à valider par le porteur dans le jeu publié**
+- `TelemetryService` est le SEUL à appeler `AnalyticsService` (un test Lune l'exige) ; noms et étapes dans `AnalyticsConfig` (pur, testé). Aucun remote, rien de sauvegardé.
+- **Entonnoirs** : tutoriel (arrivée d'un profil neuf, puis les 13 objectifs de « First Steps ») et `WorldProgress` (première capture, 5 mondes débloqués, vague 120).
+- **`FirstMinutes`** (29/12/2026, demande du porteur ; tests Lune avec le vrai `TelemetryService`, **pas testé en Play**) : arrivée, premier pas (`Moved`, donc chargement fini : vitesse mesurée
+  par le serveur), parcours de la Forêt commencé, fini, premier tir, premier monstre accroché, première capture. Joueurs sans aucune capture seulement. Un tir avant la fin du parcours n'est pas
+  envoyé : Roblox valide d'office les étapes sautées. Quêtes annexes : un événement chacune, `SideQuest_<id>`, créé tout seul depuis `GuideConfig.SIDE_QUESTS`. Entonnoir du tutoriel inchangé.
+- **Économie** : Coins et Stars, solde après l'opération. **Tout nouveau gain ou achat donne un identifiant fixe** (`sku`, « Famille_Détail », en anglais) à `CurrencyService.add` / `spend`,
+  `BattleNet.grant`, `PremiumGachaService.grantStars` / `spend` / `spendOnRandom`. Dons admin : type « Admin », à filtrer.
+- **Événements** : `CaptureOutcome` (réussie / échappée, rareté, monde), `CampaignDefeat` (vague), `EndlessRun` (niveau).
+- Débit limité par Roblox (120 + 20 par joueur et par minute) : tout versement répété se regroupe, comme l'Infini (une fois par minute). Une fois publié, ne rien renommer ni renuméroter.
+- Studio n'enregistre rien chez Roblox. Pour voir les envois dans l'Output : attribut `LogAnalytics` = vrai sur Workspace.
+- Vérifié : 2 captures (réussie, ratée), achats en pièces et en Étoiles, achats refusés (aucun envoi), Désert débloqué, Infini, vague 120 gagnée puis perdue. Non testé : réception dans le
+  Creator Dashboard, vrai achat d'Étoiles, coffre, parcours, secrets, collections, plusieurs joueurs. Ouvertures de la Boutique non mesurées (demanderait un remote).
 
 ### Quêtes bloquées sur « Loading quests… » (corrigé le 27/12/2026, signalé par le porteur) — testé en Play (1 joueur, MCP, PC), **à valider par le porteur dans le jeu publié**
 - **Cause** : les messages d'un `RemoteEvent` arrivés avant le démarrage du client vont tous au **premier** script connecté. Neuf contrôleurs écoutaient
@@ -1850,6 +2017,12 @@ dev_roblox/
 │       ├── build_nexus_attacks.py # Pièces des attaques d'Astral-Nexus -> assets/monsters/astral_nexus/attacks
 │       ├── clock_kit.py           # Aides d'horlogerie (cadran, chiffres, rouages) du Chrono-Kraken
 │       ├── build_kraken_attacks.py # Pièces des attaques du Chrono-Kraken -> assets/monsters/chrono_kraken/attacks
+│       ├── build_spore_attacks.py # Pièces des attaques de Spore-Sovereign -> assets/monsters/spore_sovereign/attacks
+│       ├── build_kintsu_attacks.py # Pièces des attaques de Kintsu-Revenant -> assets/monsters/kintsu_revenant/attacks
+│       ├── build_aegis_attacks.py # Pièces des attaques d'Aegis-Core -> assets/monsters/aegis_core/attacks
+│       ├── build_glacier_attacks.py # Pièces des attaques de Glacier-Wyrm -> assets/monsters/glacier_wyrm/attacks
+│       ├── build_mirage_attacks.py # Pièces des attaques de Mirage-Seraph -> assets/monsters/mirage_seraph/attacks
+│       ├── build_sylvan_attacks.py # Pièces des attaques de Sylvan-Sovereign -> assets/monsters/sylvan_sovereign/attacks
 │       ├── world_kit.py           # Aides des monstres du Volcan et des Îles célestes
 │       ├── mesh_kit.py            # Boîte à outils des monstres en maillages (volumes, tubes, toiles, comparaison)
 │       ├── export_voxel_model.py  # Modèle voxel .blend -> module Luau de blocs (Config/VoxelModels)
@@ -1872,6 +2045,7 @@ dev_roblox/
 └── src/
     ├── server/                         # -> ServerScriptService.Server
     │   ├── init.server.luau            # Crée les remotes, init()/start() des services
+    │   ├── AdminRules.luau             # Comptes admin et validation des demandes (pur, testé)
     │   ├── Battle/                     # Champ de bataille : EnemyRuntime, CampaignMode, InfiniteMode, BattleNet, BattleTypes
     │   ├── World/
     │   │   ├── LobbyBuilder.luau       # Camp des chasseurs (lobby de spawn) et portails de retour
@@ -1887,7 +2061,7 @@ dev_roblox/
     │   │   ├── PetModelBuilder.luau    # Publie les familiers en maillages (ReplicatedStorage.PetModels)
     │   │   ├── PetMeshData.luau        # GÉNÉRÉ : meshes, atlas, positions et pivots des familiers
     │   │   ├── ModelPublisher.luau     # Suit la publication des modèles 3D (attribut ModelsReady)
-    │   │   ├── NexusFxBuilder.luau     # Publie les pièces 3D des attaques d'Astral-Nexus et du Chrono-Kraken
+    │   │   ├── NexusFxBuilder.luau     # Publie les pièces 3D des attaques des monstres exclusifs
     │   │   ├── SkinModelBuilder.luau   # Outil habillé d'un skin de grappin, aperçus publiés
     │   │   ├── SkinMeshData.luau       # GÉNÉRÉ : meshes, atlas, positions et pivots des skins
     │   │   ├── MonsterModelStyle.luau  # GÉNÉRÉ par le script Blender : couleurs / rôles des morceaux
@@ -1913,7 +2087,7 @@ dev_roblox/
     │       ├── PurchaseService.luau    # ProcessReceipt idempotent (achats Robux)
     │       ├── PassService.luau        # Game Passes : possession demandée à Roblox, multiplicateur de gains
     │       ├── PremiumGachaService.luau # Étoiles, styles cosmétiques, bannière Premium, PolicyService
-    │       ├── PaidMonsterService.luau # Monstre payant : achat direct en Étoiles
+    │       ├── PaidMonsterService.luau # Monstres payants : achat direct en Étoiles
     │       ├── SkinService.luau        # Skins de grappin : achat direct en Étoiles, choix du skin porté
     │       ├── SettingsService.luau    # Options du joueur (validées, sauvegardées)
     │       ├── MutationService.luau    # Mutations capturées et mutation active par espèce
@@ -1922,6 +2096,9 @@ dev_roblox/
     │       ├── GuideService.luau       # Tutoriel guidé : objectifs, primes, repère
     │       ├── MissionService.luau     # Missions du jour et de la semaine
     │       ├── DailyRewardService.luau # Calendrier de connexion (7 jours)
+    │       ├── TelemetryService.luau  # Statistiques envoyées à Roblox (entonnoirs, économie, événements)
+    │       ├── ThanksService.luau      # Cadeau de remerciement, une seule fois
+    │       ├── AdminService.luau       # Menu admin : dons, remise à zéro, sanctions, message (comptes d'AdminRules)
     │       ├── AchievementService.luau # Succès permanents payés en Étoiles
     │       ├── QuestClaimService.luau  # Bouton « Claim all » de la fenêtre Quêtes
     │       ├── BaseService.luau        # Bases individuelles : attribution, propriétaire, mécanicien, niveaux
@@ -1947,6 +2124,8 @@ dev_roblox/
     │   │   ├── ShopController.luau     # Menu Boutique (Premium) + fenêtre Boutique cosmétique
     │   │   ├── GuideController.luau    # Tutoriel guidé : carte et repère
     │   │   ├── MissionsController.luau # Bouton et fenêtre Quêtes
+    │   │   ├── ThanksController.luau   # Cadeau de remerciement : affiché dans un moment calme
+    │   │   ├── AdminController.luau    # Bouton et fenêtre Admin, si le serveur l'annonce
     │   │   ├── SettingsController.luau # Menu Options (volumes, effets, noms)
     │   │   ├── SprintController.luau   # Entrées (Shift / bouton tactile / L3), FOV
     │   │   ├── GrappleController.luau  # Visée (clic / toucher / R2), prédiction, tirs des autres
@@ -1980,6 +2159,12 @@ dev_roblox/
     │   │   ├── AttackFx.luau           # Attaques au champ de bataille : frappes et impacts (réserve de pièces)
     │   │   ├── NexusAttackFx.luau      # Les cinq attaques longues d'Astral-Nexus (pièces 3D)
     │   │   ├── KrakenAttackFx.luau     # Les cinq attaques longues du Chrono-Kraken
+    │   │   ├── SporeAttackFx.luau      # Les cinq attaques longues de Spore-Sovereign
+    │   │   ├── KintsuAttackFx.luau    # Les cinq attaques longues de Kintsu-Revenant
+    │   │   ├── AegisAttackFx.luau     # Les cinq attaques longues d'Aegis-Core
+    │   │   ├── GlacierAttackFx.luau   # Les cinq attaques longues de Glacier-Wyrm
+    │   │   ├── MirageAttackFx.luau    # Les cinq attaques longues de Mirage-Seraph
+    │   │   ├── SylvanAttackFx.luau   # Les cinq attaques longues de Sylvan-Sovereign
     │   │   ├── PiecePool.luau          # Réserve de pièces 3D des effets d'attaque
     │   │   ├── EscapeFx.luau           # Effets des fuites spéciales (traînées, butte, leurres)
     │   │   ├── IdlePoser.luau          # Attente propre d'un monstre sur un modèle d'aperçu (stand du hub, Boutique)
@@ -2007,7 +2192,7 @@ dev_roblox/
     │       ├── SideMenu.luau           # HUD : liste des menus (fixe sur PC, dépliable au doigt), boutons Hub, Base, Quêtes, Test
     │       ├── Window.luau             # Boîte à outils : fenêtre modale, cartes, boutons, notifications
     │       ├── GrapplesPanel.luau      # Fenêtre Grappins (équiper, améliorer)
-    │       ├── BestiaryPanel.luau      # Fenêtre Bestiaire (découvertes, chances d'apparition)
+    │       ├── BestiaryPanel.luau      # Fenêtre Bestiaire (découvertes, niveaux, mutations)
     │       ├── PetsPanel.luau         # Onglet Familiers de la fenêtre Compagnons
     │       ├── MountsPanel.luau       # Onglet Montures
     │       ├── GachaPanel.luau         # Fenêtre Invocation (probabilités exactes, pity, résultats)
@@ -2017,7 +2202,11 @@ dev_roblox/
     │       ├── GrappleStorePanel.luau  # Fenêtre Magasin de grappins (catalogue, achat en pièces)
     │       ├── UpgradesPanel.luau      # Fenêtre Atelier (niveau actuel -> suivant)
     │       ├── GuidePanel.luau         # Carte de l'objectif en cours et repère flottant
+    │       ├── GuideArrow.luau         # Flèche du tutoriel sur le bouton à toucher
     │       ├── MissionsPanel.luau      # Fenêtre Quêtes (connexion, jour, semaine, succès)
+    │       ├── PurchaseThanksCard.luau # Carte de remerciement après un achat en Robux
+    │       ├── ThanksPopup.luau        # Petite carte du cadeau de remerciement
+    │       ├── AdminPanel.luau         # Fenêtre du menu admin
     │       ├── BattleModesPanel.luau  # Fenêtre « Combat » : choix Campagne / Infini
     │       ├── MonsterCard.luau        # Fiche de stats qui suit le curseur
     │       ├── BattleHud.luau          # Bandeau Campagne / Infini, barre du boss, annonces, résultats, choix du monstre
@@ -2039,6 +2228,7 @@ dev_roblox/
         ├── Remotes.luau                # Déclaration centralisée des RemoteEvents
         ├── Types.luau                  # Types partagés (PlayerData…)
         ├── Config/
+        │   ├── AnalyticsConfig.luau   # Statistiques : entonnoirs, événements, types de transaction (pur, testé)
         │   ├── IconConfig.luau         # GÉNÉRÉ : icônes de l'interface (planche, case)
         │   ├── FeatureConfig.luau      # Menus en travaux (« WIP »), pur, testé
         │   ├── SprintConfig.luau       # Toutes les valeurs du sprint
@@ -2065,10 +2255,11 @@ dev_roblox/
         │   ├── GuideConfig.luau        # Tutoriel guidé et quêtes par monde : objectifs, chapitres, primes (testé)
         │   ├── MissionConfig.luau      # Missions du jour et de la semaine : liste, récompenses, coffres (pur, testé)
         │   ├── DailyRewardConfig.luau  # Calendrier de connexion : récompenses, monstre final (pur, testé)
+        │   ├── ThanksConfig.luau       # Cadeau de remerciement : captures, Étoiles (pur, testé)
         │   ├── AchievementConfig.luau  # Succès : paliers et Étoiles (pur, testé)
         │   ├── PremiumConfig.luau      # Produits Robux, styles cosmétiques, bannière Premium (module pur, testé)
         │   ├── PassConfig.luau         # Game Passes x2 pièces et x2 EXP (pur, testé)
-        │   ├── PaidMonsterConfig.luau  # Monstre payant : prix, puissance, offre de lancement (pur, testé)
+        │   ├── PaidMonsterConfig.luau  # Monstres payants : prix, puissance, rotation des offres (pur, testé)
         │   ├── ExclusiveMonsterConfig.luau # Monstres exclusifs (payant, calendrier) et leur puissance (pur, testé)
         │   ├── SkinConfig.luau         # Skins de grappin : prix, couleurs, geste (pur, testé)
         │   ├── QualityConfig.luau      # Niveaux de qualité visuelle, détection d'un appareil lent (pur, testé)
@@ -2084,6 +2275,12 @@ dev_roblox/
         │   ├── AttackConfig.luau       # Attaque de chaque monstre au champ de bataille (pur, testé)
         │   ├── NexusFxData.luau        # Pièces 3D publiées des attaques d'Astral-Nexus
         │   ├── KrakenFxData.luau       # Pièces 3D publiées des attaques du Chrono-Kraken
+        │   ├── SporeFxData.luau        # Pièces 3D publiées des attaques de Spore-Sovereign
+        │   ├── KintsuFxData.luau       # Pièces 3D publiées des attaques de Kintsu-Revenant
+        │   ├── AegisFxData.luau        # Pièces 3D publiées des attaques d'Aegis-Core
+        │   ├── GlacierFxData.luau      # Pièces 3D publiées des attaques de Glacier-Wyrm
+        │   ├── MirageFxData.luau       # Pièces 3D publiées des attaques de Mirage-Seraph
+        │   ├── SylvanFxData.luau       # Pièces 3D publiées des attaques de Sylvan-Sovereign
         │   ├── EscapeConfig.luau       # Méthode de fuite de chaque monstre (pur, testé)
         │   ├── MutationConfig.luau     # Mutations : chances, bonus, effets, apparence (pur, testé)
         │   ├── SpawnConfig.luau        # Îles des mondes par palier : cap, poids par rareté, EXP (pur, testé)
@@ -2095,6 +2292,8 @@ dev_roblox/
             ├── RateLimiter.luau        # Anti-spam par joueur (seau à jetons)
             ├── Signal.luau             # Événements entre modules d'un même côté
             ├── PreloadLogic.luau       # Écran de chargement : ids des configs, pourcentage (pur, testé)
+            ├── PromptTimer.luau        # Chrono d'une touche du QTE, lancé à l'affichage (pur, testé)
+            ├── MessageOrder.luau       # Écarte les états arrivés en retard (UnreliableRemoteEvent) (pur, testé)
             ├── StateFeed.luau          # Dernier état reçu de chaque partie, redonné aux écouteurs tardifs (pur, testé)
             ├── PetMotion.luau         # Angles des parties mobiles des familiers (pur, testé)
             ├── PetLogic.luau          # Règles des familiers : actif, bonus (pur, testé)
@@ -2109,6 +2308,8 @@ dev_roblox/
             ├── StarFarm.luau           # Étoiles des captures, 50 par heure au plus (pur, testé)
             ├── EggGauge.luau           # Jauge d'œuf remplie par les captures (pur, testé)
             ├── SaveLogic.luau          # Règles de sauvegarde : format, verrou, migrations (pur, testé)
+            ├── SessionGate.luau        # Un seul passage par joueur dans ce serveur : retour rapide (pur, testé)
+            ├── MoveGuard.luau          # Règles du garde-fou de déplacement (pur, testé)
             ├── ReceiptLedger.luau      # Reçus Robux en cours de traitement (pur, testé)
             ├── BaseLogic.luau          # Règles des bases : socles débloqués, coût, poses sauvegardées (pur, testé)
             ├── ParkourTiming.luau      # Cycle des geysers et rideaux de lave (pur, testé)

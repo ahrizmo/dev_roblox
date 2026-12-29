@@ -14,6 +14,7 @@ local BattleNet = {}
 
 -- Vague de campagne validée (joueur, numéro de la vague) : exposé par BattleService.WaveCleared (missions)
 BattleNet.WaveCleared = Signal.new() :: Signal.Signal<Player, number>
+BattleNet.WorldUnlocked = Signal.new() :: Signal.Signal<Player> -- (player) : monde débloqué, ses vagues de Campagne sont ouvertes
 
 local progressEvent: RemoteEvent? = nil
 local battleEvent: RemoteEvent? = nil
@@ -45,10 +46,10 @@ function BattleNet.eventAll(kind: string, ...: any)
 	end
 end
 
--- Verse des pièces (entier >= 0), doublées par le Game Pass x2. Renvoie ce qui a réellement été versé. silent : sans bruit de pièces.
-function BattleNet.grant(player: Player, coins: number, reason: string, silent: boolean?): number
+-- Verse des pièces (entier >= 0), doublées par le Game Pass x2. Renvoie ce qui a réellement été versé. sku : voir CurrencyService.add. silent : sans bruit de pièces.
+function BattleNet.grant(player: Player, coins: number, sku: string, reason: string, silent: boolean?): number
 	coins = math.floor(coins) * PassService.multiplier(player, "Coins")
-	return if coins > 0 and CurrencyService.add(player, coins, reason, false, silent) then coins else 0
+	return if coins > 0 and CurrencyService.add(player, coins, sku, reason, false, silent) then coins else 0
 end
 
 return BattleNet

@@ -65,6 +65,7 @@ local state: Remotes.BattleState = {
 	pauseLeft = 0,
 	autoRetry = false,
 	retrying = false,
+	lockedZone = "",
 	baseHp = 0,
 	maxHp = 0,
 	bosses = {},
@@ -157,6 +158,7 @@ local function onState(newState: unknown)
 	local previous = state
 	state = newState :: any
 	BattleHud.update(state)
+	GuidePanel.setInLane(state.lane ~= 0)
 	GuidePanel.setInWave(state.lane ~= 0 and (state.phase == "Wave" or state.phase == "Running"))
 	playStateSounds(previous)
 	-- `previous.lane` : jamais à la première réception de l'état (joueur qui revient, mode ouvert depuis longtemps)
@@ -367,6 +369,7 @@ local function onEvent(kind: unknown, a: unknown, b: unknown, c: unknown)
 				bosses = tonumber(summary.bosses) or 0,
 				coins = tonumber(summary.coins) or 0,
 				level = tonumber(summary.level) or 0,
+				startLevel = tonumber(summary.startLevel) or 0,
 				bestLevel = tonumber(summary.bestLevel) or 0,
 				bestTime = tonumber(summary.bestTime) or 0,
 				bestKills = tonumber(summary.bestKills) or 0,

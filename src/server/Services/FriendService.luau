@@ -8,7 +8,6 @@ local RunService = game:GetService("RunService")
 
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local EconomyConfig = require(ReplicatedStorage.Shared.Config.EconomyConfig)
-local PetLogic = require(ReplicatedStorage.Shared.Modules.PetLogic)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 
 local REFRESH = 120 -- s : nouvelle amitié pendant la partie, ou demande qui avait échoué
@@ -91,11 +90,6 @@ end
 -- Bonus actuel du joueur (0,1 = +10 %)
 function FriendService.getBonus(player: Player): number
 	return EconomyConfig.getFriendBonus(countOf(player))
-end
-
--- Gain entier après bonus
-function FriendService.applyBonus(player: Player, amount: number): number
-	return PetLogic.apply(amount, FriendService.getBonus(player))
 end
 
 -- Menu Test (Studio) : 0 -> 1 -> 2 -> 3 -> 4 amis simulés, puis 0

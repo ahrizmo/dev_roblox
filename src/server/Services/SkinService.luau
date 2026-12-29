@@ -33,7 +33,7 @@ local function onBuy(player: Player, skinId: unknown, shownPrice: unknown)
 		PremiumGachaService.refresh(player)
 		return
 	end
-	if not PremiumGachaService.spend(player, skin.price) then
+	if not PremiumGachaService.spend(player, skin.price, `Skin_{skinId}`) then
 		return
 	end
 	data.grappleSkins[skinId] = true
@@ -43,7 +43,7 @@ local function onBuy(player: Player, skinId: unknown, shownPrice: unknown)
 	end
 	DataService.markDirty(player)
 	PremiumGachaService.refresh(player)
-	progressEvent:FireClient(player, "Notice", `:star: New skin: {skin.displayName}!`, "Purchase")
+	progressEvent:FireClient(player, "Notice", `:star: New skin: {skin.displayName}! Thank you!`, "Purchase")
 end
 
 local function onEquip(player: Player, skinId: unknown)

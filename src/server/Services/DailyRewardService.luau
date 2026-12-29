@@ -79,7 +79,7 @@ local function onClaim(player: Player)
 	end
 	local data = DataService.get(player)
 	if data then
-		PremiumGachaService.grantStars(player, DailyRewardService.take(player, data), "Login reward")
+		PremiumGachaService.grantStars(player, DailyRewardService.take(player, data), "Login", "Login reward")
 	end
 end
 

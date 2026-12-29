@@ -18,11 +18,14 @@ local SummonArtConfig = require(Config.SummonArtConfig)
 
 local WORKERS = 32 -- téléchargements en parallèle
 local ATTEMPTS = 2 -- essais par asset
+-- PreloadAsync peut ne jamais répondre pour un asset : on ne l'attend plus passé ce délai (il continue en arrière-plan).
+local ASSET_TIMEOUT = 20
+local MAX_NAMED = 5 -- assets sans réponse cités dans la console
 
 export type Progress = {
 	done: number,
 	total: number, -- 0 tant que la liste complète n'est pas connue
-	failed: number,
+	failed: number, -- en échec ou sans réponse
 	finished: boolean,
 	lastStep: number, -- os.clock() du dernier progrès
 }
@@ -86,6 +89,19 @@ local function instanceAssets(root: Instance, seen: { [string]: boolean }): { In
 	return assets
 end
 
+-- Asset d'une instance, pour la console
+local function describe(instance: Instance): string
+	if instance:IsA("Animation") then
+		return instance.AnimationId
+	end
+	for _, entry in CONTENT do
+		if instance:IsA(entry.class) then
+			return `{instance.Name} {(instance :: any)[entry.properties[1]]}`
+		end
+	end
+	return instance.Name
+end
+
 -- Vrai si tout le contenu de l'instance est arrivé
 local function load(instance: Instance): boolean
 	for _ = 1, ATTEMPTS do
@@ -102,6 +118,20 @@ local function load(instance: Instance): boolean
 	return false
 end
 
+-- Comme `load`, mais rend toujours la main : faux en cas d'erreur ou après ASSET_TIMEOUT secondes
+local function loadInTime(instance: Instance): boolean
+	local result: boolean? = nil
+	task.spawn(function()
+		local ok, loaded = pcall(load, instance)
+		result = ok and loaded
+	end)
+	local start = os.clock()
+	while result == nil and os.clock() - start < ASSET_TIMEOUT do
+		task.wait()
+	end
+	return result == true
+end
+
 -- Lance le téléchargement et rend la main tout de suite ; l'appelant lit la progression.
 function AssetPreloader.start(): Progress
 	local progress: Progress = { done = 0, total = 0, failed = 0, finished = false, lastStep = os.clock() }
@@ -109,6 +139,7 @@ function AssetPreloader.start(): Progress
 	local queue = configAssets(seen)
 	local complete = false -- plus rien ne sera ajouté à la file
 	local nextIndex = 1
+	local active: { [Instance]: boolean } = {} -- téléchargements en cours
 
 	for _ = 1, WORKERS do
 		task.spawn(function()
@@ -116,9 +147,11 @@ function AssetPreloader.start(): Progress
 				local instance = queue[nextIndex]
 				if instance then
 					nextIndex += 1
-					if not load(instance) then
+					active[instance] = true
+					if not loadInTime(instance) then
 						progress.failed += 1
 					end
+					active[instance] = nil
 					progress.done += 1
 					progress.lastStep = os.clock()
 				elseif complete then
@@ -126,9 +159,6 @@ function AssetPreloader.start(): Progress
 				else
 					task.wait(0.1)
 				end
-			end
-			if progress.done == progress.total then
-				progress.finished = true
 			end
 		end)
 	end
@@ -148,6 +178,27 @@ function AssetPreloader.start(): Progress
 		progress.total = #queue
 		progress.lastStep = os.clock()
 		complete = true
+
+		-- Fin : tout est arrivé, ou les derniers assets ne répondent plus (ils arriveront pendant la partie)
+		while not PreloadLogic.isSettled(progress.done, progress.total, WORKERS, os.clock() - progress.lastStep) do
+			task.wait(0.1)
+		end
+		if progress.done < progress.total then
+			local names = {}
+			for instance in active do
+				if #names < MAX_NAMED then
+					table.insert(names, describe(instance))
+				end
+			end
+			warn(
+				`[AssetPreloader] {progress.total - progress.done} asset(s) sans réponse, ouverture du jeu : {table.concat(
+					names,
+					", "
+				)}`
+			)
+		end
+		progress.lastStep = os.clock()
+		progress.finished = true
 	end)
 	return progress
 end

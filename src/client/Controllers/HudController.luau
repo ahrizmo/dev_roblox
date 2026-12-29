@@ -8,8 +8,10 @@ local SocialService = game:GetService("SocialService")
 
 local CaptureGainsHud = require(script.Parent.Parent.UI.CaptureGainsHud)
 local CoinsHud = require(script.Parent.Parent.UI.CoinsHud)
+local Constants = require(ReplicatedStorage.Shared.Constants)
 local EconomyConfig = require(ReplicatedStorage.Shared.Config.EconomyConfig)
 local PremiumConfig = require(ReplicatedStorage.Shared.Config.PremiumConfig)
+local PurchaseThanksCard = require(script.Parent.Parent.UI.PurchaseThanksCard)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local SoundPlayer = require(script.Parent.Parent.Effects.SoundPlayer)
 local StarBurst = require(script.Parent.Parent.Effects.StarBurst)
@@ -45,10 +47,28 @@ local function inviteFriends()
 	inviting = false
 end
 
+-- Remerciement d'un achat en Robux. Il attend la fin du chargement (reçu représenté à la connexion) et d'une capture.
+local function thankForPurchase(received: string, withStars: boolean)
+	local player = Players.LocalPlayer
+	local playerGui = player:WaitForChild("PlayerGui")
+	while
+		playerGui:FindFirstChild("LoadingScreen") ~= nil
+		or player:GetAttribute(Constants.ATTRIBUTES.IS_CAPTURING) == true
+	do
+		task.wait(0.5)
+	end
+	PurchaseThanksCard.show(received)
+	SoundPlayer.play("Purchase")
+	if withStars then
+		StarBurst.play(CoinsHud.getStarPoint())
+	end
+end
+
 function HudController.init()
 	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui") :: PlayerGui
 	CoinsHud.mount(playerGui)
 	CaptureGainsHud.mount(playerGui)
+	PurchaseThanksCard.mount(playerGui)
 	CoinsHud.onInvite(inviteFriends)
 end
 
@@ -90,6 +110,8 @@ function HudController.start()
 					PremiumConfig.CURRENCY_ICON
 				)
 				SoundPlayer.play("Discovery")
+			elseif kind == "PurchaseThanks" and typeof(gains) == "string" then
+				thankForPurchase(gains, reason == true)
 			elseif kind == "AllQuestsClaimed" and typeof(gains) == "number" then
 				CoinsHud.popGain(gains, "All quest rewards", true, PremiumConfig.CURRENCY_ICON)
 				SoundPlayer.play("Discovery")

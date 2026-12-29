@@ -171,6 +171,7 @@ local function sendState(player: Player, lane: Lane?)
 		pauseLeft = 0,
 		autoRetry = if data then data.settings.autoRetry else false,
 		retrying = false,
+		lockedZone = "",
 		baseHp = BattleConfig.BASE_HP,
 		maxHp = BattleConfig.BASE_HP,
 		bosses = {},
@@ -264,7 +265,7 @@ local function teleport(player: Player, cframe: CFrame)
 	if character == nil or getRoot(player) == nil then
 		return
 	end
-	SecurityService.allowTeleport(player)
+	SecurityService.allowTeleport(player, cframe.Position)
 	local root = getRoot(player)
 	if root then
 		root.AssemblyLinearVelocity = Vector3.zero -- une chute en cours ne continue pas à l'arrivée
@@ -833,6 +834,7 @@ local function buildLanes()
 			queue = {},
 			waveTotal = 0,
 			boss = nil,
+			savedWave = 1,
 			retrying = false,
 			run = nil,
 			dirty = false,
@@ -880,8 +882,13 @@ function BattleService.start()
 			checkPlayers()
 		end
 	end)
+	BattleNet.WorldUnlocked:Connect(BattleService.refresh) -- vague à jouer et cadenas du bandeau
 	DataService.onLoaded(function(player)
 		sendState(player, nil) -- espèces posables et records, pour l'interface
+	end)
+	-- Départ ou arrêt du serveur : la partie en cours est terminée (records, pièces en attente) AVANT la dernière sauvegarde
+	DataService.beforeRelease(function(player)
+		release(player)
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		release(player)

@@ -365,16 +365,24 @@ function BattleSim.campaign(
 	return { maxWave = cap, failedBy = "none" }
 end
 
-export type InfiniteResult = { time: number, kills: number, bosses: number, start: number, level: number }
+export type InfiniteResult = {
+	time: number,
+	kills: number,
+	bosses: number,
+	start: number,
+	level: number,
+	cleared: number,
+}
 
 -- Une partie infinie jusqu'à la défaite (ou `limit` secondes). onKill : appelé à chaque élimination, avec le niveau et
--- le numéro du boss (0 pour un ennemi ordinaire), pour compter les gains.
+-- le numéro du boss (0 pour un ennemi ordinaire), pour compter les gains. bestLevel : record du joueur (0 par défaut).
 function BattleSim.infinite(
 	defenders: { Defender },
 	rng: () -> number,
 	limit: number?,
 	geometry: Geometry?,
-	onKill: ((spec: BattleDifficulty.EnemySpec, level: number, bossRank: number) -> ())?
+	onKill: ((spec: BattleDifficulty.EnemySpec, level: number, bossRank: number) -> ())?,
+	bestLevel: number?
 ): InfiniteResult
 	local sim = newSim(defenders, geometry)
 	local cap = limit or 3600
@@ -382,12 +390,9 @@ function BattleSim.infinite(
 	local spawnTimer = 0
 	local bosses = 0
 	local nextBossRank = 1
-	local power = 0
-	for _, slot in sim.slots do
-		power += slot.stats.damage / slot.stats.cooldown
-	end
-	local start = BattleDifficulty.infiniteStartLevel(power)
+	local start = BattleDifficulty.infiniteStart(bestLevel or 0)
 	local level = start
+	local cleared = start -- record : niveau gagné en battant un boss
 	while elapsed < cap do
 		elapsed += DT
 		level = BattleDifficulty.infiniteLevel(start, elapsed, bosses)
@@ -409,6 +414,7 @@ function BattleSim.infinite(
 		for _, enemy in killed do
 			if enemy.spec.boss then
 				bosses += 1
+				cleared = math.floor(BattleDifficulty.infiniteLevel(start, elapsed, bosses))
 				sim.baseHp = math.min(BattleConfig.BASE_HP, sim.baseHp + InfiniteConfig.BOSS_KILL_HEAL)
 			end
 			if onKill then
@@ -416,7 +422,7 @@ function BattleSim.infinite(
 			end
 		end
 	end
-	return { time = elapsed, kills = sim.kills, bosses = bosses, start = start, level = level }
+	return { time = elapsed, kills = sim.kills, bosses = bosses, start = start, level = level, cleared = cleared }
 end
 
 -- Défenseurs d'une liste de raretés, tous au niveau `level` (1 par défaut) et de même mutation : mêmes stats que le serveur.

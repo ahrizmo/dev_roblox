@@ -283,7 +283,7 @@ function CampaignEndingScreen.show(summary: CampaignEnding.Summary, callbacks: C
 
 	local note = text(
 		canvas,
-		`Thank you for playing! Waves {BattleRewards.playableWave(last + 1)} to {last} can be replayed at any time.`,
+		`Thank you for playing! Waves {BattleRewards.checkpointWave(last)} to {last} can be replayed at any time.`,
 		16,
 		Theme.FONT_BOLD
 	)

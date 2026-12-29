@@ -1234,7 +1234,7 @@ shop("Hall_Shop", -2, 0, function(c)
 		c.m,
 		"Stella",
 		"Shopkeeper",
-		"Come and see Astral-Nexus!",
+		"Come and see our exclusive monsters!",
 		c.f * CFrame.new(9.4, 0.4, 14.2),
 		hex("8f5fd0"),
 		hex("e0669e"),
@@ -1247,7 +1247,7 @@ shop("Hall_Shop", -2, 0, function(c)
 	cyl(podium, "PodiumTop", 0, 1.3, 11, 7.8, 0.3, C.gold)
 	showcase(podium, 0, 1.6, 11, {
 		PreviewFolder = "MonsterPreviews",
-		PreviewModel = "AstralNexus",
+		PreviewModel = "AstralNexus", -- remplacé par le client : monstre en offre (PriceSign)
 		PreviewHeight = 7.6,
 		SpinSpeed = 0, -- toujours de face : ailes déployées, il est plus large que profond
 		BobHeight = 0.2,

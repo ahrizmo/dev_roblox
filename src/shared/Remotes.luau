@@ -14,12 +14,12 @@ export type EventName =
 	"RequestSprint" -- client -> serveur : (wantsSprint: boolean)
 	| "RequestGrappleFire" -- client -> serveur : (aimPoint: Vector3, target: Model?)
 	| "GrappleEvent" -- serveur -> clients : (kind: GrappleEventKind, shooter: Player, ...)
-	| "CaptureInput" -- client -> serveur : ("Click") ou ("Qte", promptId: number, keyIndex: number)
+	| "CaptureInput" -- client -> serveur : ("Click") ou ("Qte", promptId: number, keyIndex: number) ou ("QteShown", promptId: number)
 	| "CaptureEvent" -- serveur -> joueur : (kind: CaptureEventKind, ...)
 	| "DebugTune" -- client -> serveur, STUDIO UNIQUEMENT : (rarity: string, field: string, value: number)
 	| "CurrencyEvent" -- serveur -> joueur : ("Gained" | "Spent", amount: number, reason: string, total: number)
 	| "ProgressUpdated" -- serveur -> joueur : (section: "Inventory" | "Bestiary" | "Mutations" | "Zones"…, state) état complet
-	| "ProgressEvent" -- serveur -> joueur : (kind: string, ...) notifications (Discovered, Upgraded, ZoneUnlocked, SecretSpawned, Notice : texte, bruitage facultatif…)
+	| "ProgressEvent" -- serveur -> joueur : (kind: string, ...) notifications (Discovered, Upgraded, ZoneUnlocked, SecretSpawned, Notice : texte, bruitage facultatif, PurchaseThanks : texte, étoiles…)
 	| "RequestEquipGrapple" -- client -> serveur : (grappleId: string)
 	| "RequestUpgradeGrapple" -- client -> serveur : (grappleId: string)
 	| "RequestGrappleBuy" -- client -> serveur : (grappleId: string) achat en pièces, sans hasard
@@ -47,6 +47,8 @@ export type EventName =
 	| "RequestDailyReward" -- client -> serveur : (aucun argument) récompense de connexion du jour
 	| "RequestAchievementClaim" -- client -> serveur : (achievementId: string) prochain palier d'un succès
 	| "RequestClaimAllQuests" -- client -> serveur : (aucun argument) toutes les récompenses de la fenêtre Quêtes
+	| "RequestAdminAction" -- client -> serveur : (kind: string, targetUserId: number?, value: number | string?) admins seulement (AdminRules)
+	| "RequestThanksGift" -- client -> serveur : (aucun argument) cadeau de remerciement, une seule fois
 	| "RequestBaseUpgrade" -- client -> serveur : () niveau suivant de SA base (le serveur sait laquelle)
 	| "RequestReturnToBase" -- client -> serveur : () téléportation devant SA base (le serveur sait laquelle)
 	| "RequestReturnToHub" -- client -> serveur : () téléportation au spawn du hub
@@ -81,6 +83,7 @@ export type CaptureEventKind =
 -- weakGrapple = le monstre s'est échappé à cause d'un grappin trop faible
 
 export type CaptureStartInfo = {
+	seq: number, -- ordre d'envoi (Modules/MessageOrder)
 	displayName: string,
 	rarity: string,
 	gauge: number,
@@ -90,6 +93,7 @@ export type CaptureStartInfo = {
 }
 
 export type QtePrompt = {
+	seq: number, -- ordre d'envoi (Modules/MessageOrder)
 	id: number,
 	keyIndex: number, -- index dans CaptureConfig.QTE_KEYS
 	x: number, -- position de la bulle à l'écran (0..1)
@@ -180,6 +184,7 @@ export type BattleState = {
 	pauseLeft: number, -- campagne : secondes avant la vague suivante
 	autoRetry: boolean, -- campagne : relance automatique après une défaite activée
 	retrying: boolean, -- campagne : la pause en cours suit une défaite (relance automatique)
+	lockedZone: string, -- campagne : monde à débloquer pour aller plus loin ("" = aucun)
 	baseHp: number,
 	maxHp: number,
 	bosses: { BattleBossState }, -- boss en vie (deux au plus : duo du Chaos)
@@ -193,7 +198,6 @@ export type BattleState = {
 	bestWave: number,
 	campaignBosses: number,
 	infiniteBest: { time: number, kills: number, bosses: number, level: number, starMilestones: number },
-	startLevel: number?, -- infini, avant de commencer : niveau de départ de l'équipe posée
 }
 
 -- Cible du familier : la map est chargée par morceaux, le client ne connaît pas toujours le monstre
@@ -206,6 +210,7 @@ export type PetSignal = {
 }
 
 export type CaptureSnapshot = {
+	seq: number, -- ordre d'envoi : un état périmé est ignoré (Modules/MessageOrder)
 	gauge: number, -- 0..1
 	phase: string, -- "Reel" | "Qte" | "Final"
 	timeLeft: number, -- secondes de phase Reel avant que le monstre ne s'échappe
@@ -246,6 +251,8 @@ local EVENT_NAMES: { EventName } = {
 	"RequestDailyReward",
 	"RequestAchievementClaim",
 	"RequestClaimAllQuests",
+	"RequestThanksGift",
+	"RequestAdminAction",
 	"RequestBaseUpgrade",
 	"RequestBaseRelease",
 	"RequestReturnToBase",

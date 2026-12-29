@@ -235,6 +235,7 @@ local function onProgressUpdated(section: unknown, state: unknown)
 	end
 end
 
+local ANNOUNCEMENT_TIME = 10 -- s à l'écran
 local SECRET_TOAST_TIME = 7 -- s : le temps de lire le lieu
 
 local function onProgressEvent(kind: unknown, a: unknown, b: unknown, c: unknown)
@@ -269,7 +270,8 @@ local function onProgressEvent(kind: unknown, a: unknown, b: unknown, c: unknown
 	elseif kind == "GrappleBought" and typeof(a) == "string" then
 		local base = GrappleConfig.GRAPPLES[a]
 		if base then
-			Window.toast(`:star: New grapple: {base.displayName}!`, RarityConfig.get(base.rarity).color, 4)
+			local suffix = if b == true then " equipped!" else "!" -- b = équipé dès l'achat
+			Window.toast(`:star: New grapple: {base.displayName}{suffix}`, RarityConfig.get(base.rarity).color, 4)
 			SoundPlayer.play("Purchase")
 		end
 	elseif kind == "ZoneUnlocked" and typeof(a) == "string" then
@@ -312,6 +314,10 @@ local function onProgressEvent(kind: unknown, a: unknown, b: unknown, c: unknown
 		if typeof(b) == "string" and (SoundConfig.SOUNDS :: { [string]: SoundConfig.SoundDef })[b] then
 			SoundPlayer.play(b :: SoundConfig.SoundName)
 		end
+	elseif kind == "Announcement" and typeof(a) == "string" then
+		-- Message d'un admin à tout le serveur (déjà filtré par Roblox)
+		Window.toast(`:chat: {a}`, Theme.COLORS.ACCENT, ANNOUNCEMENT_TIME)
+		SoundPlayer.play("QuestDone")
 	elseif kind == "Traveled" then
 		SoundPlayer.play("PortalTravel")
 	end

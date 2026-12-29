@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local EconomyConfig = require(ReplicatedStorage.Shared.Config.EconomyConfig)
 local GrappleConfig = require(ReplicatedStorage.Shared.Config.GrappleConfig)
 local GrapplesPanel = require(script.Parent.GrapplesPanel)
+local GuideArrow = require(script.Parent.GuideArrow)
 local ModelPreview = require(script.Parent.ModelPreview)
 local RarityConfig = require(ReplicatedStorage.Shared.Config.RarityConfig)
 local Theme = require(script.Parent.Theme)
@@ -102,16 +103,20 @@ function UpgradesPanel.render(
 			Window.COLOR_MUTED
 		)
 		Window.label(card, statLine("QTE ×", now.fillSpeed, nextStats and nextStats.fillSpeed), 13, Window.COLOR_MUTED)
-		Window.button(card, {
+		local affordable = cost ~= nil and coins >= cost
+		local upgrade = Window.button(card, {
 			text = if cost
 				then `Upgrade · {Theme.number(cost)} {EconomyConfig.CURRENCY_ICON}`
 				else "Max level :check:",
-			enabled = cost ~= nil and coins >= cost,
+			enabled = affordable,
 			color = Theme.COLORS.ORANGE,
 			onClick = function()
 				actions.upgrade(id)
 			end,
 		})
+		if affordable and id == inventory.equipped then
+			GuideArrow.register("upgrade", upgrade, "Window")
+		end
 	end
 end
 

@@ -20,6 +20,7 @@ local RunService = game:GetService("RunService")
 local Constants = require(ReplicatedStorage.Shared.Constants)
 local GrappleConfig = require(ReplicatedStorage.Shared.Config.GrappleConfig)
 local SaveLogic = require(ReplicatedStorage.Shared.Modules.SaveLogic)
+local SessionGate = require(ReplicatedStorage.Shared.Modules.SessionGate)
 local SettingsConfig = require(ReplicatedStorage.Shared.Config.SettingsConfig)
 local Signal = require(ReplicatedStorage.Shared.Modules.Signal)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -27,7 +28,8 @@ local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 
 type PlayerData = Types.PlayerData
 
-local STORE_NAME = "PlayerData_v1" -- même nom qu'avant : les profils existants sont convertis, pas perdus
+-- Retour sur v1 le 28/12/2026 (demande du porteur) : PlayerData_v2, la remise à zéro du 27/12/2026, n'est plus lu ni supprimé.
+local STORE_NAME = "PlayerData_v1"
 local DATA_VERSION = 1
 local LOAD_ATTEMPTS = 6 -- essais de prise du verrou (un autre serveur peut être en train de libérer le profil)
 local LOCK_RETRY_DELAY = 5
@@ -38,6 +40,7 @@ local AUTOSAVE_INTERVAL = 120 -- renouvelle aussi le verrou
 -- le profil peut être repris. Plus court = joueur bloqué moins longtemps ; garder une marge sur AUTOSAVE_INTERVAL.
 local STALE_LOCK = 300
 local SHUTDOWN_TIMEOUT = 25
+local REJOIN_WAIT = 60 -- secondes max d'attente de la dernière sauvegarde d'un joueur revenu sur ce serveur
 local BUDGET_WAIT = 5 -- secondes max d'attente du quota DataStore avant une requête
 
 -- Identifiant unique de CE serveur (game.JobId est vide dans Studio)
@@ -63,6 +66,9 @@ type LoadStatus = "ok" | "locked" | "newer" | "invalid" | "error" | "studio"
 
 local profiles: { [Player]: Profile } = {}
 local store: DataStore? = nil
+-- Du début du chargement à la fin de la dernière sauvegarde : un seul passage par joueur dans ce serveur
+local gate = SessionGate.new()
+local releaseCallbacks: { (Player) -> () } = {}
 
 local function defaultData(): PlayerData
 	return {
@@ -121,6 +127,7 @@ local function defaultData(): PlayerData
 		missions = { day = 0, list = {}, bonusClaimed = false },
 		weeklyMissions = { day = 0, list = {}, bonusClaimed = false },
 		dailyReward = { claimed = 0, day = 0 },
+		thanksGift = false,
 		achievements = {},
 		settings = table.clone(SettingsConfig.DEFAULTS) :: any,
 	}
@@ -274,13 +281,33 @@ local KICK_MESSAGES: { [LoadStatus]: string } = {
 	ok = "",
 }
 
+-- Joueur revenu tout de suite sur ce serveur : attend que son départ précédent soit entièrement sauvegardé.
+local function waitTurn(player: Player): boolean
+	local deadline = os.clock() + REJOIN_WAIT
+	while player.Parent do
+		if SessionGate.acquire(gate, player.UserId, player) then
+			return true
+		end
+		if os.clock() >= deadline then
+			player:Kick(KICK_MESSAGES.locked)
+			return false
+		end
+		task.wait(0.1)
+	end
+	return false
+end
+
 local function onPlayerAdded(player: Player)
+	if not waitTurn(player) then
+		return
+	end
 	local data, status = loadData(player)
 	if player.Parent == nil then
 		-- Parti pendant le chargement : libérer le verrou qu'on vient peut-être de prendre
 		if data then
-			task.spawn(saveProfile, player, { data = data, canSave = true, dirty = false, saving = 0 }, true)
+			saveProfile(player, { data = data, canSave = true, dirty = false, saving = 0 }, true)
 		end
+		SessionGate.release(gate, player.UserId, player)
 		return
 	end
 	local canSave = data ~= nil
@@ -290,6 +317,7 @@ local function onPlayerAdded(player: Player)
 			canSave = false
 			warn(`[DataService] {player.Name} : données temporaires NON sauvegardées ({status})`)
 		else
+			SessionGate.release(gate, player.UserId, player)
 			player:Kick(KICK_MESSAGES[status])
 			return
 		end
@@ -309,14 +337,24 @@ local function waitIdle(profile: Profile, timeout: number)
 	end
 end
 
+-- Dernières écritures des autres services, tant que le profil est encore accessible (une erreur ne bloque rien).
+local function runReleaseCallbacks(player: Player)
+	for _, callback in releaseCallbacks do
+		task.spawn(callback, player)
+	end
+end
+
 local function onPlayerRemoving(player: Player)
 	local profile = profiles[player]
 	if profile == nil then
 		return
 	end
+	runReleaseCallbacks(player)
 	profiles[player] = nil -- plus de sauvegarde régulière pour ce profil
 	waitIdle(profile, 10)
 	saveProfile(player, profile, true) -- dernière écriture + libération du verrou
+	waitIdle(profile, REJOIN_WAIT) -- une sauvegarde très lente encore en vol écrirait par-dessus le joueur revenu
+	SessionGate.release(gate, player.UserId, player)
 end
 
 -- Données d'un joueur, ou nil si elles ne sont pas (encore) chargées. Modifier la table puis appeler markDirty.
@@ -339,6 +377,25 @@ function DataService.saveNow(player: Player): boolean
 	return profile ~= nil and saveProfile(player, profile)
 end
 
+-- Remet un profil à zéro (AdminService, qui expulse ensuite le joueur : son départ l'enregistre). La même table est
+-- vidée puis remplie : aucun service ne garde l'ancienne. Les reçus Robux restent, sinon un achat déjà livré le serait deux fois.
+function DataService.reset(player: Player): boolean
+	local profile = profiles[player]
+	if profile == nil then
+		return false
+	end
+	runReleaseCallbacks(player) -- partie en cours terminée d'abord : ses gains sont effacés aussi
+	local data = profile.data :: any
+	local receipts = data.processedReceipts
+	table.clear(data)
+	for key, value in defaultData() :: any do
+		data[key] = value
+	end
+	data.processedReceipts = receipts
+	profile.dirty = true
+	return true
+end
+
 -- Vrai si le profil peut être sauvegardé (faux en Studio sans accès aux API, DataStore indisponible, verrou perdu).
 function DataService.canSave(player: Player): boolean
 	local profile = profiles[player]
@@ -351,6 +408,12 @@ function DataService.onLoaded(callback: (Player, PlayerData) -> ())
 		task.spawn(callback, player, profile.data)
 	end
 	DataService.Loaded:Connect(callback)
+end
+
+-- callback(player) est appelé juste avant la dernière sauvegarde (départ du joueur ou arrêt du serveur).
+-- Il doit modifier le profil tout de suite, sans attendre.
+function DataService.beforeRelease(callback: (Player) -> ())
+	table.insert(releaseCallbacks, callback)
 end
 
 function DataService.init()
@@ -388,6 +451,7 @@ function DataService.start()
 		local pending = 0
 		for player, profile in profiles do
 			pending += 1
+			runReleaseCallbacks(player)
 			profiles[player] = nil -- évite une seconde libération par PlayerRemoving pendant l'arrêt
 			task.spawn(function()
 				waitIdle(profile, 5)

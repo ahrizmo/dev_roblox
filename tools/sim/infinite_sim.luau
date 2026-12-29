@@ -1,7 +1,7 @@
 --!nocheck
--- Équilibrage du mode Infini : niveau de départ, survie et pièces par heure d'équipes types, des débutants aux plus fortes.
---   lune run tools/sim/infinite_sim [équipe]      (sans argument : toutes, ~1 min)
--- Une équipe par processus pour aller plus vite. Règles : src/shared/Modules/BattleSim.luau (mêmes que le serveur).
+-- Équilibrage du mode Infini : niveau atteint, survie et pièces par heure d'équipes types, des débutants aux plus fortes.
+--   lune run tools/sim/infinite_sim [équipe] [n° de graine, 1 à 4]      (sans argument : tout, très long)
+-- Une équipe et une graine par processus, en parallèle : les équipes fortes jouent plus d'une heure. Règles : src/shared/Modules/BattleSim.luau (mêmes que le serveur).
 
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
@@ -59,9 +59,13 @@ local TEAMS = {
 	{ "opmax", STRONG, 10, 6, "Prismatic" }, -- avec les deux monstres exclusifs (150 % et 125 %)
 }
 local SEEDS = { 678, 91, 4242, 77001 }
-local LIMIT = 2400 -- secondes : au-delà, l'équipe est jugée invincible
+local LIMIT = 10800 -- secondes : au-delà, l'équipe est jugée invincible
 
-local only = require("@lune/process").args[1]
+local args = require("@lune/process").args
+local only = args[1]
+if args[2] then
+	SEEDS = { SEEDS[tonumber(args[2])] }
+end
 for _, team in TEAMS do
 	if only == nil or only == team[1] then
 		local defenders = BattleSim.defendersFor(team[2], team[3], team[5], nil, team[4])
@@ -87,7 +91,7 @@ for _, team in TEAMS do
 		end
 		print(
 			string.format(
-				"%-9s départ niv. %3d -> %3.0f | survie (min) %s | %.0f pièces/h",
+				"%-9s départ niv. %3d -> %5.1f | survie (min) %s | %.0f pièces/h",
 				team[1],
 				start,
 				level,

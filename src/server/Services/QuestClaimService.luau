@@ -30,7 +30,7 @@ local function onClaimAll(player: Player)
 		+ MissionService.takeAll(player, data)
 		+ AchievementService.takeAll(player, data)
 	if stars > 0 then
-		PremiumGachaService.grantStars(player, stars, "All quest rewards", true)
+		PremiumGachaService.grantStars(player, stars, "QuestClaimAll", "All quest rewards", true)
 		progressEvent:FireClient(player, "AllQuestsClaimed", stars) -- annonce et étoiles qui volent (HudController)
 	end
 end
